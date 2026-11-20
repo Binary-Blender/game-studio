@@ -19,6 +19,12 @@ config/custom_user_dir_name="BinaryBlender/ReturnToSender"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+DB="*res://autoload/db.gd"
+Game="*res://autoload/game.gd"
+Audio="*res://autoload/audio.gd"
+
 [display]
 
 window/size/viewport_width=1280

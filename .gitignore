@@ -2,6 +2,7 @@
 .godot/
 # The pinned engine and export templates; tools\setup.ps1 installs them
 tools/.engine/
+tools/.blender/
 # Exports, screenshots and previews
 builds/
 export_credentials.cfg

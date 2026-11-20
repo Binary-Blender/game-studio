@@ -4,9 +4,11 @@
 #   tools\setup.ps1              editor only (~90 MB)
 #   tools\setup.ps1 -Templates   also the Windows export templates (1.3 GB download,
 #                                ~250 MB kept), needed by tools\export.ps1
+#   tools\setup.ps1 -Blender     also portable Blender (tools\blender-version.txt) for the
+#                                art pipeline: models rendered to cut-paper sprites
 #
 # Safe to re-run: anything already present is skipped.
-param([switch]$Templates)
+param([switch]$Templates, [switch]$Blender)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times faster without the progress bar
@@ -57,6 +59,26 @@ if ($Templates) {
         } finally { $archive.Dispose() }
         Remove-Item $tpz
     }
+}
+
+if ($Blender) {
+    $bver = (Get-Content (Join-Path $PSScriptRoot 'blender-version.txt') -Raw).Trim()   # e.g. 5.2.4
+    $bdir = Join-Path $PSScriptRoot ".blender\$bver"
+    $bexe = Join-Path $bdir 'blender.exe'
+    if (Test-Path $bexe) {
+        Write-Host "Blender $bver already installed."
+    } else {
+        Write-Host "Downloading Blender $bver (~400 MB)..."
+        $minor = ($bver -split '\.')[0..1] -join '.'
+        $bzip = Join-Path $env:TEMP "blender-$bver.zip"
+        Invoke-WebRequest "https://download.blender.org/release/Blender$minor/blender-$bver-windows-x64.zip" -OutFile $bzip
+        $tmp = Join-Path $env:TEMP "blender-$bver-unzip"
+        Expand-Archive $bzip -DestinationPath $tmp -Force
+        New-Item -ItemType Directory -Force (Split-Path $bdir) | Out-Null
+        Move-Item (Join-Path $tmp "blender-$bver-windows-x64") $bdir
+        Remove-Item $bzip, $tmp -Recurse -Force
+    }
+    Write-Host "Blender ready: $bexe"
 }
 
 Write-Host "Ready: $exe"

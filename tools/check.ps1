@@ -20,8 +20,11 @@ foreach ($p in $projects) {
         $failed += "$p (import)"
         continue
     }
-    if (Test-Path (Join-Path $dir 'tests\run_tests.gd')) {
-        $out = & $GodotConsole --headless --path $dir --script res://tests/run_tests.gd 2>&1 | Out-String
+    $runner = $null
+    if (Test-Path (Join-Path $dir 'tests\run_tests.tscn')) { $runner = @('res://tests/run_tests.tscn') }
+    elseif (Test-Path (Join-Path $dir 'tests\run_tests.gd')) { $runner = @('--script', 'res://tests/run_tests.gd') }
+    if ($runner) {
+        $out = & $GodotConsole --headless --path $dir @runner 2>&1 | Out-String
         $code = $LASTEXITCODE
         Write-Host $out.Trim()
         if ($code -ne 0 -or $out -match 'SCRIPT ERROR|Parse Error') { $failed += "$p (tests)" }
