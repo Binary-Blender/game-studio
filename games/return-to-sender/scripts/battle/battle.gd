@@ -328,6 +328,8 @@ func _auto_choose(f) -> Dictionary:
 	for e in foes:
 		if e.hp < weakest.hp:
 			weakest = e
+	if _demo_lose:
+		return {"type": "attack", "target": weakest}   # the defeat demo: no heals
 	var usable := []
 	for s in _learned(f):
 		if _can_use(f, s):
