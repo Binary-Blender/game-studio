@@ -826,6 +826,7 @@ func open_save() -> void:
 		requested = {"save": true}
 		return
 	if ResourceLoader.exists(SAVE_MENU):
+		hud.clear_toast()
 		var menu: Node = load(SAVE_MENU).instantiate()
 		add_child(menu)
 		if menu.has_signal("closed"):
@@ -842,6 +843,7 @@ func open_pause() -> void:
 	if not ResourceLoader.exists(PAUSE_MENU):
 		return
 	set_busy(true)
+	hud.clear_toast()
 	var menu: Node = load(PAUSE_MENU).instantiate()
 	menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menu)

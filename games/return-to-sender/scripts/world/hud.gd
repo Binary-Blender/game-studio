@@ -17,6 +17,7 @@ var _area_name: Label
 var _banner: PanelContainer
 var _banner_label: Label
 var _toast: Label
+var _toast_tween: Tween
 var _title_layer: ColorRect
 var _title: Label
 var _subtitle: Label
@@ -184,11 +185,22 @@ func toast(text: String) -> void:
 	_toast.text = text
 	if fast:
 		return
+	if _toast_tween:
+		_toast_tween.kill()
 	var tween := create_tween()
+	_toast_tween = tween
 	_toast.modulate.a = 0.0
 	tween.tween_property(_toast, "modulate:a", 1.0, 0.2)
 	tween.tween_interval(2.0)
 	tween.tween_property(_toast, "modulate:a", 0.0, 0.6)
+
+
+## Menus open over the field: nothing of ours should sit on top of them.
+func clear_toast() -> void:
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast.modulate.a = 0.0
+	_toast.text = ""
 
 
 func title_card(title: String, subtitle: String) -> void:
