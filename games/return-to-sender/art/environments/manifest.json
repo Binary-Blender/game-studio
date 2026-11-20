@@ -1,7 +1,17 @@
 {
  "barrel": {
   "file": "res://art/environments/barrel.png",
-  "height": 1.052
+  "height": 1.082
+ },
+ "battle_depot": {
+  "file": "res://art/environments/battle_depot.png",
+  "height": 9.0,
+  "background": true
+ },
+ "battle_hoa": {
+  "file": "res://art/environments/battle_hoa.png",
+  "height": 9.0,
+  "background": true
  },
  "battle_road": {
   "file": "res://art/environments/battle_road.png",
@@ -25,39 +35,61 @@
  },
  "bridge_broken": {
   "file": "res://art/environments/bridge_broken.png",
-  "height": 5.089
+  "height": 4.958
  },
  "cable_car": {
   "file": "res://art/environments/cable_car.png",
-  "height": 4.343
+  "height": 4.233
+ },
+ "clubhouse": {
+  "file": "res://art/environments/clubhouse.png",
+  "height": 10.779
+ },
+ "clubhouse_wall": {
+  "file": "res://art/environments/clubhouse_wall.png",
+  "height": 4.678
  },
  "community_center": {
   "file": "res://art/environments/community_center.png",
-  "height": 6.585
+  "height": 6.394
  },
  "crate": {
   "file": "res://art/environments/crate.png",
-  "height": 1.041
+  "height": 1.079
+ },
+ "creek_water": {
+  "file": "res://art/environments/creek_water.png",
+  "height": 4.0,
+  "tile": 4.0,
+  "flat": true
  },
  "depot": {
   "file": "res://art/environments/depot.png",
-  "height": 7.2
+  "height": 6.974
  },
  "depot_interior_wall": {
   "file": "res://art/environments/depot_interior_wall.png",
-  "height": 4.783
+  "height": 4.669
  },
  "fence": {
   "file": "res://art/environments/fence.png",
-  "height": 2.256
+  "height": 2.328
+ },
+ "folding_chairs": {
+  "file": "res://art/environments/folding_chairs.png",
+  "height": 1.358
+ },
+ "fountain": {
+  "file": "res://art/environments/fountain.png",
+  "height": 3.238
  },
  "gate_slot": {
   "file": "res://art/environments/gate_slot.png",
-  "height": 3.023
+  "height": 2.972
  },
  "generator": {
   "file": "res://art/environments/generator.png",
-  "height": 1.549,
+  "height": 1.563,
   "frames": 2,
   "fps": 2,
   "anims": {
@@ -70,22 +102,46 @@
  "ground_asphalt": {
   "file": "res://art/environments/ground_asphalt.png",
   "height": 5.0,
-  "tile": true
+  "tile": 5.0
+ },
+ "ground_concrete": {
+  "file": "res://art/environments/ground_concrete.png",
+  "height": 4.0,
+  "tile": 4.0
  },
  "ground_dirt": {
   "file": "res://art/environments/ground_dirt.png",
   "height": 4.0,
-  "tile": true
+  "tile": 4.0
  },
  "ground_lawn": {
   "file": "res://art/environments/ground_lawn.png",
   "height": 4.0,
-  "tile": true
+  "tile": 4.0
+ },
+ "ground_linoleum": {
+  "file": "res://art/environments/ground_linoleum.png",
+  "height": 4.0,
+  "tile": 4.0
  },
  "halo": {
   "file": "res://art/environments/halo.png",
   "height": 26.0,
   "sky": true
+ },
+ "hanging_lamp": {
+  "file": "res://art/environments/hanging_lamp.png",
+  "height": 1.913,
+  "frames": 2,
+  "fps": 3,
+  "anims": {
+   "idle": [
+    0,
+    1
+   ]
+  },
+  "hang": true,
+  "y_suggested": 2.2
  },
  "hedge": {
   "file": "res://art/environments/hedge.png",
@@ -93,39 +149,59 @@
  },
  "house_a": {
   "file": "res://art/environments/house_a.png",
-  "height": 7.037
+  "height": 6.839
  },
  "house_b": {
   "file": "res://art/environments/house_b.png",
-  "height": 8.915
+  "height": 8.645
  },
  "house_c": {
   "file": "res://art/environments/house_c.png",
-  "height": 5.447
+  "height": 5.306
+ },
+ "interior_back_wall": {
+  "file": "res://art/environments/interior_back_wall.png",
+  "height": 6.252
+ },
+ "interior_pillar": {
+  "file": "res://art/environments/interior_pillar.png",
+  "height": 5.711
  },
  "lawn_patch": {
   "file": "res://art/environments/lawn_patch.png",
-  "height": 1.028
+  "height": 1.065
  },
  "ledger": {
   "file": "res://art/environments/ledger.png",
-  "height": 1.202
+  "height": 1.225
+ },
+ "mail_sacks": {
+  "file": "res://art/environments/mail_sacks.png",
+  "height": 1.972
  },
  "mailbox": {
   "file": "res://art/environments/mailbox.png",
   "height": 1.666
  },
+ "notice_board": {
+  "file": "res://art/environments/notice_board.png",
+  "height": 2.363
+ },
  "picket_fence": {
   "file": "res://art/environments/picket_fence.png",
-  "height": 1.141
+  "height": 1.168
+ },
+ "pigeonhole_rack": {
+  "file": "res://art/environments/pigeonhole_rack.png",
+  "height": 2.776
  },
  "playground": {
   "file": "res://art/environments/playground.png",
-  "height": 2.928
+  "height": 2.875
  },
  "relay_tower": {
   "file": "res://art/environments/relay_tower.png",
-  "height": 15.37,
+  "height": 14.926,
   "frames": 2,
   "fps": 1.5,
   "anims": {
@@ -137,7 +213,7 @@
  },
  "road_sign": {
   "file": "res://art/environments/road_sign.png",
-  "height": 3.112
+  "height": 3.058
  },
  "rubble_pile": {
   "file": "res://art/environments/rubble_pile.png",
@@ -145,19 +221,19 @@
  },
  "school": {
   "file": "res://art/environments/school.png",
-  "height": 9.739
+  "height": 9.436
  },
  "scrap_heaps": {
   "file": "res://art/environments/scrap_heaps.png",
-  "height": 13.693
+  "height": 13.363
  },
  "shelf": {
   "file": "res://art/environments/shelf.png",
-  "height": 2.742
+  "height": 2.71
  },
  "sign_depot": {
   "file": "res://art/environments/sign_depot.png",
-  "height": 2.481
+  "height": 2.454
  },
  "sky_dusk": {
   "file": "res://art/environments/sky_dusk.png",
@@ -166,19 +242,23 @@
  },
  "skyline_far": {
   "file": "res://art/environments/skyline_far.png",
-  "height": 30.951
+  "height": 30.176
  },
  "skyline_near": {
   "file": "res://art/environments/skyline_near.png",
-  "height": 25.259
+  "height": 24.599
  },
  "sorting_machine": {
   "file": "res://art/environments/sorting_machine.png",
-  "height": 2.382
+  "height": 2.361
+ },
+ "stage_curtain": {
+  "file": "res://art/environments/stage_curtain.png",
+  "height": 5.589
  },
  "street_lamp": {
   "file": "res://art/environments/street_lamp.png",
-  "height": 5.29,
+  "height": 5.164,
   "frames": 2,
   "fps": 3,
   "anims": {
@@ -190,7 +270,7 @@
  },
  "suburb_far": {
   "file": "res://art/environments/suburb_far.png",
-  "height": 13.052
+  "height": 12.739
  },
  "sun": {
   "file": "res://art/environments/sun.png",
@@ -199,22 +279,26 @@
  },
  "tires": {
   "file": "res://art/environments/tires.png",
-  "height": 1.052
+  "height": 1.083
  },
  "titan_head": {
   "file": "res://art/environments/titan_head.png",
-  "height": 5.98
+  "height": 5.813
  },
  "tree_dead": {
   "file": "res://art/environments/tree_dead.png",
-  "height": 7.247
+  "height": 7.054
+ },
+ "trophy_case": {
+  "file": "res://art/environments/trophy_case.png",
+  "height": 2.171
  },
  "walk_signal": {
   "file": "res://art/environments/walk_signal.png",
-  "height": 2.758
+  "height": 2.716
  },
  "wrecked_car": {
   "file": "res://art/environments/wrecked_car.png",
-  "height": 2.272
+  "height": 2.249
  }
 }
