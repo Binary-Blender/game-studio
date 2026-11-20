@@ -1,0 +1,97 @@
+extends Node3D
+## Stamp (or whoever leads the party), walking the diorama. Movement is on the
+## ground plane: x along the path, z for depth. Turning round flips the card
+## through edge-on, like a sheet of card stock.
+
+const SPEED := 4.2
+const FLIP_TIME := 0.18
+const STEP_EVERY := 0.32
+
+## Set by the area: where the player may walk (x, z, width, depth) and what blocks it.
+var bounds := Rect2(-10, -2.5, 20, 5)
+var blockers: Array = []   # [{"pos": Vector3, "radius": float, "active": bool}]
+var frozen := false        # events, menus and transitions
+var scripted := false      # an event is moving us: leave the animation alone
+## Lets demos and tests drive the player without a controller.
+var auto_input := Vector2.ZERO
+
+var card   # a card.gd node
+var facing := 1.0
+var moving := false
+
+var _flip: Tween
+var _step := 0.0
+var _step_clock := 0.0
+
+
+func setup(piece: Node3D) -> void:
+	card = piece
+	add_child(card)
+
+
+## Turns to face dir (1 right, -1 left) with the paper flip.
+func face(dir: float, instant := false) -> void:
+	if dir == 0.0 or (dir == facing and not instant):
+		return
+	facing = signf(dir)
+	if _flip:
+		_flip.kill()
+	if instant:
+		card.scale.x = 1.0
+		card.set_mirrored(facing < 0.0)
+		return
+	var mirrored := facing < 0.0
+	_flip = create_tween().set_trans(Tween.TRANS_SINE)
+	_flip.tween_property(card, "scale:x", 0.0, FLIP_TIME / 2.0)
+	_flip.tween_callback(func(): card.set_mirrored(mirrored))
+	_flip.tween_property(card, "scale:x", 1.0, FLIP_TIME / 2.0)
+
+
+func _physics_process(delta: float) -> void:
+	var input := Vector2.ZERO
+	if not frozen:
+		input = auto_input if auto_input != Vector2.ZERO else Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	moving = input.length() > 0.1
+	if moving:
+		position += Vector3(input.x, 0, input.y) * SPEED * delta
+		position.x = clampf(position.x, bounds.position.x, bounds.end.x)
+		position.z = clampf(position.z, bounds.position.y, bounds.end.y)
+		push_out(self, blockers)
+		if absf(input.x) > 0.1:
+			face(signf(input.x))
+		_step_clock += delta
+		if _step_clock >= STEP_EVERY:
+			_step_clock = 0.0
+			Audio.sfx("step")
+	if not scripted:
+		animate(card, moving, delta)
+
+
+## Keeps `node` out of every active blocker's radius.
+static func push_out(node: Node3D, list: Array) -> void:
+	for blocker in list:
+		if not blocker.get("active", true):
+			continue
+		var away: Vector3 = node.position - blocker.pos
+		away.y = 0
+		var radius: float = blocker.radius
+		if away.length() < radius:
+			if away.length() < 0.001:
+				away = Vector3(1, 0, 0)
+			node.position = Vector3(blocker.pos.x, node.position.y, blocker.pos.z) + away.normalized() * radius
+
+
+## Walk/idle frames when the art has them; otherwise a unicycle bob and wobble.
+static func animate(piece, is_moving: bool, delta: float) -> void:
+	if piece.has_anim("walk"):
+		piece.play("walk" if is_moving else "idle")
+		return
+	var t: float = piece.get_meta("bob", 0.0)
+	if is_moving:
+		t += delta * 14.0
+		piece.position.y = absf(sin(t)) * 0.05
+		piece.rotation.z = sin(t * 0.5) * 0.05
+	else:
+		piece.position.y = lerpf(piece.position.y, 0.0, minf(1.0, delta * 10.0))
+		piece.rotation.z = lerpf(piece.rotation.z, 0.0, minf(1.0, delta * 10.0))
+	piece.set_meta("bob", t)
