@@ -7,3 +7,4 @@ tools/.blender/
 builds/
 export_credentials.cfg
 .dev.vars
+__pycache__/
