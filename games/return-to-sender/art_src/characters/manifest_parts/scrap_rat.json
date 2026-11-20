@@ -1,35 +1,40 @@
 {
  "scrap_rat": {
   "file": "res://art/characters/scrap_rat.png",
-  "height": 0.853,
-  "frames": 20,
+  "height": 0.769,
+  "frames": 22,
   "fps": 14,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "ko": [
+   "hurt": [
     19,
-    19
+    20
+   ],
+   "ko": [
+    21,
+    21
    ]
   },
   "frame_size": [
-   800,
-   402
+   275,
+   161
   ],
-  "ground_px": 36
+  "ground_px": 13,
+  "model_height": 0.537,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  }
 }

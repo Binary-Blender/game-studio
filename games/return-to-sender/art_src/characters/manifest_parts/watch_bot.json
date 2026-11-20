@@ -1,35 +1,40 @@
 {
  "watch_bot": {
   "file": "res://art/characters/watch_bot.png",
-  "height": 2.177,
-  "frames": 20,
+  "height": 1.868,
+  "frames": 22,
   "fps": 12,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "ko": [
+   "hurt": [
     19,
-    19
+    20
+   ],
+   "ko": [
+    21,
+    21
    ]
   },
   "frame_size": [
-   691,
-   548
+   449,
+   371
   ],
-  "ground_px": 48
+  "ground_px": 17,
+  "model_height": 1.589,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  }
 }

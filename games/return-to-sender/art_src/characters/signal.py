@@ -23,7 +23,7 @@ for k in range(6):
     box("vent", (0.4, 0.004, 0.015), (0, -0.252, 0.3 + k * 0.04), M(DARK), root)
 lights = [sphere("lamp", 0.018, (-0.18 + k * 0.09, -0.256, 0.86), G(["#ff4a36", "#ffd36a", "#7dff9a", "#7dff9a", "#ffd36a"][k], 3.0),
                  root) for k in range(5)]
-text("tag", "RELAY 12", (0.0, -0.257, 0.55), 0.05, M(CREAM), root)
+rig.waves("relay", (0.0, -0.258, 0.55), 0.22, M(CREAM), root)
 rig.weather(cabinet, root, faces=("-Y",), rust=3, base="#839286", scuffs=3, scale=0.8, inset=0.1)
 box("cable_conduit", (0.06, 0.06, 0.6), (-0.22, 0.18, 1.2), M(DARK), root)
 
@@ -79,5 +79,5 @@ def talk(i, n):
     head.location.z += 0.01 * (i % 2)
 
 
-rig.render_character("signal", [("idle", 4, idle), ("talk", 4, talk)], fps=8, yaw=25,
+rig.render_character("signal", [("idle", 6, idle), ("talk", 4, talk)], fps=8, yaw=25,
                      portrait=rig.above(2.0), portrait_yaw=40)

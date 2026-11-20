@@ -37,8 +37,8 @@ torso = box("torso", (0.52, 0.44, 0.6), (0, 0, 0.86), M(BLUE), body, bevel=0.08)
 box("skirt", (0.5, 0.42, 0.07), (0, 0, 0.56), M(CHROME), body, bevel=0.025)
 box("stripe", (0.535, 0.455, 0.07), (0, 0, 0.68), M("#d9b44a"), body, bevel=0.02)
 panel = box("panel", (0.3, 0.01, 0.26), (-0.07, -0.223, 0.93), M("#4a83ae"), body, bevel=0.004)
-text("num", "07", (-0.08, -0.232, 0.96), 0.14, M(CREAM), body)
-text("depot", "DEPOT SEVEN", (-0.07, -0.232, 0.84), 0.036, M("#1d2c38"), body)
+rig.envelope("envelope", (-0.07, -0.232, 0.96), 0.17, M(CREAM), M("#2c5878"), body)
+rig.bars("seven", (-0.07, -0.232, 0.845), 7, 0.035, M("#1d2c38"), body, w=0.007)   # seven tally marks: Depot 7
 # the mail slot, brass-framed, on the chest
 box("slot_frame", (0.016, 0.33, 0.085), (0.262, 0, 0.98), M(BRASS), body, bevel=0.006)
 box("slot", (0.02, 0.28, 0.04), (0.266, 0, 0.98), M(DARK), body)
@@ -118,6 +118,9 @@ def idle(i, n):
     flag.rotation_euler.y = 0.12 * math.sin(2 * t)
     arm_n.rotation_euler.y = 0.05 * math.sin(t + 0.5)
     arm_f.rotation_euler.y = -0.05 * math.sin(t + 0.5)
+    body.location.z += 0.008 * math.sin(t)
+    if i == 4:
+        eye.scale = (1, 1, 0.15)
 
 
 def walk(i, n):
@@ -174,6 +177,6 @@ def ko(i, n):
     arm_f.rotation_euler.y = -0.2
 
 
-rig.render_character("stamp", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("stamp", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                 ("hurt", 2, hurt), ("skill", 4, skill), ("ko", 1, ko)],
                      fps=12, portrait=rig.above(0.62, exclude=("rack", "parcel", "twine", "stamp_", "address", "forearm", "hand", "finger", "elbow", "upper", "fork")))

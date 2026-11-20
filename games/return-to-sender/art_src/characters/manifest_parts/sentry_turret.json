@@ -1,35 +1,40 @@
 {
  "sentry_turret": {
   "file": "res://art/characters/sentry_turret.png",
-  "height": 1.759,
-  "frames": 12,
+  "height": 1.618,
+  "frames": 14,
   "fps": 12,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "attack": [
-    4,
-    8
-   ],
-   "hurt": [
-    9,
+    6,
     10
    ],
-   "ko": [
+   "hurt": [
     11,
-    11
+    12
+   ],
+   "ko": [
+    13,
+    13
    ],
    "walk": [
     0,
-    3
+    5
    ]
   },
   "frame_size": [
-   479,
-   480
+   295,
+   340
   ],
-  "ground_px": 36
+  "ground_px": 22,
+  "model_height": 1.497,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  }
 }

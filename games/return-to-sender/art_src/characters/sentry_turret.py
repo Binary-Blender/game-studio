@@ -19,13 +19,13 @@ for k in range(3):
 cyl("hub", 0.09, 0.14, (0, 0, 0.62), M(GUN), root)
 cyl("column", 0.06, 0.12, (0, 0, 0.72), M("#8d9396"), root)
 box("ammo_box", (0.26, 0.16, 0.2), (-0.05, -0.28, 0.52), M(OLIVE), root, bevel=0.02)
-text("ammo", "7.62", (-0.05, -0.362, 0.52), 0.05, M("#d8d2bc"), root)
+rig.bars("ammo_marks", (-0.05, -0.363, 0.52), 3, 0.08, M("#d8d2bc"), root)
 
 head = pivot("head", (0, 0, 0.78), root)
 housing = box("housing", (0.52, 0.44, 0.36), (0.04, 0, 0.92), M(GUN), head, bevel=0.04)
 rig.prism("armor", [(0.3, 0.76), (0.42, 0.82), (0.42, 1.04), (0.3, 1.1)], 0.48, (0, 0, 0), M("#3f4549"), head, bevel=0.01)
 rig.hazard("hazard", (0.42, 0.06), (0.02, -0.224, 0.8), head, n=6)
-text("stencil", "K-4", (-0.06, -0.225, 0.96), 0.1, M("#d8d2bc"), head)
+rig.target("sight", (-0.08, -0.226, 0.96), 0.065, M("#d8d2bc"), M(GUN), head)
 rig.weather(housing, head, faces=("-Y",), rust=3, base="#6a7175", scuffs=3, scale=0.7)
 rig.rivets(housing, head, "-Y", nu=4, nv=2, r=0.01, inset=0.06)
 box("sensor_box", (0.12, 0.14, 0.1), (0.36, 0, 1.14), M(DARK), head, bevel=0.02)
@@ -78,5 +78,5 @@ def ko(i, n):
     eye.scale = (0, 0, 0)
 
 
-rig.render_character("sentry_turret", [("idle", 4, idle), ("attack", 5, attack), ("hurt", 2, hurt), ("ko", 1, ko)],
+rig.render_character("sentry_turret", [("idle", 6, idle), ("attack", 5, attack), ("hurt", 2, hurt), ("ko", 1, ko)],
                      fps=12, height_px=448)

@@ -23,10 +23,11 @@ heart = [(0.5 * 16 * math.sin(t) ** 3 / 16, (13 * math.cos(t) - 5 * math.cos(2 *
          for t in [k * 2 * math.pi / 40 for k in range(40)]]
 heart = [(x * 0.2, z * 0.2) for x, z in heart]
 rig.prism("heart", heart, 0.012, (0.02, -0.29, 0.92), M(RED), core)
-rig.prism("pulse", [(-0.06, 0.0), (-0.02, 0.0), (0.0, 0.035), (0.02, -0.03), (0.035, 0.0), (0.06, 0.0),
-                   (0.06, 0.008), (0.04, 0.008), (0.02, -0.045), (0.0, 0.05), (-0.025, 0.008), (-0.06, 0.008)],
-          0.006, (0.02, -0.298, 0.925), M(WHITE), core)
-text("med", "MED-4", (0.0, -0.285, 0.72), 0.05, M("#8a2a24"), core)
+rig.prism("pulse", [(-0.06, 0.0), (-0.022, 0.0), (0.0, 0.045), (0.022, 0.0), (0.06, 0.0), (0.06, 0.009),
+                   (0.027, 0.009), (0.0, 0.06), (-0.027, 0.009), (-0.06, 0.009)],
+          0.006, (0.02, -0.298, 0.915), M(WHITE), core)   # a symmetric beat
+for k in (-1, 0, 1):
+    rig.oval("pip", (0.02 + k * 0.05, -0.292, 0.73), 0.028, 0.028, M("#c8423a"), core)
 for z in (0.65, 1.12):
     for x in (-0.12, 0.12):
         sphere("rivet", 0.01, (x, -0.255 if z < 1 else -0.2, z), M(CHROME), core)
@@ -93,6 +94,8 @@ def idle(i, n):
     head.rotation_euler.y = 0.04 * math.sin(t)
     beacon.scale = (1, 1, 1 + 0.25 * (i % 2))
     jet.scale = (1 + 0.1 * math.sin(2 * t),) * 2 + (1,)
+    if i == 4:
+        visor.scale = (1, 1, 0.15)
 
 
 def walk(i, n):
@@ -150,6 +153,6 @@ def ko(i, n):
     arm_f.rotation_euler.y = -0.4
 
 
-rig.render_character("mercy", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("mercy", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                 ("hurt", 2, hurt), ("skill", 4, skill), ("ko", 1, ko)],
                      fps=12, portrait=rig.above(0.82, exclude=("forearm", "scanner", "scan_tip", "kit", "zap", "heal")))

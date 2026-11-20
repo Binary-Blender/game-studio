@@ -56,7 +56,7 @@ def mower(paint, paint_lo, friendly):
                 "#f6f3ea", shadow=0.8), hat, scale=(1, 0.4, 1))
         sphere("daisy", 0.018, (0.12, -0.16, 0.72), M("#f2c94c"), hat)
         sphere("bag", 0.2, (-0.55, 0, 0.42), M("#b4a77a"), body, scale=(0.8, 1, 0.9))
-        text("name", "GREENLY", (-0.05, -0.276, 0.27), 0.05, M("#f3efe2"), body)
+        rig.daisy("logo", (-0.05, -0.279, 0.27), 0.05, M("#f3efe2"), M("#f2c94c"), body)
         extra["hat"] = hat
     else:
         blade_arm = pivot("blade_arm", (0.45, 0, 0.2), body)
@@ -133,8 +133,8 @@ def anims(root, body, wheels, eyes, lids, puff, extra, friendly):
         extra["blade_arm"].rotation_euler.y = 0.5
 
     if friendly:
-        return [("idle", 4, idle), ("walk", 8, walk), ("talk", 2, talk)]
-    return [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack), ("hurt", 2, hurt), ("ko", 1, ko)]
+        return [("idle", 6, idle), ("walk", 8, walk), ("talk", 2, talk)]
+    return [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack), ("hurt", 2, hurt), ("ko", 1, ko)]
 
 
 parts = mower("#5aa04a", "#47843a", True)

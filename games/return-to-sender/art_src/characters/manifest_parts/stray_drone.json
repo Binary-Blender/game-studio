@@ -1,35 +1,40 @@
 {
  "stray_drone": {
   "file": "res://art/characters/stray_drone.png",
-  "height": 1.525,
-  "frames": 20,
+  "height": 1.41,
+  "frames": 22,
   "fps": 14,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "ko": [
+   "hurt": [
     19,
-    19
+    20
+   ],
+   "ko": [
+    21,
+    21
    ]
   },
   "frame_size": [
-   453,
-   412
+   261,
+   296
   ],
-  "ground_px": 24
+  "ground_px": 15,
+  "model_height": 1.277,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  }
 }

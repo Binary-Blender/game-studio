@@ -1,40 +1,45 @@
 {
  "mercy": {
   "file": "res://art/characters/mercy.png",
-  "height": 1.809,
-  "frames": 24,
+  "height": 1.567,
+  "frames": 26,
   "fps": 12,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "skill": [
+   "hurt": [
     19,
-    22
+    20
+   ],
+   "skill": [
+    21,
+    24
    ],
    "ko": [
-    23,
-    23
+    25,
+    25
    ]
   },
   "frame_size": [
-   504,
-   548
+   244,
+   329
   ],
-  "ground_px": 18
+  "ground_px": -15,
+  "model_height": 1.551,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  },
  "mercy_portrait": {
   "file": "res://art/characters/mercy_portrait.png",

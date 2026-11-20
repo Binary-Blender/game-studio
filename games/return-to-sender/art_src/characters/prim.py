@@ -35,7 +35,7 @@ def build_prim(root, base_z=0.0, legs=True, scale=1.0):
               (0.14, 0, base_z + 1.5), M(RED), body, plane="XZ", rot=(0, 0, math.pi / 2))
     sphere("knot", 0.018, (0.15, 0, base_z + 1.5), M("#8e2620"), body)
     cyl("pin", 0.02, 0.01, (0.0, -0.125, base_z + 1.38), M(GOLD), body, rot=(math.pi / 2, 0, 0))
-    text("hoa", "H.O.A.", (0.0, -0.126, base_z + 1.25), 0.035, M("#6b5a3a"), body)
+    rig.house("hoa", (0.0, -0.127, base_z + 1.25), 0.07, M("#6b5a3a"), body)
     cyl("neck", 0.04, 0.1, (0, 0, base_z + 1.6), M(CHROME), body)
     head = pivot("head", (0, 0, base_z + 1.62), body)
     sphere("head_shell", 0.15, (0, 0, base_z + 1.8), M(CREAM), head, scale=(1, 0.9, 1.35))
@@ -76,6 +76,9 @@ def build_npc():
         arm_f.rotation_euler.y = -0.2 * (i % 2)          # taps the pen on the clipboard
         head.rotation_euler.y = 0.04 * math.sin(t)
         body.rotation_euler.y = -0.02
+        body.location.z += 0.006 * math.sin(t)
+        if i == 4:
+            p["eye_m"].scale = (1, 1, 0.2)
 
     def walk(i, n):
         t = rig.phase(i, n)
@@ -89,7 +92,7 @@ def build_npc():
         arm_f.rotation_euler.y = -0.8 + 0.25 * (i % 2)     # wagging the pen
         head.rotation_euler.y = -0.08 + 0.05 * (i % 2)
 
-    rig.render_character("prim", [("idle", 4, idle), ("walk", 8, walk), ("talk", 4, talk)], fps=10,
+    rig.render_character("prim", [("idle", 6, idle), ("walk", 8, walk), ("talk", 4, talk)], fps=10,
                          portrait=rig.above(1.15, exclude=("clipboard", "paper", "line", "clip", "fore_", "upper_",
                                                            "pen")), portrait_yaw=40)
 
@@ -110,8 +113,9 @@ def build_boss():
     frame = pivot("frame", (0, 0, 1.4), root)
     hull = box("hull", (1.1, 1.0, 0.7), (0, 0, 1.7), M(CREAM), frame, bevel=0.12)
     box("trim", (1.12, 1.02, 0.08), (0, 0, 1.45), M(GOLD), frame, bevel=0.02)
-    text("bylaws", "BYLAWS", (0.0, -0.505, 1.72), 0.14, M(RED), frame)
-    text("sect", "SECTION 9(c)", (0.0, -0.505, 1.58), 0.05, M("#6b5a3a"), frame)
+    rig.house("crest", (0.0, -0.507, 1.74), 0.3, M(RED), frame)
+    rig.house("crest_in", (0.0, -0.51, 1.72), 0.18, M(CREAM), frame)
+    rig.bars("sect", (0.0, -0.507, 1.53), 5, 0.07, M("#6b5a3a"), frame)
     rig.rivets(hull, frame, "-Y", nu=5, nv=2, r=0.015, color=GOLD, inset=0.06)
     for y in (-0.38, 0.38):
         sphere("lamp", 0.07, (0.56, y, 1.9), G("#fff1b0", 3.0), frame)
@@ -156,6 +160,8 @@ def build_boss():
         frame.location.z += 0.02 * math.sin(t)
         p["head"].rotation_euler.y = 0.05 * math.sin(t)
         arm_n.rotation_euler.y = 0.05 * math.sin(t)
+        if i == 4:
+            p["eye_m"].scale = (1, 1, 0.2)
 
     def walk(i, n):
         t = rig.phase(i, n)
@@ -200,7 +206,7 @@ def build_boss():
         p["head"].rotation_euler.y = 0.4
         p["eye_m"].scale = (0.2, 0.2, 0.2)
 
-    rig.render_character("prim_boss", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+    rig.render_character("prim_boss", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                        ("hurt", 2, hurt), ("skill", 4, skill), ("ko", 1, ko)],
                          fps=10, height_px=704, yaw=25,
                          portrait=rig.above(2.15, exclude=("lawn_flag", "gavel", "handle", "mshoulder", "marm",

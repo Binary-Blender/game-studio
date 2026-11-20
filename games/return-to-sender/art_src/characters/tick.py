@@ -21,7 +21,7 @@ for k in range(8):
     sphere("bolt", 0.012, (0.18 * math.cos(a), 0.18 * math.sin(a), 0.255), M("#8d8f74"), body)
 light = sphere("light", 0.03, (0, 0, 0.33), G("#ff3a2a", 4.0), body)
 cyl("light_base", 0.035, 0.015, (0, 0, 0.315), M("#b9c0c3"), body)
-text("mine", "MINE", (0.0, -0.21, 0.2), 0.045, M("#d8d2bc"), body)
+rig.warning("warn", (0.0, -0.212, 0.205), 0.075, M("#d9a92a"), M("#1c1b17"), body)
 rig.box("band", (0.3, 0.004, 0.02), (0, -0.203, 0.165), M("#d9a92a"), body)
 rig.box("rust", (0.06, 0.004, 0.03), (0.1, -0.2, 0.23), M("#8a4a2b"), body)
 
@@ -78,5 +78,5 @@ def ko(i, n):
     light.scale = (0, 0, 0)
 
 
-rig.render_character("tick", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("tick", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                ("hurt", 2, hurt), ("ko", 1, ko)], fps=14, height_px=320)
