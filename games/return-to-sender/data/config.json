@@ -1,1 +1,6 @@
-{"start_area": "depot_yard", "start_entry": "start", "start_event": "", "start_robot": "stamp"}
+{
+  "start_area": "depot_interior",
+  "start_entry": "start",
+  "start_event": "ch1.opening",
+  "start_robot": "stamp"
+}

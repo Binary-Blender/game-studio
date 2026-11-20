@@ -1,0 +1,173 @@
+{
+  "id": "titan_field",
+  "name": "The Titan Field",
+  "chapter": 1,
+  "music": "road",
+  "backdrop": "rust_dusk",
+  "ground": "ground_dirt",
+  "bounds": [
+    -2,
+    -2.6,
+    42,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 38
+  },
+  "entries": {
+    "from_road": [
+      1,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "titan_head",
+      "pos": [
+        16,
+        -5.5
+      ]
+    },
+    {
+      "art": "rubble_pile",
+      "pos": [
+        9,
+        -2.6
+      ]
+    },
+    {
+      "art": "tires",
+      "pos": [
+        25,
+        -2.4
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        26,
+        -2.0
+      ]
+    },
+    {
+      "id": "field_rubble",
+      "art": "rubble_pile",
+      "pos": [
+        30,
+        0
+      ],
+      "block": 3.0,
+      "requires": "smash"
+    },
+    {
+      "art": "wrecked_car",
+      "pos": [
+        38,
+        -2.6
+      ]
+    },
+    {
+      "art": "scrap_heaps",
+      "pos": [
+        10,
+        -9.0
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "titan",
+      "pos": [
+        16,
+        -3.2
+      ],
+      "verb": "Look",
+      "event": "ch1.titan",
+      "radius": 3.2
+    },
+    {
+      "id": "marker",
+      "pos": [
+        36,
+        -1.0
+      ],
+      "verb": "Lift",
+      "event": "ch1.marker",
+      "radius": 1.8,
+      "art": "road_sign",
+      "unless_flag": "marker_found"
+    },
+    {
+      "id": "field_crate",
+      "pos": [
+        40,
+        1.5
+      ],
+      "verb": "Open",
+      "event": "ch1.field_crate",
+      "radius": 1.8,
+      "art": "crate",
+      "unless_flag": "got.ch1.field_crate",
+      "block": 0.5
+    },
+    {
+      "id": "cache",
+      "pos": [
+        12,
+        -2.0
+      ],
+      "verb": "Open",
+      "event": "ch1.hidden_cache",
+      "radius": 1.6,
+      "art": "crate",
+      "hidden": true,
+      "unless_flag": "got.ch1.cache"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "ashfall_road",
+      "entry": "from_field"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "field_rustler",
+      "art": "rustler",
+      "encounter": "rustler_rats",
+      "pos": [
+        8,
+        1.2
+      ],
+      "patrol": 3.0
+    },
+    {
+      "id": "field_ticks",
+      "art": "tick",
+      "encounter": "ticks_swarm",
+      "pos": [
+        22,
+        0.8
+      ],
+      "patrol": 2.0
+    }
+  ],
+  "triggers": [
+    {
+      "id": "rubble_hint",
+      "pos": [
+        26.5,
+        0
+      ],
+      "radius": 2.5,
+      "event": "ch1.rubble_hint",
+      "once": true
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "id": "hollow_school",
+  "name": "Maple Hollow Elementary",
+  "chapter": 2,
+  "music": "school",
+  "backdrop": "suburb_dusk",
+  "ground": "ground_asphalt",
+  "bounds": [
+    -2,
+    -2.6,
+    40,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 36
+  },
+  "entries": {
+    "from_lane": [
+      1,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "school",
+      "pos": [
+        16,
+        -6.0
+      ]
+    },
+    {
+      "art": "playground",
+      "pos": [
+        6,
+        -3.4
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        26,
+        -2.6
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        34,
+        -3.0
+      ]
+    },
+    {
+      "id": "office_rubble",
+      "art": "rubble_pile",
+      "pos": [
+        30,
+        0
+      ],
+      "block": 3.0,
+      "requires": "smash"
+    }
+  ],
+  "actors": [
+    {
+      "id": "swings",
+      "pos": [
+        6,
+        -2.2
+      ],
+      "verb": "Look",
+      "event": "ch2.swings",
+      "radius": 2.0
+    },
+    {
+      "id": "clock",
+      "pos": [
+        16,
+        -2.6
+      ],
+      "verb": "Look",
+      "event": "ch2.school_clock",
+      "radius": 1.8
+    },
+    {
+      "id": "attendance",
+      "pos": [
+        36,
+        -1.2
+      ],
+      "verb": "Read",
+      "event": "ch2.attendance",
+      "radius": 1.8,
+      "unless_flag": "attendance_found"
+    },
+    {
+      "id": "capsule",
+      "pos": [
+        10,
+        -2.2
+      ],
+      "verb": "Dig",
+      "event": "ch2.capsule",
+      "radius": 1.6,
+      "art": "crate",
+      "hidden": true,
+      "unless_flag": "got.ch2.capsule"
+    },
+    {
+      "id": "school_box",
+      "pos": [
+        3,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch2.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "maple_lane",
+      "entry": "from_school"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "school_watch",
+      "art": "watch_bot",
+      "encounter": "watch_patrol",
+      "pos": [
+        20,
+        0.8
+      ],
+      "patrol": 4.0
+    },
+    {
+      "id": "school_mowers",
+      "art": "lawn_bot",
+      "encounter": "lawnbots_pair",
+      "pos": [
+        12,
+        1.5
+      ],
+      "patrol": 3.0
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch2.school_enter"
+}

@@ -1,0 +1,124 @@
+{
+  "id": "hoa_clubhouse",
+  "name": "The Clubhouse",
+  "chapter": 2,
+  "music": "hoa",
+  "backdrop": "suburb_dusk",
+  "ground": "ground_lawn",
+  "bounds": [
+    -2,
+    -2.6,
+    36,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 32
+  },
+  "entries": {
+    "from_close": [
+      0.5,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "community_center",
+      "pos": [
+        18,
+        -6.0
+      ],
+      "mirror": true
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        4,
+        -3.0
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        30,
+        -3.0
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        12,
+        -2.2
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        26,
+        -2.6
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "prim",
+      "pos": [
+        20,
+        -1.2
+      ],
+      "verb": "Talk",
+      "event": "ch2.prim",
+      "radius": 2.6,
+      "art": "prim",
+      "block": 1.0,
+      "unless_flag": "prim_beaten"
+    },
+    {
+      "id": "ledger",
+      "pos": [
+        20,
+        -1.6
+      ],
+      "verb": "Read",
+      "event": "ch2.ledger",
+      "radius": 1.8,
+      "if_flag": "prim_beaten"
+    },
+    {
+      "id": "mall_road",
+      "pos": [
+        34,
+        0
+      ],
+      "verb": "Go",
+      "event": "ch2.to_be_continued",
+      "radius": 1.8,
+      "if_flag": "prim_beaten"
+    },
+    {
+      "id": "club_box",
+      "pos": [
+        3,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch2.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "cul_de_sac",
+      "entry": "from_clubhouse"
+    }
+  ],
+  "enemies": [],
+  "triggers": []
+}
