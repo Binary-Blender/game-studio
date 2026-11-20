@@ -1,0 +1,40 @@
+{
+  "id": "dev_sandbox",
+  "name": "Dev Sandbox: Depot Yard",
+  "music": "depot",
+  "backdrop": "rust_dusk",
+  "ground": "ground_dirt",
+  "bounds": [-16, -2.6, 26, 2.4],
+  "camera": {"x_min": -12, "x_max": 22},
+  "entries": {"start": [-6, 0.3], "east": [24, 0.0]},
+  "pieces": [
+    {"art": "depot", "pos": [-6, -4.6], "height": 5.5},
+    {"art": "fence", "pos": [2.5, -4.0], "height": 2.0},
+    {"art": "barrel", "pos": [-2.9, -2.7], "height": 1.1},
+    {"art": "tires", "pos": [12.5, -2.8], "height": 1.3},
+    {"art": "titan_head", "pos": [20, -5.8], "height": 5.0},
+    {"art": "rubble_pile", "id": "rubble", "pos": [16, 0.0], "block": 2.8, "requires": "smash", "height": 1.6}
+  ],
+  "actors": [
+    {"id": "sign", "art": "sign_depot", "pos": [-1.4, -1.8], "height": 2.2, "block": 0.5, "verb": "Read",
+     "event": [{"say": "SIGN", "text": "DEPOT SEVEN · POSTAL SERVICE"}, {"say": "SIGN", "text": "\"Neither rain nor ash nor war shall stay these couriers.\""}]},
+    {"id": "howie", "art": "howie", "pos": [7, -1.2], "height": 2.9, "mirror": true, "block": 1.3, "verb": "Talk", "radius": 2.7,
+     "unless_flag": "dev_howie_joined",
+     "event": [{"say": "HOWIE", "text": "...Movement. Identify yourself."},
+               {"say": "STAMP", "text": "Courier Unit 7. I have a parcel to deliver."},
+               {"choice": [["Walk with me?", [{"say": "HOWIE", "text": "I will walk with you, little mailbox."}, {"flag": "dev_howie_joined"}, {"join": "howie"}]],
+                           ["Never mind.", [{"say": "HOWIE", "text": "...Standing by."}]]]}]},
+    {"id": "crate", "art": "crate", "pos": [10, -2.0], "hidden": true, "verb": "Open", "unless_flag": "dev_crate_open",
+     "event": [{"give": "oil_can"}, {"flag": "dev_crate_open"}]},
+    {"id": "slot_gate", "art": "gate_slot", "pos": [-10.5, 0], "block": 2.6, "requires": "flatpack", "height": 2.4}
+  ],
+  "enemies": [
+    {"id": "rat1", "art": "scrap_rat", "encounter": "rats_pair", "pos": [22, 1.0], "patrol": 2.0}
+  ],
+  "exits": [
+    {"pos": [25.5, 0], "radius": 1.2, "to": "dev_suburb", "entry": "start", "label": "To the suburbs"}
+  ],
+  "triggers": [
+    {"id": "first_step", "pos": [-3, 0], "radius": 1.5, "once": true, "event": [{"flag": "dev_first_step"}]}
+  ]
+}
