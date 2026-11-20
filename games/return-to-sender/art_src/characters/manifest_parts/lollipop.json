@@ -1,0 +1,36 @@
+{
+ "lollipop": {
+  "file": "res://art/characters/lollipop.png",
+  "height": 2.585,
+  "frames": 16,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "walk": [
+    4,
+    11
+   ],
+   "talk": [
+    12,
+    15
+   ]
+  },
+  "frame_size": [
+   231,
+   548
+  ],
+  "ground_px": 24
+ },
+ "lollipop_portrait": {
+  "file": "res://art/characters/lollipop_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

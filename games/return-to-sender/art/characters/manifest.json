@@ -1,0 +1,666 @@
+{
+ "grader": {
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    12,
+    13
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/grader.png",
+  "fps": 10,
+  "frame_size": [
+   475,
+   548
+  ],
+  "frames": 14,
+  "ground_px": 45,
+  "height": 3.055
+ },
+ "grader_portrait": {
+  "file": "res://art/characters/grader_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "howie": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    22,
+    22
+   ],
+   "skill": [
+    19,
+    21
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/howie.png",
+  "fps": 10,
+  "frame_size": [
+   579,
+   548
+  ],
+  "frames": 23,
+  "ground_px": 36,
+  "height": 3.176
+ },
+ "howie_portrait": {
+  "file": "res://art/characters/howie_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "lawn_bot": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/lawn_bot.png",
+  "fps": 12,
+  "frame_size": [
+   710,
+   548
+  ],
+  "frames": 20,
+  "ground_px": 144,
+  "height": 1.734
+ },
+ "lawnbot_npc": {
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    12,
+    13
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/lawnbot_npc.png",
+  "fps": 10,
+  "frame_size": [
+   608,
+   548
+  ],
+  "frames": 14,
+  "ground_px": 62,
+  "height": 1.394
+ },
+ "lawnbot_npc_portrait": {
+  "file": "res://art/characters/lawnbot_npc_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "lollipop": {
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    12,
+    15
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/lollipop.png",
+  "fps": 10,
+  "frame_size": [
+   231,
+   548
+  ],
+  "frames": 16,
+  "ground_px": 24,
+  "height": 2.585
+ },
+ "lollipop_portrait": {
+  "file": "res://art/characters/lollipop_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "mercy": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    23,
+    23
+   ],
+   "skill": [
+    19,
+    22
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/mercy.png",
+  "fps": 12,
+  "frame_size": [
+   504,
+   548
+  ],
+  "frames": 24,
+  "ground_px": 18,
+  "height": 1.809
+ },
+ "mercy_portrait": {
+  "file": "res://art/characters/mercy_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "prim": {
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    12,
+    15
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/prim.png",
+  "fps": 10,
+  "frame_size": [
+   227,
+   548
+  ],
+  "frames": 16,
+  "ground_px": 21,
+  "height": 2.386
+ },
+ "prim_boss": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    23,
+    23
+   ],
+   "skill": [
+    19,
+    22
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/prim_boss.png",
+  "fps": 10,
+  "frame_size": [
+   636,
+   752
+  ],
+  "frames": 24,
+  "ground_px": 83,
+  "height": 4.009
+ },
+ "prim_boss_portrait": {
+  "file": "res://art/characters/prim_boss_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "prim_portrait": {
+  "file": "res://art/characters/prim_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "reclaimer": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    23,
+    23
+   ],
+   "skill": [
+    19,
+    22
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/reclaimer.png",
+  "fps": 10,
+  "frame_size": [
+   655,
+   752
+  ],
+  "frames": 24,
+  "ground_px": 62,
+  "height": 4.167
+ },
+ "reclaimer_portrait": {
+  "file": "res://art/characters/reclaimer_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "rustler": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/rustler.png",
+  "fps": 12,
+  "frame_size": [
+   522,
+   548
+  ],
+  "frames": 20,
+  "ground_px": 28,
+  "height": 2.206
+ },
+ "scrap_rat": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/scrap_rat.png",
+  "fps": 14,
+  "frame_size": [
+   800,
+   402
+  ],
+  "frames": 20,
+  "ground_px": 36,
+  "height": 0.853
+ },
+ "sentry_turret": {
+  "anims": {
+   "attack": [
+    4,
+    8
+   ],
+   "hurt": [
+    9,
+    10
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    11,
+    11
+   ],
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "file": "res://art/characters/sentry_turret.png",
+  "fps": 12,
+  "frame_size": [
+   479,
+   480
+  ],
+  "frames": 12,
+  "ground_px": 36,
+  "height": 1.759
+ },
+ "signal": {
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    4,
+    7
+   ],
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "file": "res://art/characters/signal.png",
+  "fps": 8,
+  "frame_size": [
+   203,
+   548
+  ],
+  "frames": 8,
+  "ground_px": 28,
+  "height": 3.211
+ },
+ "signal_portrait": {
+  "file": "res://art/characters/signal_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "sprinkler_sentinel": {
+  "anims": {
+   "attack": [
+    4,
+    8
+   ],
+   "hurt": [
+    9,
+    10
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    11,
+    11
+   ],
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "file": "res://art/characters/sprinkler_sentinel.png",
+  "fps": 10,
+  "frame_size": [
+   421,
+   480
+  ],
+  "frames": 12,
+  "ground_px": 90,
+  "height": 2.237
+ },
+ "stamp": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    23,
+    23
+   ],
+   "skill": [
+    19,
+    22
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/stamp.png",
+  "fps": 12,
+  "frame_size": [
+   438,
+   548
+  ],
+  "frames": 24,
+  "ground_px": 44,
+  "height": 2.416
+ },
+ "stamp_portrait": {
+  "file": "res://art/characters/stamp_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "stray_drone": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/stray_drone.png",
+  "fps": 14,
+  "frame_size": [
+   453,
+   412
+  ],
+  "frames": 20,
+  "ground_px": 24,
+  "height": 1.525
+ },
+ "tick": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/tick.png",
+  "fps": 14,
+  "frame_size": [
+   398,
+   344
+  ],
+  "frames": 20,
+  "ground_px": 42,
+  "height": 0.959
+ },
+ "watch_bot": {
+  "anims": {
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "idle": [
+    0,
+    3
+   ],
+   "ko": [
+    19,
+    19
+   ],
+   "walk": [
+    4,
+    11
+   ]
+  },
+  "file": "res://art/characters/watch_bot.png",
+  "fps": 12,
+  "frame_size": [
+   691,
+   548
+  ],
+  "frames": 20,
+  "ground_px": 48,
+  "height": 2.177
+ }
+}

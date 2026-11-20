@@ -1,0 +1,36 @@
+{
+ "prim": {
+  "file": "res://art/characters/prim.png",
+  "height": 2.386,
+  "frames": 16,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "walk": [
+    4,
+    11
+   ],
+   "talk": [
+    12,
+    15
+   ]
+  },
+  "frame_size": [
+   227,
+   548
+  ],
+  "ground_px": 21
+ },
+ "prim_portrait": {
+  "file": "res://art/characters/prim_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

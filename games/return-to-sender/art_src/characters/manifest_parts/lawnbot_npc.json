@@ -1,0 +1,36 @@
+{
+ "lawnbot_npc": {
+  "file": "res://art/characters/lawnbot_npc.png",
+  "height": 1.394,
+  "frames": 14,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "walk": [
+    4,
+    11
+   ],
+   "talk": [
+    12,
+    13
+   ]
+  },
+  "frame_size": [
+   608,
+   548
+  ],
+  "ground_px": 62
+ },
+ "lawnbot_npc_portrait": {
+  "file": "res://art/characters/lawnbot_npc_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "prim_boss": {
+  "file": "res://art/characters/prim_boss.png",
+  "height": 4.009,
+  "frames": 24,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "walk": [
+    4,
+    11
+   ],
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "skill": [
+    19,
+    22
+   ],
+   "ko": [
+    23,
+    23
+   ]
+  },
+  "frame_size": [
+   636,
+   752
+  ],
+  "ground_px": 83
+ },
+ "prim_boss_portrait": {
+  "file": "res://art/characters/prim_boss_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}
