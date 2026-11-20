@@ -407,7 +407,7 @@
   },
   "prim_boss": {
     "name": "CHAIRMAN PRIM",
-    "art": "prim",
+    "art": "prim_boss",
     "integrity": 46,
     "power": 4,
     "plating": 2,

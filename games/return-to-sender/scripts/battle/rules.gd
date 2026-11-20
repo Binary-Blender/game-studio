@@ -106,7 +106,11 @@ static func equip(robot_id: String, slot: String, part_id: String) -> bool:
 	if not Game.take(part_id):
 		return false
 	unequip(robot_id, slot)
-	Game.robots[robot_id]["parts"][slot] = part_id
+	if not Game.robots.has(robot_id):
+		Game.robots[robot_id] = {"integrity": -1, "heat": 0}
+	var parts: Dictionary = Game.robots[robot_id].get("parts", {})
+	parts[slot] = part_id
+	Game.robots[robot_id]["parts"] = parts   # older saves have no "parts" yet
 	_clamp_all()
 	return true
 

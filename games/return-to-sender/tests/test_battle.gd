@@ -15,6 +15,10 @@ func run(t) -> void:
 	await _test_flee(t)
 	await _test_boss_reassembles(t)
 	_test_level_up(t)
+	await _test_swap(t)
+	await _test_flee_request(t)
+	await _test_victory_hp(t)
+	_test_old_save_parts(t)
 	_fresh_game()
 
 
@@ -27,6 +31,7 @@ func _fresh_game() -> void:
 	Game.scrap = 0
 	Game.charge = 0
 	Game.flags = {}
+	Game.battle_request = {}
 	Game.join_party("stamp")
 	Game.join_party("howie")
 	Rules.ensure_full()
@@ -193,3 +198,64 @@ func _test_level_up(t) -> void:
 	var memory := Rules.max_memory()
 	Rules.firmware("memory")
 	t.check(Rules.max_memory() == memory + 1, "firmware: +1 Memory")
+
+
+func _test_swap(t) -> void:
+	_fresh_game()
+	Game.join_party("mercy")
+	Rules.ensure_full()
+	var battle = await _held(t, "rats_pair")
+	var charge_before: int = Game.charge
+	battle.scripted = [{"type": "swap", "to": "mercy"}, {"type": "vent"}]
+	await battle._player_phase()
+	var ids: Array = battle.party.map(func(f): return f.id)
+	t.check("mercy" in ids and not "stamp" in ids, "Swap brings Mercy in for Stamp (party: %s)" % [ids])
+	t.check(Game.charge == mini(charge_before + 1, Rules.max_charge()) or charge_before == Rules.max_charge(), "the turn carried on after the swap (Howie vented)")
+	t.check(battle.scripted.is_empty(), "both queued actions were taken")
+	battle.queue_free()
+	await t.get_tree().process_frame
+
+
+func _test_flee_request(t) -> void:
+	_fresh_game()
+	Game.battle_request = {"can_flee": false}
+	var battle = await _held(t, "rats_pair")
+	await battle._flee()
+	t.check(battle.outcome == "", "a battle the world marked unfleeable can't be fled")
+	battle.queue_free()
+	Game.battle_request = {}
+	await t.get_tree().process_frame
+
+
+func _test_victory_hp(t) -> void:
+	_fresh_game()
+	var battle = await _held(t, "rats_pair")
+	var box := {"result": {}}
+	battle.finish_hook = func(r): box.result = r
+	battle.party[1].hp = 0   # Howie went down but the fight was won
+	battle.outcome = "win"
+	await battle._finish()
+	t.check(Rules.current_hp("howie") == 1, "a robot downed in a won fight limps home on 1 Integrity (got %d)" % Rules.current_hp("howie"))
+	battle.queue_free()
+	await t.get_tree().process_frame
+
+	_fresh_game()
+	Game.progress["xp"] = Rules.xp_threshold() - 1
+	battle = await _held(t, "rats_pair")
+	battle.finish_hook = func(r): box.result = r
+	battle.party[0].hp = 5
+	battle.outcome = "win"
+	await battle._finish()
+	t.check(Rules.level() == 2 and Rules.current_hp("stamp") == Rules.max_integrity("stamp"), "a level-up repairs the party fully")
+	t.check(Game.charge == Rules.max_charge(), "the battery is full after a +Charge firmware choice (%d/%d)" % [Game.charge, Rules.max_charge()])
+	battle.queue_free()
+	await t.get_tree().process_frame
+
+
+func _test_old_save_parts(t) -> void:
+	_fresh_game()
+	Game.robots["stamp"] = {"integrity": 10, "heat": 0}   # a save from before parts existed
+	Game.give("magnet_hand")
+	t.check(Rules.equip("stamp", "tool", "magnet_hand"), "equipping works on a save without parts")
+	Rules.unequip("stamp", "tool")
+	t.check(Game.count("magnet_hand") == 1, "and unequipping gives it back")

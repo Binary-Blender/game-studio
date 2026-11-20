@@ -161,6 +161,9 @@ func _aim_pos(t: float) -> float:
 
 
 func _draw() -> void:
+	# The viewport, not this Control's size: that can lag a frame behind and
+	# pushed the meters off the left edge.
+	var view := get_viewport_rect().size
 	match _mode:
 		"ring":
 			var p := clampf(_t / _dur, 0.0, 1.4)
@@ -173,7 +176,7 @@ func _draw() -> void:
 			draw_arc(_center, r, 0, TAU, 64, GOLD if near else ACCENT, 5, true)
 			_text(_center + Vector2(0, -RING_TARGET - 18), "GUARD!" if _guard else "SYNC!", 26, PAPER)
 		"aim":
-			var bar := Rect2(size.x / 2.0 - 280, 150, 560, 40)
+			var bar := Rect2(view.x / 2.0 - 280, 150, 560, 40)
 			draw_rect(bar.grow(4), INK)
 			draw_rect(bar, PAPER)
 			var zone_good := 0.065 * aim_window * bar.size.x
@@ -184,17 +187,17 @@ func _draw() -> void:
 			var rx := bar.position.x + _aim_x * bar.size.x
 			draw_line(Vector2(rx, bar.position.y - 14), Vector2(rx, bar.end.y + 14), INK, 5)
 			draw_arc(Vector2(rx, bar.get_center().y), 13, 0, TAU, 24, Color("c0392b"), 3, true)
-			_text(Vector2(size.x / 2.0, 132), "AIM!  (targeting array: DAMAGED)", 24, PAPER)
+			_text(Vector2(view.x / 2.0, 132), "AIM!  (targeting array: DAMAGED)", 24, PAPER)
 		"mash":
-			var bar := Rect2(size.x / 2.0 - 220, 150, 440, 36)
+			var bar := Rect2(view.x / 2.0 - 220, 150, 440, 36)
 			draw_rect(bar.grow(4), INK)
 			draw_rect(bar, Color(PAPER, 0.85))
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * _meter, bar.size.y)), GOLD if _meter >= 0.85 else ACCENT)
 			draw_line(Vector2(bar.position.x + bar.size.x * 0.85, bar.position.y), Vector2(bar.position.x + bar.size.x * 0.85, bar.end.y), INK, 3)
 			var jitter := Vector2(randf_range(-3, 3), randf_range(-3, 3))
-			_text(Vector2(size.x / 2.0, 132) + jitter, "MASH!", 32, PAPER)
+			_text(Vector2(view.x / 2.0, 132) + jitter, "MASH!", 32, PAPER)
 	if _mode != "" and hint != "":
-		_text(Vector2(size.x / 2.0, size.y * 0.62), hint, 22, PAPER)
+		_text(Vector2(view.x / 2.0, view.y * 0.5), hint, 22, PAPER)
 
 
 func _text(center: Vector2, text: String, font_size: int, color: Color) -> void:
