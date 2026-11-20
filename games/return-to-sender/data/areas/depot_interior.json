@@ -1,0 +1,152 @@
+{
+  "id": "depot_interior",
+  "name": "Depot Seven: Sorting Floor",
+  "chapter": 1,
+  "music": "depot_dark",
+  "backdrop": "depot_dark",
+  "ground": "ground_asphalt",
+  "bounds": [
+    -12,
+    -2.6,
+    13,
+    2.2
+  ],
+  "camera": {
+    "x_min": -8,
+    "x_max": 9
+  },
+  "entries": {
+    "start": [
+      -8,
+      0.0
+    ],
+    "from_yard": [
+      10,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "depot_interior_wall",
+      "pos": [
+        0,
+        -3.4
+      ]
+    },
+    {
+      "art": "sorting_machine",
+      "pos": [
+        -9,
+        -2.4
+      ],
+      "block": 1.2
+    },
+    {
+      "art": "shelf",
+      "pos": [
+        -3,
+        -2.5
+      ]
+    },
+    {
+      "art": "shelf",
+      "pos": [
+        3.2,
+        -2.5
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        7.2,
+        -2.6
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        7.9,
+        -2.2
+      ]
+    },
+    {
+      "art": "gate_slot",
+      "pos": [
+        11.6,
+        -0.8
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "parcel",
+      "pos": [
+        -1.2,
+        -2.0
+      ],
+      "verb": "Take",
+      "event": "ch1.parcel",
+      "radius": 1.6,
+      "unless_flag": "has_parcel"
+    },
+    {
+      "id": "sorter",
+      "pos": [
+        -9,
+        -1.4
+      ],
+      "verb": "Look",
+      "event": "ch1.sorter",
+      "radius": 2.2
+    },
+    {
+      "id": "locker",
+      "pos": [
+        6.2,
+        -2.0
+      ],
+      "verb": "Open",
+      "event": "ch1.locker",
+      "radius": 1.8,
+      "art": "crate",
+      "unless_flag": "got.ch1.locker",
+      "block": 0.5
+    },
+    {
+      "id": "shutter",
+      "pos": [
+        10.6,
+        -1.6
+      ],
+      "verb": "Open",
+      "event": "ch1.shutter",
+      "radius": 1.8
+    },
+    {
+      "id": "calendar",
+      "pos": [
+        2.0,
+        -2.4
+      ],
+      "verb": "Read",
+      "event": "ch1.calendar",
+      "radius": 1.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        12.4,
+        0
+      ],
+      "radius": 1.2,
+      "to": "depot_yard",
+      "entry": "from_depot",
+      "requires": "flatpack",
+      "requires_flag": "has_parcel",
+      "locked_event": "ch1.not_without_parcel"
+    }
+  ],
+  "enemies": [],
+  "triggers": []
+}

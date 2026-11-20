@@ -1,0 +1,113 @@
+{
+  "id": "relay_top",
+  "name": "Relay Nine: The Dish",
+  "chapter": 1,
+  "music": "tower",
+  "backdrop": "tower_night",
+  "ground": "ground_asphalt",
+  "bounds": [
+    -2,
+    -2.6,
+    26,
+    2.2
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 22
+  },
+  "entries": {
+    "from_base": [
+      0.5,
+      0.0
+    ],
+    "from_suburb": [
+      24,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "generator",
+      "pos": [
+        4,
+        -2.4
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        6,
+        -2.6
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        20,
+        -2.2
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "signal_top",
+      "pos": [
+        16,
+        -2.0
+      ],
+      "verb": "Talk",
+      "event": "ch1.signal_top",
+      "radius": 2.2,
+      "art": "signal",
+      "block": 0.8
+    },
+    {
+      "id": "top_box",
+      "pos": [
+        2,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch1.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "relay_base",
+      "entry": "from_top"
+    },
+    {
+      "pos": [
+        25.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "suburb_gate",
+      "entry": "from_tower",
+      "requires_flag": "reclaimer_beaten",
+      "locked_event": "ch1.top_locked"
+    }
+  ],
+  "enemies": [],
+  "triggers": [
+    {
+      "id": "reclaimer",
+      "pos": [
+        9,
+        0
+      ],
+      "radius": 2.5,
+      "event": "ch1.reclaimer",
+      "once": true,
+      "unless_flag": "reclaimer_beaten"
+    }
+  ]
+}

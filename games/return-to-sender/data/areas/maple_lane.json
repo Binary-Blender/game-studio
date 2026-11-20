@@ -1,0 +1,248 @@
+{
+  "id": "maple_lane",
+  "name": "Maple Lane",
+  "chapter": 2,
+  "music": "suburb",
+  "backdrop": "suburb_noon",
+  "ground": "ground_lawn",
+  "bounds": [
+    -2,
+    -2.6,
+    48,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 44
+  },
+  "entries": {
+    "from_gate": [
+      0.5,
+      0.0
+    ],
+    "from_school": [
+      26,
+      -1.6
+    ],
+    "from_center": [
+      46,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "house_b",
+      "pos": [
+        6,
+        -5.5
+      ]
+    },
+    {
+      "art": "house_a",
+      "pos": [
+        18,
+        -5.5
+      ],
+      "mirror": true
+    },
+    {
+      "art": "house_c",
+      "pos": [
+        32,
+        -5.5
+      ]
+    },
+    {
+      "art": "house_b",
+      "pos": [
+        42,
+        -5.5
+      ],
+      "mirror": true
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        10,
+        -3.2
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        22,
+        -3.2
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        36,
+        -3.2
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        14,
+        -2.0
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        38,
+        -2.0
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        28,
+        -2.6
+      ]
+    },
+    {
+      "art": "tree_dead",
+      "pos": [
+        45,
+        -3.0
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "turf",
+      "pos": [
+        12,
+        -1.4
+      ],
+      "verb": "Talk",
+      "event": "ch2.turf",
+      "radius": 2.0,
+      "art": "lawnbot_npc",
+      "block": 0.8
+    },
+    {
+      "id": "mailbox_a",
+      "pos": [
+        8,
+        -2.2
+      ],
+      "verb": "Check",
+      "event": "ch2.mailbox_a",
+      "radius": 1.4,
+      "art": "mailbox",
+      "unless_flag": "got.ch2.mailbox_a"
+    },
+    {
+      "id": "mailbox_b",
+      "pos": [
+        34,
+        -2.2
+      ],
+      "verb": "Check",
+      "event": "ch2.mailbox_b",
+      "radius": 1.4,
+      "art": "mailbox",
+      "unless_flag": "got.ch2.mailbox_b"
+    },
+    {
+      "id": "notice",
+      "pos": [
+        20,
+        -2.2
+      ],
+      "verb": "Read",
+      "event": "ch2.notice",
+      "radius": 1.6
+    },
+    {
+      "id": "garden_gnome",
+      "pos": [
+        40,
+        -2.2
+      ],
+      "verb": "Open",
+      "event": "ch2.gnome",
+      "radius": 1.6,
+      "art": "crate",
+      "hidden": true,
+      "unless_flag": "got.ch2.gnome"
+    },
+    {
+      "id": "lane_box",
+      "pos": [
+        3,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch2.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "suburb_gate",
+      "entry": "from_lane"
+    },
+    {
+      "pos": [
+        26,
+        -2.5
+      ],
+      "radius": 1.2,
+      "to": "hollow_school",
+      "entry": "from_lane"
+    },
+    {
+      "pos": [
+        47.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "community_center",
+      "entry": "from_lane"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "lane_mowers",
+      "art": "lawn_bot",
+      "encounter": "lawnbots_pair",
+      "pos": [
+        17,
+        1.0
+      ],
+      "patrol": 3.5
+    },
+    {
+      "id": "lane_sprinkler",
+      "art": "sprinkler_sentinel",
+      "encounter": "sprinkler_lawnbot",
+      "pos": [
+        31,
+        0.5
+      ],
+      "patrol": 2.0
+    },
+    {
+      "id": "lane_watch",
+      "art": "watch_bot",
+      "encounter": "watch_patrol",
+      "pos": [
+        42,
+        1.2
+      ],
+      "patrol": 4.0
+    }
+  ],
+  "triggers": []
+}

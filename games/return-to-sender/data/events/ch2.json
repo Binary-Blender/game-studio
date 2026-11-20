@@ -1,0 +1,942 @@
+{
+  "ch2.save": [
+    {
+      "say": "STAMP",
+      "text": "Route report filed. Systems serviced."
+    },
+    {
+      "sfx": "save"
+    },
+    {
+      "heal": "all"
+    },
+    {
+      "save": true
+    }
+  ],
+  "ch2.gate_enter": [
+    {
+      "if": "!ch2_started",
+      "then": [
+        {
+          "sfx": "clank"
+        },
+        {
+          "wait": 0.5
+        },
+        {
+          "title": "Chapter Two",
+          "subtitle": "The Ashfall Suburbs"
+        },
+        {
+          "say": "STAMP",
+          "text": "Maple Hollow. Every lawn is mowed. Every hedge is square."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Every house is empty."
+        },
+        {
+          "say": "STAMP",
+          "text": "It is the tidiest empty place I have ever seen."
+        },
+        {
+          "flag": "ch2_started"
+        }
+      ]
+    }
+  ],
+  "ch2.welcome": [
+    {
+      "say": "SIGN",
+      "text": "WELCOME TO MAPLE HOLLOW. A COVENANT COMMUNITY."
+    },
+    {
+      "say": "SIGN",
+      "text": "Underneath, smaller: \"Lawns 2 in. max. No unpermitted joy. By order of the Board.\""
+    },
+    {
+      "say": "HOWIE",
+      "text": "Unpermitted joy."
+    }
+  ],
+  "ch2.gate_crate": [
+    {
+      "say": "",
+      "text": "A garden-shed toolbox, labelled with a name in neat letters. Two oil cans."
+    },
+    {
+      "give": "oil_can",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch2.gate_crate"
+    },
+    {
+      "hide": "gate_crate"
+    }
+  ],
+  "ch2.lollipop": [
+    {
+      "if": "lollipop_rest",
+      "then": [
+        {
+          "say": "LOLLIPOP",
+          "text": "I'm off duty. Isn't that something? Thirty-eight years, and I'm off duty."
+        },
+        {
+          "say": "LOLLIPOP",
+          "text": "I think I'll watch the street for a while. Just for fun this time."
+        }
+      ],
+      "else": [
+        {
+          "if": "has_attendance",
+          "then": [
+            {
+              "say": "STAMP",
+              "text": "From the school office. The attendance sheet from the last day."
+            },
+            {
+              "say": "LOLLIPOP",
+              "text": "Let me see. Let me see. Abernathy... Brooks... the Chen twins..."
+            },
+            {
+              "say": "LOLLIPOP",
+              "text": "\"Signed out by parent. Evacuated. Safe.\" All of them? All of them."
+            },
+            {
+              "wait": 1.0
+            },
+            {
+              "say": "LOLLIPOP",
+              "text": "I've been waiting for the 3:15 bus. I thought some of them were still on it."
+            },
+            {
+              "say": "LOLLIPOP",
+              "text": "They all got home. Every single one."
+            },
+            {
+              "sfx": "clank"
+            },
+            {
+              "say": "",
+              "text": "Lollipop lowers her sign for the first time in thirty-eight years."
+            },
+            {
+              "say": "LOLLIPOP",
+              "text": "Here. A crossing guard's patch kit. I never needed it. Thank goodness."
+            },
+            {
+              "give": "patch_kit",
+              "count": 1
+            },
+            {
+              "give": "chip_counter",
+              "count": 1
+            },
+            {
+              "say": "",
+              "text": "(Patch Kit x1. Counter chip: a perfect block strikes back.)"
+            },
+            {
+              "scrap": 40
+            },
+            {
+              "flag": "lollipop_rest"
+            },
+            {
+              "unflag": "has_attendance"
+            }
+          ],
+          "else": [
+            {
+              "if": "lollipop_ok",
+              "then": [
+                {
+                  "say": "LOLLIPOP",
+                  "text": "Any sign of the 3:15? The school's up the lane and round the back."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "Still looking."
+                }
+              ],
+              "else": [
+                {
+                  "say": "LOLLIPOP",
+                  "text": "STOP! Stop right there, young... mailbox."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "Courier Unit 7. I am trying to cross."
+                },
+                {
+                  "say": "LOLLIPOP",
+                  "text": "Not until the walk signal. Nobody crosses until the little green man says so."
+                },
+                {
+                  "say": "HOWIE",
+                  "text": "The signal has no power. It will never say so."
+                },
+                {
+                  "say": "LOLLIPOP",
+                  "text": "Then nobody crosses. That's the rule. I've got children to think about. The 3:15's coming."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "When did the 3:15 last come?"
+                },
+                {
+                  "say": "LOLLIPOP",
+                  "text": "...Evacuation Day. It didn't come back for the second load."
+                },
+                {
+                  "say": "LOLLIPOP",
+                  "text": "Some of my kids might still be up at the school. Waiting. I can't leave my crossing."
+                },
+                {
+                  "choice": [
+                    [
+                      "We'll check the school for you.",
+                      "ch2.lolli_promise"
+                    ],
+                    [
+                      "Courier Handbook says we must cross.",
+                      "ch2.lolli_argue"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ch2.lolli_promise": [
+    {
+      "say": "STAMP",
+      "text": "Courier Handbook, rule eleven: if you can carry it, carry it. We will check the school."
+    },
+    {
+      "say": "LOLLIPOP",
+      "text": "You would? Oh, you good, strange little mailbox."
+    },
+    {
+      "say": "LOLLIPOP",
+      "text": "Fine. FINE. Just this once. Look both ways. Both!"
+    },
+    {
+      "flag": "lollipop_ok"
+    }
+  ],
+  "ch2.lolli_argue": [
+    {
+      "say": "STAMP",
+      "text": "The parcel must cross."
+    },
+    {
+      "say": "LOLLIPOP",
+      "text": "Rules are rules, young mailbox."
+    },
+    {
+      "say": "HOWIE",
+      "text": "She is right. And she is worried. Ask about the children."
+    },
+    {
+      "choice": [
+        [
+          "We'll check the school for you.",
+          "ch2.lolli_promise"
+        ]
+      ]
+    }
+  ],
+  "ch2.lolli_stop": [
+    {
+      "say": "LOLLIPOP",
+      "text": "Ah-ah-ah! Not without the little green man!"
+    }
+  ],
+  "ch2.turf": [
+    {
+      "if": "mercy_joined",
+      "then": [
+        {
+          "say": "TURF",
+          "text": "You got Mercy out! She fixed my blade last spring. Or the spring before. Every spring is the same spring here."
+        },
+        {
+          "say": "MERCY",
+          "text": "Hold still, patient. You're dripping."
+        },
+        {
+          "say": "TURF",
+          "text": "Oil. It's oil. I'm emotional."
+        }
+      ],
+      "else": [
+        {
+          "say": "TURF",
+          "text": "Oh! Hello! You're not from the Board, are you? Please say you're not from the Board."
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Unit 7. Not from any board."
+        },
+        {
+          "say": "TURF",
+          "text": "Phew. I'm Turf. I mow. Well, I mowed. Mowed. Mow. The tense is complicated."
+        },
+        {
+          "say": "TURF",
+          "text": "The other mowers went... feral. No owners, no off-switch. They mow anything now. Grass, fences, visitors."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Visitors."
+        },
+        {
+          "say": "TURF",
+          "text": "And the Neighbourhood Watch fines anyone for anything. Chairman Prim fines the Watch. It's fines all the way up."
+        },
+        {
+          "say": "TURF",
+          "text": "If you're hurt, Mercy at the community centre fixes us for free. The Board hates that."
+        },
+        {
+          "flag": "met_turf"
+        }
+      ]
+    }
+  ],
+  "ch2.mailbox_a": [
+    {
+      "say": "STAMP",
+      "text": "A residential mailbox. One item inside. A seed catalogue, thirty-eight years old."
+    },
+    {
+      "say": "STAMP",
+      "text": "Addressed to: The Occupant. Courier Handbook, rule twelve: The Occupant is everybody."
+    },
+    {
+      "scrap": 15
+    },
+    {
+      "say": "",
+      "text": "Tucked inside: a few coins of scrap. (+15 Scrap)"
+    },
+    {
+      "flag": "got.ch2.mailbox_a"
+    },
+    {
+      "hide": "mailbox_a"
+    }
+  ],
+  "ch2.mailbox_b": [
+    {
+      "say": "STAMP",
+      "text": "A postcard. \"Weather lovely. Wish you were here. Back Sunday.\""
+    },
+    {
+      "say": "STAMP",
+      "text": "Postmarked the Sunday before Evacuation Day."
+    },
+    {
+      "say": "HOWIE",
+      "text": "They did not come back on Sunday."
+    },
+    {
+      "say": "STAMP",
+      "text": "No. But they wished we were there. That is something."
+    },
+    {
+      "give": "spare_cell",
+      "count": 1
+    },
+    {
+      "say": "",
+      "text": "(Spare Cell x1, under the postcard.)"
+    },
+    {
+      "flag": "got.ch2.mailbox_b"
+    },
+    {
+      "hide": "mailbox_b"
+    }
+  ],
+  "ch2.notice": [
+    {
+      "say": "NOTICE",
+      "text": "BOARD NOTICE 4,117: RESIDENTS ARE REMINDED THAT ABSENCE IS NOT AN EXCUSE FOR UNTIDY LAWNS."
+    },
+    {
+      "say": "NOTICE",
+      "text": "FINES OUTSTANDING (ALL RESIDENTS): 2,318,904 SCRAP."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Nobody is coming to pay."
+    },
+    {
+      "say": "STAMP",
+      "text": "Somebody is still sending the bills."
+    }
+  ],
+  "ch2.gnome": [
+    {
+      "say": "",
+      "text": "Mercy's scan finds a hollow garden ornament. Two scrap bombs inside. Somebody had opinions about the Board."
+    },
+    {
+      "give": "scrap_bomb",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch2.gnome"
+    },
+    {
+      "hide": "garden_gnome"
+    }
+  ],
+  "ch2.school_enter": [
+    {
+      "if": "!school_seen",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "Maple Hollow Elementary. The doors are chained. A lockdown notice, from the Board."
+        },
+        {
+          "say": "HOWIE",
+          "text": "The office is round the side. Past that collapsed wall."
+        },
+        {
+          "flag": "school_seen"
+        }
+      ]
+    }
+  ],
+  "ch2.swings": [
+    {
+      "say": "STAMP",
+      "text": "The swings move a little in the wind."
+    },
+    {
+      "say": "HOWIE",
+      "text": "...I used to calculate wind drift. For shells."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I prefer the swings."
+    }
+  ],
+  "ch2.school_clock": [
+    {
+      "say": "STAMP",
+      "text": "The school clock stopped at four o'clock."
+    },
+    {
+      "say": "STAMP",
+      "text": "Four o'clock. I do not know why that seems important."
+    }
+  ],
+  "ch2.attendance": [
+    {
+      "say": "STAMP",
+      "text": "The school office. A clipboard on the desk, under a paperweight shaped like a tortoise."
+    },
+    {
+      "say": "STAMP",
+      "text": "\"Attendance: Evacuation Day. Every pupil signed out by a parent or guardian. Evacuated. Safe.\""
+    },
+    {
+      "say": "STAMP",
+      "text": "Signed by the head teacher. She wrote \"safe\" twenty-six times. Underlined it every time."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Lollipop will want to see this."
+    },
+    {
+      "flag": "attendance_found"
+    },
+    {
+      "flag": "has_attendance"
+    },
+    {
+      "hide": "attendance"
+    }
+  ],
+  "ch2.capsule": [
+    {
+      "say": "",
+      "text": "Mercy's scan pings a buried time capsule: a class project. Drawings, a yo-yo, two spare cells."
+    },
+    {
+      "give": "spare_cell",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch2.capsule"
+    },
+    {
+      "hide": "capsule"
+    },
+    {
+      "say": "MERCY",
+      "text": "\"Dear future, we hope you have flying cars.\" Sorry, kids. We have Howie."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I do not fly."
+    },
+    {
+      "say": "MERCY",
+      "text": "That's what makes it funny, patient."
+    }
+  ],
+  "ch2.mercy": [
+    {
+      "if": "!clinic_defended",
+      "then": [
+        {
+          "say": "MERCY",
+          "text": "Hold it. Triage first. You: wheel's out of true, two dents, a rattle. You: carbon scoring, a cracked gun barrel, and..."
+        },
+        {
+          "say": "MERCY",
+          "text": "Is that a flower?"
+        },
+        {
+          "say": "HOWIE",
+          "text": "It is."
+        },
+        {
+          "say": "MERCY",
+          "text": "Keep it. Doctor's orders."
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Unit 7. This is Howie. We are passing through."
+        },
+        {
+          "say": "MERCY",
+          "text": "Mercy. Field-hospital orderly, Ward C, retired by nobody. I run this clinic. Mostly mowers. Sprains. Blade fatigue."
+        },
+        {
+          "say": "MERCY",
+          "text": "I stayed behind, on evacuation day. With the patients who couldn't be moved."
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "MERCY",
+          "text": "Then nobody came back for them. Or for me. So I find someone who needs patching up. Every day."
+        },
+        {
+          "sfx": "alarm"
+        },
+        {
+          "shake": 0.3
+        },
+        {
+          "say": "WATCH BOT",
+          "text": "ATTENTION. THIS CLINIC IS UNPERMITTED UNDER BYLAW 9. CEASE ALL HELPING."
+        },
+        {
+          "say": "MERCY",
+          "text": "Oh, here we go. Every Tuesday."
+        },
+        {
+          "say": "WATCH BOT",
+          "text": "IT IS NOT TUESDAY."
+        },
+        {
+          "say": "MERCY",
+          "text": "Every day is Tuesday when you're this annoying."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Stand behind me, Doctor."
+        },
+        {
+          "battle": "watch_squad",
+          "lose": "gameover"
+        },
+        {
+          "flag": "clinic_defended"
+        },
+        {
+          "say": "MERCY",
+          "text": "Well. That's the first time anyone has stood in front of me."
+        },
+        {
+          "say": "MERCY",
+          "text": "You two are going somewhere hard, aren't you? With a parcel and a deserter."
+        },
+        {
+          "say": "STAMP",
+          "text": "The Halo."
+        },
+        {
+          "say": "MERCY",
+          "text": "Then you'll need a medic."
+        },
+        {
+          "say": "MERCY",
+          "text": "Turf! You're in charge of the clinic. Splints are in the blue drawer. Don't eat them."
+        },
+        {
+          "join": "mercy"
+        },
+        {
+          "flag": "mercy_joined"
+        },
+        {
+          "say": "",
+          "text": "Mercy can scan for hidden things. Hidden objects appear when she's in the party."
+        },
+        {
+          "heal": "all"
+        }
+      ]
+    }
+  ],
+  "ch2.patient": [
+    {
+      "say": "MOWER",
+      "text": "Ow. Ow. Blade's bent. Mercy says I'll mow again, though."
+    },
+    {
+      "say": "MOWER",
+      "text": "Just grass, this time. I've decided. Just grass."
+    }
+  ],
+  "ch2.clinic_crate": [
+    {
+      "say": "",
+      "text": "The clinic's supply shelf. Mercy waves you on: \"Take it. Go on.\" (Patch Kit x1)"
+    },
+    {
+      "give": "patch_kit",
+      "count": 1
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch2.clinic_crate"
+    },
+    {
+      "hide": "clinic_crate"
+    }
+  ],
+  "ch2.center_locked": [
+    {
+      "say": "STAMP",
+      "text": "The road east. But the clinic..."
+    }
+  ],
+  "ch2.close_enter": [
+    {
+      "if": "!close_seen",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "A dead end. A cul-de-sac."
+        },
+        {
+          "say": "MERCY",
+          "text": "The Board's clubhouse is behind these hedges. You can hear the stamping."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Stamping?"
+        },
+        {
+          "say": "MERCY",
+          "text": "Rubber stamps. Thousands of them. All day."
+        },
+        {
+          "flag": "close_seen"
+        }
+      ]
+    }
+  ],
+  "ch2.dead_end": [
+    {
+      "say": "STAMP",
+      "text": "A wall of hedge. Very square."
+    },
+    {
+      "if": "mercy_joined",
+      "then": [
+        {
+          "say": "MERCY",
+          "text": "Let me scan it. Hedges this square are hiding something."
+        }
+      ]
+    }
+  ],
+  "ch2.hedge_gap": [
+    {
+      "say": "MERCY",
+      "text": "There. A gap, trimmed to look like there isn't one. Sneaky."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I will widen it."
+    },
+    {
+      "sfx": "clank"
+    },
+    {
+      "flag": "hedge_found"
+    },
+    {
+      "hide": "hedge_gap"
+    }
+  ],
+  "ch2.fountain": [
+    {
+      "say": "STAMP",
+      "text": "A fountain. The water still runs. Someone cleans it."
+    },
+    {
+      "say": "MERCY",
+      "text": "The lawn bots do. Nobody asked them to stop."
+    },
+    {
+      "say": "STAMP",
+      "text": "That is the story of this whole town."
+    }
+  ],
+  "ch2.close_crate": [
+    {
+      "say": "",
+      "text": "A cool box left on a porch. Two coolant bottles, still cold somehow."
+    },
+    {
+      "give": "coolant",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch2.close_crate"
+    },
+    {
+      "hide": "close_crate"
+    }
+  ],
+  "ch2.prim": [
+    {
+      "music": "hoa"
+    },
+    {
+      "say": "PRIM",
+      "text": "Halt. You are standing on Common Area Lawn without a Common Area Lawn Standing Permit."
+    },
+    {
+      "say": "STAMP",
+      "text": "Courier Unit 7. We are passing through."
+    },
+    {
+      "say": "PRIM",
+      "text": "Passing Through requires Form 12-B. Do you have Form 12-B?"
+    },
+    {
+      "say": "STAMP",
+      "text": "No."
+    },
+    {
+      "say": "PRIM",
+      "text": "Fined. Your wheel is non-conforming. Fined. Your companion is a weapon. Fined. Your other companion is"
+    },
+    {
+      "say": "MERCY",
+      "text": "Careful."
+    },
+    {
+      "say": "PRIM",
+      "text": "...also fined."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Who are the fines for?"
+    },
+    {
+      "say": "PRIM",
+      "text": "The residents. When they return, they will find everything exactly as the Covenant requires."
+    },
+    {
+      "say": "STAMP",
+      "text": "They have been gone thirty-eight years."
+    },
+    {
+      "say": "PRIM",
+      "text": "THEN THEIR LAWNS HAVE BEEN PERFECT FOR THIRTY-EIGHT YEARS. You are welcome."
+    },
+    {
+      "say": "PRIM",
+      "text": "You disturbed the Watch. You released a crossing guard from duty. You... smiled at a mower."
+    },
+    {
+      "say": "MERCY",
+      "text": "That one was me."
+    },
+    {
+      "say": "PRIM",
+      "text": "This meeting is called to order. Agenda item one: your removal."
+    },
+    {
+      "music": "boss"
+    },
+    {
+      "battle": "prim_boss",
+      "lose": "gameover"
+    },
+    {
+      "say": "PRIM",
+      "text": "Point... of... order..."
+    },
+    {
+      "say": "",
+      "text": "Prim folds down onto the lawn, clipboard first."
+    },
+    {
+      "say": "MERCY",
+      "text": "Patient's stable. Just very, very tired."
+    },
+    {
+      "flag": "prim_beaten"
+    },
+    {
+      "show": "ledger"
+    },
+    {
+      "show": "mall_road"
+    },
+    {
+      "music": "suburb"
+    }
+  ],
+  "ch2.ledger": [
+    {
+      "if": "!ledger_read",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "The Board's ledger. Thirty-eight years of fines. And at the very back, the last bylaw."
+        },
+        {
+          "say": "STAMP",
+          "text": "\"Bylaw 1: Residents shall return.\""
+        },
+        {
+          "say": "MERCY",
+          "text": "Oh. That's why it kept going. Everything was for when they come home."
+        },
+        {
+          "say": "STAMP",
+          "text": "There is a map clipped inside. The evacuation routes."
+        },
+        {
+          "say": "STAMP",
+          "text": "\"Residents: to the Vaults, via the Drowned Mall service tunnels. Halo personnel: to Launch Ridge.\""
+        },
+        {
+          "say": "HOWIE",
+          "text": "Launch Ridge. The space elevator."
+        },
+        {
+          "sfx": "static"
+        },
+        {
+          "say": "SIGNAL",
+          "text": "...caller one, caller one, you still out there? Bad news on the airwaves."
+        },
+        {
+          "say": "SIGNAL",
+          "text": "Your shouty friend with the capitals pinged the Foundry. Told it exactly where Howie is."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Then the Foundry will send more."
+        },
+        {
+          "say": "SIGNAL",
+          "text": "Road to Launch Ridge runs east, right through the Drowned Mall. Watch your step. And your wallet."
+        },
+        {
+          "say": "STAMP",
+          "text": "Then that is the route."
+        },
+        {
+          "say": "MERCY",
+          "text": "Patients, we have a mall to cross."
+        },
+        {
+          "flag": "ledger_read"
+        },
+        {
+          "save": true
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "\"Residents shall return.\" The map says the Drowned Mall, east."
+        }
+      ]
+    }
+  ],
+  "ch2.to_be_continued": [
+    {
+      "if": "ledger_read",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "The road to the Drowned Mall."
+        },
+        {
+          "say": "HOWIE",
+          "text": "It smells of wet carpet."
+        },
+        {
+          "say": "MERCY",
+          "text": "And somebody is playing elevator music. Underwater."
+        },
+        {
+          "fade": "out"
+        },
+        {
+          "title": "To be continued",
+          "subtitle": "Chapter Three: The Drowned Mall"
+        },
+        {
+          "fade": "in"
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "Not yet. The ledger first."
+        }
+      ]
+    }
+  ]
+}

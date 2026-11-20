@@ -1,0 +1,179 @@
+{
+  "id": "relay_base",
+  "name": "Relay Nine: Base",
+  "chapter": 1,
+  "music": "tower",
+  "backdrop": "tower_night",
+  "ground": "ground_dirt",
+  "bounds": [
+    -2,
+    -2.6,
+    38,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 34
+  },
+  "entries": {
+    "from_creek": [
+      0.5,
+      0.0
+    ],
+    "from_top": [
+      24,
+      -1.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "relay_tower",
+      "pos": [
+        24,
+        -5.0
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        8,
+        -3.6
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        14,
+        -3.6
+      ]
+    },
+    {
+      "art": "generator",
+      "pos": [
+        12,
+        -2.4
+      ],
+      "block": 1.0
+    },
+    {
+      "art": "crate",
+      "pos": [
+        4,
+        -2.5
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        30,
+        -2.4
+      ]
+    },
+    {
+      "id": "compound_gate",
+      "art": "gate_slot",
+      "pos": [
+        33,
+        0
+      ],
+      "block": 3.0,
+      "requires": "flatpack"
+    }
+  ],
+  "actors": [
+    {
+      "id": "signal_base",
+      "pos": [
+        19,
+        -2.0
+      ],
+      "verb": "Talk",
+      "event": "ch1.signal_base",
+      "radius": 2.2,
+      "art": "signal",
+      "block": 0.8
+    },
+    {
+      "id": "generator",
+      "pos": [
+        12,
+        -1.4
+      ],
+      "verb": "Start",
+      "event": "ch1.generator",
+      "radius": 2.0,
+      "unless_flag": "tower_power"
+    },
+    {
+      "id": "compound_crate",
+      "pos": [
+        36,
+        1.0
+      ],
+      "verb": "Open",
+      "event": "ch1.compound_crate",
+      "radius": 1.8,
+      "art": "crate",
+      "unless_flag": "got.ch1.compound_crate",
+      "block": 0.5
+    },
+    {
+      "id": "relay_box",
+      "pos": [
+        2,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch1.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "rust_creek",
+      "entry": "from_tower"
+    },
+    {
+      "pos": [
+        24,
+        -2.2
+      ],
+      "radius": 1.2,
+      "to": "relay_top",
+      "entry": "from_base",
+      "requires_flag": "tower_power",
+      "locked_event": "ch1.lift_dead"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "base_drones",
+      "art": "stray_drone",
+      "encounter": "drones_pair",
+      "pos": [
+        7,
+        0.5
+      ],
+      "patrol": 3.5
+    },
+    {
+      "id": "base_rustlers",
+      "art": "rustler",
+      "encounter": "rustlers_pair",
+      "pos": [
+        28,
+        1.0
+      ],
+      "patrol": 3.0
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch1.base_enter"
+}

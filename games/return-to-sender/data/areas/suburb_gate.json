@@ -1,0 +1,160 @@
+{
+  "id": "suburb_gate",
+  "name": "Maple Hollow: Welcome Sign",
+  "chapter": 2,
+  "music": "suburb",
+  "backdrop": "suburb_noon",
+  "ground": "ground_asphalt",
+  "bounds": [
+    -2,
+    -2.6,
+    42,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 38
+  },
+  "entries": {
+    "from_tower": [
+      1,
+      0.0
+    ],
+    "from_lane": [
+      40,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "suburb_far",
+      "pos": [
+        20,
+        -16
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        6,
+        -2.4
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        10,
+        -3.0
+      ]
+    },
+    {
+      "art": "house_a",
+      "pos": [
+        14,
+        -5.5
+      ]
+    },
+    {
+      "art": "tree_dead",
+      "pos": [
+        30,
+        -3.2
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        34,
+        -3.0
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        26,
+        -2.4
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        3,
+        -3.0
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "lollipop",
+      "pos": [
+        22,
+        -0.6
+      ],
+      "verb": "Talk",
+      "event": "ch2.lollipop",
+      "radius": 2.4,
+      "art": "lollipop",
+      "block": 1.0
+    },
+    {
+      "id": "welcome",
+      "pos": [
+        8,
+        -2.0
+      ],
+      "verb": "Read",
+      "event": "ch2.welcome",
+      "radius": 1.6
+    },
+    {
+      "id": "gate_box",
+      "pos": [
+        4,
+        -1.2
+      ],
+      "verb": "File report",
+      "event": "ch2.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "gate_crate",
+      "pos": [
+        38,
+        -2.2
+      ],
+      "verb": "Open",
+      "event": "ch2.gate_crate",
+      "radius": 1.8,
+      "art": "crate",
+      "unless_flag": "got.ch2.gate_crate",
+      "block": 0.5
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "relay_top",
+      "entry": "from_suburb"
+    },
+    {
+      "pos": [
+        41.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "maple_lane",
+      "entry": "from_gate",
+      "requires_flag": "lollipop_ok",
+      "locked_event": "ch2.lolli_stop"
+    }
+  ],
+  "enemies": [],
+  "triggers": [],
+  "on_enter": "ch2.gate_enter"
+}

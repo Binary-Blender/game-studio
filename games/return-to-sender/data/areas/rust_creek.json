@@ -1,0 +1,151 @@
+{
+  "id": "rust_creek",
+  "name": "Rust Creek",
+  "chapter": 1,
+  "music": "road",
+  "backdrop": "rust_dusk",
+  "ground": "ground_dirt",
+  "bounds": [
+    -2,
+    -2.6,
+    38,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 34
+  },
+  "entries": {
+    "from_road": [
+      0.5,
+      0.0
+    ],
+    "from_tower": [
+      36,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "bridge_broken",
+      "pos": [
+        30,
+        -1.2
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        6,
+        -3.6
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        12,
+        -2.6
+      ]
+    },
+    {
+      "art": "tires",
+      "pos": [
+        18,
+        -2.8
+      ]
+    },
+    {
+      "art": "skyline_near",
+      "pos": [
+        20,
+        -18
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "grader_bridge",
+      "pos": [
+        27,
+        -1.8
+      ],
+      "verb": "Talk",
+      "event": "ch1.grader_bridge",
+      "radius": 2.4,
+      "art": "grader",
+      "if_flag": "bridge_paved",
+      "block": 1.5
+    },
+    {
+      "id": "creek_crate",
+      "pos": [
+        3,
+        -2.2
+      ],
+      "verb": "Open",
+      "event": "ch1.creek_crate",
+      "radius": 1.8,
+      "art": "crate",
+      "unless_flag": "got.ch1.creek_crate",
+      "block": 0.5
+    },
+    {
+      "id": "creek_box",
+      "pos": [
+        22,
+        -1.4
+      ],
+      "verb": "File report",
+      "event": "ch1.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "ashfall_road",
+      "entry": "from_creek"
+    },
+    {
+      "pos": [
+        37.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "relay_base",
+      "entry": "from_creek",
+      "requires_flag": "bridge_paved",
+      "locked_event": "ch1.bridge_out"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "creek_rustlers",
+      "art": "rustler",
+      "encounter": "rustlers_pair",
+      "pos": [
+        10,
+        0.8
+      ],
+      "patrol": 3.0
+    },
+    {
+      "id": "creek_drones",
+      "art": "stray_drone",
+      "encounter": "drones_pair",
+      "pos": [
+        17,
+        -0.5
+      ],
+      "patrol": 4.0
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch1.creek_enter"
+}
