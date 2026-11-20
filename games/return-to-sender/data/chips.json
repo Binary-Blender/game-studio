@@ -1,0 +1,100 @@
+{
+  "chip_first_strike": {
+    "name": "First Strike",
+    "memory": 1,
+    "desc": "Every enemy takes 1 damage as a fight begins.",
+    "effect": "first_strike"
+  },
+  "chip_counter": {
+    "name": "Counter",
+    "memory": 1,
+    "desc": "A Perfect guard hits back for 2.",
+    "effect": "counter"
+  },
+  "chip_gnaw": {
+    "name": "Gnaw",
+    "memory": 2,
+    "desc": "+1 Power for the whole party.",
+    "bonus": {
+      "power": 1
+    },
+    "source": "scrap_rat"
+  },
+  "chip_drone_eye": {
+    "name": "Drone Eye",
+    "memory": 2,
+    "desc": "Wider Sync timing windows.",
+    "effect": "lucky_sync",
+    "source": "stray_drone"
+  },
+  "chip_short_fuse": {
+    "name": "Short Fuse",
+    "memory": 1,
+    "desc": "Supercharged hits after venting are even stronger.",
+    "effect": "overclock",
+    "source": "tick"
+  },
+  "chip_magnet": {
+    "name": "Magnet",
+    "memory": 1,
+    "desc": "+25% Scrap and better drops.",
+    "effect": "scavenger",
+    "source": "rustler"
+  },
+  "chip_lock_on": {
+    "name": "Lock-On",
+    "memory": 1,
+    "desc": "Much wider target zone for aimed shots.",
+    "effect": "lock_on",
+    "source": "sentry_turret"
+  },
+  "chip_reclaim": {
+    "name": "Reclaim",
+    "memory": 3,
+    "desc": "Every robot repairs 1 Integrity each turn.",
+    "effect": "regen",
+    "source": "reclaimer"
+  },
+  "chip_edge_trim": {
+    "name": "Edge Trim",
+    "memory": 1,
+    "desc": "Perfect hits do +1 damage.",
+    "effect": "edge",
+    "source": "lawn_bot"
+  },
+  "chip_coolant_loop": {
+    "name": "Coolant Loop",
+    "memory": 1,
+    "desc": "Robots shed 3 Heat a turn instead of 2.",
+    "effect": "cooling",
+    "source": "sprinkler_sentinel"
+  },
+  "chip_neighborhood_watch": {
+    "name": "Neighbourhood Watch",
+    "memory": 2,
+    "desc": "Anything that hits you unguarded takes 1 damage.",
+    "effect": "spikes",
+    "source": "watch_bot"
+  },
+  "chip_bylaws": {
+    "name": "Bylaws",
+    "memory": 2,
+    "desc": "+1 Charge every turn.",
+    "effect": "charge_regen",
+    "source": "prim_boss"
+  },
+  "chip_thick_plating": {
+    "name": "Thick Plating",
+    "memory": 2,
+    "desc": "+1 Plating for the whole party.",
+    "bonus": {
+      "plating": 1
+    }
+  },
+  "chip_triage_protocol": {
+    "name": "Triage Protocol",
+    "memory": 1,
+    "desc": "Healing repairs 3 more.",
+    "effect": "medic"
+  }
+}
