@@ -791,12 +791,23 @@
       "text": "THEN THEIR LAWNS HAVE BEEN PERFECT FOR THIRTY-EIGHT YEARS. You are welcome."
     },
     {
-      "say": "PRIM",
-      "text": "You disturbed the Watch. You released a crossing guard from duty. You... smiled at a mower."
+      "if": "lollipop_rest",
+      "then": [
+        {
+          "say": "PRIM",
+          "text": "And you have disturbed the Watch, released a crossing guard from duty, and smiled at a mower."
+        }
+      ],
+      "else": [
+        {
+          "say": "PRIM",
+          "text": "And you have disturbed the Watch, crossed against the signal, and smiled at a mower."
+        }
+      ]
     },
     {
       "say": "MERCY",
-      "text": "That one was me."
+      "text": "The mower was me."
     },
     {
       "say": "PRIM",

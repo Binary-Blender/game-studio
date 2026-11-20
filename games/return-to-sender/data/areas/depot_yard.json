@@ -18,7 +18,7 @@
   "entries": {
     "from_depot": [
       -6,
-      -1.4
+      -1.6
     ],
     "from_road": [
       22,
@@ -34,56 +34,63 @@
       "art": "depot",
       "pos": [
         -6,
-        -4.6
+        -5.4
       ]
     },
     {
-      "art": "fence",
+      "art": "barrel",
       "pos": [
-        -13.5,
+        -12.2,
+        -3.1
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        -11.5,
         -3.4
       ]
     },
     {
       "art": "fence",
       "pos": [
-        2.5,
-        -4.0
+        3.2,
+        -3.7
       ]
     },
     {
-      "art": "barrel",
+      "art": "fence",
       "pos": [
-        -2.9,
-        -2.7
-      ]
-    },
-    {
-      "art": "barrel",
-      "pos": [
-        -2.2,
-        -3.1
+        7.45,
+        -3.7
       ]
     },
     {
       "art": "tires",
       "pos": [
         12.5,
-        -2.8
+        -3.1
       ]
     },
     {
       "art": "barrel",
       "pos": [
-        20.5,
-        -2.0
+        19.4,
+        -3.2
       ]
     },
     {
       "art": "road_sign",
       "pos": [
-        23.0,
-        -2.2
+        22.6,
+        -3.2
+      ]
+    },
+    {
+      "art": "tires",
+      "pos": [
+        -11.6,
+        3.3
       ]
     }
   ],
@@ -91,8 +98,8 @@
     {
       "id": "sign",
       "pos": [
-        -1.4,
-        -1.8
+        -0.6,
+        -2.3
       ],
       "verb": "Read",
       "event": "ch1.depot_sign",
@@ -108,17 +115,17 @@
       ],
       "verb": "Talk",
       "event": "ch1.howie_meet",
-      "radius": 2.7,
+      "radius": 2.8,
       "art": "howie",
       "mirror": true,
-      "block": 1.3,
+      "block": 1.4,
       "unless_flag": "howie_joined"
     },
     {
       "id": "yard_box",
       "pos": [
-        -10.5,
-        -1.0
+        -9.6,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch1.save",
@@ -129,7 +136,7 @@
     {
       "id": "yard_crate",
       "pos": [
-        16.5,
+        15.6,
         -2.4
       ],
       "verb": "Open",
@@ -144,12 +151,13 @@
     {
       "pos": [
         -6,
-        -2.2
+        -2.4
       ],
       "radius": 1.2,
       "to": "depot_interior",
       "entry": "from_yard",
-      "requires": "flatpack"
+      "requires": "flatpack",
+      "label": "Mail slot"
     },
     {
       "pos": [
@@ -160,7 +168,8 @@
       "to": "ashfall_road",
       "entry": "from_yard",
       "requires_flag": "tutorial_done",
-      "locked_event": "ch1.not_yet"
+      "locked_event": "ch1.not_yet",
+      "label": "Ashfall Road"
     }
   ],
   "enemies": [],

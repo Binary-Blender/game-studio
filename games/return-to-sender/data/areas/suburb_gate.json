@@ -27,59 +27,80 @@
   },
   "pieces": [
     {
-      "art": "suburb_far",
+      "art": "cable_car",
       "pos": [
-        20,
-        -16
-      ]
-    },
-    {
-      "art": "street_lamp",
-      "pos": [
-        6,
-        -2.4
-      ]
-    },
-    {
-      "art": "picket_fence",
-      "pos": [
-        10,
-        -3.0
-      ]
-    },
-    {
-      "art": "house_a",
-      "pos": [
-        14,
-        -5.5
-      ]
-    },
-    {
-      "art": "tree_dead",
-      "pos": [
-        30,
-        -3.2
-      ]
-    },
-    {
-      "art": "picket_fence",
-      "pos": [
-        34,
-        -3.0
-      ]
-    },
-    {
-      "art": "street_lamp",
-      "pos": [
-        26,
-        -2.4
+        1.0,
+        -4.0
       ]
     },
     {
       "art": "hedge",
       "pos": [
-        3,
-        -3.0
+        5.5,
+        -3.4
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        8.0,
+        -3.4
+      ]
+    },
+    {
+      "art": "house_a",
+      "pos": [
+        15.0,
+        -6.2
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        10.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        14.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        18.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "walk_signal",
+      "pos": [
+        24.0,
+        -2.9
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        27.5,
+        -3.4
+      ]
+    },
+    {
+      "art": "tree_dead",
+      "pos": [
+        32.0,
+        -4.6
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        36.0,
+        -3.5
       ]
     }
   ],
@@ -88,29 +109,30 @@
       "id": "lollipop",
       "pos": [
         22,
-        -0.6
+        -0.8
       ],
       "verb": "Talk",
       "event": "ch2.lollipop",
-      "radius": 2.4,
+      "radius": 2.6,
       "art": "lollipop",
-      "block": 1.0
+      "block": 1.1
     },
     {
       "id": "welcome",
       "pos": [
-        8,
-        -2.0
+        11.0,
+        -2.4
       ],
       "verb": "Read",
       "event": "ch2.welcome",
-      "radius": 1.6
+      "radius": 1.8,
+      "art": "road_sign"
     },
     {
       "id": "gate_box",
       "pos": [
-        4,
-        -1.2
+        4.0,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch2.save",
@@ -121,8 +143,8 @@
     {
       "id": "gate_crate",
       "pos": [
-        38,
-        -2.2
+        38.5,
+        -2.4
       ],
       "verb": "Open",
       "event": "ch2.gate_crate",
@@ -140,7 +162,8 @@
       ],
       "radius": 1.2,
       "to": "relay_top",
-      "entry": "from_suburb"
+      "entry": "from_suburb",
+      "label": "Cable car"
     },
     {
       "pos": [
@@ -151,7 +174,8 @@
       "to": "maple_lane",
       "entry": "from_gate",
       "requires_flag": "lollipop_ok",
-      "locked_event": "ch2.lolli_stop"
+      "locked_event": "ch2.lolli_stop",
+      "label": "Maple Lane"
     }
   ],
   "enemies": [],

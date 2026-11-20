@@ -25,37 +25,51 @@
     {
       "art": "community_center",
       "pos": [
-        18,
-        -6.0
+        18.0,
+        -6.4
       ],
       "mirror": true
     },
     {
       "art": "hedge",
       "pos": [
-        4,
-        -3.0
-      ]
-    },
-    {
-      "art": "hedge",
-      "pos": [
-        30,
-        -3.0
-      ]
-    },
-    {
-      "art": "lawn_patch",
-      "pos": [
-        12,
-        -2.2
+        4.0,
+        -3.4
       ]
     },
     {
       "art": "street_lamp",
       "pos": [
-        26,
-        -2.6
+        7.5,
+        -3.6
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        11.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        25.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        28.5,
+        -3.6
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        31.0,
+        -3.4
       ]
     }
   ],
@@ -63,43 +77,45 @@
     {
       "id": "prim",
       "pos": [
-        20,
+        19,
         -1.2
       ],
       "verb": "Talk",
       "event": "ch2.prim",
-      "radius": 2.6,
+      "radius": 2.8,
       "art": "prim",
-      "block": 1.0,
+      "block": 1.1,
       "unless_flag": "prim_beaten"
     },
     {
       "id": "ledger",
       "pos": [
-        20,
-        -1.6
+        19,
+        -1.8
       ],
       "verb": "Read",
       "event": "ch2.ledger",
-      "radius": 1.8,
+      "radius": 1.9,
+      "art": "ledger",
       "if_flag": "prim_beaten"
     },
     {
       "id": "mall_road",
       "pos": [
         34,
-        0
+        -1.0
       ],
       "verb": "Go",
       "event": "ch2.to_be_continued",
-      "radius": 1.8,
+      "radius": 2.0,
+      "art": "road_sign",
       "if_flag": "prim_beaten"
     },
     {
       "id": "club_box",
       "pos": [
-        3,
-        -1.2
+        1.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch2.save",
@@ -116,7 +132,8 @@
       ],
       "radius": 1.2,
       "to": "cul_de_sac",
-      "entry": "from_clubhouse"
+      "entry": "from_clubhouse",
+      "label": "Covenant Close"
     }
   ],
   "enemies": [],

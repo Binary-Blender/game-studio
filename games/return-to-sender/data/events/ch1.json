@@ -146,11 +146,15 @@
   "ch1.calendar": [
     {
       "say": "STAMP",
-      "text": "The wall calendar. Every day crossed off up to one. Evacuation Day."
+      "text": "The depot clock. Stopped at four o'clock."
     },
     {
       "say": "STAMP",
-      "text": "Someone drew a sun on it. Then crossed the sun out, then drew it again."
+      "text": "Under it, the calendar. Every day crossed off, up to one. Evacuation Day."
+    },
+    {
+      "say": "STAMP",
+      "text": "Someone drew a sun on that day. Then crossed it out. Then drew it again."
     }
   ],
   "ch1.shutter": [
@@ -314,19 +318,11 @@
     },
     {
       "say": "HOWIE",
-      "text": "My targeting array is broken. I cannot hit what I aim at. So I stopped aiming."
+      "text": "My targeting array is broken. I cannot hit what I aim at. So I stopped aiming. And walking."
     },
     {
       "say": "HOWIE",
-      "text": "I stopped walking, too. Eleven years ago. Right here."
-    },
-    {
-      "say": "STAMP",
-      "text": "Why here?"
-    },
-    {
-      "say": "HOWIE",
-      "text": "Nobody ever told me where to stop. So I picked somewhere with a view."
+      "text": "Nobody told me where to stop. So I picked somewhere with a view."
     },
     {
       "wait": 0.5
@@ -539,7 +535,7 @@
         },
         {
           "say": "",
-          "text": "Grader left you a spare tool arm. (Magnet Hand: a part. Equip it from the Party menu.)"
+          "text": "Grader left you a spare tool arm. (Magnet Hand: a part. Equip it on the PARTS tab of the pause menu.)"
         },
         {
           "flag": "grader_moving"

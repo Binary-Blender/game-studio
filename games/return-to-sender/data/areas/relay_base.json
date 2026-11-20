@@ -30,51 +30,71 @@
       "art": "relay_tower",
       "pos": [
         24,
-        -5.0
+        -5.2
       ]
     },
     {
       "art": "fence",
       "pos": [
-        8,
-        -3.6
+        6.0,
+        -3.7
       ]
     },
     {
       "art": "fence",
       "pos": [
-        14,
-        -3.6
+        10.25,
+        -3.7
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        14.5,
+        -3.7
       ]
     },
     {
       "art": "generator",
       "pos": [
-        12,
-        -2.4
-      ],
-      "block": 1.0
+        11.5,
+        -3.1
+      ]
     },
     {
       "art": "crate",
       "pos": [
-        4,
-        -2.5
+        4.0,
+        -3.2
+      ]
+    },
+    {
+      "art": "street_lamp",
+      "pos": [
+        18.0,
+        -3.4
       ]
     },
     {
       "art": "barrel",
       "pos": [
-        30,
-        -2.4
+        29.0,
+        -3.3
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        32.0,
+        -3.7
       ]
     },
     {
       "id": "compound_gate",
       "art": "gate_slot",
       "pos": [
-        33,
-        0
+        32,
+        0.2
       ],
       "block": 3.0,
       "requires": "flatpack"
@@ -84,20 +104,20 @@
     {
       "id": "signal_base",
       "pos": [
-        19,
+        20.5,
         -2.0
       ],
       "verb": "Talk",
       "event": "ch1.signal_base",
-      "radius": 2.2,
+      "radius": 2.4,
       "art": "signal",
-      "block": 0.8
+      "block": 0.9
     },
     {
       "id": "generator",
       "pos": [
-        12,
-        -1.4
+        11.5,
+        -2.2
       ],
       "verb": "Start",
       "event": "ch1.generator",
@@ -107,8 +127,8 @@
     {
       "id": "compound_crate",
       "pos": [
-        36,
-        1.0
+        35.5,
+        0.8
       ],
       "verb": "Open",
       "event": "ch1.compound_crate",
@@ -120,8 +140,8 @@
     {
       "id": "relay_box",
       "pos": [
-        2,
-        -1.2
+        1.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch1.save",
@@ -138,18 +158,20 @@
       ],
       "radius": 1.2,
       "to": "rust_creek",
-      "entry": "from_tower"
+      "entry": "from_tower",
+      "label": "Rust Creek"
     },
     {
       "pos": [
         24,
-        -2.2
+        -2.4
       ],
       "radius": 1.2,
       "to": "relay_top",
       "entry": "from_base",
       "requires_flag": "tower_power",
-      "locked_event": "ch1.lift_dead"
+      "locked_event": "ch1.lift_dead",
+      "label": "Service lift"
     }
   ],
   "enemies": [
