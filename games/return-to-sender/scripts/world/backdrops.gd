@@ -91,10 +91,10 @@ static func build(root: Node3D, preset_name: String, ground_name: String, bounds
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(p.ambient)
 	env.ambient_light_energy = p.ambient_energy
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # the art has its light painted in; Filmic bleaches it
 	env.fog_enabled = true
 	env.fog_light_color = Color(p.fog)
-	env.fog_density = p.fog_density
+	env.fog_density = p.fog_density * 0.7
 	env.fog_sky_affect = 0.0
 	var world := WorldEnvironment.new()
 	world.environment = env

@@ -1211,10 +1211,10 @@ func _build_stage() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8e8f97") if not night else Color("7a7488")
 	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
 	env.fog_light_color = horizon.darkened(0.1)
-	env.fog_density = 0.02
+	env.fog_density = 0.014
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)

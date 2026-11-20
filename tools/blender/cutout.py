@@ -222,7 +222,7 @@ def render_sprite(out_png, height_px=512, frames=1, pose=None, yaw=20.0, pitch=8
     cam_data.sensor_fit = "AUTO"
 
     margin = margin_px if margin_px is not None else max(3, height_px // 70)
-    tmp = os.path.join(os.path.dirname(out_png), "_tmp_frame.png")
+    tmp = os.path.join(os.path.dirname(out_png), "_tmp_%s_%d.png" % (os.path.basename(out_png), os.getpid()))
     strip = []
     for i in range(frames):
         if pose:
