@@ -17,8 +17,13 @@ const RUST := Color("9a3f24")
 const ACCENT := Color("e0812f")
 const GOLD := Color("ffd25e")
 const HEAL := Color("9fe07a")
-const PARTY_SLOTS := [Vector3(-2.3, 0, 0.7), Vector3(-4.6, 0, -0.5)]
-const ENEMY_SLOTS := [Vector3(2.2, 0, 0.7), Vector3(3.9, 0, -0.5), Vector3(5.4, 0, 0.6), Vector3(6.8, 0, -0.4)]
+const FRONT_Z := 0.7
+const BACK_Z := -0.6
+const MAX_ENEMIES := 4
+## Screen bands: the banner above SAFE_TOP, the HUD strip below SAFE_BOTTOM.
+const SAFE_TOP := 0.15
+const SAFE_BOTTOM := 0.79
+const BACKDROP_Z := -7.5
 const STATUS_NAMES := {"jammed": "JAMMED", "rusted": "RUSTED", "shorted": "SHORTED", "stunned": "STUNNED",
 	"boosted": "BOOSTED", "cover": "COVERING", "taunt": "TAUNTING", "counter": "RETURN"}
 
@@ -34,6 +39,8 @@ var finish_hook := Callable()
 var forced_sync := ""
 ## Tests: false to drive single moves by hand instead of running the fight.
 var autostart := true
+## Tests: actions to take, in order, before the usual choice.
+var scripted: Array = []
 var encounter_id := ""
 var encounter := {}
 var party: Array = []      # active Fighters, slot order
@@ -72,8 +79,12 @@ var _shake := 0.0
 var _extracted: Array = []
 var _demo := false
 var _tutorial := false
-var _cam_home := Vector3(0.6, 2.5, 8.6)
-var _cam_look := Vector3(0.6, 1.1, 0)
+var _ui_scale := 1.0        # 3D labels grow with camera distance
+var _boss_panel: PanelContainer
+var _boss_bar: ProgressBar
+var _boss_name: Label
+var _boss_warn: Label
+var _demo_lose := false
 
 
 func setup(encounter_name: String) -> void:
@@ -102,6 +113,13 @@ func _ready() -> void:
 	if Game.party.is_empty():
 		_demo_party()
 	Rules.ensure_full()
+	# Demo switches for recording the screens a normal demo rarely reaches.
+	if args.has("--demo-levelup"):
+		Game.progress["xp"] = Rules.xp_threshold() - 1
+	_demo_lose = args.has("--demo-lose")
+	if args.has("--battle-pose"):
+		autostart = false
+		get_tree().create_timer(2.0).timeout.connect(get_tree().quit)
 
 	_build_stage()
 	_build_hud()
@@ -113,6 +131,14 @@ func _ready() -> void:
 	sync.aim_window = 1.8 if Rules.has_effect("lock_on") else 1.0
 	_hud.add_child(sync)
 	_spawn_fighters()
+	_fit_camera(true)
+	_build_backdrop()
+	if _demo_lose:
+		sync.forced = "miss"
+		for id in Game.party:
+			Rules.set_hp(id, 1)
+		for f in party:
+			f.hp = 1
 	_refresh_hud()
 	Audio.music(str(encounter.get("music", "battle")))
 	if autostart:
@@ -197,7 +223,7 @@ func _player_phase() -> void:
 			continue
 		var action: Dictionary = await _choose(f)
 		await _perform(f, action)
-		if f.alive() and f.heat >= f.heat_cap and not f.overheated:
+		if is_instance_valid(f) and f.alive() and f.heat >= f.heat_cap and not f.overheated:
 			f.overheated = true
 			Audio.sfx("overheat")
 			_popup(f, "OVERHEATED!", Color("ff6a3d"))
@@ -255,13 +281,15 @@ func _check_end() -> bool:
 # --- choosing ---------------------------------------------------------------------
 
 func _choose(f) -> Dictionary:
+	if not scripted.is_empty():
+		return scripted.pop_front()
 	if auto:
 		await _wait(0.35)
 		return _auto_choose(f)
 	while true:
 		var options := [["Attack", "attack", true], ["Skills", "skills", not f.statuses.has("jammed")],
 			["Items", "items", _battle_items().size() > 0], ["Vent", "vent", true],
-			["Swap", "swap", _reserves_alive().size() > 0], ["Flee", "flee", encounter.get("can_flee", true)]]
+			["Swap", "swap", _reserves_alive().size() > 0], ["Flee", "flee", _can_flee()]]
 		var pick = await _menu_pick(options, f.display_name, f)
 		match str(pick):
 			"attack":
@@ -568,7 +596,7 @@ func _do_item(f, item_id: String, target) -> void:
 			for e in _alive(enemies):
 				await _hit(e, amount, "good", f)
 		"flee":
-			if encounter.get("can_flee", true):
+			if _can_flee():
 				outcome = "flee"
 	await _wait(0.4)
 	_refresh_hud()
@@ -599,19 +627,18 @@ func _swap(f, robot_id: String) -> void:
 	await _tween_wait(out)
 	f.queue_free()
 	_remove_hud(f)
-	var fresh = _make_robot(robot_id, PARTY_SLOTS[slot])
+	var fresh = _make_robot(robot_id, f.home - Vector3(6, 0, 0))
 	party[slot] = fresh
-	fresh.position.x -= 6
 	_add_party_panel(fresh)
-	var into := create_tween()
-	into.tween_property(fresh, "position:x", fresh.home.x, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_layout(false)
+	_fit_camera(false)
 	_say("%s steps in!" % fresh.display_name)
-	await _tween_wait(into)
+	await _wait(0.45)
 	_refresh_hud()
 
 
 func _flee() -> void:
-	if not encounter.get("can_flee", true):
+	if not _can_flee():
 		_say("There's no running from this one.")
 		await _wait(1.0)
 		return
@@ -692,18 +719,16 @@ func _enemy_move(e, move: Dictionary) -> void:
 			_popup(e, "POWERED UP", RUST)
 			await _wait(0.6)
 		"summon":
-			var free := _free_enemy_slot()
-			if free < 0:
+			if _alive(enemies).size() >= MAX_ENEMIES:
 				_say("...but nobody answers.")
 			else:
-				var spawn = _make_enemy(str(move.get("summon", "scrap_rat")), ENEMY_SLOTS[free])
+				var spawn = _make_enemy(str(move.get("summon", "scrap_rat")), Vector3(12, 3, 0))
 				enemies.append(spawn)
 				_add_enemy_bar(spawn)
-				spawn.position.y = 3.0
-				var drop := create_tween()
-				drop.tween_property(spawn, "position:y", 0.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+				_layout(false)
+				_fit_camera(false)
 				_shake = 0.2
-				await _tween_wait(drop)
+				await _wait(0.5)
 			await _wait(0.4)
 
 
@@ -900,19 +925,22 @@ func _tick_statuses(f) -> void:
 
 func _finish() -> void:
 	_mark(null)
+	# Write the fight's HP back first: victory then repairs (level-up) or limps
+	# downed robots home on top of it.
+	for f in party:
+		f.heat = 0
+		_store(f)
 	match outcome:
 		"win":
 			await _victory()
 		"lose":
 			Audio.sfx("defeat")
-			_say("SIGNAL LOST")
-			await _wait(2.2)
+			_say("")
+			_show_results("SIGNAL LOST", ["Every robot is offline.", "The parcel waits in the dust."], 0.65)
+			await _wait(3.0)
 		"flee":
 			_say("Got away!")
 			await _wait(1.0)
-	for f in party:
-		f.heat = 0
-		_store(f)
 	for id in Game.robots:
 		Game.robots[id]["heat"] = 0
 	result = {"outcome": outcome, "rewards": rewards}
@@ -948,8 +976,6 @@ func _victory() -> void:
 	for chip in _extracted:
 		Game.give(chip)
 	var levels := Rules.add_xp(xp)
-	if levels > 0:
-		Rules.heal_all()
 	# Downed robots limp home with 1 Integrity.
 	for id in Game.party:
 		if Rules.current_hp(id) <= 0:
@@ -966,14 +992,23 @@ func _victory() -> void:
 		lines.append("CHIP: %s" % DB.chips.get(chip, {}).get("name", chip))
 	_show_results("VICTORY", lines)
 	await _confirm()
+	if levels > 0 and _results:
+		_results.get_meta("shade").queue_free()
+		_results.queue_free()
+		_results = null
 	for i in levels:
 		Audio.sfx("levelup")
 		var level := Rules.level() - levels + i + 1
-		var choice = await _menu_pick([["+%d CHARGE  (a bigger shared battery)" % Rules.CHARGE_PER_FIRMWARE, "charge", true],
-			["+1 MEMORY  (room for another chip)", "memory", true]], "LEVEL %d · FIRMWARE UPDATE" % level, null, i % 2)
+		_say("LEVEL UP! Every robot is repaired and stronger.")
+		var choice = await _menu_pick([["+%d CHARGE" % Rules.CHARGE_PER_FIRMWARE, "charge", true, "A bigger shared battery: more skills per fight."],
+			["+1 MEMORY", "memory", true, "Room for another chip."]], "LEVEL %d  ·  FIRMWARE UPDATE" % level, null, i % 2)
 		Rules.firmware("charge" if str(choice) == "back" else str(choice))
+	# Repair after the firmware choice, so a bigger battery starts full.
+	if levels > 0:
+		Rules.heal_all()
 	if _results:
-		_results.visible = false
+		_results.get_meta("shade").queue_free()
+		_results.queue_free()
 
 
 # --- presentation helpers ---------------------------------------------------------------
@@ -990,6 +1025,11 @@ func _sync_ring(target, guard := false) -> String:
 	sync.hint = ""
 	Audio.sfx({"perfect": "sync_perfect", "good": "sync_good", "miss": "miss"}[res])
 	return res
+
+
+## The encounter and the world both have a say; either one saying no wins.
+func _can_flee() -> bool:
+	return bool(encounter.get("can_flee", true)) and bool(Game.battle_request.get("can_flee", true))
 
 
 func _use_super(f) -> bool:
@@ -1087,17 +1127,6 @@ func _lowest_ally():
 	return low
 
 
-func _free_enemy_slot() -> int:
-	for i in ENEMY_SLOTS.size():
-		var taken := false
-		for e in _alive(enemies):
-			if is_equal_approx(e.home.x, ENEMY_SLOTS[i].x):
-				taken = true
-		if not taken:
-			return i
-	return -1
-
-
 func _bring_in_reserves() -> void:
 	for i in party.size():
 		var f = party[i]
@@ -1108,9 +1137,10 @@ func _bring_in_reserves() -> void:
 			return
 		f.queue_free()
 		_remove_hud(f)
-		var fresh = _make_robot(reserves[0], PARTY_SLOTS[i])
+		var fresh = _make_robot(reserves[0], f.home)
 		party[i] = fresh
 		_add_party_panel(fresh)
+		_layout(true)
 		_say("%s steps in!" % fresh.display_name)
 
 
@@ -1123,13 +1153,13 @@ func _spawn_fighters() -> void:
 		Rules.set_hp(Game.party[0], 1)
 		active.append(Game.party[0])
 	for i in active.size():
-		var f = _make_robot(active[i], PARTY_SLOTS[i])
+		var f = _make_robot(active[i], Vector3.ZERO)
 		party.append(f)
 		_add_party_panel(f)
 	var list: Array = encounter.get("enemies", [])
 	var seen := {}
-	for i in mini(list.size(), ENEMY_SLOTS.size()):
-		var e = _make_enemy(str(list[i]), ENEMY_SLOTS[i])
+	for i in mini(list.size(), MAX_ENEMIES):
+		var e = _make_enemy(str(list[i]), Vector3.ZERO)
 		seen[e.display_name] = int(seen.get(e.display_name, 0)) + 1
 		enemies.append(e)
 	# Two of a kind get letters, so you know which one you're hitting.
@@ -1140,6 +1170,7 @@ func _spawn_fighters() -> void:
 			e.display_name += " " + "ABCD"[int(counts[e.display_name]) - 1]
 	for e in enemies:
 		_add_enemy_bar(e)
+	_layout(true)
 
 
 func _make_robot(id: String, slot: Vector3):
@@ -1176,8 +1207,8 @@ func _make_enemy(id: String, slot: Vector3):
 	f.base_plating = int(data.get("plating", 0))
 	f.speed = int(data.get("speed", 3))
 	f.moves = data.get("moves", [])
-	f.position = slot + (Vector3(0, 0.9, 0) if data.get("flying", false) else Vector3.ZERO)
-	f.home = f.position
+	f.position = slot
+	f.home = slot
 	add_child(f)
 	f.build(str(data.get("art", id)), float(data.get("height", 1.2)), true, Color(str(data.get("color", "#7a5a48"))))
 	return f
@@ -1230,60 +1261,11 @@ func _build_stage() -> void:
 	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun)
 
-	# Ground: a paper stage floor with a grubby noise texture.
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.02
-	noise.fractal_octaves = 4
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color("231f1c"))
-	ramp.set_color(1, Color("5e5046") if not noon else Color("6f7552"))
-	var texture := NoiseTexture2D.new()
-	texture.width = 256
-	texture.height = 256
-	texture.seamless = true
-	texture.noise = noise
-	texture.color_ramp = ramp
-	texture.generate_mipmaps = true
-	var ground_material := StandardMaterial3D.new()
-	ground_material.albedo_texture = texture
-	ground_material.uv1_scale = Vector3(8, 4, 1)
-	ground_material.roughness = 1.0
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(60, 30)
-	var ground := MeshInstance3D.new()
-	ground.mesh = plane
-	ground.material_override = ground_material
-	ground.position = Vector3(0, 0, -8)
-	add_child(ground)
-
-	# The stage's front lip: a strip of card, like the edge of a toy theatre.
-	var lip := MeshInstance3D.new()
-	var lip_mesh := BoxMesh.new()
-	lip_mesh.size = Vector3(30, 0.18, 0.25)
-	lip.mesh = lip_mesh
-	var lip_material := StandardMaterial3D.new()
-	lip_material.albedo_color = PAPER.darkened(0.35)
-	lip.material_override = lip_material
-	lip.position = Vector3(0, 0.0, 2.6)
-	add_child(lip)
-
-	var info: Dictionary = DB.art(bg_name)
-	if not info.is_empty() and ResourceLoader.exists(str(info.get("file", ""))):
-		var backdrop = Fighter.new()
-		backdrop.display_name = ""
-		backdrop.position = Vector3(0.6, 0, -6.5)
-		add_child(backdrop)
-		backdrop.build(bg_name, 9.0, false, Color.GRAY)
-		backdrop.card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
-		_procedural_backdrop(night, noon)
-	_sky_layers()
-
 	camera = Camera3D.new()
-	camera.fov = 42.0
-	camera.position = _cam_home
+	camera.fov = 34.0
+	camera.position = Vector3(0, 3, 14)
 	add_child(camera)
-	camera.look_at(_cam_look)
+	camera.make_current()
 
 	_cursor = _label3d("▼", 90, GOLD)
 	_cursor.visible = false
@@ -1291,6 +1273,162 @@ func _build_stage() -> void:
 	_active_mark = _label3d("●", 40, ACCENT)
 	_active_mark.visible = false
 	add_child(_active_mark)
+
+
+## Places fighters by the real width of their art: party to the left of
+## centre, enemies to the right, alternating front and back rows so
+## neighbours overlap a little instead of standing in a line.
+func _layout(instant := true) -> void:
+	var x := -1.4
+	for i in party.size():
+		var f = party[i]
+		var half: float = f.width * 0.36
+		x -= half
+		f.home = Vector3(x, 0, FRONT_Z if i == 0 else BACK_Z)
+		x -= half + 0.15
+	x = 1.4
+	var live := _alive(enemies)
+	for i in live.size():
+		var e = live[i]
+		# At least the width of its name bar, so small enemies' bars don't overlap.
+		var half: float = maxf(e.width * 0.36, 0.95)
+		x += half
+		e.home = Vector3(x, 0.6 if e.data.get("flying", false) else 0.0, FRONT_Z if i % 2 == 0 else BACK_Z)
+		x += half + 0.15
+	for f in party + live:
+		if instant or fast:
+			f.position = f.home
+		else:
+			create_tween().tween_property(f, "position", f.home, 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## Frames every fighter between the banner and the HUD strip, at 16:9 and as
+## narrow as 16:10. Moves straight there, or eases there when not instant.
+func _fit_camera(instant := true) -> void:
+	var view := get_viewport().get_visible_rect().size
+	var usable_w := minf(view.x, view.y * 1.6)
+	var safe := Rect2((view.x - usable_w) / 2.0 + 28, view.y * SAFE_TOP, usable_w - 56, view.y * (SAFE_BOTTOM - SAFE_TOP) - 6)
+	var points := []
+	var lo := INF
+	var hi := -INF
+	for f in party + _alive(enemies):
+		var half: float = f.width * 0.36
+		var top: float = f.home.y + f.height * 0.9 + 0.35   # room for the name and bar
+		for corner in [Vector2(-half, f.home.y), Vector2(half, f.home.y), Vector2(-half, top), Vector2(half, top)]:
+			points.append(Vector3(f.home.x + corner.x, corner.y, f.home.z))
+		lo = minf(lo, f.home.x - half)
+		hi = maxf(hi, f.home.x + half)
+	var start := camera.transform
+	var cx := (lo + hi) / 2.0
+	var pitch := deg_to_rad(8.0)
+	var ty := 1.5
+	var d := 7.0
+	for step in 90:
+		d = 7.0 + step * 0.35
+		for iteration in 4:
+			camera.position = Vector3(cx, ty, 0) + Vector3(0, sin(pitch), cos(pitch)) * d
+			camera.look_at(Vector3(cx, ty, 0))
+			var feet := -INF
+			for p in points:
+				feet = maxf(feet, camera.unproject_position(p).y)
+			var per_pixel := 2.0 * d * tan(deg_to_rad(camera.fov) / 2.0) / view.y
+			ty += (safe.end.y - feet) * per_pixel   # feet stand on the top of the HUD strip
+		var fits := true
+		for p in points:
+			if not safe.grow(2).has_point(camera.unproject_position(p)):
+				fits = false
+				break
+		if fits:
+			break
+	_ui_scale = d / 9.0
+	if not instant and not fast:
+		var goal := camera.transform
+		camera.transform = start
+		create_tween().tween_property(camera, "transform", goal, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+
+
+## The painted backdrop fills the view behind the stage. It's unlit and unfogged
+## (it's already painted with its light) and sunk so its painted ground meets the
+## floor, whose colour comes from that same painted ground.
+func _build_backdrop() -> void:
+	var bg_name := str(encounter.get("background", "battle_yard"))
+	var info: Dictionary = DB.art(bg_name)
+	var texture: Texture2D = null
+	if not info.is_empty() and ResourceLoader.exists(str(info.get("file", ""))):
+		texture = load(str(info.file))
+	var floor_color := Color("3f362f")
+	if texture:
+		var image := texture.get_image()
+		if image:
+			if image.is_compressed():
+				image.decompress()
+			var sum := Color(0, 0, 0, 0)
+			var n := 0
+			for y in range(int(image.get_height() * 0.9), image.get_height() - 2, 6):
+				for x in range(0, image.get_width(), 24):
+					sum += image.get_pixel(x, y)
+					n += 1
+			if n > 0:
+				floor_color = Color(sum.r / n, sum.g / n, sum.b / n)
+		var view := get_viewport().get_visible_rect().size
+		var top_left := _ray_to_z(Vector2(-view.x * 0.1, -view.y * 0.05), BACKDROP_Z)
+		var top_right := _ray_to_z(Vector2(view.x * 1.1, -view.y * 0.05), BACKDROP_Z)
+		var height := (top_left.y + 0.5) / 0.72          # 28% sinks below the floor line
+		var width := height * texture.get_width() / float(texture.get_height())
+		var need := top_right.x - top_left.x
+		if width < need:
+			height *= need / width
+			width = need
+		var quad := QuadMesh.new()
+		quad.size = Vector2(width, height)
+		quad.center_offset = Vector3(0, height / 2.0, 0)
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = texture
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.disable_fog = true
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var backdrop := MeshInstance3D.new()
+		backdrop.mesh = quad
+		backdrop.material_override = material
+		backdrop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		backdrop.position = Vector3((top_left.x + top_right.x) / 2.0, -height * 0.28, BACKDROP_Z)
+		add_child(backdrop)
+	else:
+		var bg := str(encounter.get("background", ""))
+		_procedural_backdrop(bg.contains("tower"), bg.contains("suburb"))
+		_sky_layers()
+
+	# The floor: the painted ground's colour, with a little grit, catching shadows.
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.03
+	noise.fractal_octaves = 3
+	var ramp := Gradient.new()
+	ramp.set_color(0, floor_color.darkened(0.12))
+	ramp.set_color(1, floor_color.lightened(0.06))
+	var grit := NoiseTexture2D.new()
+	grit.width = 256
+	grit.height = 256
+	grit.seamless = true
+	grit.noise = noise
+	grit.color_ramp = ramp
+	grit.generate_mipmaps = true
+	var floor_material := StandardMaterial3D.new()
+	floor_material.albedo_texture = grit
+	floor_material.uv1_scale = Vector3(10, 5, 1)
+	floor_material.roughness = 1.0
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(90, 30)
+	var ground := MeshInstance3D.new()
+	ground.mesh = plane
+	ground.material_override = floor_material
+	ground.position = Vector3(camera.position.x, 0, BACKDROP_Z + 15.0)
+	add_child(ground)
+
+
+func _ray_to_z(screen: Vector2, z: float) -> Vector3:
+	var origin := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	return origin + direction * ((z - origin.z) / direction.z)
 
 
 ## Ruins in silhouette, stood up as card layers, for stages without painted art.
@@ -1375,13 +1513,22 @@ func _process(delta: float) -> void:
 		else:
 			camera.h_offset = 0.0
 			camera.v_offset = 0.0
+	var view := get_viewport().get_visible_rect().size
+	var pulse := 0.65 + 0.35 * sin(Time.get_ticks_msec() / 130.0)
 	for e in _enemy_bars:
 		if not is_instance_valid(e):
 			continue
-		var box: Control = _enemy_bars[e].box
+		var entry: Dictionary = _enemy_bars[e]
+		var box: Control = entry.box
 		box.visible = e.alive() and e.visible
-		if box.visible:
-			var p := camera.unproject_position(e.global_position + Vector3(0, e.height + 0.15, 0))
+		var warn: Label = entry.warn
+		warn.visible = not e.pending_move.is_empty()
+		if warn.visible:
+			warn.text = "NEXT TURN: %s!" % str(e.pending_move.get("name", "???")).to_upper()
+			warn.modulate.a = pulse
+		if box.visible and not entry.get("boss", false):
+			var p := camera.unproject_position(e.global_position + Vector3(0, e.height * 0.8, 0))
+			p.y = maxf(p.y, view.y * SAFE_TOP - 4)
 			box.position = p - Vector2(box.size.x / 2.0, box.size.y)
 	if _targeting and not _target_list.is_empty():
 		var t = _target_list[_target_index]
@@ -1400,46 +1547,91 @@ func _build_hud() -> void:
 
 	_banner = _label("", 26, PAPER, true)
 	_banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_banner.offset_top = 22
+	_banner.offset_top = 18
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_banner.offset_left = 260
-	_banner.offset_right = -260
+	_banner.offset_left = 200
+	_banner.offset_right = -200
 	_hud.add_child(_banner)
 
-	# Charge: the shared battery, top left.
-	var charge_box := VBoxContainer.new()
-	charge_box.position = Vector2(26, 20)
-	_hud.add_child(charge_box)
-	_charge_text = _label("CHARGE", 16, PAPER, true)
-	charge_box.add_child(_charge_text)
-	_charge_bar = _bar(Color("ffd25e"), Vector2(210, 16))
-	charge_box.add_child(_charge_bar)
-
+	# The HUD strip: a band of dark card along the bottom, edged in paper.
+	var strip := ColorRect.new()
+	strip.color = Color("1c1713")
+	strip.anchor_top = SAFE_BOTTOM
+	strip.anchor_right = 1.0
+	strip.anchor_bottom = 1.0
+	_hud.add_child(strip)
+	var edge := ColorRect.new()
+	edge.color = PAPER.darkened(0.15)
+	edge.anchor_top = SAFE_BOTTOM
+	edge.anchor_bottom = SAFE_BOTTOM
+	edge.anchor_right = 1.0
+	edge.offset_bottom = 4
+	_hud.add_child(edge)
+	var margin := MarginContainer.new()
+	margin.anchor_top = SAFE_BOTTOM
+	margin.anchor_right = 1.0
+	margin.anchor_bottom = 1.0
+	for side in ["left", "right"]:
+		margin.add_theme_constant_override("margin_" + side, 22)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 10)
+	_hud.add_child(margin)
 	_party_box = HBoxContainer.new()
 	_party_box.add_theme_constant_override("separation", 14)
-	_party_box.anchor_top = 1.0
-	_party_box.anchor_bottom = 1.0
-	_party_box.offset_left = 24
-	_party_box.offset_top = -118
-	_hud.add_child(_party_box)
+	margin.add_child(_party_box)
+
+	# Charge, the shared battery, leads the strip.
+	var charge_panel := PanelContainer.new()
+	charge_panel.add_theme_stylebox_override("panel", _paper_box(10))
+	charge_panel.custom_minimum_size = Vector2(190, 0)
+	_party_box.add_child(charge_panel)
+	var charge_box := VBoxContainer.new()
+	charge_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	charge_panel.add_child(charge_box)
+	var charge_title := _label("CHARGE", 14, RUST, true)
+	charge_title.add_theme_constant_override("outline_size", 0)
+	charge_box.add_child(charge_title)
+	_charge_text = _label("", 22, INK, true)
+	_charge_text.add_theme_constant_override("outline_size", 0)
+	charge_box.add_child(_charge_text)
+	_charge_bar = _bar(Color("e8b13a"), Vector2(166, 14))
+	charge_box.add_child(_charge_bar)
+
+	# Boss bar, under the banner.
+	_boss_panel = PanelContainer.new()
+	_boss_panel.add_theme_stylebox_override("panel", _paper_box(10))
+	_boss_panel.anchor_left = 0.5
+	_boss_panel.anchor_right = 0.5
+	_boss_panel.offset_top = 58
+	_boss_panel.offset_left = -290
+	_boss_panel.offset_right = 290
+	_boss_panel.visible = false
+	_hud.add_child(_boss_panel)
+	var boss_box := VBoxContainer.new()
+	boss_box.add_theme_constant_override("separation", 3)
+	_boss_panel.add_child(boss_box)
+	_boss_name = _label("", 18, RUST, true)
+	_boss_name.add_theme_constant_override("outline_size", 0)
+	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(_boss_name)
+	_boss_bar = _bar(Color("c0503a"), Vector2(556, 18))
+	boss_box.add_child(_boss_bar)
+	_boss_warn = _label("", 19, RUST, true)
+	_boss_warn.add_theme_constant_override("outline_size", 0)
+	_boss_warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_box.add_child(_boss_warn)
 
 	_menu = PanelContainer.new()
 	_menu.add_theme_stylebox_override("panel", _paper_box())
-	_menu.anchor_top = 1.0
-	_menu.anchor_bottom = 1.0
-	_menu.offset_left = 24
-	_menu.offset_top = -132
-	_menu.offset_bottom = -132
-	_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_menu.custom_minimum_size = Vector2(330, 0)
+	_menu.custom_minimum_size = Vector2(340, 0)
 	_menu.visible = false
 	_hud.add_child(_menu)
+	_place_menu(false)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	_menu.add_child(column)
 	_menu_title = _label("", 15, RUST, true)
-	_menu_title.remove_theme_color_override("font_outline_color")
 	_menu_title.add_theme_constant_override("outline_size", 0)
 	column.add_child(_menu_title)
 	_menu_list = VBoxContainer.new()
@@ -1448,8 +1640,34 @@ func _build_hud() -> void:
 	_menu_desc = _label("", 13, INK)
 	_menu_desc.add_theme_constant_override("outline_size", 0)
 	_menu_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_menu_desc.custom_minimum_size = Vector2(300, 0)
+	_menu_desc.custom_minimum_size = Vector2(310, 0)
 	column.add_child(_menu_desc)
+
+
+## Battle menus sit on the strip at the left; firmware choices go centre stage.
+func _place_menu(centered: bool) -> void:
+	if centered:
+		_menu.anchor_left = 0.5
+		_menu.anchor_right = 0.5
+		_menu.anchor_top = 0.42
+		_menu.anchor_bottom = 0.42
+		_menu.offset_left = -220
+		_menu.offset_right = 220
+		_menu.offset_top = 0
+		_menu.offset_bottom = 0
+		_menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_menu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	else:
+		_menu.anchor_left = 0.0
+		_menu.anchor_right = 0.0
+		_menu.anchor_top = SAFE_BOTTOM
+		_menu.anchor_bottom = SAFE_BOTTOM
+		_menu.offset_left = 22
+		_menu.offset_right = 362
+		_menu.offset_top = -10
+		_menu.offset_bottom = -10
+		_menu.grow_horizontal = Control.GROW_DIRECTION_END
+		_menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
 func _add_party_panel(f) -> void:
@@ -1477,16 +1695,28 @@ func _add_party_panel(f) -> void:
 
 
 func _add_enemy_bar(e) -> void:
+	var warn := _label("", 14, Color("ff7a3d"), true)
+	warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if e.data.get("boss", false):
+		_boss_panel.visible = true
+		_boss_name.text = e.display_name
+		_boss_warn.text = ""
+		_enemy_bars[e] = {"box": _boss_panel, "bar": _boss_bar, "warn": _boss_warn, "boss": true}
+		return
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	box.custom_minimum_size = Vector2(120, 0)
-	var name_label := _label(e.display_name, 13, PAPER, true)
+	box.add_theme_constant_override("separation", 1)
+	box.custom_minimum_size = Vector2(150, 0)
+	box.add_child(warn)
+	var name_label := _label(e.display_name, 14, PAPER, true)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name_label)
-	var bar := _bar(Color("c0503a"), Vector2(120, 9))
+	var bar := _bar(Color("c0503a"), Vector2(150, 10))
 	box.add_child(bar)
+	var numbers := _label("", 12, PAPER, true)
+	numbers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(numbers)
 	_hud.add_child(box)
-	_enemy_bars[e] = {"box": box, "bar": bar}
+	_enemy_bars[e] = {"box": box, "bar": bar, "warn": warn, "numbers": numbers}
 
 
 func _remove_hud(f) -> void:
@@ -1494,12 +1724,15 @@ func _remove_hud(f) -> void:
 		_party_panels[f].panel.queue_free()
 		_party_panels.erase(f)
 	if _enemy_bars.has(f):
-		_enemy_bars[f].box.queue_free()
+		if _enemy_bars[f].get("boss", false):
+			_boss_panel.visible = false
+		else:
+			_enemy_bars[f].box.queue_free()
 		_enemy_bars.erase(f)
 
 
 func _refresh_hud() -> void:
-	_charge_text.text = "CHARGE  %d / %d" % [Game.charge, Rules.max_charge()]
+	_charge_text.text = "%d / %d" % [Game.charge, Rules.max_charge()]
 	_charge_bar.max_value = Rules.max_charge()
 	_charge_bar.value = Game.charge
 	for f in _party_panels:
@@ -1523,12 +1756,22 @@ func _refresh_hud() -> void:
 		p.status.text = "  ".join(PackedStringArray(tags))
 	for e in _enemy_bars:
 		if is_instance_valid(e):
-			_enemy_bars[e].bar.max_value = e.max_hp
-			_enemy_bars[e].bar.value = e.hp
+			var entry: Dictionary = _enemy_bars[e]
+			entry.bar.max_value = e.max_hp
+			entry.bar.value = e.hp
+			if entry.has("numbers"):
+				entry.numbers.text = "%d / %d" % [e.hp, e.max_hp]
+			if entry.get("boss", false):
+				_boss_name.text = "%s   %d / %d%s" % [e.display_name, e.hp, e.max_hp, "   ·   PHASE 2" if e.phase > 1 else ""]
 
 
-func _show_results(title: String, lines: Array) -> void:
+func _show_results(title: String, lines: Array, dim := 0.35) -> void:
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, dim)
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hud.add_child(shade)
 	_results = PanelContainer.new()
+	_results.set_meta("shade", shade)
 	_results.add_theme_stylebox_override("panel", _paper_box(26))
 	_results.set_anchors_preset(Control.PRESET_CENTER)
 	_results.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1546,6 +1789,7 @@ func _show_results(title: String, lines: Array) -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(l)
 	_hud.add_child(_results)
+	_results.offset_top = -60
 	_results.modulate.a = 0.0
 	create_tween().tween_property(_results, "modulate:a", 1.0, 0.25)
 
@@ -1553,11 +1797,12 @@ func _show_results(title: String, lines: Array) -> void:
 ## Shows a menu and waits. options: [[label, value, enabled, description?], ...].
 ## Returns the chosen value, or "back".
 func _menu_pick(options: Array, title: String, f, auto_index := 0):
-	if auto or fast:
-		await _wait(0.5)
+	if fast:
+		await _wait(0.1)
 		var enabled := options.filter(func(o): return o[2])
 		return enabled[mini(auto_index, enabled.size() - 1)][1] if not enabled.is_empty() else "back"
 	_mark(f)
+	_place_menu(f == null)
 	for child in _menu_list.get_children():
 		child.queue_free()
 	_menu_title.text = title
@@ -1594,9 +1839,22 @@ func _menu_pick(options: Array, title: String, f, auto_index := 0):
 			first = b
 	_menu.visible = true
 	_menu_open = true
-	if first:
-		first.grab_focus.call_deferred()
-	var pick = await _picked
+	var pick = null
+	if auto:
+		# Demo: show the menu, hover the choice, take it.
+		var choices := _menu_list.get_children().filter(func(b): return not b.disabled)
+		var chosen: Button = choices[mini(auto_index, choices.size() - 1)] if not choices.is_empty() else null
+		if chosen:
+			chosen.grab_focus.call_deferred()
+		await _wait(1.1)
+		pick = "back"
+		for o in options:
+			if chosen and str(o[0]) == chosen.text:
+				pick = o[1]
+	else:
+		if first:
+			first.grab_focus.call_deferred()
+		pick = await _picked
 	_menu_open = false
 	_menu.visible = false
 	get_viewport().gui_release_focus()
@@ -1667,8 +1925,11 @@ func _say(text: String) -> void:
 func _popup(f, text: String, color: Color, size_scale := 1.0) -> void:
 	if not is_instance_valid(f):
 		return
-	var label := _label3d(text, int(72 * size_scale), color)
-	label.position = f.global_position + Vector3(randf_range(-0.2, 0.2), f.height + 0.2, 0.4)
+	# Numbers big, words smaller; both start inside the body so tall bosses
+	# don't throw them off the top of the screen.
+	var big := text.is_valid_int() or text.begins_with("+") or text.begins_with("-")
+	var label := _label3d(text, int((72 if big else 46) * size_scale), color)
+	label.position = f.global_position + Vector3(randf_range(-0.2, 0.2), minf(f.height * 0.72, 2.6), 0.4)
 	add_child(label)
 	label.scale = Vector3.ONE * 0.4
 	var tween := create_tween()
@@ -1681,8 +1942,8 @@ func _popup(f, text: String, color: Color, size_scale := 1.0) -> void:
 func _popup_result(f, text: String, color: Color) -> void:
 	if not is_instance_valid(f):
 		return
-	var label := _label3d(text, 52, color)
-	label.position = f.global_position + Vector3(0, f.height + 0.9, 0.5)
+	var label := _label3d(text, 46, color)
+	label.position = f.global_position + Vector3(0, minf(f.height * 0.72, 2.6) + 0.75, 0.5)
 	add_child(label)
 	var tween := create_tween()
 	tween.tween_interval(0.5)
@@ -1695,7 +1956,7 @@ func _label3d(text: String, font_size: int, color: Color) -> Label3D:
 	label.text = text
 	label.font = _font_bold
 	label.font_size = font_size
-	label.pixel_size = 0.005
+	label.pixel_size = 0.005 * _ui_scale
 	label.modulate = color
 	label.outline_modulate = INK
 	label.outline_size = 18
