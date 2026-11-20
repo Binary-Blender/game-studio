@@ -1,0 +1,35 @@
+{
+ "lawn_bot": {
+  "file": "res://art/characters/lawn_bot.png",
+  "height": 1.734,
+  "frames": 20,
+  "fps": 12,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "walk": [
+    4,
+    11
+   ],
+   "attack": [
+    12,
+    16
+   ],
+   "hurt": [
+    17,
+    18
+   ],
+   "ko": [
+    19,
+    19
+   ]
+  },
+  "frame_size": [
+   710,
+   548
+  ],
+  "ground_px": 144
+ }
+}

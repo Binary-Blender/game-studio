@@ -1,0 +1,36 @@
+{
+ "signal": {
+  "file": "res://art/characters/signal.png",
+  "height": 3.211,
+  "frames": 8,
+  "fps": 8,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "talk": [
+    4,
+    7
+   ],
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "frame_size": [
+   203,
+   548
+  ],
+  "ground_px": 28
+ },
+ "signal_portrait": {
+  "file": "res://art/characters/signal_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "sprinkler_sentinel": {
+  "file": "res://art/characters/sprinkler_sentinel.png",
+  "height": 2.237,
+  "frames": 12,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    3
+   ],
+   "attack": [
+    4,
+    8
+   ],
+   "hurt": [
+    9,
+    10
+   ],
+   "ko": [
+    11,
+    11
+   ],
+   "walk": [
+    0,
+    3
+   ]
+  },
+  "frame_size": [
+   421,
+   480
+  ],
+  "ground_px": 90
+ }
+}
