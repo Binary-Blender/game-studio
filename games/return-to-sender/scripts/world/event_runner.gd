@@ -30,12 +30,15 @@ func run(event) -> void:
 	var commands := resolve(event)
 	if commands.is_empty():
 		return
+	if _depth == 0:
+		_halt = false
 	_depth += 1
 	area.set_busy(true)
 	await _exec(commands)
 	_depth -= 1
 	if _depth == 0:
 		area.dialogue.close()
+		area.end_talk()
 		if not _halt:
 			area.set_busy(false)
 
@@ -86,6 +89,7 @@ func _do(c: Dictionary) -> void:
 	history.append(kind if kind != "" else "?")
 	match kind:
 		"say":
+			area.focus_speaker(str(c.say))
 			await area.dialogue.say(str(c.say), str(c.get("text", "")), str(c.get("portrait", "")))
 		"choice":
 			var options: Array = c.choice
@@ -106,6 +110,7 @@ func _do(c: Dictionary) -> void:
 		"join":
 			var id := str(c.join)
 			Game.join_party(id)
+			area.hide_actor_if_present(id)
 			area.refresh_party()
 			area.dialogue.close()
 			Audio.sfx("item")

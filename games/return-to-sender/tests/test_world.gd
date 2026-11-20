@@ -22,6 +22,10 @@ func run(t) -> void:
 	t.check(area.actors.size() == 5, "actors plus ability pieces built (got %d)" % area.actors.size())
 	t.check(not area.actors.crate.node.visible, "hidden crate starts hidden")
 	t.check(area.followers.size() == 1, "Howie follows")
+	await area.runner.run([{"join": "howie"}])
+	t.check(not area.actors.howie.node.visible, "joining hides the NPC copy at once")
+	area.actors.howie.erase("override")
+	area.refresh_conditions()
 
 	# Followers trail the leader; a trigger fires once on the way.
 	var start_x: float = area.player.position.x
@@ -78,6 +82,16 @@ func run(t) -> void:
 	for i in 3:
 		await t.get_tree().process_frame
 	t.check(area.actors.crate.node.visible and Game.check("found.dev_sandbox.crate"), "Mercy reveals the hidden crate")
+
+	# A blocker that spans the strip is a wall: no sliding round its back edge.
+	t.check(area.actors.rubble.blocker.get("wall", false), "rubble spanning the strip is a wall")
+	for push in [Vector2(1, -1), Vector2(1, 1)]:
+		area.player.position = Vector3(11.5, 0, 0)
+		area.player.auto_input = push
+		for i in 90:
+			await t.get_tree().physics_frame
+		area.player.auto_input = Vector2.ZERO
+		t.check(area.player.position.x <= 16.0 - 2.8 + 0.01, "walking at the rubble toward %s stops at it (x=%.2f)" % [push, area.player.position.x])
 
 	# Howie smashes the rubble for good.
 	area.player.position = Vector3(14.2, 0, 0)
@@ -137,6 +151,19 @@ func run(t) -> void:
 		await t.get_tree().process_frame
 	t.check(room.requested.get("goto", "") == "dev_sandbox", "unlocked flat-pack exit works")
 	room.queue_free()
+
+	# Parked event commands replay after a win, not after fleeing.
+	for outcome in ["flee", "win"]:
+		Game.set_meta("world_resume", [{"flag": "resumed_" + outcome}])
+		Game.last_battle = {"outcome": outcome}
+		Game.battle_request = {"lose": "continue", "can_flee": false}
+		var back = await _load_area(t, "dev_room", "start")
+		for i in 5:
+			await t.get_tree().process_frame
+		back.queue_free()
+		await t.get_tree().process_frame
+	t.check(not Game.check("resumed_flee"), "fleeing an event battle drops the rest of the event")
+	t.check(Game.check("resumed_win"), "winning plays the rest of the event")
 
 	# Every backdrop preset builds.
 	for preset in Backdrops.PRESETS:

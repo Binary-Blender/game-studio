@@ -53,10 +53,13 @@ func _physics_process(delta: float) -> void:
 		input = auto_input if auto_input != Vector2.ZERO else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	moving = input.length() > 0.1
 	if moving:
+		var before := position
 		position += Vector3(input.x, 0, input.y) * SPEED * delta
+		# Push out of blockers first, then clamp: the other order lets a big
+		# blocker shove Stamp past the edge of the strip and round its back.
+		push_out(self, blockers, before)
 		position.x = clampf(position.x, bounds.position.x, bounds.end.x)
 		position.z = clampf(position.z, bounds.position.y, bounds.end.y)
-		push_out(self, blockers)
 		if absf(input.x) > 0.1:
 			face(signf(input.x))
 		_step_clock += delta
@@ -67,10 +70,26 @@ func _physics_process(delta: float) -> void:
 		animate(card, moving, delta)
 
 
-## Keeps `node` out of every active blocker's radius.
-static func push_out(node: Node3D, list: Array) -> void:
+## Keeps `node` out of every active blocker. A blocker marked "wall" (it
+## spans the whole walkable depth) is a hard slab across its width: whoever
+## walks into it is put back on the side they came from (`before`), so there's
+## no sliding round its back. Returns true if anything pushed.
+static func push_out(node: Node3D, list: Array, before: Vector3, walls_only := false) -> bool:
+	var pushed := false
 	for blocker in list:
 		if not blocker.get("active", true):
+			continue
+		if blocker.get("wall", false):
+			var dx: float = node.position.x - blocker.pos.x
+			var half: float = blocker.radius
+			if absf(dx) < half:
+				var side := signf(before.x - blocker.pos.x)
+				if side == 0.0:
+					side = signf(dx) if dx != 0.0 else 1.0
+				node.position.x = blocker.pos.x + side * half
+				pushed = true
+			continue
+		if walls_only:
 			continue
 		var away: Vector3 = node.position - blocker.pos
 		away.y = 0
@@ -79,6 +98,8 @@ static func push_out(node: Node3D, list: Array) -> void:
 			if away.length() < 0.001:
 				away = Vector3(1, 0, 0)
 			node.position = Vector3(blocker.pos.x, node.position.y, blocker.pos.z) + away.normalized() * radius
+			pushed = true
+	return pushed
 
 
 ## Walk/idle frames when the art has them; otherwise a unicycle bob and wobble.

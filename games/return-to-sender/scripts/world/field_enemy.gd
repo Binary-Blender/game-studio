@@ -16,6 +16,9 @@ var chase_speed := 3.2
 var sight := 4.5
 var state := "patrol"     # patrol | alert | chase | return
 var facing := 1.0
+## Set by the area: the walkable strip and the blockers enemies respect too.
+var bounds := Rect2(-1000, -1000, 2000, 2000)
+var blockers: Array = []
 
 var _dir := 1.0
 var _alert_clock := 0.0
@@ -89,7 +92,11 @@ func update(delta: float, target: Vector3, can_chase: bool) -> bool:
 				state = "alert"
 				_alert_clock = 0.3
 				_alert.visible = true
+	var before := position
 	position += velocity * delta
+	Player.push_out(self, blockers, before)
+	position.x = clampf(position.x, bounds.position.x, bounds.end.x)
+	position.z = clampf(position.z, bounds.position.y, bounds.end.y)
 	if absf(velocity.x) > 0.05:
 		face(signf(velocity.x))
 	Player.animate(card, velocity.length() > 0.05, delta)

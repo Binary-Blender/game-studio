@@ -12,10 +12,12 @@ var fast := false
 var _font := SystemFont.new()
 var _party: Label
 var _scrap: Label
+var _area_plate: PanelContainer
 var _area_name: Label
 var _banner: PanelContainer
 var _banner_label: Label
 var _toast: Label
+var _toast_tween: Tween
 var _title_layer: ColorRect
 var _title: Label
 var _subtitle: Label
@@ -41,12 +43,30 @@ func _ready() -> void:
 	_scrap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_scrap)
 
-	_area_name = _label(30, PAPER)
-	_area_name.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_area_name.offset_top = 70
+	# Arriving somewhere: its name on a paper banner, top centre.
+	_area_plate = PanelContainer.new()
+	_area_plate.anchor_left = 0.5
+	_area_plate.anchor_right = 0.5
+	_area_plate.offset_top = 62
+	_area_plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = PAPER
+	plate.border_color = INK
+	plate.set_border_width_all(3)
+	plate.set_corner_radius_all(2)
+	plate.shadow_color = Color(0, 0, 0, 0.5)
+	plate.shadow_offset = Vector2(5, 6)
+	plate.content_margin_left = 30
+	plate.content_margin_right = 30
+	plate.content_margin_top = 10
+	plate.content_margin_bottom = 12
+	_area_plate.add_theme_stylebox_override("panel", plate)
+	_area_name = _label(28, INK, false)
 	_area_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_area_name.modulate.a = 0.0
-	add_child(_area_name)
+	_area_plate.add_child(_area_name)
+	_area_plate.modulate.a = 0.0
+	_area_plate.rotation_degrees = -1.2
+	add_child(_area_plate)
 
 	_banner = PanelContainer.new()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -131,11 +151,12 @@ func show_area_name(text: String) -> void:
 	if fast or text == "":
 		return
 	_area_name.text = text
+	_area_plate.reset_size()
 	var tween := create_tween()
 	tween.tween_interval(0.4)
-	tween.tween_property(_area_name, "modulate:a", 1.0, 0.5)
-	tween.tween_interval(2.2)
-	tween.tween_property(_area_name, "modulate:a", 0.0, 0.8)
+	tween.tween_property(_area_plate, "modulate:a", 1.0, 0.5)
+	tween.tween_interval(2.4)
+	tween.tween_property(_area_plate, "modulate:a", 0.0, 0.8)
 
 
 ## A paper plate that pops in mid-screen, then goes.
@@ -164,11 +185,22 @@ func toast(text: String) -> void:
 	_toast.text = text
 	if fast:
 		return
+	if _toast_tween:
+		_toast_tween.kill()
 	var tween := create_tween()
+	_toast_tween = tween
 	_toast.modulate.a = 0.0
 	tween.tween_property(_toast, "modulate:a", 1.0, 0.2)
 	tween.tween_interval(2.0)
 	tween.tween_property(_toast, "modulate:a", 0.0, 0.6)
+
+
+## Menus open over the field: nothing of ours should sit on top of them.
+func clear_toast() -> void:
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast.modulate.a = 0.0
+	_toast.text = ""
 
 
 func title_card(title: String, subtitle: String) -> void:

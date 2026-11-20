@@ -48,8 +48,15 @@ func _physics_process(delta: float) -> void:
 	to.y = 0
 	var moving := to.length() > 0.06
 	if moving:
+		var before := position
 		var step := minf(to.length(), maxf(SPEED, to.length() * 4.0) * delta)
 		position += to.normalized() * step
 		if absf(to.x) > 0.03:
 			face(signf(to.x))
+		# Walls stop followers too; when the leader has flat-packed through one,
+		# the follower pops through after them like a card turned over.
+		if Player.push_out(self, area.blockers, before, true) and to.length() > 1.5:
+			position = target
+			card.scale = Vector3(1, 0.05, 1)
+			create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(card, "scale", Vector3.ONE, 0.25)
 	Player.animate(card, moving, delta)

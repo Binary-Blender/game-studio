@@ -91,6 +91,22 @@ func _ready() -> void:
 	visible = false
 
 
+## Puts the box along the top edge (true) or the bottom (false).
+func set_at_top(top: bool) -> void:
+	if top:
+		_panel.anchor_top = 0.0
+		_panel.anchor_bottom = 0.0
+		_panel.offset_top = 34
+		_panel.offset_bottom = 200
+		_panel.grow_vertical = Control.GROW_DIRECTION_END
+	else:
+		_panel.anchor_top = 1.0
+		_panel.anchor_bottom = 1.0
+		_panel.offset_top = -200
+		_panel.offset_bottom = -34
+		_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
 func is_open() -> bool:
 	return visible
 

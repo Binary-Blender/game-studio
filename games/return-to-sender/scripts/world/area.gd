@@ -42,6 +42,16 @@ const SAVE_MENU := "res://scenes/ui/save_menu.tscn"
 const DEFAULT_ABILITY := {"stamp": "flatpack", "howie": "smash", "mercy": "scan"}
 const ABILITY_VERB := {"flatpack": "Flat-pack", "smash": "Smash", "scan": "Scan"}
 const SCAN_RANGE := 7.0
+## Camera defaults: low and a little back, aimed so the party stands in the
+## middle band of the screen (feet near 70%, a tall robot's head near 35%).
+const CAM_HEIGHT := 2.6
+const CAM_DISTANCE := 9.0
+const CAM_LOOK_Y := 1.45
+## While someone talks the camera tilts down this much, lifting everyone clear
+## of the dialogue box, and frames the speaker together with the leader.
+const TALK_LOOK_DROP := 0.5
+## Fraction of the screen height where the bottom dialogue box starts.
+const BOX_TOP := 0.70
 const PAPER := Color("ece2cb")
 const INK := Color("201a15")
 
@@ -79,6 +89,10 @@ var _demo := false
 var _demo_used := {}
 var _pieces: Array = []   # [{"data", "node", "blocker"}]
 var _dirty := false
+var _talking := false
+var _talk_focus: Node3D = null
+var _event_actor: Node3D = null
+var _look_y := CAM_LOOK_Y
 
 
 func _ready() -> void:
@@ -91,6 +105,9 @@ func _ready() -> void:
 		push_error("Area %s isn't in data/areas" % area_id)
 		data = {"id": area_id, "name": area_id}
 	_build()
+	# Nothing (pause, exits, enemies) until the parked event and the opening
+	# have run: saving in between could strand a half-finished story beat.
+	set_busy(true)
 	Game.flag_changed.connect(_on_conditions_changed)
 	Game.inventory_changed.connect(_on_conditions_changed)
 	_after_load.call_deferred()
@@ -115,8 +132,7 @@ func _build() -> void:
 		add_child(card)
 		var blocker := {}
 		if float(piece.get("block", 0)) > 0.0:
-			blocker = {"pos": card.position, "radius": float(piece.block), "active": card.visible}
-			blockers.append(blocker)
+			blocker = _make_blocker(card.position, float(piece.block), card.visible)
 		_pieces.append({"data": piece, "node": card, "blocker": blocker})
 
 	for actor in data.get("actors", []):
@@ -130,6 +146,8 @@ func _build() -> void:
 		enemy.setup(entry, _card(str(entry.get("art", "")), float(entry.get("height", 0.0)), 1.2))
 		enemy.position = _v(entry.pos)
 		enemy.visible = _shown(entry)
+		enemy.blockers = blockers
+		enemy.bounds = Rect2(_bounds[0], _bounds[1], _bounds[2] - _bounds[0], _bounds[3] - _bounds[1])
 		add_child(enemy)
 		enemies.append(enemy)
 
@@ -156,6 +174,7 @@ func _build() -> void:
 	refresh_party()
 
 	_cam = data.get("camera", {})
+	_look_y = float(_cam.get("look_y", CAM_LOOK_Y))
 	camera = Camera3D.new()
 	camera.fov = float(_cam.get("fov", 40.0))
 	add_child(camera)
@@ -196,8 +215,7 @@ func _add_actor(actor: Dictionary) -> void:
 	add_child(node)
 	var blocker := {}
 	if float(actor.get("block", 0)) > 0.0:
-		blocker = {"pos": node.position, "radius": float(actor.block), "active": false}
-		blockers.append(blocker)
+		blocker = _make_blocker(node.position, float(actor.block), false)
 	actors[id] = {"data": actor, "node": node, "blocker": blocker, "active": false, "hidden": false}
 	_apply_actor_state(id)
 
@@ -231,6 +249,15 @@ func refresh_conditions() -> void:
 
 func _on_conditions_changed(_what = null) -> void:
 	_dirty = true
+
+
+## A blocker circle; one that reaches both edges of the walkable depth is a
+## wall (see Player.push_out): gates and rubble that must be dealt with.
+func _make_blocker(pos: Vector3, radius: float, active: bool) -> Dictionary:
+	var wall: bool = pos.z - radius <= float(_bounds[1]) + 0.05 and pos.z + radius >= float(_bounds[3]) - 0.05
+	var blocker := {"pos": pos, "radius": radius, "active": active, "wall": wall}
+	blockers.append(blocker)
+	return blocker
 
 
 func _card(art: String, height: float, default_height: float, shaded = true) -> Card:
@@ -290,9 +317,10 @@ func _seed_trail() -> void:
 func _after_load() -> void:
 	Audio.music(str(data.get("music", "")))
 	var battle: Dictionary = Game.last_battle
+	var outcome := str(battle.get("outcome", ""))
 	if not battle.is_empty():
 		Game.last_battle = {}
-		if str(battle.get("outcome", "win")) != "win":
+		if outcome != "win":
 			_invulnerable = 2.5
 			var enemy_id := str(Game.battle_request.get("field_enemy", ""))
 			for enemy in enemies:
@@ -300,18 +328,25 @@ func _after_load() -> void:
 					enemy.calm()
 	await hud.fade_in()
 	hud.show_area_name(str(data.get("name", "")))
-	is_loaded = true
-	loaded.emit()
 	if Game.has_meta("world_resume"):
 		var rest: Array = Game.get_meta("world_resume")
 		Game.remove_meta("world_resume")
-		await runner.run(rest)
-	if Game.pending_event != "":
+		# The rest of an event battle plays only if the story goes on from it:
+		# a win, or a loss the event allowed. Fleeing drops it.
+		var lose_mode := str(Game.battle_request.get("lose", "gameover"))
+		if outcome == "win" or (outcome == "lose" and lose_mode == "continue"):
+			await runner.run(rest)
+	if Game.pending_event != "" and not runner._halt:
 		var opening := Game.pending_event
 		Game.pending_event = ""
 		await runner.run(opening)
-	if data.has("on_enter"):
+	if data.has("on_enter") and not runner._halt:
 		await runner.run(data.on_enter)
+	if runner._halt:
+		return   # a battle or goto is taking us away
+	set_busy(false)
+	is_loaded = true
+	loaded.emit()
 
 
 # --- every frame ----------------------------------------------------------------
@@ -372,15 +407,70 @@ func _follow(delta: float) -> void:
 	if lo > hi:
 		lo = (lo + hi) / 2.0
 		hi = lo
-	var look_ahead := player.facing * 0.8 if player.moving else player.facing * 0.4
-	var x := clampf(player.position.x + look_ahead, lo, hi)
-	var target := Vector3(x, float(_cam.get("height", 2.9)), float(_cam.get("distance", 8.5)) + player.position.z * 0.35)
-	camera.position = camera.position.lerp(target, clampf(delta * 2.8, 0.0, 1.0))
-	var look := Vector3(camera.position.x, float(_cam.get("look_y", 1.9)), player.position.z * 0.5)
-	camera.look_at(look)
+	var target := _camera_target(lo, hi)
+	var blend := clampf(delta * 2.8, 0.0, 1.0)
+	camera.position = camera.position.lerp(target, blend)
+	var want_look := float(_cam.get("look_y", CAM_LOOK_Y)) - (TALK_LOOK_DROP if _talking else 0.0)
+	_look_y = lerpf(_look_y, want_look, blend)
+	camera.look_at(Vector3(camera.position.x, _look_y, player.position.z * 0.5))
 	if _shake > 0.0:
 		_shake = maxf(0.0, _shake - delta)
 		camera.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * _shake * 0.25
+
+
+func _camera_target(lo: float, hi: float) -> Vector3:
+	var focus_x: float = player.position.x + (player.facing * 0.8 if player.moving else player.facing * 0.4)
+	if _talking and _talk_focus != null and _talk_focus != player and is_instance_valid(_talk_focus):
+		focus_x = (player.position.x + _talk_focus.position.x) / 2.0
+	return Vector3(clampf(focus_x, lo, hi), float(_cam.get("height", CAM_HEIGHT)),
+		float(_cam.get("distance", CAM_DISTANCE)) + player.position.z * 0.35)
+
+
+## Before each line: frame the speaker, and move the box to the top of the
+## screen if it would still cover them once the camera settles.
+func focus_speaker(speaker: String) -> void:
+	_talking = true
+	_talk_focus = _speaker_node(speaker)
+	dialogue.set_at_top(_box_would_cover(_talk_focus))
+
+
+func end_talk() -> void:
+	_talking = false
+	_talk_focus = null
+	_event_actor = null
+	dialogue.set_at_top(false)
+
+
+func _speaker_node(speaker: String) -> Node3D:
+	var id := speaker.to_lower()
+	if actors.has(id) and actors[id].node.visible:
+		return actors[id].node
+	for follower in followers:
+		if follower.robot_id == id:
+			return follower
+	if not Game.party.is_empty() and str(Game.party[0]) == id:
+		return player
+	if _event_actor != null and is_instance_valid(_event_actor) and _event_actor.visible:
+		return _event_actor
+	return player
+
+
+## Where the speaker will sit on screen once the camera has settled.
+func _box_would_cover(node: Node3D) -> bool:
+	if node == null or camera == null:
+		return false
+	var lo := float(_cam.get("x_min", _bounds[0] + 4.0))
+	var hi := float(_cam.get("x_max", _bounds[2] - 4.0))
+	var saved := camera.global_transform
+	camera.position = _camera_target(minf(lo, hi), maxf(lo, hi))
+	camera.look_at(Vector3(camera.position.x, float(_cam.get("look_y", CAM_LOOK_Y)) - TALK_LOOK_DROP, player.position.z * 0.5))
+	var size := get_viewport().get_visible_rect().size
+	var feet := camera.unproject_position(node.global_position)
+	var height: float = node.card.height if "card" in node and node.card != null else (node.height if "height" in node else 1.5)
+	var head := camera.unproject_position(node.global_position + Vector3(0, height * 0.6, 0))
+	camera.global_transform = saved
+	var x := feet.x / size.x
+	return x > 0.12 and x < 0.88 and minf(feet.y, head.y + (feet.y - head.y) * 0.5) / size.y > BOX_TOP
 
 
 # --- what the player can reach -------------------------------------------------------
@@ -413,12 +503,12 @@ func _update_target() -> void:
 		_prompt.position = _target.node.position + Vector3(0, h + 0.35, 0.3)
 	for i in _exit_labels.size():
 		var exit: Dictionary = data.exits[i]
-		_exit_labels[i].visible = not busy and _flat(player.position - _v(exit.pos)).length() < float(exit.get("radius", 1.2)) + 3.0
+		_exit_labels[i].visible = not busy and _shown(exit) and _flat(player.position - _v(exit.pos)).length() < float(exit.get("radius", 1.2)) + 3.0
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
-		if not busy:
+		if not busy and is_loaded:
 			get_viewport().set_input_as_handled()
 			open_pause()
 		return
@@ -435,6 +525,8 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Interact: hit a nearby enemy first (a first strike), else use the target.
 func interact() -> void:
 	for enemy in enemies:
+		if not enemy.visible:
+			continue
 		var to: Vector3 = _flat(enemy.position - player.position)
 		if to.length() < 1.7 and (signf(to.x) == player.facing or to.length() < 0.9):
 			_start_field_battle(enemy, true)
@@ -452,6 +544,7 @@ func use_actor(actor: Dictionary) -> void:
 		await _ability_on(req, actor)
 		return
 	if d.has("event"):
+		_event_actor = actor.node
 		await runner.run(d.event)
 	elif req != "":
 		hud.toast("Someone who can %s could get past this." % ABILITY_VERB.get(req, req).to_lower())
@@ -733,6 +826,7 @@ func open_save() -> void:
 		requested = {"save": true}
 		return
 	if ResourceLoader.exists(SAVE_MENU):
+		hud.clear_toast()
 		var menu: Node = load(SAVE_MENU).instantiate()
 		add_child(menu)
 		if menu.has_signal("closed"):
@@ -749,16 +843,44 @@ func open_pause() -> void:
 	if not ResourceLoader.exists(PAUSE_MENU):
 		return
 	set_busy(true)
+	hud.clear_toast()
 	var menu: Node = load(PAUSE_MENU).instantiate()
 	menu.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(menu)
 	get_tree().paused = true
+	var closer := PauseCloser.new()
+	closer.menu = menu
+	add_child(closer)
 	if menu.has_signal("closed"):
 		await menu.closed
+	closer.queue_free()
 	get_tree().paused = false
 	if is_instance_valid(menu):
 		menu.queue_free()
 	set_busy(false)
+
+
+## While the pause menu is open: the pause button (P, Start) closes it again.
+## Esc stays with the menu, where it backs out a level at a time.
+class PauseCloser extends Node:
+	var menu: Node
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if not is_instance_valid(menu) or not menu.get("_armed"):
+			return
+		if event.is_action_pressed("pause") and not event.is_action_pressed("ui_cancel") and menu.has_method("close"):
+			get_viewport().set_input_as_handled()
+			menu.close()
+
+
+## Hides an area actor with this id, if there is one (a robot joining the party
+## stops standing around as an NPC the moment it becomes a follower).
+func hide_actor_if_present(id: String) -> void:
+	if actors.has(id):
+		set_actor_visible(id, false)
 
 
 # --- demo: walk the area for recordings ------------------------------------------
