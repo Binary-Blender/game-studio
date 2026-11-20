@@ -133,7 +133,7 @@
       "prim_boss",
       "watch_bot"
     ],
-    "background": "battle_suburb",
+    "background": "battle_hoa",
     "music": "boss",
     "can_flee": false,
     "intro": "CHAIRMAN PRIM: \"This meeting is called to ORDER.\""
