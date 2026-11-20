@@ -96,7 +96,7 @@ def _():
 @asset("house_b", 1000, yaw=10, pitch=6)
 def _():
     # Two storeys: a lower house with a second floor set on top, and a porch.
-    house(20, "#c9bd8f", 8.0, 6.0, 5.6, 2.4, "#4f6f7a",
+    house(20, "#b3a473", 8.0, 6.0, 5.6, 2.4, "#4f6f7a",
           {"door_x": 0.0, "windows": [-2.6, 2.6], "shutter": "#5a6b4a", "broken": 0.2, "chimney": True})
     windows(-3.4, 3.4, 3.4, 4.6, -3.02, 1, 3, frame=paint(WHITE_PAINT, seed=21), broken=0.4, seed=22, w=1.1, h=1.0)
     m = paint(WHITE_PAINT, grime="#a9a08c", seed=23)

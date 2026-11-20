@@ -144,39 +144,71 @@ def _():
         rot=(0, math.radians(4), 0))
 
 
-@asset("fence", 512, yaw=6, pitch=4)
+@asset("fence", 640, yaw=0, pitch=0, frames=2, margin_px=0)
 def _():
-    pole = paint("#6d706b", rust=0.4, streaks=0.4, seed=1)
-    wire = flat("#a3a69f", shadow=0.7)
-    x0, x1, z0, z1, d = -2.0, 2.0, 0.08, 1.9, 0.26
+    """Rusty chain-link. The posts and rails get the paper cut edge; the wire
+    mesh is drawn without one (a cut edge would fill every diamond), behind them.
+    Rendered as two frames sharing one camera, then merged by post()."""
+    pole = paint("#6d706b", rust=0.5, streaks=0.4, seed=1)
+    wire_m = [flat("#8a5a3a", shadow=0.7), flat("#9a9d96", shadow=0.7), flat("#7a4a2e", shadow=0.7)]
+    x0, x1, z0, z1, d = -2.0, 2.0, 0.08, 1.88, 0.11
+    frame = []
     for x in (x0, 0.0, x1):
-        cyl("pole", 0.05, 2.0, (x, 0, 1.0), pole)
-    cyl("rail", 0.035, 4.0, (0, 0, 1.95), pole, rot=(0, math.radians(90), 0))
-    cyl("rail_low", 0.03, 4.0, (0, 0, 0.1), pole, rot=(0, math.radians(90), 0))
-    hole_c, hole_r = (1.05, 0.7), 0.45   # torn open low on the right panel
-    # Chain-link as a clipped diagonal lattice; holes stay wider than the cut edge.
+        frame.append(cyl("pole", 0.05, 2.0, (x, 0, 1.0), pole))
+    frame.append(cyl("rail", 0.035, 4.0, (0, 0, 1.95), pole, rot=(0, math.radians(90), 0)))
+    frame.append(cyl("rail_low", 0.03, 4.0, (0, 0, 0.1), pole, rot=(0, math.radians(90), 0)))
+    for x in (x0, x1):
+        frame.append(box("arm", (0.04, 0.04, 0.35), (x, 0, 2.1), pole, rot=(0, math.radians(-30 if x < 0 else 30), 0)))
+    wires = []
+    hole_c, hole_r = (1.05, 0.55), 0.38     # torn low in the right panel
+    rnd = random.Random(5)
     for sgn in (1, -1):
         c = x0 - (z1 - z0) - d
         while c < x1 + (z1 - z0) + d:
-            # Line x = c + sgn*(z - z0) clipped to the panel.
             zs = sorted([z0, z1] + [z0 + (xx - c) * sgn for xx in (x0, x1)])
-            pts = []
-            for z in zs:
-                x = c + sgn * (z - z0)
-                if x0 - 1e-6 <= x <= x1 + 1e-6 and z0 - 1e-6 <= z <= z1 + 1e-6:
-                    pts.append((x, z))
+            pts = [(c + sgn * (z - z0), z) for z in zs
+                   if x0 - 1e-6 <= c + sgn * (z - z0) <= x1 + 1e-6 and z0 - 1e-6 <= z <= z1 + 1e-6]
             if len(pts) >= 2:
                 (ax, az), (bx, bz) = pts[0], pts[-1]
-                mx, mz = (ax + bx) / 2, (az + bz) / 2
-                L = math.hypot(bx - ax, bz - az)
-                if L > 0.05 and math.hypot(mx - hole_c[0], mz - hole_c[1]) > hole_r:
-                    box("w", (L, 0.012, 0.016), (mx, 0, mz), wire, rot=(0, -math.atan2(bz - az, bx - ax), 0))
+                # Split each wire into short runs so the torn hole and rust vary along it.
+                n = max(1, int(math.hypot(bx - ax, bz - az) / 0.18))
+                for k in range(n):
+                    t0, t1 = k / n, (k + 1) / n
+                    px0, pz0 = ax + (bx - ax) * t0, az + (bz - az) * t0
+                    px1, pz1 = ax + (bx - ax) * t1, az + (bz - az) * t1
+                    mx, mz = (px0 + px1) / 2, (pz0 + pz1) / 2
+                    if math.hypot(mx - hole_c[0], mz - hole_c[1]) < hole_r:
+                        continue
+                    L = math.hypot(px1 - px0, pz1 - pz0)
+                    wires.append(box("w", (L, 0.01, 0.014), (mx, 0.02, mz), rnd.choice(wire_m),
+                                     rot=(0, -math.atan2(pz1 - pz0, px1 - px0), 0)))
             c += d
-    # Barbed wire on top.
-    for i in range(26):
-        box("barb", (0.08, 0.01, 0.01), (-2 + i * 0.16, -0.02, 2.05 + 0.03 * math.sin(i * 1.7)), wire,
-            rot=(0, i, 0))
-    moss(-1.6, -0.05, 0.05, 0.3, seed=8, color="#6b7a3e")
+    for i in range(30):
+        wires.append(box("barb", (0.07, 0.01, 0.012), (-2 + i * 0.136, 0.0, 2.2 + 0.035 * math.sin(i * 1.7)),
+                         wire_m[1], rot=(0, i * 1.3, 0)))
+    for i in range(29):
+        wires.append(box("barb_line", (0.14, 0.008, 0.008), (-1.93 + i * 0.136, 0.0, 2.2), wire_m[1]))
+
+    def pose(i):
+        for o in frame:
+            o.hide_render = i == 1
+        for o in wires:
+            o.hide_render = i == 0
+
+    def post(arr, fw, frames, px_per_m):
+        # Frame 0 gets a proper cut edge; frame 1 (the wires) sits behind it as is.
+        posts, mesh = arr[:, :fw], arr[:, fw:2 * fw]
+        m = int(min(12, max(3, round(K.EDGE_M * px_per_m))))
+        edged = C.paper_edge(posts, m)
+        pad = (edged.shape[0] - posts.shape[0]) // 2
+        mesh = np.pad(mesh, ((pad, pad), (pad, pad), (0, 0)))
+        a = edged[..., 3:4]
+        out = edged.copy()
+        out[..., :3] = edged[..., :3] * a + mesh[..., :3] * (1 - a)
+        out[..., 3] = np.maximum(edged[..., 3], mesh[..., 3])
+        return out, out.shape[1], 1
+
+    return {"pose": pose, "post": post}
 
 
 @asset("depot_interior_wall", 900, yaw=0, pitch=2)

@@ -140,7 +140,7 @@ def ground(name, size_m, base_stops, seed, cracks=0, crack_w=1.2, pebbles=0, bla
             crack(mask, rng, n, rng.uniform(150, 400) * S, crack_w * S)
         rgb = rgb * (1 - mask[..., None] * 0.75)
     rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
-    save(name, rgba, {"height": size_m, "tile": True})
+    save(name, rgba, {"height": size_m, "tile": size_m})
 
 
 def sky_dusk():
@@ -215,12 +215,117 @@ def halo():
     save("halo", arr, {"height": 26.0, "sky": True})
 
 
-ground("ground_dirt", 4.0, [(0.0, "#3a3028"), (0.45, "#4e3f32"), (0.75, "#614e3e"), (1.0, "#725c48")], 1,
-       cracks=6, crack_w=1.0, pebbles=420)
-ground("ground_asphalt", 5.0, [(0.0, "#26272a"), (0.5, "#36373a"), (0.85, "#45454a"), (1.0, "#545357")], 2,
-       cracks=14, crack_w=1.3, pebbles=900)
-ground("ground_lawn", 4.0, [(0.0, "#5a4f34"), (0.45, "#74673f"), (0.8, "#8a7b4c"), (1.0, "#9a8a58")], 3,
-       blades=9000, blade_cols=["#c2ae74", "#a8955e", "#d1bd85", "#7f7446", "#8d8a52"], pebbles=60)
-sky_dusk()
-sun()
-halo()
+ARGS = [a for a in sys.argv[1:] if a != "preview"]
+if not ARGS or "grounds" in ARGS:
+  ground("ground_dirt", 4.0, [(0.0, "#3a3028"), (0.45, "#4e3f32"), (0.75, "#614e3e"), (1.0, "#725c48")], 1,
+         cracks=6, crack_w=1.0, pebbles=420)
+  ground("ground_asphalt", 5.0, [(0.0, "#26272a"), (0.5, "#36373a"), (0.85, "#45454a"), (1.0, "#545357")], 2,
+         cracks=14, crack_w=1.3, pebbles=900)
+  ground("ground_lawn", 4.0, [(0.0, "#2a2410"), (0.45, "#3d3416"), (0.8, "#4b3f1c"), (1.0, "#564822")], 3,
+         blades=9000, blade_cols=["#6e5a28", "#5e4e20", "#7a6430", "#4a3f1a", "#535c24"], pebbles=60)
+
+
+def concrete():
+    """Stained depot floor: poured slabs with expansion joints, oil, tyre scuffs."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(7)
+    v = 0.6 * tile_noise(n, 2, 7) + 0.4 * tile_noise(n, 30, 8, octaves=3)
+    v = posterise(v, 6) * 0.75 + v * 0.25
+    rgb = ramp(v, [(0.0, "#4a4844"), (0.5, "#5e5b56"), (0.85, "#6e6a63"), (1.0, "#7a756d")])
+    # Oil stains: many faint blots, so they read soft rather than as circles.
+    for _ in range(9):
+        x, y, r = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(25, 70) * S
+        for k in range(30):
+            blend_disc(rgb, x + rng.normal(0, r * 0.35), y + rng.normal(0, r * 0.25), r * rng.uniform(0.15, 0.45),
+                       hexc("#2c2a28"), 0.05)
+    # Expansion joints on a 2 m grid (the tile is 4 m, so the grid wraps).
+    joint = np.zeros((n, n), np.float32)
+    for c in (0, n // 2):
+        joint[:, max(0, c - 1):c + 2] = 1
+        joint[max(0, c - 1):c + 2, :] = 1
+    rgb = rgb * (1 - joint[..., None] * 0.55)
+    mask = np.zeros((n, n), np.float32)
+    for _ in range(5):
+        crack(mask, rng, n, rng.uniform(120, 300) * S, 1.0 * S)
+    rgb = rgb * (1 - mask[..., None] * 0.6)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("ground_concrete", rgba, {"height": 4.0, "tile": 4.0})
+
+
+def linoleum():
+    """The clubhouse floor: faded two-tone checker, low contrast because fighters stand on it."""
+    n = int(1024 * S)
+    tiles = 8                       # 8 x 8 checks per texture tile (0.5 m each over 4 m)
+    yy, xx = np.mgrid[0:n, 0:n] * tiles // n
+    check = ((xx + yy) % 2).astype(np.float32)
+    a, b = hexc("#c9bfa5"), hexc("#80978b")
+    rgb = a * (1 - check[..., None]) + b * check[..., None]
+    grime = tile_noise(n, 3, 9)
+    rgb = rgb * (0.82 + 0.18 * posterise(grime, 5)[..., None])
+    rng = np.random.default_rng(10)
+    for _ in range(int(400 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.uniform(0, math.pi)
+        L = rng.uniform(10, 40) * S
+        for t in np.linspace(0, 1, int(L)):
+            blend_disc(rgb, x + math.cos(ang) * L * t, y + math.sin(ang) * L * t, 0.8 * S, hexc("#4a4640"), 0.25)
+    grout = np.zeros((n, n), np.float32)
+    step = n // tiles
+    for c in range(0, n, step):
+        grout[:, c:c + 1] = 1
+        grout[c:c + 1, :] = 1
+    rgb = rgb * (1 - grout[..., None] * 0.3)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("ground_linoleum", rgba, {"height": 4.0, "tile": 4.0})
+
+
+def flow_noise(n, along, across, seed):
+    """Seamless noise stretched along X: long streaks, like slow current."""
+    rng = np.random.default_rng(seed)
+    fy = np.fft.fftfreq(n)[:, None]
+    fx = np.fft.fftfreq(n)[None, :]
+    filt = np.exp(-((fx / (along / n)) ** 2 + (fy / (across / n)) ** 2))
+    out = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * filt))
+    return (out - out.min()) / (out.max() - out.min())
+
+
+def creek():
+    """Rust Creek: murky, slow water seen from above. Tileable; lies flat on the ground.
+    Current runs along X (the path), so streaks and ripples run that way too."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(12)
+    v = 0.6 * flow_noise(n, 2, 10, 12) + 0.4 * flow_noise(n, 8, 40, 13)
+    v = posterise(v, 9) * 0.45 + v * 0.55
+    rgb = ramp(v, [(0.0, "#1c2622"), (0.4, "#2b3a32"), (0.7, "#3d4d3c"), (1.0, "#56604a")])
+    rust = flow_noise(n, 3, 6, 14)[..., None]
+    rust = np.clip((rust - 0.62) * 4, 0, 1) * 0.4
+    rgb = rgb * (1 - rust) + hexc("#5e3a22") * rust
+    # Oily sheen along the current.
+    for _ in range(int(60 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        L = rng.uniform(60, 160) * S
+        col = hexc(rng.choice(["#6f7a8a", "#7a6a8a", "#5f7a6a"]))
+        for t in np.linspace(0, 1, int(L / 2)):
+            blend_disc(rgb, x + L * t, y + math.sin(t * 5 + x) * 2 * S, 1.6 * S, col, 0.1)
+    # Ripple highlights: short pale arcs, bunched where the flow catches.
+    for _ in range(int(420 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        L = rng.uniform(10, 26) * S
+        for t in np.linspace(0, 1, max(3, int(L))):
+            blend_disc(rgb, x + L * t, y - math.sin(t * math.pi) * 2.2 * S, 0.9 * S, hexc("#9aa48a"), 0.45)
+    for _ in range(int(20 * S * S)):   # leaves and scum
+        blend_disc(rgb, rng.uniform(0, n), rng.uniform(0, n), rng.uniform(2, 5) * S, hexc("#7a5a32"), 0.85)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("creek_water", rgba, {"height": 4.0, "tile": 4.0, "flat": True})
+
+
+if not ARGS or "sky" in ARGS:
+    sky_dusk()
+    sun()
+    halo()
+if not ARGS or "concrete" in ARGS:
+    concrete()
+if not ARGS or "linoleum" in ARGS:
+    linoleum()
+if not ARGS or "creek" in ARGS:
+    creek()

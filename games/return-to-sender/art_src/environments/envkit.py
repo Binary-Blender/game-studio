@@ -159,6 +159,31 @@ def paint(base, grime=None, rust=0.0, streaks=0.0, scale=2.5, seed=0, bands=3, s
     return mat
 
 
+def brick(base="#8a4a3a", mortar="#6e655a", scale=6.0, shadow=0.55, seed=0):
+    """Brickwork in painted-card tones, lit in toon bands. scale: bricks per metre (roughly)."""
+    key = ("brick", base, mortar, scale, shadow, seed)
+    if key in _mats:
+        return _mats[key]
+    mat = paint(base, rust=0.0, seed=seed, shadow=shadow).copy()
+    nt = mat.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    mix = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeMix" and n.blend_type == "MULTIPLY")
+    coord = N("ShaderNodeTexCoord")
+    mapping = N("ShaderNodeMapping")
+    mapping.inputs["Rotation"].default_value = (math.radians(90), 0, 0)   # bricks on the X-Z wall plane
+    L(coord.outputs["Object"], mapping.inputs["Vector"])
+    bt = N("ShaderNodeTexBrick")
+    bt.inputs["Scale"].default_value = scale
+    bt.inputs["Mortar Size"].default_value = 0.025
+    bt.inputs["Color1"].default_value = (*C.hex_rgb(base), 1)
+    bt.inputs["Color2"].default_value = (*[c * 0.82 for c in C.hex_rgb(base)], 1)
+    bt.inputs["Mortar"].default_value = (*C.hex_rgb(mortar), 1)
+    L(mapping.outputs[0], bt.inputs["Vector"])
+    L(bt.outputs["Color"], mix.inputs["A"])
+    _mats[key] = mat
+    return mat
+
+
 def flat(hexc, shadow=0.55, bands=3):
     return paint(hexc, grime=hexc, shadow=shadow, bands=bands)
 
@@ -230,7 +255,7 @@ def prism(name, width, depth, height, loc, mat, overhang=0.0):
 
 
 def windows(x0, x1, z0, z1, y, rows, cols, glass=None, frame=None, broken=0.3, boarded=0.15,
-            w=0.6, h=0.8, seed=0, lit=0.0, lit_color="#ffcf7a"):
+            w=0.6, h=0.8, seed=0, lit=0.0, lit_color="#ffcf7a", lit_strength=2.5):
     """A grid of windows on a wall whose front face is at y (facing -Y)."""
     rnd = random.Random(seed)
     glass = glass or flat(GLASS, shadow=0.85)
@@ -241,7 +266,7 @@ def windows(x0, x1, z0, z1, y, rows, cols, glass=None, frame=None, broken=0.3, b
             cx = x0 + (x1 - x0) * (c + 0.5) / cols
             cz = z0 + (z1 - z0) * (r + 0.5) / rows
             box(f"wf{r}{c}", (w + 0.1, 0.06, h + 0.1), (cx, y - 0.02, cz), frame)
-            gm = glow(lit_color, 2.5) if rnd.random() < lit else glass
+            gm = glow(lit_color, lit_strength) if rnd.random() < lit else glass
             box(f"wg{r}{c}", (w, 0.08, h), (cx, y - 0.04, cz), gm)
             roll = rnd.random()
             if roll < boarded:
@@ -317,16 +342,54 @@ def rust_streak(x, y, ztop, length, width=0.08, color=RUST, alpha_shadow=0.7):
 
 # --- rendering ------------------------------------------------------------------------
 
-def render(name, height_px, yaw=8.0, pitch=5.0, frames=1, pose=None, anims=None, fps=None, extra=None):
+# Seen in the game: a fixed pixel margin gave big pieces a 10 cm cream halo next to
+# the characters' 2 cm. Real card has one thickness, so the edge is set in metres.
+EDGE_M = 0.025
+# And the scenery sat at the same brightness and saturation as the cast. Grade it
+# down a touch so characters stay the most saturated thing on screen.
+GRADE_SAT = 0.85
+GRADE_VAL = 0.92
+
+
+def _edge_px(height_px, pose, frames):
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.hide_render]
+    top, bottom = -1e9, 1e9
+    for i in range(frames):
+        if pose:
+            pose(i)
+        bpy.context.view_layer.update()
+        lo, hi = C._bounds(meshes)
+        top, bottom = max(top, hi.z), min(bottom, lo.z)
+    if pose:
+        pose(0)
+    px_per_m = height_px / max(0.1, (top - bottom) * 1.12)
+    return int(min(12, max(3, round(EDGE_M * px_per_m))))
+
+
+def grade(arr):
+    """Pull saturation and value down a little (alpha untouched)."""
+    rgb = arr[..., :3]
+    lum = (rgb * np.array([0.299, 0.587, 0.114], np.float32)).sum(axis=-1, keepdims=True)
+    arr[..., :3] = np.clip((lum + (rgb - lum) * GRADE_SAT) * GRADE_VAL, 0, 1)
+    return arr
+
+def render(name, height_px, yaw=8.0, pitch=5.0, frames=1, pose=None, anims=None, fps=None, extra=None,
+           margin_px=None, post=None, crop_x_m=None):
     """Render the current scene as `name`: crop to the art (base at the bottom
-    edge), save, and record the manifest entry (height in metres)."""
+    edge), save, and record the manifest entry (height in metres).
+    margin_px: cut-edge width (None = cutout's default; 0 = none).
+    post(arr, fw, frames, px_per_m) -> (arr, fw, frames): rework the raw strip.
+    crop_x_m: keep only the middle this-many metres (pieces that tile side by side)."""
     # A private folder per asset: cutout writes a fixed-name temp frame next to its output,
     # so two Blender processes rendering into one folder would trip over each other.
     tmp_dir = os.path.join(REPO, "builds", "env_tmp", name)
     os.makedirs(tmp_dir, exist_ok=True)
     tmp = os.path.join(tmp_dir, f"_{name}_raw.png")
-    fw, fh = C.render_sprite(tmp, height_px=max(64, int(height_px * SCALE)), frames=frames,
-                             pose=pose, yaw=yaw, pitch=pitch)
+    hp = max(64, int(height_px * SCALE))
+    if margin_px is None:
+        margin_px = _edge_px(hp, pose, frames)
+    fw, fh = C.render_sprite(tmp, height_px=hp, frames=frames,
+                             pose=pose, yaw=yaw, pitch=pitch, margin_px=margin_px)
     scene = bpy.context.scene
     px_per_m = max(scene.render.resolution_x, scene.render.resolution_y) / scene.camera.data.ortho_scale
     img = bpy.data.images.load(tmp, check_existing=False)
@@ -334,11 +397,19 @@ def render(name, height_px, yaw=8.0, pitch=5.0, frames=1, pose=None, anims=None,
     arr = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)[::-1]
     bpy.data.images.remove(img)
     os.remove(tmp)
+    arr = grade(arr)
+    if post:
+        arr, fw, frames = post(arr, fw, frames, px_per_m)
+        h, w = arr.shape[:2]
     # One crop box shared by every frame so strips stay aligned.
     alpha = arr[..., 3].reshape(h, frames, fw).max(axis=1) > 0.02
     rows = np.where(alpha.any(axis=1))[0]
     cols = np.where(alpha.any(axis=0))[0]
     r0, r1, c0, c1 = rows[0], rows[-1] + 1, max(0, cols[0] - 1), min(fw, cols[-1] + 2)
+    if crop_x_m:
+        keep = int(round(crop_x_m * px_per_m))
+        mid = (c0 + c1) // 2
+        c0, c1 = max(0, mid - keep // 2), min(fw, mid - keep // 2 + keep)
     out = np.concatenate([arr[r0:r1, i * fw + c0:i * fw + c1] for i in range(frames)], axis=1)
     path = os.path.join(OUT, f"{name}.png")
     C.save_png(out, path)
