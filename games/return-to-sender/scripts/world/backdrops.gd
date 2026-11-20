@@ -24,7 +24,7 @@ const PRESETS := {
 		"sky_top": "27313c", "horizon": "b98a68", "ground_bottom": "3b302a",
 		"ambient": "8e8f97", "ambient_energy": 0.5, "fog": "9c8b80", "fog_density": 0.011,
 		"light": "ffe0bd", "light_energy": 0.95, "light_rot": [-38, 30],
-		"particles": "ash", "halo": 0.6, "sun": [14, 2, -82, 13],
+		"particles": "ash", "halo": 0.6, "sun": [14, 2, -82, 13], "sky_art": "sky_dusk",
 		"layers": [["skyline_far", -45, 9.0, false], ["skyline_near", -26, 5.0, true], ["scrap_heaps", -14, 4.5, true]],
 		"ground_tint": "6a5a4c",
 	},
@@ -56,7 +56,7 @@ const PRESETS := {
 		"sky_top": "2c2a42", "horizon": "c8846a", "ground_bottom": "37302c",
 		"ambient": "8a8098", "ambient_energy": 0.5, "fog": "8f7a80", "fog_density": 0.011,
 		"light": "ffcfa8", "light_energy": 0.9, "light_rot": [-30, 35],
-		"particles": "pollen", "halo": 0.7, "sun": [16, 1, -82, 12],
+		"particles": "pollen", "halo": 0.7, "sun": [16, 1, -82, 12], "sky_art": "sky_dusk",
 		"layers": [["skyline_far", -50, 8.0, false], ["suburb_far", -28, 6.0, true]],
 		"ground_tint": "5c5844",
 	},
@@ -112,6 +112,11 @@ static func build(root: Node3D, preset_name: String, ground_name: String, bounds
 	light.directional_shadow_max_distance = 40.0
 	light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	root.add_child(light)
+
+	# A painted paper sky behind everything, when the preset has one.
+	var sky_art := str(p.get("sky_art", ""))
+	if sky_art != "":
+		_sky_painting(root, sky_art, mid)
 
 	# The Halo is in every sky: the humans' ring of stations.
 	if float(p.halo) > 0.0:
@@ -302,6 +307,20 @@ static func add_lights(root: Node3D, specs: Array) -> void:
 		root.add_child(cord)
 
 
+## The sky painting: far behind the skylines, unlit and unfogged, tiled
+## (alternately mirrored) so it fills the view wherever the camera is.
+static func _sky_painting(root: Node3D, art: String, mid: float) -> void:
+	for k in [-1, 0, 1]:
+		var card := Card.new()
+		if not card.setup(art, 60.0, 60.0, false, false, false, false):
+			card.free()
+			return
+		card.position = Vector3(mid + k * card.width * 0.995, -8.0, -125.0)
+		card.set_mirrored(k != 0)
+		card.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(card)
+
+
 static func _tile_layer(root: Node3D, art: String, z: float, height: float, shaded: bool, from_x: float, to_x: float) -> void:
 	var first := Card.new()
 	if not first.setup(art, height, height, shaded, false, true, false):
@@ -332,7 +351,9 @@ static func _ground(root: Node3D, ground_name: String, p: Dictionary, mid: float
 	var file: String = info.get("file", "")
 	if file != "" and ResourceLoader.exists(file):
 		material.albedo_texture = load(file)
-		var tile := float(info.get("tile", 4.0))
+		# "tile": true means the art's height is the tile size in metres.
+		var tile_spec = info.get("tile", 4.0)
+		var tile := float(info.get("height", 4.0)) if tile_spec is bool else float(tile_spec)
 		material.uv1_scale = Vector3(size.x / tile, size.y / tile, 1)
 	else:
 		var tint := Color(p.get("ground_tint", "6a5a4c"))
