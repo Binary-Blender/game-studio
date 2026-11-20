@@ -1,40 +1,45 @@
 {
  "howie": {
   "file": "res://art/characters/howie.png",
-  "height": 3.176,
-  "frames": 23,
+  "height": 2.954,
+  "frames": 25,
   "fps": 10,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "skill": [
+   "hurt": [
     19,
-    21
+    20
+   ],
+   "skill": [
+    21,
+    23
    ],
    "ko": [
-    22,
-    22
+    24,
+    24
    ]
   },
   "frame_size": [
-   579,
-   548
+   417,
+   437
   ],
-  "ground_px": 36
+  "ground_px": 26,
+  "model_height": 2.724,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  },
  "howie_portrait": {
   "file": "res://art/characters/howie_portrait.png",

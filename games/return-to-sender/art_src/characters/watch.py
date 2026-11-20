@@ -33,7 +33,7 @@ def watch_bot():
     torso = box("torso", (0.4, 0.42, 0.62), (0, 0, 0.92), M(NAVY), body, bevel=0.1)
     box("chest_plate", (0.02, 0.3, 0.3), (0.2, 0, 1.0), M(NAVY_LO), body, bevel=0.01)
     rig.star("badge", (-0.06, -0.215, 0.9), 0.05, M("#c9a24f"), body)
-    text("watch", "WATCH", (0.02, -0.215, 0.76), 0.07, M("#e8e2d6"), body)
+    rig.eye_emblem("watch", (0.02, -0.217, 0.76), 0.13, M("#e8e2d6"), M(NAVY), body)
     box("armband", (0.12, 0.1, 0.07), (0.02, -0.26, 1.02), M(ORANGE), body)
     box("radio", (0.08, 0.06, 0.14), (-0.17, -0.2, 1.0), M(DARK), body, bevel=0.015)
     tube("radio_ant", (-0.17, -0.2, 1.07), (-0.17, -0.2, 1.2), 0.006, M(DARK), body)
@@ -61,6 +61,7 @@ def watch_bot():
         body.rotation_euler.y = 0.04 * math.sin(t)          # balancing
         head.rotation_euler.z = 0.25 * math.sin(t)          # sweeping the street
         arm_n.rotation_euler.y = 0.05 * math.sin(t)
+        eye.scale = (0.3, 1, 1) if i != 4 else (0.3, 0.7, 0.7)
 
     def walk(i, n):
         t = rig.phase(i, n)
@@ -91,7 +92,7 @@ def watch_bot():
         eye.scale = (0.1, 0.1, 0.1)
         arm_n.rotation_euler.y = 0.8
 
-    rig.render_character("watch_bot", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+    rig.render_character("watch_bot", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                        ("hurt", 2, hurt), ("ko", 1, ko)], fps=12)
 
 
@@ -107,7 +108,7 @@ def sprinkler():
         torus("brass_band", 0.175, 0.025, (0, 0, z), M("#c9a24f"), root)
     for y in (-0.19, 0.19):
         cyl("valve", 0.06, 0.08, (0, y, 0.42), M("#c9a24f"), root, rot=(math.pi / 2, 0, 0))
-    text("brand", "AQUA-GARD", (0, -0.172, 0.3), 0.04, M("#e8e2d6"), root)
+    rig.drop("brand", (0, -0.174, 0.3), 0.09, M("#e8e2d6"), root)
     rig.box("rust", (0.06, 0.004, 0.08), (0.06, -0.168, 0.2), M("#8a4a2b"), root)
     stem = pivot("stem", (0, 0, 0.66), root)
     cyl("riser", 0.06, 0.3, (0, 0, 0.8), M("#c3c9cc"), stem)
@@ -124,7 +125,9 @@ def sprinkler():
         j.scale = (0, 0, 0)
 
     def idle(i, n):
-        head.rotation_euler.z = -0.5 + i * 0.33
+        head.rotation_euler.z = -0.5 + i * 0.2
+        if i == 4:
+            eye.scale = (1, 1, 0.2)
         stem.location.z += 0.02 * (i % 2)
 
     def attack(i, n):
@@ -146,7 +149,7 @@ def sprinkler():
         head.rotation_euler.y = 0.9
         eye.scale = (0.1, 0.1, 0.1)
 
-    rig.render_character("sprinkler_sentinel", [("idle", 4, idle), ("attack", 5, attack), ("hurt", 2, hurt),
+    rig.render_character("sprinkler_sentinel", [("idle", 6, idle), ("attack", 5, attack), ("hurt", 2, hurt),
                                                 ("ko", 1, ko)], fps=10, height_px=448)
 
 

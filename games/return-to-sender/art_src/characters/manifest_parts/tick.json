@@ -1,35 +1,40 @@
 {
  "tick": {
   "file": "res://art/characters/tick.png",
-  "height": 0.959,
-  "frames": 20,
+  "height": 0.891,
+  "frames": 22,
   "fps": 14,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "ko": [
+   "hurt": [
     19,
-    19
+    20
+   ],
+   "ko": [
+    21,
+    21
    ]
   },
   "frame_size": [
-   398,
-   344
+   175,
+   187
   ],
-  "ground_px": 42
+  "ground_px": 23,
+  "model_height": 0.385,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  }
 }

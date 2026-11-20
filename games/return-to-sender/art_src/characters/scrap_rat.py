@@ -18,7 +18,8 @@ for x in (-0.16, 0.0, 0.16):
     torus("rib", 0.152, 0.01, (x, 0, 0.27), M("#a3a9a4"), body, rot=(0, math.pi / 2, 0))
 rig.box("label", (0.22, 0.004, 0.13), (-0.03, -0.153, 0.28), M("#d8c9a3"), body)
 rig.box("label_red", (0.22, 0.005, 0.035), (-0.03, -0.154, 0.33), M("#a2463a"), body)
-text("beans", "BEANS", (-0.03, -0.157, 0.27), 0.04, M("#5a2a20"), body)
+for dx in (-0.035, 0.035):
+    rig.oval("bean", (-0.03 + dx, -0.158, 0.27), 0.055, 0.032, M("#7a3a26"), body)
 rig.box("patch", (0.1, 0.004, 0.07), (0.12, -0.152, 0.22), M("#8a4a2b"), body)
 rig.box("patch2", (0.07, 0.004, 0.05), (-0.17, -0.151, 0.32), M("#6e3a20"), body)
 for x in (-0.12, 0.05):
@@ -67,6 +68,9 @@ def idle(i, n):
     head.rotation_euler.y = 0.08 * math.sin(t)
     tail.rotation_euler.y = 0.15 * math.sin(t)
     jaw.rotation_euler.y = 0.08 * max(0, math.sin(2 * t))
+    if i == 4:
+        for e in eyes:
+            e.scale = (1, 1, 0.2)
 
 
 def walk(i, n):
@@ -109,5 +113,5 @@ def ko(i, n):
         hip.rotation_euler.y = 0.4
 
 
-rig.render_character("scrap_rat", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("scrap_rat", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                     ("hurt", 2, hurt), ("ko", 1, ko)], fps=14, height_px=384)

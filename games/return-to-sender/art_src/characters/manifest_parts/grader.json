@@ -1,28 +1,33 @@
 {
  "grader": {
   "file": "res://art/characters/grader.png",
-  "height": 3.055,
-  "frames": 14,
+  "height": 2.79,
+  "frames": 16,
   "fps": 10,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "talk": [
-    12,
-    13
+    14,
+    15
    ]
   },
   "frame_size": [
-   475,
-   548
+   478,
+   586
   ],
-  "ground_px": 45
+  "ground_px": 43,
+  "model_height": 2.366,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  },
  "grader_portrait": {
   "file": "res://art/characters/grader_portrait.png",

@@ -29,7 +29,8 @@ torso = sphere("torso", 0.22, (0, 0, 1.08), M(YEL), body, scale=(0.9, 0.85, 1.35
 vest = sphere("vest", 0.225, (0, 0, 1.06), M(VEST), body, scale=(0.92, 0.88, 1.0))
 for z in (0.98, 1.12):
     torus("reflect", 0.2 * (1 - abs(z - 1.05) * 0.8), 0.012, (0, 0, z), M("#e3e6e8", shadow=0.8), body)
-text("guard", "CROSSING", (0.0, -0.205, 1.05), 0.032, M(NAVY), body)
+rig.oval("vest_badge", (0.0, -0.212, 1.05), 0.075, 0.075, M(WHITE), body)
+rig.oval("vest_badge_in", (0.0, -0.215, 1.05), 0.045, 0.045, M(NAVY), body)
 tube("lanyard", (0.1, -0.08, 1.3), (0.17, -0.06, 1.05), 0.006, M("#b8432f"), body)
 whistle = box("whistle", (0.06, 0.03, 0.03), (0.19, -0.06, 1.03), M("#c9c9c0"), body, bevel=0.008)
 cyl("neck", 0.05, 0.08, (0, 0, 1.38), M("#b9c0c3"), body)
@@ -53,7 +54,7 @@ tube("pole", (0.34, -0.29, 1.15), (0.34, -0.29, 1.98), 0.015, M("#b9c0c3"), arm_
 octo = [(math.cos(math.pi / 8 + k * math.pi / 4) * 0.19, math.sin(math.pi / 8 + k * math.pi / 4) * 0.19) for k in range(8)]
 rig.prism("sign_rim", [(x * 1.12, z * 1.12) for x, z in octo], 0.012, (0.34, -0.305, 2.12), M(WHITE), arm_n)
 rig.prism("sign", octo, 0.014, (0.34, -0.31, 2.12), M("#c8302a"), arm_n)
-text("stop", "STOP", (0.34, -0.32, 2.12), 0.1, M(WHITE), arm_n)
+rig.flat("stop_bar", rig.rect_pts(0.24, 0.065), (0.34, -0.32, 2.12), M(WHITE), arm_n)   # no-entry bar: reads both ways
 arm_f = pivot("arm_f", (0.0, 0.21, 1.25), body)
 tube("upper_f", (0.0, 0.21, 1.25), (0.05, 0.24, 1.02), 0.03, M(YEL), arm_f)
 sphere("hand_f", 0.04, (0.07, 0.25, 0.98), M(WHITE), arm_f)
@@ -85,5 +86,5 @@ def talk(i, n):
     head.rotation_euler.y = 0.05 * (i % 2)
 
 
-rig.render_character("lollipop", [("idle", 4, idle), ("walk", 8, walk), ("talk", 4, talk)], fps=10,
+rig.render_character("lollipop", [("idle", 6, idle), ("walk", 8, walk), ("talk", 4, talk)], fps=10,
                      portrait=rig.above(1.25, exclude=("pole", "sign", "stop", "upper_n", "fore_n", "hand_n")))

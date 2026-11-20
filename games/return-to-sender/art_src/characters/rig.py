@@ -42,7 +42,8 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 QUICK = "--quick" in ARGS
 OUT_DIR = ARGS[ARGS.index("--out") + 1] if "--out" in ARGS else os.path.join(GAME, "art", "characters")
 PARTS_DIR = os.path.join(HERE, "manifest_parts")
-MAX_STRIP = 16000            # Godot's texture limit is 16384
+MAX_STRIP = 12000            # well under Godot's 16384 texture limit
+DENSITY = 210                # texels per metre: ~1.3x what a 1080p screen shows at play distance
 rng = random.Random(7)
 
 RUST = ["#8a4a2b", "#7a3f22", "#9b5a33", "#6e3a20"]
@@ -369,7 +370,7 @@ def _world_bounds(objs):
 
 
 def render_strip(out_png, height_px, frames, pose, yaw=30.0, pitch=8.0, pad=0.05, square=False, only=None,
-                 margin=None):
+                 margin=None, density=None):
     """Render frames as one strip with a shared framing. Feet sit on the bottom edge (no
     bottom padding). Returns info for the manifest."""
     scene = bpy.context.scene
@@ -413,6 +414,8 @@ def render_strip(out_png, height_px, frames, pose, yaw=30.0, pitch=8.0, pad=0.05
         x0, x1 = xmin - w * pad, xmax + w * pad
         y0, y1 = ymin, ymax + h * pad
     fw, fh = x1 - x0, y1 - y0
+    if density and not square:
+        height_px = max(96, int(round(density * fh)))
     margin = margin if margin is not None else max(2, height_px // 70)
     edge = margin * 2 + 4            # cutout.paper_edge pads this much on every side
     inner_h = height_px - 2 * edge if square else height_px
@@ -439,24 +442,37 @@ def render_strip(out_png, height_px, frames, pose, yaw=30.0, pitch=8.0, pad=0.05
         strip.append(C.paper_edge(arr, margin))
     os.remove(tmp)
     os.rmdir(tmpdir)
+    ppm = inner_h / fh                                      # pixels per metre
+    full_h = strip[0].shape[0]
+    ground_row = full_h - (edge + (origin_y - y0) * ppm)    # ground line, rows from the top
+    if not square:
+        # Crop every frame to the union of what any frame painted: same alignment, no dead space.
+        alpha = np.max(np.stack([f[..., 3] for f in strip]), axis=0) > 0.02
+        rows, cols = np.where(alpha.any(axis=1))[0], np.where(alpha.any(axis=0))[0]
+        r0, r1 = max(0, rows[0] - 1), min(full_h, rows[-1] + 2)
+        c0, c1 = max(0, cols[0] - 1), min(strip[0].shape[1], cols[-1] + 2)
+        strip = [f[r0:r1, c0:c1] for f in strip]
+        ground_row -= r0
+    first = np.where((strip[0][..., 3] > 0.5).any(axis=1))[0]
+    model_h = (ground_row - first[0]) / ppm if len(first) else 0.0
     sheet = np.concatenate(strip, axis=1)
     os.makedirs(os.path.dirname(out_png), exist_ok=True)
     C.save_png(sheet, out_png)
     bpy.data.objects.remove(cam)
     for o in scene.objects:
         o.hide_render = False
-    ppm = inner_h / fh                                      # pixels per metre
     frame_h = sheet.shape[0]
     return {
         "frame_w": sheet.shape[1] // frames,
         "frame_h": frame_h,
         "height": round(frame_h / ppm, 3),
-        "ground_px": int(round(edge + (origin_y - y0) * ppm)),
+        "ground_px": int(round(frame_h - ground_row)),     # negative = the ground is below the frame (hovering)
+        "model_height": round(model_h, 3),
     }
 
 
 def render_character(name, anims, fps=12, yaw=30.0, pitch=8.0, height_px=512, portrait=None,
-                     portrait_yaw=None, extra=None):
+                     portrait_yaw=None, extra=None, anim_fps=None, density=DENSITY):
     """anims: [(anim name, frame count, pose(i, n)), ...]. Each pose starts from the rest pose.
     Writes <name>.png (all anims in one strip), optional <name>_portrait.png, and the manifest."""
     rest = Rest()
@@ -466,15 +482,21 @@ def render_character(name, anims, fps=12, yaw=30.0, pitch=8.0, height_px=512, po
         ranges[anim] = [len(seq), len(seq) + n - 1]
         seq += [(fn, i, n) for i in range(n)]
 
+    root = bpy.data.objects.get("root")
+
     def pose(k):
         rest.restore()
         fn, i, n = seq[k]
         fn(i, n)
+        if root is not None:
+            # The battle code slides fighters itself; keep only a hint of travel in the sprite.
+            root.location.x *= 0.3
 
     if "walk" not in ranges:
         ranges["walk"] = ranges["idle"]          # stationary things: consumers can still ask for walk
     hp = 128 if QUICK else height_px
-    info = render_strip(os.path.join(OUT_DIR, f"{name}.png"), hp, len(seq), pose, yaw, pitch)
+    info = render_strip(os.path.join(OUT_DIR, f"{name}.png"), hp, len(seq), pose, yaw, pitch,
+                        density=density * (0.25 if QUICK else 1.0))
     entry = {
         "file": f"res://art/characters/{name}.png",
         "height": info["height"],
@@ -483,7 +505,9 @@ def render_character(name, anims, fps=12, yaw=30.0, pitch=8.0, height_px=512, po
         "anims": ranges,
         "frame_size": [info["frame_w"], info["frame_h"]],
         "ground_px": info["ground_px"],
+        "model_height": info["model_height"],
     }
+    entry["anim_fps"] = anim_fps or {"idle": 6, "talk": 8}
     if extra:
         entry.update(extra)
     parts = {name: entry}
@@ -521,3 +545,135 @@ def above(z, exclude=()):
         c = sum((Vector(v) for v in o.bound_box), Vector()) / 8
         return (o.matrix_world @ c).z > z
     return pick
+
+
+# --- mirror-safe emblems -----------------------------------------------------------------
+# Sprites are mirrored in-game when they face left, so no lettering: every emblem here is
+# left-right symmetric about its centre and reads the same either way.
+
+def flat(name, pts, loc, mat, par=None, face="-Y", depth=0.005):
+    """A thin flat shape on a face; pts are (u, v) around the centre (u = across, v = up)."""
+    rot = (0, 0, 0) if face == "-Y" else (0, 0, math.pi / 2)
+    return prism(name, pts, depth, loc, mat, par, rot=rot)
+
+
+def _offset(loc, face, du, dv, dn=0.0):
+    x, y, z = loc
+    if face == "-Y":
+        return (x + du, y - dn, z + dv)
+    return (x + dn, y + du, z + dv)
+
+
+def rect_pts(w, h):
+    return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+
+
+def envelope(name, loc, w, paper, ink, par=None, face="-Y"):
+    h = w * 0.65
+    flat(name, rect_pts(w, h), loc, paper, par, face)
+    t = w * 0.06
+    flap = [(-w / 2, h / 2), (-w / 2 + t, h / 2), (0, -h * 0.08 + t), (w / 2 - t, h / 2), (w / 2, h / 2),
+            (0, -h * 0.08)]
+    flat(name + "_flap", flap, _offset(loc, face, 0, 0, 0.002), ink, par, face)
+
+
+def chevrons(name, loc, w, n, mat, par=None, face="-Y", gap=None):
+    """Rank chevrons, point up."""
+    t = w * 0.16
+    gap = gap or t * 1.8
+    for k in range(n):
+        pts = [(-w / 2, 0), (0, w * 0.35), (w / 2, 0), (w / 2, -t), (0, w * 0.35 - t), (-w / 2, -t)]
+        flat(name, pts, _offset(loc, face, 0, -k * gap), mat, par, face)
+
+
+def gear(name, loc, r, mat, hub, par=None, face="-Y", teeth=8):
+    pts = []
+    for k in range(teeth * 2):
+        a = math.pi / 2 + k * math.pi / teeth
+        rr = r if k % 2 == 0 else r * 0.78
+        for da in (-0.18, 0.18):
+            pts.append((math.cos(a + da * math.pi / teeth) * rr, math.sin(a + da * math.pi / teeth) * rr))
+    flat(name, pts, loc, mat, par, face)
+    flat(name + "_hub", [(math.cos(k * math.pi / 8) * r * 0.32, math.sin(k * math.pi / 8) * r * 0.32) for k in range(16)],
+         _offset(loc, face, 0, 0, 0.002), hub, par, face)
+
+
+def drop(name, loc, h, mat, par=None, face="-Y"):
+    """A teardrop, point up."""
+    r = h * 0.3
+    pts = [(0, h / 2)] + [(math.cos(a) * r, -h / 2 + r + math.sin(a) * r)
+                          for a in [math.radians(d) for d in range(30, -211, -20)]]
+    flat(name, pts, loc, mat, par, face)
+
+
+def eye_emblem(name, loc, w, white, pupil, par=None, face="-Y"):
+    """An almond eye with a round pupil."""
+    us = [w / 2 * (k / 8) for k in range(-8, 9)]
+    top = [(u, w * 0.26 * (1 - (2 * u / w) ** 2)) for u in us]
+    bottom = [(u, -w * 0.26 * (1 - (2 * u / w) ** 2)) for u in reversed(us[1:-1])]
+    flat(name, top + bottom, loc, white, par, face)
+    flat(name + "_pupil", [(math.cos(k * math.pi / 8) * w * 0.13, math.sin(k * math.pi / 8) * w * 0.13) for k in range(16)],
+         _offset(loc, face, 0, 0, 0.002), pupil, par, face)
+
+
+def house(name, loc, w, mat, par=None, face="-Y"):
+    h = w * 0.9
+    flat(name, [(-w * 0.4, -h / 2), (w * 0.4, -h / 2), (w * 0.4, h * 0.05), (w / 2, h * 0.05), (0, h / 2),
+                (-w / 2, h * 0.05), (-w * 0.4, h * 0.05)], loc, mat, par, face)
+
+
+def diamond(name, loc, w, mat, par=None, face="-Y"):
+    flat(name, [(0, -w / 2), (w / 2, 0), (0, w / 2), (-w / 2, 0)], loc, mat, par, face)
+
+
+def warning(name, loc, w, fill, ink, par=None, face="-Y"):
+    """Triangle with an exclamation mark."""
+    h = w * 0.87
+    flat(name, [(-w / 2, -h / 3), (w / 2, -h / 3), (0, h * 2 / 3)], loc, fill, par, face)
+    flat(name + "_bar", rect_pts(w * 0.09, h * 0.36), _offset(loc, face, 0, h * 0.12, 0.002), ink, par, face)
+    flat(name + "_dot", rect_pts(w * 0.09, w * 0.09), _offset(loc, face, 0, -h * 0.19, 0.002), ink, par, face)
+
+
+def daisy(name, loc, r, petal, core, par=None, face="-Y"):
+    for k in range(8):
+        a = math.pi / 2 + k * math.pi / 4
+        c = (math.cos(a) * r * 0.62, math.sin(a) * r * 0.62)
+        flat(name, [(c[0] + math.cos(b) * r * 0.32, c[1] + math.sin(b) * r * 0.32) for b in
+                    [j * math.pi / 6 for j in range(12)]], loc, petal, par, face)
+    flat(name + "_core", [(math.cos(b) * r * 0.32, math.sin(b) * r * 0.32) for b in [j * math.pi / 8 for j in range(16)]],
+         _offset(loc, face, 0, 0, 0.002), core, par, face)
+
+
+def bars(name, loc, n, h, mat, par=None, face="-Y", w=None):
+    """Tally bars, e.g. III."""
+    w = w or h * 0.16
+    gap = w * 2.2
+    for k in range(n):
+        flat(name, rect_pts(w, h), _offset(loc, face, (k - (n - 1) / 2) * gap, 0), mat, par, face)
+
+
+def target(name, loc, r, ring, bg, par=None, face="-Y"):
+    circ = lambda rr: [(math.cos(k * math.pi / 12) * rr, math.sin(k * math.pi / 12) * rr) for k in range(24)]
+    flat(name, circ(r), loc, ring, par, face)
+    flat(name + "_in", circ(r * 0.72), _offset(loc, face, 0, 0, 0.002), bg, par, face)
+    flat(name + "_c", circ(r * 0.42), _offset(loc, face, 0, 0, 0.004), ring, par, face)
+    flat(name + "_d", circ(r * 0.16), _offset(loc, face, 0, 0, 0.006), bg, par, face)
+    flat(name + "_h", rect_pts(r * 2.3, r * 0.1), _offset(loc, face, 0, 0, 0.008), ring, par, face)
+    flat(name + "_v", rect_pts(r * 0.1, r * 2.3), _offset(loc, face, 0, 0, 0.008), ring, par, face)
+
+
+def waves(name, loc, w, mat, par=None, face="-Y"):
+    """((•)) radio waves."""
+    flat(name + "_dot", [(math.cos(k * math.pi / 8) * w * 0.08, math.sin(k * math.pi / 8) * w * 0.08) for k in range(16)],
+         loc, mat, par, face)
+    for rr in (0.22, 0.4):
+        for s in (-1, 1):
+            arc = [(s * math.cos(a) * w * rr, math.sin(a) * w * rr) for a in [math.radians(d) for d in range(-50, 51, 10)]]
+            inner = [(s * math.cos(a) * w * (rr - 0.07), math.sin(a) * w * (rr - 0.07)) for a in
+                     [math.radians(d) for d in range(50, -51, -10)]]
+            flat(name, arc + inner, loc, mat, par, face)
+
+
+def oval(name, loc, w, h, mat, par=None, face="-Y"):
+    flat(name, [(math.cos(k * math.pi / 12) * w / 2, math.sin(k * math.pi / 12) * h / 2) for k in range(24)], loc, mat,
+         par, face)

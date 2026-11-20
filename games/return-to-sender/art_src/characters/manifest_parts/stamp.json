@@ -1,40 +1,45 @@
 {
  "stamp": {
   "file": "res://art/characters/stamp.png",
-  "height": 2.416,
-  "frames": 24,
+  "height": 2.129,
+  "frames": 26,
   "fps": 12,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "skill": [
+   "hurt": [
     19,
-    22
+    20
+   ],
+   "skill": [
+    21,
+    24
    ],
    "ko": [
-    23,
-    23
+    25,
+    25
    ]
   },
   "frame_size": [
-   438,
-   548
+   305,
+   447
   ],
-  "ground_px": 44
+  "ground_px": 13,
+  "model_height": 1.851,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  },
  "stamp_portrait": {
   "file": "res://art/characters/stamp_portrait.png",

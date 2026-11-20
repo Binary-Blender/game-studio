@@ -11,7 +11,7 @@ import rig  # noqa: E402
 from rig import G, M, box, cone, cyl, pivot, sphere, text, tube  # noqa: E402
 
 rig.begin(seed=41)
-GUN, GUN_HI, DARK, YEL = "#3a3d40", "#55595d", "#1c1e20", "#d9a92a"
+GUN, GUN_HI, DARK, YEL = "#4a4f54", "#666b70", "#24272a", "#d9a92a"   # lifted so it reads on dark backdrops
 root = pivot("root", (0, 0, 0))
 
 
@@ -49,7 +49,7 @@ for k, z in enumerate((1.78, 1.9, 2.02, 2.14)):
 box("sternum", (0.05, 0.05, 0.46), (0.04, -0.375, 1.95), M("#6a6e72"), body)
 for x, z, c in [(-0.4, 2.2, "#8a4a2b"), (-0.3, 1.65, "#7a3f22"), (0.35, 1.7, "#9b5a33")]:
     box("rust", (0.12, 0.004, 0.08), (x, -0.353, z), M(c), body)
-text("foundry", "FOUNDRY", (-0.32, -0.355, 2.31), 0.06, M("#d8d2bc"), body)
+rig.gear("foundry", (-0.32, -0.356, 2.26), 0.085, M("#d8d2bc"), M(GUN), body)
 rig.hazard("hazard", (0.42, 0.07), (-0.3, -0.354, 1.6), body, n=6)
 for k in range(3):
     tube("exhaust", (-0.42 + 0.05 * k, -0.15 + 0.15 * k, 2.25), (-0.6 + 0.04 * k, -0.15 + 0.15 * k, 2.85 - 0.08 * k),
@@ -194,7 +194,7 @@ def ko(i, n):
         piece.location = (p[0] * 0.8, p[1] * 0.8, 0.08)
 
 
-rig.render_character("reclaimer", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("reclaimer", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                     ("hurt", 2, hurt), ("skill", 4, skill), ("ko", 1, ko)],
                      fps=10, height_px=704, yaw=25,
                      portrait=rig.above(1.62, exclude=("scrap", "smoke", "exhaust", "hook", "pulley", "door", "forearm", "upper_n",

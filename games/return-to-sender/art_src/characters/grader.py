@@ -28,8 +28,10 @@ for y in (-0.42, 0.42):
 body = pivot("body", (0, 0, 0.45), root)
 chassis = box("chassis", (1.6, 0.9, 0.5), (0, 0, 0.7), M(YEL), body, bevel=0.07)
 box("hood", (0.55, 0.8, 0.3), (0.55, 0, 1.08), M(YEL), body, bevel=0.08)
-text("stencil", "ROAD DEPT.", (-0.2, -0.455, 0.72), 0.09, M("#2a2a28"), body)
-text("num", "No. 3", (-0.2, -0.455, 0.6), 0.06, M("#2a2a28"), body)
+rig.diamond("road_sign", (-0.25, -0.456, 0.68), 0.22, M("#2a2a28"), body)
+rig.diamond("road_sign_in", (-0.25, -0.459, 0.68), 0.16, M("#e3b23c"), body)
+rig.bars("road_lane", (-0.25, -0.462, 0.68), 1, 0.11, M("#2a2a28"), body)
+rig.bars("unit_no", (0.12, -0.456, 0.66), 3, 0.12, M("#2a2a28"), body)   # No. III
 rig.weather(chassis, body, faces=("-Y",), rust=4, base="#f0c860", scuffs=4)
 rig.streaks(chassis, body, "-Y", n=3, length=0.25)
 rig.rivets(chassis, body, "-Y", nu=6, nv=2, r=0.014, color="#8a6a20", inset=0.05)
@@ -98,6 +100,6 @@ def talk(i, n):
         lid.location.z += 0.02 * (i % 2)
 
 
-rig.render_character("grader", [("idle", 4, idle), ("walk", 8, walk), ("talk", 2, talk)], fps=10, yaw=28,
+rig.render_character("grader", [("idle", 6, idle), ("walk", 8, walk), ("talk", 2, talk)], fps=10, yaw=28,
                      portrait=rig.above(0.5, exclude=("track", "cleat", "roadwheel", "spoke", "puff", "stack")),
                      portrait_yaw=50)

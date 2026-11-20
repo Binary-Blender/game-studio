@@ -16,7 +16,7 @@ core = pivot("core", (0, 0, 0.9), root)
 
 housing = box("housing", (0.36, 0.28, 0.22), (0, 0, 0.9), M(GREY), core, bevel=0.035)
 box("top_plate", (0.3, 0.24, 0.04), (-0.02, 0, 1.03), M("#7d8487"), core, bevel=0.012)
-text("news", "NEWS 9", (-0.03, -0.142, 0.93), 0.05, M("#b8432f"), core)
+rig.eye_emblem("logo", (-0.03, -0.143, 0.93), 0.1, M("#e8e2d6"), M("#b8432f"), core)
 rig.weather(housing, core, faces=("-Y",), rust=2, base="#b4babc", scuffs=3, scale=0.6)
 cyl("lens_barrel", 0.095, 0.16, (0.22, 0, 0.88), M(DARK), core, rot=(0, math.pi / 2, 0))
 torus("lens_ring", 0.095, 0.014, (0.3, 0, 0.88), M("#5d6468"), core, rot=(0, math.pi / 2, 0))
@@ -94,5 +94,5 @@ def ko(i, n):
     rotors[2].rotation_euler.x = 0.6
 
 
-rig.render_character("stray_drone", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("stray_drone", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                       ("hurt", 2, hurt), ("ko", 1, ko)], fps=14, height_px=384)

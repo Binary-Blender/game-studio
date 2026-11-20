@@ -35,7 +35,7 @@ torso = pivot("torso", (0, 0, 0.88), root)
 drum = cyl("drum", 0.22, 0.5, (0, 0, 1.13), M(DRUM), torso, verts=32)
 for z in (0.96, 1.13, 1.3):
     torus("drum_rib", 0.222, 0.012, (0, 0, z), M("#4a6a85"), torso)
-text("oil", "OIL", (0.02, -0.225, 1.06), 0.09, M("#d8d2bc"), torso)
+rig.drop("oil", (0.02, -0.228, 1.07), 0.14, M("#d8d2bc"), torso)
 for x, z, w in [(-0.08, 1.2, 0.09), (0.1, 0.98, 0.07), (0.05, 1.25, 0.05)]:
     box("rust", (w, 0.004, w * 0.6), (x, -0.215, z), M(rig.rng.choice(rig.RUST)), torso)
 cone("poncho", 0.34, 0.12, 0.3, (0, 0, 1.33), M(TARP), torso, verts=9)
@@ -103,6 +103,9 @@ def idle(i, n):
     head.rotation_euler.z = 0.15 * math.sin(t)
     arm_n.rotation_euler.y = 0.06 * math.sin(t)
     lamp.scale = (1, 1, 1) if i != 2 else (0.6, 0.6, 0.6)
+    if i == 4:
+        for e in eyes:
+            e.scale = (1, 1, 0.2)
 
 
 def walk(i, n):
@@ -152,5 +155,5 @@ def ko(i, n):
     arm_n.rotation_euler.y = -0.3
 
 
-rig.render_character("rustler", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("rustler", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                   ("hurt", 2, hurt), ("ko", 1, ko)], fps=12)

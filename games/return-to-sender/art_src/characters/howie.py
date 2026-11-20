@@ -46,8 +46,8 @@ side = box("side_plate", (1.12, 0.06, 0.56), (-0.05, -0.575, 1.6), M(OLIVE_HI), 
 rig.rivets(side, hull, "-Y", nu=6, nv=2, r=0.016, color="#8d8f74", inset=0.05)
 rig.seams(side, hull, "-Y", us=(0.36, 0.7))
 rig.star("star", (0.12, -0.607, 1.65), 0.15, M("#cfc9b0"), hull)
-text("stencil", "H-9", (-0.36, -0.608, 1.66), 0.17, M(CREAM), hull)
-text("stencil2", "SIEGE DIV.", (-0.36, -0.608, 1.5), 0.055, M(CREAM), hull)
+text("stencil", "H", (-0.36, -0.608, 1.69), 0.2, M(CREAM), hull)   # H is symmetric, so it survives mirroring
+rig.chevrons("rank", (-0.36, -0.608, 1.55), 0.17, 3, M(CREAM), hull)
 rig.hazard("hazard", (1.1, 0.09), (-0.05, -0.61, 1.38), hull, n=11)
 for x, z in [(0.33, 1.52), (0.41, 1.7), (-0.6, 1.75), (0.25, 1.82)]:
     cyl("hole", 0.022, 0.02, (x, -0.61, z), M("#151510"), hull, rot=(math.pi / 2, 0, 0))
@@ -194,7 +194,7 @@ def ko(i, n):
     flower.rotation_euler.y = 0.7
 
 
-rig.render_character("howie", [("idle", 4, idle), ("walk", 8, walk), ("attack", 5, attack),
+rig.render_character("howie", [("idle", 6, idle), ("walk", 8, walk), ("attack", 5, attack),
                                 ("hurt", 2, hurt), ("skill", 3, skill), ("ko", 1, ko)],
                      fps=10, portrait=lambda o: (rig.above(1.42, exclude=("hip", "claw", "vent", "rivet", "hole"))(o)
                                                  or o.name.startswith(("barrel", "band", "muzzle", "stem", "leaf",

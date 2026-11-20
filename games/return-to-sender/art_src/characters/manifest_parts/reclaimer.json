@@ -1,40 +1,45 @@
 {
  "reclaimer": {
   "file": "res://art/characters/reclaimer.png",
-  "height": 4.167,
-  "frames": 24,
+  "height": 3.995,
+  "frames": 26,
   "fps": 10,
   "anims": {
    "idle": [
     0,
-    3
+    5
    ],
    "walk": [
-    4,
-    11
+    6,
+    13
    ],
    "attack": [
-    12,
-    16
-   ],
-   "hurt": [
-    17,
+    14,
     18
    ],
-   "skill": [
+   "hurt": [
     19,
-    22
+    20
+   ],
+   "skill": [
+    21,
+    24
    ],
    "ko": [
-    23,
-    23
+    25,
+    25
    ]
   },
   "frame_size": [
-   655,
-   752
+   413,
+   523
   ],
-  "ground_px": 62
+  "ground_px": 45,
+  "model_height": 3.464,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
  },
  "reclaimer_portrait": {
   "file": "res://art/characters/reclaimer_portrait.png",
