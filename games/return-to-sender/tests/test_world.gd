@@ -22,6 +22,10 @@ func run(t) -> void:
 	t.check(area.actors.size() == 5, "actors plus ability pieces built (got %d)" % area.actors.size())
 	t.check(not area.actors.crate.node.visible, "hidden crate starts hidden")
 	t.check(area.followers.size() == 1, "Howie follows")
+	await area.runner.run([{"join": "howie"}])
+	t.check(not area.actors.howie.node.visible, "joining hides the NPC copy at once")
+	area.actors.howie.erase("override")
+	area.refresh_conditions()
 
 	# Followers trail the leader; a trigger fires once on the way.
 	var start_x: float = area.player.position.x
@@ -137,6 +141,19 @@ func run(t) -> void:
 		await t.get_tree().process_frame
 	t.check(room.requested.get("goto", "") == "dev_sandbox", "unlocked flat-pack exit works")
 	room.queue_free()
+
+	# Parked event commands replay after a win, not after fleeing.
+	for outcome in ["flee", "win"]:
+		Game.set_meta("world_resume", [{"flag": "resumed_" + outcome}])
+		Game.last_battle = {"outcome": outcome}
+		Game.battle_request = {"lose": "continue", "can_flee": false}
+		var back = await _load_area(t, "dev_room", "start")
+		for i in 5:
+			await t.get_tree().process_frame
+		back.queue_free()
+		await t.get_tree().process_frame
+	t.check(not Game.check("resumed_flee"), "fleeing an event battle drops the rest of the event")
+	t.check(Game.check("resumed_win"), "winning plays the rest of the event")
 
 	# Every backdrop preset builds.
 	for preset in Backdrops.PRESETS:
