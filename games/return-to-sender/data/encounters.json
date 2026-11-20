@@ -1,0 +1,141 @@
+{
+  "tutorial_rat": {
+    "enemies": [
+      "scrap_rat"
+    ],
+    "background": "battle_yard",
+    "music": "battle",
+    "can_flee": false,
+    "tutorial": true,
+    "intro": "A SCRAP RAT is chewing on the depot's cables!"
+  },
+  "rats_pair": {
+    "enemies": [
+      "scrap_rat",
+      "scrap_rat"
+    ],
+    "background": "battle_yard",
+    "music": "battle",
+    "can_flee": true
+  },
+  "rats_trio": {
+    "enemies": [
+      "scrap_rat",
+      "scrap_rat",
+      "scrap_rat"
+    ],
+    "background": "battle_yard",
+    "music": "battle",
+    "can_flee": true
+  },
+  "drone_single": {
+    "enemies": [
+      "stray_drone"
+    ],
+    "background": "battle_road",
+    "music": "battle",
+    "can_flee": true
+  },
+  "drones_pair": {
+    "enemies": [
+      "stray_drone",
+      "stray_drone"
+    ],
+    "background": "battle_road",
+    "music": "battle",
+    "can_flee": true
+  },
+  "ticks_swarm": {
+    "enemies": [
+      "tick",
+      "tick",
+      "tick"
+    ],
+    "background": "battle_road",
+    "music": "battle",
+    "can_flee": true,
+    "intro": "Something is skittering in the ash..."
+  },
+  "rustler_rats": {
+    "enemies": [
+      "rustler",
+      "scrap_rat"
+    ],
+    "background": "battle_road",
+    "music": "battle",
+    "can_flee": true
+  },
+  "rustlers_pair": {
+    "enemies": [
+      "rustler",
+      "rustler"
+    ],
+    "background": "battle_road",
+    "music": "battle",
+    "can_flee": true
+  },
+  "turret_post": {
+    "enemies": [
+      "sentry_turret",
+      "stray_drone"
+    ],
+    "background": "battle_tower",
+    "music": "battle",
+    "can_flee": true
+  },
+  "reclaimer_boss": {
+    "enemies": [
+      "reclaimer"
+    ],
+    "background": "battle_tower",
+    "music": "boss",
+    "can_flee": false,
+    "intro": "THE RECLAIMER: \"DESERTER H-9. RETURN FOR RECYCLING.\""
+  },
+  "lawnbots_pair": {
+    "enemies": [
+      "lawn_bot",
+      "lawn_bot"
+    ],
+    "background": "battle_suburb",
+    "music": "battle",
+    "can_flee": true
+  },
+  "sprinkler_lawnbot": {
+    "enemies": [
+      "sprinkler_sentinel",
+      "lawn_bot"
+    ],
+    "background": "battle_suburb",
+    "music": "battle",
+    "can_flee": true
+  },
+  "watch_patrol": {
+    "enemies": [
+      "watch_bot"
+    ],
+    "background": "battle_suburb",
+    "music": "battle",
+    "can_flee": true
+  },
+  "watch_squad": {
+    "enemies": [
+      "watch_bot",
+      "watch_bot",
+      "lawn_bot"
+    ],
+    "background": "battle_suburb",
+    "music": "battle",
+    "can_flee": true
+  },
+  "prim_boss": {
+    "enemies": [
+      "prim_boss",
+      "watch_bot"
+    ],
+    "background": "battle_suburb",
+    "music": "boss",
+    "can_flee": false,
+    "intro": "CHAIRMAN PRIM: \"This meeting is called to ORDER.\""
+  }
+}

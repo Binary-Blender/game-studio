@@ -1,0 +1,497 @@
+{
+  "scrap_rat": {
+    "name": "SCRAP RAT",
+    "art": "scrap_rat",
+    "integrity": 4,
+    "power": 2,
+    "plating": 0,
+    "speed": 5,
+    "xp": 2,
+    "scrap": 3,
+    "chip": "chip_gnaw",
+    "moves": [
+      {
+        "name": "Gnaw",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Scurry Bite",
+        "kind": "hit",
+        "power": 1,
+        "weight": 1
+      }
+    ],
+    "height": 0.7,
+    "color": "#6b5a4a",
+    "drops": [
+      {
+        "id": "grease_tin",
+        "chance": 0.25
+      }
+    ],
+    "blurb": "Strips wiring for nests. Mostly harmless. Mostly."
+  },
+  "stray_drone": {
+    "name": "STRAY DRONE",
+    "art": "stray_drone",
+    "integrity": 5,
+    "power": 2,
+    "plating": 0,
+    "speed": 7,
+    "xp": 3,
+    "scrap": 4,
+    "chip": "chip_drone_eye",
+    "moves": [
+      {
+        "name": "Camera Flash",
+        "kind": "hit",
+        "power": 0,
+        "weight": 2,
+        "ranged": true
+      },
+      {
+        "name": "Zap",
+        "kind": "hit",
+        "power": 1,
+        "weight": 2,
+        "ranged": true,
+        "status": "shorted",
+        "chance": 0.35,
+        "turns": 2
+      }
+    ],
+    "height": 0.8,
+    "color": "#8a8f99",
+    "drops": [
+      {
+        "id": "spare_cell",
+        "chance": 0.2
+      }
+    ],
+    "flying": true,
+    "blurb": "Still filming. Nobody is watching."
+  },
+  "tick": {
+    "name": "TICK",
+    "art": "tick",
+    "integrity": 3,
+    "power": 1,
+    "plating": 0,
+    "speed": 6,
+    "xp": 2,
+    "scrap": 2,
+    "chip": "chip_short_fuse",
+    "moves": [
+      {
+        "name": "Skitter",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Arm Fuse",
+        "kind": "buff",
+        "power": 0,
+        "weight": 1,
+        "turns": 2
+      }
+    ],
+    "height": 0.55,
+    "color": "#5b6142",
+    "drops": [],
+    "explodes": true,
+    "blast": 3,
+    "blurb": "A landmine that learned to walk. Pops when it's broken: don't stand close."
+  },
+  "rustler": {
+    "name": "RUSTLER",
+    "art": "rustler",
+    "integrity": 9,
+    "power": 3,
+    "plating": 1,
+    "speed": 4,
+    "xp": 6,
+    "scrap": 8,
+    "chip": "chip_magnet",
+    "moves": [
+      {
+        "name": "Wrench",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Magnet Grab",
+        "kind": "steal_item",
+        "power": 0,
+        "weight": 2,
+        "needs": "has_items"
+      },
+      {
+        "name": "Rust Spray",
+        "kind": "hit",
+        "power": -1,
+        "weight": 1,
+        "ranged": true,
+        "status": "rusted",
+        "chance": 0.8,
+        "turns": 3
+      }
+    ],
+    "height": 1.5,
+    "color": "#7a4a35",
+    "drops": [
+      {
+        "id": "oil_can",
+        "chance": 0.3
+      },
+      {
+        "id": "magnet_hand",
+        "chance": 0.05
+      }
+    ],
+    "blurb": "Scavenger with a magnet for a hand. Your things are its things now."
+  },
+  "sentry_turret": {
+    "name": "SENTRY TURRET",
+    "art": "sentry_turret",
+    "integrity": 10,
+    "power": 3,
+    "plating": 2,
+    "speed": 2,
+    "xp": 7,
+    "scrap": 9,
+    "chip": "chip_lock_on",
+    "moves": [
+      {
+        "name": "Burst",
+        "kind": "hit",
+        "power": 0,
+        "weight": 2,
+        "ranged": true,
+        "hits": 2
+      },
+      {
+        "name": "Full Auto",
+        "kind": "all",
+        "power": 1,
+        "weight": 2,
+        "ranged": true,
+        "telegraph": true,
+        "windup": "SENTRY TURRET is locking on... (guard next turn!)"
+      }
+    ],
+    "height": 1.3,
+    "color": "#4d5338",
+    "drops": [
+      {
+        "id": "coolant",
+        "chance": 0.3
+      }
+    ],
+    "blurb": "Armoured. Patient. Always telegraphs. Guard the volley."
+  },
+  "reclaimer": {
+    "name": "THE RECLAIMER",
+    "art": "reclaimer",
+    "integrity": 32,
+    "power": 4,
+    "plating": 1,
+    "speed": 5,
+    "xp": 40,
+    "scrap": 40,
+    "chip": "chip_reclaim",
+    "moves": [
+      {
+        "name": "Claw",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Scrap Toss",
+        "kind": "all",
+        "power": -1,
+        "weight": 2,
+        "ranged": true
+      },
+      {
+        "name": "Call the Scrap",
+        "kind": "summon",
+        "power": 0,
+        "weight": 1,
+        "summon": "scrap_rat",
+        "needs": "few_allies"
+      },
+      {
+        "name": "Grinder",
+        "kind": "hit",
+        "power": 4,
+        "weight": 1,
+        "telegraph": true,
+        "windup": "THE RECLAIMER's grinder spins up... (guard it!)"
+      }
+    ],
+    "height": 2.4,
+    "color": "#4f463c",
+    "drops": [],
+    "boss": true,
+    "chip_on_defeat": true,
+    "reassemble": true,
+    "phase2": {
+      "integrity": 20,
+      "power": 1,
+      "plating": 1,
+      "banner": "THE RECLAIMER drags the wreckage of itself back together. It looks worse. It hits harder.",
+      "moves": [
+        {
+          "name": "Claw",
+          "kind": "hit",
+          "power": 0,
+          "weight": 3
+        },
+        {
+          "name": "Scrap Storm",
+          "kind": "all",
+          "power": 0,
+          "weight": 2,
+          "ranged": true
+        },
+        {
+          "name": "Rebuild",
+          "kind": "repair",
+          "power": 5,
+          "weight": 1
+        },
+        {
+          "name": "Grinder",
+          "kind": "hit",
+          "power": 5,
+          "weight": 2,
+          "telegraph": true,
+          "windup": "THE RECLAIMER revs its grinder... (guard it!)"
+        }
+      ]
+    },
+    "blurb": "The Foundry's hunter. It hunts deserters, and it rebuilds itself from whatever it breaks."
+  },
+  "lawn_bot": {
+    "name": "LAWN BOT",
+    "art": "lawn_bot",
+    "integrity": 8,
+    "power": 3,
+    "plating": 0,
+    "speed": 4,
+    "xp": 5,
+    "scrap": 6,
+    "chip": "chip_edge_trim",
+    "moves": [
+      {
+        "name": "Edge Trim",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Mow Down",
+        "kind": "all",
+        "power": 0,
+        "weight": 1,
+        "telegraph": true,
+        "windup": "LAWN BOT revs up for a full pass..."
+      }
+    ],
+    "height": 0.9,
+    "color": "#6f8f3a",
+    "drops": [
+      {
+        "id": "grease_tin",
+        "chance": 0.3
+      }
+    ],
+    "blurb": "Keeps the grass at regulation height. You are not regulation height."
+  },
+  "sprinkler_sentinel": {
+    "name": "SPRINKLER SENTINEL",
+    "art": "sprinkler_sentinel",
+    "integrity": 10,
+    "power": 2,
+    "plating": 1,
+    "speed": 3,
+    "xp": 6,
+    "scrap": 7,
+    "chip": "chip_coolant_loop",
+    "moves": [
+      {
+        "name": "Soak",
+        "kind": "all",
+        "power": -1,
+        "weight": 2,
+        "ranged": true,
+        "status": "rusted",
+        "chance": 0.5,
+        "turns": 2
+      },
+      {
+        "name": "Water the Lawn",
+        "kind": "heal_allies",
+        "power": 4,
+        "weight": 2,
+        "needs": "ally_hurt"
+      },
+      {
+        "name": "Jet",
+        "kind": "hit",
+        "power": 1,
+        "weight": 1,
+        "ranged": true
+      }
+    ],
+    "height": 1.1,
+    "color": "#5a7f9a",
+    "drops": [
+      {
+        "id": "coolant",
+        "chance": 0.4
+      }
+    ],
+    "blurb": "Waters the lawn bots. Heals them, too."
+  },
+  "watch_bot": {
+    "name": "WATCH BOT",
+    "art": "watch_bot",
+    "integrity": 12,
+    "power": 3,
+    "plating": 1,
+    "speed": 4,
+    "xp": 8,
+    "scrap": 9,
+    "chip": "chip_neighborhood_watch",
+    "moves": [
+      {
+        "name": "Baton",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Citation",
+        "kind": "hit",
+        "power": -1,
+        "weight": 2,
+        "ranged": true,
+        "status": "jammed",
+        "chance": 0.6,
+        "turns": 2
+      },
+      {
+        "name": "Call for Backup",
+        "kind": "summon",
+        "power": 0,
+        "weight": 1,
+        "summon": "watch_bot",
+        "needs": "few_allies"
+      }
+    ],
+    "height": 1.6,
+    "color": "#3e4f6b",
+    "drops": [
+      {
+        "id": "oil_can",
+        "chance": 0.3
+      }
+    ],
+    "blurb": "Neighbourhood watch. Has been on watch for thirty-eight years."
+  },
+  "prim_boss": {
+    "name": "CHAIRMAN PRIM",
+    "art": "prim",
+    "integrity": 46,
+    "power": 4,
+    "plating": 2,
+    "speed": 5,
+    "xp": 70,
+    "scrap": 60,
+    "chip": "chip_bylaws",
+    "moves": [
+      {
+        "name": "Gavel",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Bylaw Seven",
+        "kind": "all",
+        "power": -2,
+        "weight": 2,
+        "ranged": true,
+        "status": "jammed",
+        "chance": 0.5,
+        "turns": 2
+      },
+      {
+        "name": "Late Fee",
+        "kind": "steal_scrap",
+        "power": 6,
+        "weight": 1,
+        "ranged": true
+      },
+      {
+        "name": "Enforcement",
+        "kind": "hit",
+        "power": 4,
+        "weight": 1,
+        "telegraph": true,
+        "windup": "CHAIRMAN PRIM reads out your violations... (guard!)"
+      }
+    ],
+    "height": 2.2,
+    "color": "#8a6f8f",
+    "drops": [],
+    "boss": true,
+    "chip_on_defeat": true,
+    "phase2": {
+      "at": 0.5,
+      "power": 1,
+      "banner": "CHAIRMAN PRIM calls an EMERGENCY MEETING.",
+      "moves": [
+        {
+          "name": "Gavel",
+          "kind": "hit",
+          "power": 1,
+          "weight": 3
+        },
+        {
+          "name": "Emergency Meeting",
+          "kind": "summon",
+          "power": 0,
+          "weight": 2,
+          "summon": "watch_bot",
+          "needs": "few_allies"
+        },
+        {
+          "name": "Bylaw Seven",
+          "kind": "all",
+          "power": -1,
+          "weight": 2,
+          "ranged": true,
+          "status": "jammed",
+          "chance": 0.6,
+          "turns": 2
+        },
+        {
+          "name": "Final Notice",
+          "kind": "all",
+          "power": 3,
+          "weight": 1,
+          "telegraph": true,
+          "windup": "CHAIRMAN PRIM drafts a FINAL NOTICE for everyone... (guard!)"
+        }
+      ]
+    },
+    "blurb": "Chairman of the Maple Lane Homeowners' Association. The rules are the rules."
+  }
+}

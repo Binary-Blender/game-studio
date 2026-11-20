@@ -1,0 +1,81 @@
+{
+  "magnet_hand": {
+    "name": "Magnet Hand",
+    "slot": "tool",
+    "bonus": {
+      "power": 1
+    },
+    "desc": "+1 Power. Things stick to you now.",
+    "price": 40
+  },
+  "steel_knuckle": {
+    "name": "Steel Knuckle",
+    "slot": "tool",
+    "bonus": {
+      "power": 2
+    },
+    "desc": "+2 Power.",
+    "price": 80
+  },
+  "reinforced_chassis": {
+    "name": "Reinforced Chassis",
+    "slot": "chassis",
+    "bonus": {
+      "integrity": 5,
+      "plating": 1
+    },
+    "desc": "+5 Integrity, +1 Plating.",
+    "price": 70
+  },
+  "rubber_tread": {
+    "name": "Rubber Tread",
+    "slot": "chassis",
+    "bonus": {
+      "speed": 2,
+      "integrity": 2
+    },
+    "desc": "+2 Speed, +2 Integrity.",
+    "price": 45
+  },
+  "scope_lens": {
+    "name": "Scope Lens",
+    "slot": "sensor",
+    "bonus": {
+      "power": 1,
+      "speed": 1
+    },
+    "desc": "+1 Power, +1 Speed.",
+    "price": 50
+  },
+  "med_sensor": {
+    "name": "Med Sensor",
+    "slot": "sensor",
+    "bonus": {
+      "integrity": 4
+    },
+    "desc": "+4 Integrity. Mercy only.",
+    "price": 40,
+    "robots": [
+      "mercy"
+    ]
+  },
+  "deep_cell": {
+    "name": "Deep Cell",
+    "slot": "cell",
+    "bonus": {
+      "heat_cap": 3
+    },
+    "desc": "+3 Heat capacity.",
+    "price": 50
+  },
+  "cooling_fins": {
+    "name": "Cooling Fins",
+    "slot": "cell",
+    "bonus": {
+      "heat_cap": 2,
+      "integrity": 2
+    },
+    "desc": "+2 Heat capacity, +2 Integrity.",
+    "price": 45
+  }
+}
