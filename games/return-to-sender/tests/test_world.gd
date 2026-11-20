@@ -83,6 +83,16 @@ func run(t) -> void:
 		await t.get_tree().process_frame
 	t.check(area.actors.crate.node.visible and Game.check("found.dev_sandbox.crate"), "Mercy reveals the hidden crate")
 
+	# A blocker that spans the strip is a wall: no sliding round its back edge.
+	t.check(area.actors.rubble.blocker.get("wall", false), "rubble spanning the strip is a wall")
+	for push in [Vector2(1, -1), Vector2(1, 1)]:
+		area.player.position = Vector3(11.5, 0, 0)
+		area.player.auto_input = push
+		for i in 90:
+			await t.get_tree().physics_frame
+		area.player.auto_input = Vector2.ZERO
+		t.check(area.player.position.x <= 16.0 - 2.8 + 0.01, "walking at the rubble toward %s stops at it (x=%.2f)" % [push, area.player.position.x])
+
 	# Howie smashes the rubble for good.
 	area.player.position = Vector3(14.2, 0, 0)
 	await t.get_tree().process_frame

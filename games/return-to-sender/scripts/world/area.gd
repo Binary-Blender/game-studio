@@ -132,8 +132,7 @@ func _build() -> void:
 		add_child(card)
 		var blocker := {}
 		if float(piece.get("block", 0)) > 0.0:
-			blocker = {"pos": card.position, "radius": float(piece.block), "active": card.visible}
-			blockers.append(blocker)
+			blocker = _make_blocker(card.position, float(piece.block), card.visible)
 		_pieces.append({"data": piece, "node": card, "blocker": blocker})
 
 	for actor in data.get("actors", []):
@@ -147,6 +146,8 @@ func _build() -> void:
 		enemy.setup(entry, _card(str(entry.get("art", "")), float(entry.get("height", 0.0)), 1.2))
 		enemy.position = _v(entry.pos)
 		enemy.visible = _shown(entry)
+		enemy.blockers = blockers
+		enemy.bounds = Rect2(_bounds[0], _bounds[1], _bounds[2] - _bounds[0], _bounds[3] - _bounds[1])
 		add_child(enemy)
 		enemies.append(enemy)
 
@@ -214,8 +215,7 @@ func _add_actor(actor: Dictionary) -> void:
 	add_child(node)
 	var blocker := {}
 	if float(actor.get("block", 0)) > 0.0:
-		blocker = {"pos": node.position, "radius": float(actor.block), "active": false}
-		blockers.append(blocker)
+		blocker = _make_blocker(node.position, float(actor.block), false)
 	actors[id] = {"data": actor, "node": node, "blocker": blocker, "active": false, "hidden": false}
 	_apply_actor_state(id)
 
@@ -249,6 +249,15 @@ func refresh_conditions() -> void:
 
 func _on_conditions_changed(_what = null) -> void:
 	_dirty = true
+
+
+## A blocker circle; one that reaches both edges of the walkable depth is a
+## wall (see Player.push_out): gates and rubble that must be dealt with.
+func _make_blocker(pos: Vector3, radius: float, active: bool) -> Dictionary:
+	var wall: bool = pos.z - radius <= float(_bounds[1]) + 0.05 and pos.z + radius >= float(_bounds[3]) - 0.05
+	var blocker := {"pos": pos, "radius": radius, "active": active, "wall": wall}
+	blockers.append(blocker)
+	return blocker
 
 
 func _card(art: String, height: float, default_height: float, shaded = true) -> Card:
