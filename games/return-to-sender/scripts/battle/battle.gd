@@ -157,7 +157,8 @@ func _intro() -> void:
 		var tween := create_tween()
 		tween.tween_property(f, "position", target, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await _wait(1.0)
-	if Rules.has_effect("first_strike"):
+	# A chip can grant it, or the world does when Stamp hits a field enemy on contact.
+	if Rules.has_effect("first_strike") or bool(Game.battle_request.get("first_strike", false)):
 		_say("First strike!")
 		for e in _alive(enemies):
 			await _hit(e, 1, "good", null)

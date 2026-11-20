@@ -28,7 +28,8 @@ var _area := ""
 
 func run(runner) -> void:
 	t = runner
-	var ids: Array = DB.area_ids()
+	# dev_* areas are the world workstream's test rooms, not story content.
+	var ids: Array = DB.area_ids().filter(func(i): return not str(i).begins_with("dev_"))
 	t.check(ids.size() >= 12, "chapters 1-2 have at least 12 areas (got %d)" % ids.size())
 	var start: String = DB.config.get("start_area", "")
 	t.check(ids.has(start), "start area '%s' exists" % start)
@@ -129,7 +130,7 @@ func _check_reachable(start: String) -> void:
 			if to != "" and not seen.has(to):
 				seen[to] = true
 				queue.append(to)
-	for id in DB.area_ids():
+	for id in DB.area_ids().filter(func(i): return not str(i).begins_with("dev_")):
 		t.check(seen.has(id), "area '%s' is reachable from the start" % id)
 
 

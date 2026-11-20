@@ -722,11 +722,7 @@ func shake(amount: float) -> void:
 
 
 func heal_party() -> void:
-	for id in Game.party:
-		if Game.robots.has(id):
-			Game.robots[id]["integrity"] = -1
-			Game.robots[id]["heat"] = 0
-	Game.set_meta("refill_charge", true)
+	load("res://scripts/battle/rules.gd").heal_all()   # Integrity, Heat and the battery
 	Audio.sfx("save")
 	hud.toast("The party is fully repaired.")
 
