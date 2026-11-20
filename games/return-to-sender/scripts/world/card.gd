@@ -54,6 +54,8 @@ func setup(name: String, height_override := 0.0, default_height := 1.6, shaded :
 	fps = float(info.get("fps", 10.0))
 	anims = info.get("anims", {})
 	mesh = Cutout.make(texture, height, shaded, soft, fog, frames)
+	# Rendered strips leave a little room under the feet (manifest "ground_px"); plant them.
+	(mesh.mesh as QuadMesh).center_offset.y -= height * float(info.get("ground_px", 0)) / texture.get_height()
 	width = (mesh.mesh as QuadMesh).size.x
 	add_child(mesh)
 	play("idle")

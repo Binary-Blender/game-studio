@@ -98,7 +98,11 @@ func build(art_name: String, fallback_height: float, mirrored: bool, tint: Color
 
 	var quad := QuadMesh.new()
 	quad.size = Vector2(width, height)
-	quad.center_offset = Vector3(0, height / 2.0, 0)
+	# Rendered strips leave a little room under the feet (manifest "ground_px"); plant them.
+	var sink := 0.0
+	if texture:
+		sink = height * float(info.get("ground_px", 0)) / texture.get_height()
+	quad.center_offset = Vector3(0, height / 2.0 - sink, 0)
 	card = MeshInstance3D.new()
 	card.mesh = quad
 	card.material_override = _material
