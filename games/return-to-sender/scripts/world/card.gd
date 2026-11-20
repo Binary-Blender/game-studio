@@ -19,6 +19,8 @@ var height := 1.6
 var width := 1.0
 var frames := 1
 var fps := 10.0
+var anim_fps := {}   # per-animation speed overrides from the manifest
+var _play_fps := 10.0
 var anims := {}
 var anim := ""
 var mirrored := false
@@ -45,7 +47,12 @@ func setup(name: String, height_override := 0.0, default_height := 1.6, shaded :
 		if ResourceLoader.exists(svg):
 			texture = load(svg)
 			info = {}
-	height = height_override if height_override > 0.0 else float(info.get("height", default_height))
+	height = float(info.get("height", default_height))
+	if height_override > 0.0:
+		height = height_override
+		# An override names the robot's own height; rendered frames carry headroom above it.
+		if info.has("model_height"):
+			height = float(info.height) * height_override / float(info.model_height)
 	if texture == null:
 		if allow_placeholder:
 			_make_placeholder(name, shaded)
@@ -53,6 +60,7 @@ func setup(name: String, height_override := 0.0, default_height := 1.6, shaded :
 	frames = maxi(1, int(info.get("frames", 1)))
 	fps = float(info.get("fps", 10.0))
 	anims = info.get("anims", {})
+	anim_fps = info.get("anim_fps", {})
 	mesh = Cutout.make(texture, height, shaded, soft, fog, frames)
 	# Rendered strips leave a little room under the feet (manifest "ground_px"); plant them.
 	(mesh.mesh as QuadMesh).center_offset.y -= height * float(info.get("ground_px", 0)) / texture.get_height()
@@ -68,6 +76,7 @@ func play(name: String) -> void:
 	if name == anim or mesh == null:
 		return
 	anim = name
+	_play_fps = float(anim_fps.get(name, fps))
 	if anims.has(name):
 		var span: Array = anims[name]
 		_first = int(span[0])
@@ -103,7 +112,7 @@ func _process(delta: float) -> void:
 	if mesh == null or _last <= _first:
 		return
 	_clock += delta
-	var step := 1.0 / maxf(fps, 1.0)
+	var step := 1.0 / maxf(_play_fps, 1.0)
 	while _clock >= step:
 		_clock -= step
 		_frame = _first if _frame >= _last else _frame + 1

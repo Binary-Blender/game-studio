@@ -32,6 +32,8 @@ var card: MeshInstance3D
 var _material: StandardMaterial3D
 var _frames := 1
 var _fps := 8.0
+var _base_fps := 8.0
+var _anim_fps := {}
 var _anims := {}
 var _range := [0, 0]
 var _loop := true
@@ -68,6 +70,9 @@ func build(art_name: String, fallback_height: float, mirrored: bool, tint: Color
 	if file != "" and ResourceLoader.exists(file):
 		texture = load(file)
 	height = float(info.get("height", fallback_height))
+	# Data heights name the robot itself; rendered frames carry headroom above it.
+	if info.has("model_height") and fallback_height > 0.0:
+		height = float(info.height) * fallback_height / float(info.model_height)
 
 	_material = StandardMaterial3D.new()
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -79,7 +84,9 @@ func build(art_name: String, fallback_height: float, mirrored: bool, tint: Color
 	var label: Label3D = null
 	if texture:
 		_frames = maxi(1, int(info.get("frames", 1)))
-		_fps = float(info.get("fps", 8))
+		_base_fps = float(info.get("fps", 8))
+		_fps = _base_fps
+		_anim_fps = info.get("anim_fps", {})
 		_anims = info.get("anims", {})
 		width = height * (texture.get_width() / float(_frames)) / texture.get_height()
 		_material.albedo_texture = texture
@@ -115,6 +122,7 @@ func build(art_name: String, fallback_height: float, mirrored: bool, tint: Color
 func play(anim_name: String, loop := true) -> void:
 	var span = _anims.get(anim_name, _anims.get("idle", [0, 0]))
 	_range = [int(span[0]), int(span[1])]
+	_fps = float(_anim_fps.get(anim_name, _base_fps))
 	_loop = loop
 	_frame = _range[0]
 	_clock = 0.0
