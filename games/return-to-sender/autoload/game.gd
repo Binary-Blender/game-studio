@@ -54,6 +54,7 @@ func _process(delta: float) -> void:
 # --- starting -----------------------------------------------------------------------
 
 func new_game() -> void:
+	_reset_transient()
 	party = []
 	robots = {}
 	progress = {"level": 1, "xp": 0}
@@ -159,8 +160,21 @@ func end_battle(result: Dictionary) -> void:
 
 
 func game_over() -> void:
+	_reset_transient()
 	area_id = ""
 	_change_scene(TITLE_SCENE)
+
+
+## Clears everything that only means something between two scenes, so a
+## lost boss fight's parked after-battle commands can't leak into the next
+## game or a loaded save.
+func _reset_transient() -> void:
+	pending_entry = ""
+	pending_event = ""
+	battle_request = {}
+	last_battle = {}
+	for key in get_meta_list():
+		remove_meta(key)
 
 
 func _change_scene(path: String) -> void:
@@ -216,7 +230,7 @@ func load_game(slot: int) -> bool:
 	playtime = float(data.get("playtime", 0.0))
 	var pos: Array = data.get("player_pos", [0, 0])
 	player_pos = Vector2(pos[0], pos[1])
-	pending_event = ""
+	_reset_transient()
 	goto_area(str(data.get("area_id", DB.config.get("start_area", ""))), "")
 	return true
 

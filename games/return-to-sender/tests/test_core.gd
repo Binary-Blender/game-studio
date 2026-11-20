@@ -24,3 +24,12 @@ func run(t) -> void:
 	t.check(info.get("area_id") == "test_area", "save info reads back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/slot_3.json"))
 	t.check(not Game.has_save(3), "test save cleaned up")
+	test_reset(t)
+
+
+## A lost boss fight's parked commands must not survive into a new game.
+func test_reset(t) -> void:
+	Game.set_meta("world_resume", [{"flag": "reclaimer_beaten"}])
+	Game.battle_request = {"encounter": "reclaimer_boss"}
+	Game._reset_transient()
+	t.check(not Game.has_meta("world_resume") and Game.battle_request.is_empty(), "transient state cleared")
