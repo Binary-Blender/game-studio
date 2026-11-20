@@ -128,6 +128,7 @@ func _chapter_one() -> bool:
 
 	# --- Ashfall Road: meet Grader, try the creek first --------------------------------
 	await _use("road_box")
+	await _go(5, 0)   # walk on down the road through the first-look trigger
 	t.check(Game.check("trig.ashfall_road.road_first"), "road: first-look trigger fired")
 	await _use("old_car")
 	await _clear_enemies(["road_rats"])

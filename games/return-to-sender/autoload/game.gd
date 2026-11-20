@@ -173,8 +173,11 @@ func _reset_transient() -> void:
 	pending_event = ""
 	battle_request = {}
 	last_battle = {}
-	for key in get_meta_list():
-		remove_meta(key)
+	# Only between-scene state: "world_test"/"world_demo" are run modes that
+	# tests and demos set before calling new_game, so they must survive.
+	for key in ["world_resume", "refill_charge"]:
+		if has_meta(key):
+			remove_meta(key)
 
 
 func _change_scene(path: String) -> void:
