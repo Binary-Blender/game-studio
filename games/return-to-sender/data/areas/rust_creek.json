@@ -29,36 +29,36 @@
     {
       "art": "bridge_broken",
       "pos": [
-        30,
-        -1.2
+        29.5,
+        -4.2
       ]
     },
     {
       "art": "fence",
       "pos": [
-        6,
-        -3.6
+        5.0,
+        -3.7
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        9.25,
+        -3.7
       ]
     },
     {
       "art": "barrel",
       "pos": [
-        12,
-        -2.6
+        12.5,
+        -3.3
       ]
     },
     {
       "art": "tires",
       "pos": [
-        18,
-        -2.8
-      ]
-    },
-    {
-      "art": "skyline_near",
-      "pos": [
-        20,
-        -18
+        17.0,
+        -3.2
       ]
     }
   ],
@@ -66,21 +66,21 @@
     {
       "id": "grader_bridge",
       "pos": [
-        27,
-        -1.8
+        25.5,
+        -1.6
       ],
       "verb": "Talk",
       "event": "ch1.grader_bridge",
-      "radius": 2.4,
+      "radius": 2.6,
       "art": "grader",
       "if_flag": "bridge_paved",
-      "block": 1.5
+      "block": 1.6
     },
     {
       "id": "creek_crate",
       "pos": [
-        3,
-        -2.2
+        2.4,
+        -2.4
       ],
       "verb": "Open",
       "event": "ch1.creek_crate",
@@ -92,8 +92,8 @@
     {
       "id": "creek_box",
       "pos": [
-        22,
-        -1.4
+        20.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch1.save",
@@ -110,7 +110,8 @@
       ],
       "radius": 1.2,
       "to": "ashfall_road",
-      "entry": "from_creek"
+      "entry": "from_creek",
+      "label": "Ashfall Road"
     },
     {
       "pos": [
@@ -121,7 +122,8 @@
       "to": "relay_base",
       "entry": "from_creek",
       "requires_flag": "bridge_paved",
-      "locked_event": "ch1.bridge_out"
+      "locked_event": "ch1.bridge_out",
+      "label": "Relay Nine"
     }
   ],
   "enemies": [

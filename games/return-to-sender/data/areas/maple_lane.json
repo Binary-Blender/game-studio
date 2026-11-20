@@ -33,80 +33,115 @@
     {
       "art": "house_b",
       "pos": [
-        6,
-        -5.5
+        5.0,
+        -6.2
       ]
     },
     {
       "art": "house_a",
       "pos": [
-        18,
-        -5.5
+        17.5,
+        -6.6
       ],
       "mirror": true
     },
     {
       "art": "house_c",
       "pos": [
-        32,
-        -5.5
+        33.0,
+        -6.2
       ]
     },
     {
       "art": "house_b",
       "pos": [
-        42,
-        -5.5
+        44.0,
+        -6.6
       ],
       "mirror": true
     },
     {
       "art": "picket_fence",
       "pos": [
-        10,
-        -3.2
+        2.5,
+        -3.5
       ]
     },
     {
       "art": "picket_fence",
       "pos": [
-        22,
-        -3.2
+        6.5,
+        -3.5
       ]
     },
     {
       "art": "picket_fence",
       "pos": [
-        36,
-        -3.2
+        14.0,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        18.0,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        22.0,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        30.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        34.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        38.5,
+        -3.5
       ]
     },
     {
       "art": "lawn_patch",
       "pos": [
-        14,
-        -2.0
+        10.5,
+        -3.1
       ]
     },
     {
       "art": "lawn_patch",
       "pos": [
-        38,
-        -2.0
+        41.5,
+        -3.1
       ]
     },
     {
       "art": "street_lamp",
       "pos": [
-        28,
-        -2.6
+        26.5,
+        -3.6
       ]
     },
     {
       "art": "tree_dead",
       "pos": [
-        45,
-        -3.0
+        47.0,
+        -4.8
       ]
     }
   ],
@@ -115,53 +150,54 @@
       "id": "turf",
       "pos": [
         12,
-        -1.4
+        -1.6
       ],
       "verb": "Talk",
       "event": "ch2.turf",
-      "radius": 2.0,
+      "radius": 2.2,
       "art": "lawnbot_npc",
       "block": 0.8
     },
     {
       "id": "mailbox_a",
       "pos": [
-        8,
-        -2.2
+        8.5,
+        -2.4
       ],
       "verb": "Check",
       "event": "ch2.mailbox_a",
-      "radius": 1.4,
+      "radius": 1.5,
       "art": "mailbox",
       "unless_flag": "got.ch2.mailbox_a"
     },
     {
       "id": "mailbox_b",
       "pos": [
-        34,
-        -2.2
+        36.0,
+        -2.4
       ],
       "verb": "Check",
       "event": "ch2.mailbox_b",
-      "radius": 1.4,
+      "radius": 1.5,
       "art": "mailbox",
       "unless_flag": "got.ch2.mailbox_b"
     },
     {
       "id": "notice",
       "pos": [
-        20,
-        -2.2
+        20.5,
+        -2.6
       ],
       "verb": "Read",
       "event": "ch2.notice",
-      "radius": 1.6
+      "radius": 1.8,
+      "prompt_height": 1.4
     },
     {
       "id": "garden_gnome",
       "pos": [
-        40,
-        -2.2
+        42.5,
+        -2.3
       ],
       "verb": "Open",
       "event": "ch2.gnome",
@@ -173,8 +209,8 @@
     {
       "id": "lane_box",
       "pos": [
-        3,
-        -1.2
+        1.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch2.save",
@@ -191,7 +227,8 @@
       ],
       "radius": 1.2,
       "to": "suburb_gate",
-      "entry": "from_lane"
+      "entry": "from_lane",
+      "label": "Welcome sign"
     },
     {
       "pos": [
@@ -200,7 +237,8 @@
       ],
       "radius": 1.2,
       "to": "hollow_school",
-      "entry": "from_lane"
+      "entry": "from_lane",
+      "label": "School"
     },
     {
       "pos": [
@@ -209,7 +247,8 @@
       ],
       "radius": 1.2,
       "to": "community_center",
-      "entry": "from_lane"
+      "entry": "from_lane",
+      "label": "Community centre"
     }
   ],
   "enemies": [
@@ -218,8 +257,8 @@
       "art": "lawn_bot",
       "encounter": "lawnbots_pair",
       "pos": [
-        17,
-        1.0
+        16,
+        1.2
       ],
       "patrol": 3.5
     },

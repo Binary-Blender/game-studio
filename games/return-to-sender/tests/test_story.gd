@@ -18,7 +18,8 @@ const ART := ["stamp", "howie", "mercy", "grader", "signal", "lollipop", "lawnbo
 	"titan_head", "road_sign", "wrecked_car", "bridge_broken", "rubble_pile", "gate_slot", "relay_tower",
 	"generator", "crate", "house_a", "house_b", "house_c", "picket_fence", "mailbox", "lawn_patch",
 	"tree_dead", "school", "playground", "community_center", "hedge", "street_lamp",
-	"ground_dirt", "ground_asphalt", "ground_lawn"]
+	"ground_dirt", "ground_asphalt", "ground_lawn",
+	"interior_back_wall", "hanging_lamp", "ground_concrete", "cable_car", "walk_signal", "ledger"]
 const ABILITIES := ["flatpack", "smash", "scan"]
 const PARTY := ["stamp", "howie", "mercy"]
 

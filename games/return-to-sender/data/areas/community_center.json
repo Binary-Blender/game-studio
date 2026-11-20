@@ -29,36 +29,72 @@
     {
       "art": "community_center",
       "pos": [
-        18,
-        -6.0
-      ]
-    },
-    {
-      "art": "lawn_patch",
-      "pos": [
-        8,
-        -2.4
-      ]
-    },
-    {
-      "art": "picket_fence",
-      "pos": [
-        30,
-        -3.2
+        18.0,
+        -6.4
       ]
     },
     {
       "art": "street_lamp",
       "pos": [
-        4,
-        -2.6
+        5.0,
+        -3.6
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        8.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "lawnbot_npc",
+      "pos": [
+        10.0,
+        -3.0
+      ],
+      "mirror": true
+    },
+    {
+      "art": "lawnbot_npc",
+      "pos": [
+        23.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        25.0,
+        -3.3
+      ]
+    },
+    {
+      "art": "lawn_patch",
+      "pos": [
+        27.5,
+        -3.1
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        31.0,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        35.0,
+        -3.5
       ]
     },
     {
       "art": "hedge",
       "pos": [
-        36,
-        -3.0
+        38.5,
+        -3.4
       ]
     }
   ],
@@ -67,11 +103,11 @@
       "id": "mercy",
       "pos": [
         18,
-        -1.6
+        -1.4
       ],
       "verb": "Talk",
       "event": "ch2.mercy",
-      "radius": 2.4,
+      "radius": 2.5,
       "art": "mercy",
       "block": 0.8,
       "unless_flag": "mercy_joined"
@@ -79,20 +115,20 @@
     {
       "id": "patient",
       "pos": [
-        13,
-        -2.0
+        13.0,
+        -1.9
       ],
       "verb": "Talk",
       "event": "ch2.patient",
-      "radius": 1.8,
+      "radius": 1.9,
       "art": "lawnbot_npc",
       "block": 0.7
     },
     {
       "id": "clinic_crate",
       "pos": [
-        24,
-        -2.2
+        24.0,
+        -2.4
       ],
       "verb": "Open",
       "event": "ch2.clinic_crate",
@@ -104,8 +140,8 @@
     {
       "id": "clinic_box",
       "pos": [
-        3,
-        -1.2
+        1.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch2.save",
@@ -122,7 +158,8 @@
       ],
       "radius": 1.2,
       "to": "maple_lane",
-      "entry": "from_center"
+      "entry": "from_center",
+      "label": "Maple Lane"
     },
     {
       "pos": [
@@ -133,7 +170,8 @@
       "to": "cul_de_sac",
       "entry": "from_center",
       "requires_flag": "mercy_joined",
-      "locked_event": "ch2.center_locked"
+      "locked_event": "ch2.center_locked",
+      "label": "Covenant Close"
     }
   ],
   "enemies": [],

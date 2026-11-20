@@ -33,52 +33,58 @@
     {
       "art": "road_sign",
       "pos": [
-        6,
-        -2.4
+        5.5,
+        -3.2
       ]
     },
     {
       "art": "barrel",
       "pos": [
-        9,
-        -2.6
+        9.8,
+        -3.3
       ]
     },
     {
       "art": "wrecked_car",
       "pos": [
-        14,
-        -2.5
-      ],
-      "block": 0
+        13.5,
+        -3.3
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        15.6,
+        -3.8
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        24.4,
+        -3.8
+      ]
     },
     {
       "art": "tires",
       "pos": [
-        30.5,
-        -2.4
+        32.0,
+        -3.2
       ]
     },
     {
       "art": "wrecked_car",
       "pos": [
-        37,
-        -2.6
+        38.0,
+        -3.4
       ],
       "mirror": true
     },
     {
       "art": "barrel",
       "pos": [
-        42,
-        -2.5
-      ]
-    },
-    {
-      "art": "scrap_heaps",
-      "pos": [
-        22,
-        -8.0
+        42.8,
+        -3.3
       ]
     }
   ],
@@ -86,21 +92,21 @@
     {
       "id": "grader",
       "pos": [
-        26,
+        28,
         -1.0
       ],
       "verb": "Talk",
       "event": "ch1.grader",
-      "radius": 2.6,
+      "radius": 2.8,
       "art": "grader",
-      "block": 1.5,
+      "block": 1.6,
       "unless_flag": "grader_moving"
     },
     {
       "id": "road_crate",
       "pos": [
         41,
-        -2.0
+        -2.4
       ],
       "verb": "Open",
       "event": "ch1.road_crate",
@@ -112,18 +118,18 @@
     {
       "id": "old_car",
       "pos": [
-        14,
-        -1.6
+        13.5,
+        -2.2
       ],
       "verb": "Look",
       "event": "ch1.old_car",
-      "radius": 1.8
+      "radius": 1.9
     },
     {
       "id": "road_box",
       "pos": [
-        3,
-        -1.2
+        2.0,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch1.save",
@@ -140,7 +146,8 @@
       ],
       "radius": 1.2,
       "to": "depot_yard",
-      "entry": "from_road"
+      "entry": "from_road",
+      "label": "Depot Seven"
     },
     {
       "pos": [
@@ -149,7 +156,8 @@
       ],
       "radius": 1.2,
       "to": "titan_field",
-      "entry": "from_road"
+      "entry": "from_road",
+      "label": "Titan Field"
     },
     {
       "pos": [
@@ -158,7 +166,8 @@
       ],
       "radius": 1.2,
       "to": "rust_creek",
-      "entry": "from_road"
+      "entry": "from_road",
+      "label": "Rust Creek"
     }
   ],
   "enemies": [
@@ -167,8 +176,8 @@
       "art": "scrap_rat",
       "encounter": "rats_pair",
       "pos": [
-        16,
-        1.0
+        17,
+        1.2
       ],
       "patrol": 3.0
     },

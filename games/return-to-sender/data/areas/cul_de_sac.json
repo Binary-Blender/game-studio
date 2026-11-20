@@ -29,50 +29,64 @@
     {
       "art": "house_c",
       "pos": [
-        8,
-        -5.5
+        7.0,
+        -6.2
       ]
     },
     {
       "art": "house_a",
       "pos": [
-        20,
-        -5.5
-      ]
-    },
-    {
-      "art": "hedge",
-      "pos": [
-        30,
-        -3.0
-      ]
-    },
-    {
-      "art": "hedge",
-      "pos": [
-        34,
-        -3.0
+        21.0,
+        -6.6
       ]
     },
     {
       "art": "picket_fence",
       "pos": [
-        14,
-        -3.2
+        12.5,
+        -3.5
+      ]
+    },
+    {
+      "art": "picket_fence",
+      "pos": [
+        16.5,
+        -3.5
       ]
     },
     {
       "art": "street_lamp",
       "pos": [
-        25,
-        -2.6
+        26.0,
+        -3.6
       ]
     },
     {
       "art": "lawn_patch",
       "pos": [
-        22,
-        -2.0
+        23.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        29.5,
+        -3.3
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        33.0,
+        -3.3
+      ]
+    },
+    {
+      "art": "hedge",
+      "pos": [
+        36.5,
+        -3.3
       ]
     }
   ],
@@ -85,15 +99,15 @@
       ],
       "verb": "Squeeze",
       "event": "ch2.hedge_gap",
-      "radius": 1.8,
+      "radius": 1.9,
       "hidden": true,
       "unless_flag": "hedge_found"
     },
     {
       "id": "fountain",
       "pos": [
-        16,
-        -2.0
+        14.5,
+        -2.3
       ],
       "verb": "Look",
       "event": "ch2.fountain",
@@ -102,8 +116,8 @@
     {
       "id": "close_crate",
       "pos": [
-        4,
-        -2.2
+        3.0,
+        -2.4
       ],
       "verb": "Open",
       "event": "ch2.close_crate",
@@ -115,8 +129,8 @@
     {
       "id": "close_box",
       "pos": [
-        26,
-        -1.2
+        26.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch2.save",
@@ -133,7 +147,8 @@
       ],
       "radius": 1.2,
       "to": "community_center",
-      "entry": "from_culdesac"
+      "entry": "from_culdesac",
+      "label": "Community centre"
     },
     {
       "pos": [
@@ -144,7 +159,8 @@
       "to": "hoa_clubhouse",
       "entry": "from_close",
       "requires_flag": "hedge_found",
-      "locked_event": "ch2.dead_end"
+      "locked_event": "ch2.dead_end",
+      "label": "Clubhouse"
     }
   ],
   "enemies": [

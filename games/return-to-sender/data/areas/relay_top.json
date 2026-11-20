@@ -29,22 +29,29 @@
     {
       "art": "generator",
       "pos": [
-        4,
-        -2.4
+        4.5,
+        -3.1
       ]
     },
     {
       "art": "crate",
       "pos": [
-        6,
-        -2.6
+        6.8,
+        -3.2
       ]
     },
     {
       "art": "street_lamp",
       "pos": [
-        20,
-        -2.2
+        12.5,
+        -3.4
+      ]
+    },
+    {
+      "art": "cable_car",
+      "pos": [
+        22.0,
+        -3.8
       ]
     }
   ],
@@ -52,20 +59,20 @@
     {
       "id": "signal_top",
       "pos": [
-        16,
+        16.5,
         -2.0
       ],
       "verb": "Talk",
       "event": "ch1.signal_top",
-      "radius": 2.2,
+      "radius": 2.4,
       "art": "signal",
-      "block": 0.8
+      "block": 0.9
     },
     {
       "id": "top_box",
       "pos": [
-        2,
-        -1.2
+        1.5,
+        -2.3
       ],
       "verb": "File report",
       "event": "ch1.save",
@@ -82,7 +89,8 @@
       ],
       "radius": 1.2,
       "to": "relay_base",
-      "entry": "from_top"
+      "entry": "from_top",
+      "label": "Ladder down"
     },
     {
       "pos": [
@@ -93,7 +101,8 @@
       "to": "suburb_gate",
       "entry": "from_tower",
       "requires_flag": "reclaimer_beaten",
-      "locked_event": "ch1.top_locked"
+      "locked_event": "ch1.top_locked",
+      "label": "Cable car"
     }
   ],
   "enemies": [],

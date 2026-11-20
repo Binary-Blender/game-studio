@@ -4,7 +4,7 @@
   "chapter": 1,
   "music": "depot_dark",
   "backdrop": "depot_dark",
-  "ground": "ground_asphalt",
+  "ground": "ground_concrete",
   "bounds": [
     -12,
     -2.6,
@@ -17,63 +17,62 @@
   },
   "entries": {
     "start": [
-      -8,
-      0.0
+      -8.5,
+      0.4
     ],
     "from_yard": [
-      10,
-      0.0
+      10.5,
+      0.2
     ]
   },
   "pieces": [
     {
+      "art": "interior_back_wall",
+      "pos": [
+        -11.15,
+        -3.75
+      ]
+    },
+    {
       "art": "depot_interior_wall",
       "pos": [
         0,
-        -3.4
+        -3.6
+      ]
+    },
+    {
+      "art": "interior_back_wall",
+      "pos": [
+        11.15,
+        -3.75
       ]
     },
     {
       "art": "sorting_machine",
       "pos": [
-        -9,
-        -2.4
-      ],
-      "block": 1.2
-    },
-    {
-      "art": "shelf",
-      "pos": [
-        -3,
-        -2.5
+        -8.5,
+        -3.0
       ]
     },
     {
       "art": "shelf",
       "pos": [
-        3.2,
-        -2.5
+        -2.0,
+        -3.0
       ]
     },
     {
       "art": "crate",
       "pos": [
-        7.2,
-        -2.6
-      ]
-    },
-    {
-      "art": "crate",
-      "pos": [
-        7.9,
-        -2.2
+        7.7,
+        -3.1
       ]
     },
     {
       "art": "gate_slot",
       "pos": [
-        11.6,
-        -0.8
+        11.0,
+        -3.0
       ]
     }
   ],
@@ -81,19 +80,20 @@
     {
       "id": "parcel",
       "pos": [
-        -1.2,
-        -2.0
+        -2.0,
+        -2.2
       ],
       "verb": "Take",
       "event": "ch1.parcel",
-      "radius": 1.6,
-      "unless_flag": "has_parcel"
+      "radius": 1.7,
+      "unless_flag": "has_parcel",
+      "prompt_height": 2.2
     },
     {
       "id": "sorter",
       "pos": [
-        -9,
-        -1.4
+        -8.5,
+        -2.2
       ],
       "verb": "Look",
       "event": "ch1.sorter",
@@ -102,8 +102,8 @@
     {
       "id": "locker",
       "pos": [
-        6.2,
-        -2.0
+        6.4,
+        -2.4
       ],
       "verb": "Open",
       "event": "ch1.locker",
@@ -116,21 +116,22 @@
       "id": "shutter",
       "pos": [
         10.6,
-        -1.6
+        -2.0
       ],
       "verb": "Open",
       "event": "ch1.shutter",
-      "radius": 1.8
+      "radius": 1.9
     },
     {
       "id": "calendar",
       "pos": [
-        2.0,
+        2.1,
         -2.4
       ],
       "verb": "Read",
       "event": "ch1.calendar",
-      "radius": 1.4
+      "radius": 1.6,
+      "prompt_height": 2.6
     }
   ],
   "exits": [
@@ -143,6 +144,7 @@
       "to": "depot_yard",
       "entry": "from_depot",
       "requires": "flatpack",
+      "label": "Mail slot",
       "requires_flag": "has_parcel",
       "locked_event": "ch1.not_without_parcel"
     }
