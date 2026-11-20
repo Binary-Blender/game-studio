@@ -1,0 +1,8 @@
+# Godot's import cache; rebuilt from the .import files on first open
+.godot/
+# The pinned engine and export templates; tools\setup.ps1 installs them
+tools/.engine/
+# Exports, screenshots and previews
+builds/
+export_credentials.cfg
+.dev.vars

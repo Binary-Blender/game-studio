@@ -1,0 +1,11 @@
+{
+  "id": "return-to-sender",
+  "title": "Return to Sender",
+  "tagline": "One last delivery. Forty years late.",
+  "description": "The war is over. The humans went up to the Halo, and the machines kept going. Courier Unit 7 still has one parcel to deliver, and it's addressed to a station in orbit. A cut-paper RPG about the robots left behind.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.svg",
+  "exe": "ReturnToSender.exe",
+  "accent": "#e0812f"
+}

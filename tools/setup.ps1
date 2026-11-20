@@ -1,0 +1,62 @@
+# Installs the pinned Godot editor into tools\.engine\<version>\ (self-contained:
+# its settings and export templates live next to it, nothing goes to AppData).
+#
+#   tools\setup.ps1              editor only (~90 MB)
+#   tools\setup.ps1 -Templates   also the Windows export templates (1.3 GB download,
+#                                ~250 MB kept), needed by tools\export.ps1
+#
+# Safe to re-run: anything already present is skipped.
+param([switch]$Templates)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times faster without the progress bar
+
+$version = (Get-Content (Join-Path $PSScriptRoot 'godot-version.txt') -Raw).Trim()   # e.g. 4.7.2-stable
+$engine  = Join-Path $PSScriptRoot ".engine\$version"
+$base    = "https://github.com/godotengine/godot/releases/download/$version"
+$exe     = Join-Path $engine "Godot_v${version}_win64.exe"
+
+New-Item -ItemType Directory -Force $engine | Out-Null
+
+if (Test-Path $exe) {
+    Write-Host "Godot $version already installed."
+} else {
+    Write-Host "Downloading Godot $version editor..."
+    $zip = Join-Path $env:TEMP "godot-$version-win64.zip"
+    Invoke-WebRequest "$base/Godot_v${version}_win64.exe.zip" -OutFile $zip
+    Expand-Archive $zip -DestinationPath $engine -Force
+    Remove-Item $zip
+}
+
+# An empty "._sc_" file next to the exe switches Godot to self-contained mode.
+New-Item -ItemType File -Force (Join-Path $engine '._sc_') | Out-Null
+
+if ($Templates) {
+    # Godot looks for templates in a folder named like "4.7.2.stable".
+    $tplDir = Join-Path $engine ("editor_data\export_templates\" + ($version -replace '-', '.'))
+    if (Test-Path (Join-Path $tplDir 'windows_release_x86_64.exe')) {
+        Write-Host 'Windows export templates already installed.'
+    } else {
+        Write-Host 'Downloading export templates (1.3 GB, this takes a while)...'
+        $tpz = Join-Path $env:TEMP "godot-$version-templates.tpz"
+        if (-not (Test-Path $tpz)) {
+            Invoke-WebRequest "$base/Godot_v${version}_export_templates.tpz" -OutFile "$tpz.part"
+            Move-Item "$tpz.part" $tpz
+        }
+        New-Item -ItemType Directory -Force $tplDir | Out-Null
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($tpz)
+        try {
+            # Keep only what Windows exports need; the archive holds every platform.
+            foreach ($entry in $archive.Entries) {
+                if ($entry.FullName -match '^templates/(windows_(debug|release)_x86_64(_console)?\.exe|version\.txt)$') {
+                    $dest = Join-Path $tplDir $entry.Name
+                    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true)
+                }
+            }
+        } finally { $archive.Dispose() }
+        Remove-Item $tpz
+    }
+}
+
+Write-Host "Ready: $exe"
