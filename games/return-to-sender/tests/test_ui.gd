@@ -23,8 +23,9 @@ func run(t) -> void:
 
 	# Audio.
 	Audio.sfx("no_such_sound")
+	var playing: String = Audio.current_music()   # other tests may have started music
 	Audio.music("no_such_track")
-	t.check(Audio.current_music() == "", "unknown music id is ignored")
+	t.check(Audio.current_music() == playing, "unknown music id is ignored")
 	Audio.music("title", 0.0)
 	t.check(Audio.current_music() == "title", "known music plays")
 	var deck: AudioStreamPlayer = Audio._decks[Audio._active]
