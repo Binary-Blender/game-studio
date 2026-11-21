@@ -1,0 +1,58 @@
+{
+ "pick": {
+  "file": "res://art/characters/pick.png",
+  "height": 1.889,
+  "frames": 32,
+  "fps": 14,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "skill": [
+    21,
+    24
+   ],
+   "dig": [
+    25,
+    30
+   ],
+   "ko": [
+    31,
+    31
+   ]
+  },
+  "frame_size": [
+   316,
+   286
+  ],
+  "ground_px": 52,
+  "model_height": 1.464,
+  "anim_fps": {
+   "idle": 8,
+   "talk": 8,
+   "dig": 10
+  }
+ },
+ "pick_portrait": {
+  "file": "res://art/characters/pick_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

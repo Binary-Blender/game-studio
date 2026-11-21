@@ -256,6 +256,62 @@
   "frames": 1,
   "height": 1.0
  },
+ "pick": {
+  "anim_fps": {
+   "dig": 10,
+   "idle": 8,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "dig": [
+    25,
+    30
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    31,
+    31
+   ],
+   "skill": [
+    21,
+    24
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/pick.png",
+  "fps": 14,
+  "frame_size": [
+   316,
+   286
+  ],
+  "frames": 32,
+  "ground_px": 52,
+  "height": 1.889,
+  "model_height": 1.464
+ },
+ "pick_portrait": {
+  "file": "res://art/characters/pick_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
  "prim": {
   "anim_fps": {
    "idle": 6,
