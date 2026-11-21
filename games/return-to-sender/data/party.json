@@ -65,7 +65,10 @@
       "lay_down_arms",
       "draw_fire"
     ],
-    "field": "smash",
+    "field": [
+      "smash",
+      "wade"
+    ],
     "slots": [
       "chassis",
       "tool",
@@ -103,6 +106,48 @@
       "triage"
     ],
     "field": "scan",
+    "slots": [
+      "chassis",
+      "tool",
+      "sensor",
+      "cell"
+    ]
+  },
+  "pick": {
+    "name": "PICK",
+    "title": "Salvage Crab S-4",
+    "class": "Rogue",
+    "art": "pick",
+    "height": 1.0,
+    "color": "#b0662f",
+    "blurb": "A salvage crab with deep pockets. Values everything in Scrap, and has never once had enough.",
+    "base": {
+      "integrity": 17,
+      "power": 3,
+      "plating": 0,
+      "speed": 10,
+      "heat_cap": 9
+    },
+    "growth": {
+      "integrity": 2.5,
+      "power": 0.5,
+      "plating": 0.15,
+      "speed": 0.5,
+      "heat_cap": 0.4
+    },
+    "attack": {
+      "hits": 2,
+      "power": -2,
+      "name": "Pinch Pinch"
+    },
+    "skills": [
+      "snatch",
+      "strip",
+      "cheap_shot",
+      "dust_up",
+      "scuttle"
+    ],
+    "field": "dig",
     "slots": [
       "chassis",
       "tool",

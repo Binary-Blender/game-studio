@@ -3,13 +3,15 @@
     "name": "First Strike",
     "memory": 1,
     "desc": "Every enemy takes 1 damage as a fight begins.",
-    "effect": "first_strike"
+    "effect": "first_strike",
+    "price": 70
   },
   "chip_counter": {
     "name": "Counter",
     "memory": 1,
     "desc": "A Perfect guard hits back for 2.",
-    "effect": "counter"
+    "effect": "counter",
+    "price": 70
   },
   "chip_gnaw": {
     "name": "Gnaw",
@@ -18,70 +20,80 @@
     "bonus": {
       "power": 1
     },
-    "source": "scrap_rat"
+    "source": "scrap_rat",
+    "price": 110
   },
   "chip_drone_eye": {
     "name": "Drone Eye",
     "memory": 2,
     "desc": "Wider Sync timing windows.",
     "effect": "lucky_sync",
-    "source": "stray_drone"
+    "source": "stray_drone",
+    "price": 110
   },
   "chip_short_fuse": {
     "name": "Short Fuse",
     "memory": 1,
     "desc": "Supercharged hits after venting are even stronger.",
     "effect": "overclock",
-    "source": "tick"
+    "source": "tick",
+    "price": 60
   },
   "chip_magnet": {
     "name": "Magnet",
     "memory": 1,
     "desc": "+25% Scrap and better drops.",
     "effect": "scavenger",
-    "source": "rustler"
+    "source": "rustler",
+    "price": 80
   },
   "chip_lock_on": {
     "name": "Lock-On",
     "memory": 1,
     "desc": "Much wider target zone for aimed shots.",
     "effect": "lock_on",
-    "source": "sentry_turret"
+    "source": "sentry_turret",
+    "price": 70
   },
   "chip_reclaim": {
     "name": "Reclaim",
     "memory": 3,
     "desc": "Every robot repairs 1 Integrity each turn.",
     "effect": "regen",
-    "source": "reclaimer"
+    "source": "reclaimer",
+    "price": 220
   },
   "chip_edge_trim": {
     "name": "Edge Trim",
     "memory": 1,
     "desc": "Perfect hits do +1 damage.",
     "effect": "edge",
-    "source": "lawn_bot"
+    "source": "lawn_bot",
+    "price": 80
   },
   "chip_coolant_loop": {
     "name": "Coolant Loop",
     "memory": 1,
     "desc": "Robots shed 3 Heat a turn instead of 2.",
     "effect": "cooling",
-    "source": "sprinkler_sentinel"
+    "source": "sprinkler_sentinel",
+    "price": 80
   },
   "chip_neighborhood_watch": {
     "name": "Neighbourhood Watch",
     "memory": 2,
     "desc": "Anything that hits you unguarded takes 1 damage.",
     "effect": "spikes",
-    "source": "watch_bot"
+    "source": "watch_bot",
+    "price": 120
   },
   "chip_bylaws": {
     "name": "Bylaws",
     "memory": 2,
     "desc": "+1 Charge every turn.",
     "effect": "charge_regen",
-    "source": "prim_boss"
+    "source": "prim_boss",
+    "price": 200
   },
   "chip_thick_plating": {
     "name": "Thick Plating",
@@ -89,12 +101,87 @@
     "desc": "+1 Plating for the whole party.",
     "bonus": {
       "plating": 1
-    }
+    },
+    "price": 130
   },
   "chip_triage_protocol": {
     "name": "Triage Protocol",
     "memory": 1,
     "desc": "Healing repairs 3 more.",
-    "effect": "medic"
+    "effect": "medic",
+    "price": 80
+  },
+  "chip_haggle": {
+    "name": "Haggle",
+    "memory": 1,
+    "price": 90,
+    "effect": "haggle",
+    "desc": "Everything in a shop costs a fifth less."
+  },
+  "chip_wade_guard": {
+    "name": "Wade Guard",
+    "memory": 1,
+    "price": 90,
+    "effect": "sealed",
+    "desc": "Sealed joints: no Rust, no Shorts, and nothing can drain your Charge."
+  },
+  "chip_poker_face": {
+    "name": "Poker Face",
+    "memory": 1,
+    "price": 90,
+    "effect": "poker_face",
+    "desc": "Bad statuses wear off a turn sooner.",
+    "source": "mannequin_guard"
+  },
+  "chip_herd_instinct": {
+    "name": "Herd Instinct",
+    "memory": 1,
+    "price": 80,
+    "effect": "runner",
+    "bonus": {
+      "speed": 2
+    },
+    "desc": "+2 Speed, and running away is much easier.",
+    "source": "cart_stray"
+  },
+  "chip_ad_blocker": {
+    "name": "Ad Blocker",
+    "memory": 1,
+    "price": 90,
+    "effect": "ad_block",
+    "desc": "Your robots can't be Distracted.",
+    "source": "ad_drone"
+  },
+  "chip_siphon": {
+    "name": "Siphon",
+    "memory": 2,
+    "price": 140,
+    "effect": "siphon",
+    "desc": "Perfect hits put 1 Charge back in the battery.",
+    "source": "sump_crawler"
+  },
+  "chip_loss_prevention": {
+    "name": "Loss Prevention",
+    "memory": 1,
+    "price": 100,
+    "effect": "loss_prevention",
+    "desc": "Nothing can steal your items or your Scrap.",
+    "source": "security_kiosk"
+  },
+  "chip_salvage_rights": {
+    "name": "Salvage Rights",
+    "memory": 2,
+    "price": 230,
+    "effect": "salvage",
+    "desc": "Whoever finishes off an enemy repairs 4 Integrity.",
+    "source": "reclaimer_mk2"
+  },
+  "chip_loyalty_card": {
+    "name": "Loyalty Card",
+    "memory": 2,
+    "price": 260,
+    "effect": "loyalty",
+    "desc": "Every fight pays half as much Scrap again.",
+    "source": "valued_customer_boss"
   }
 }

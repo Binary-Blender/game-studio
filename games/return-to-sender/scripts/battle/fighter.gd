@@ -24,6 +24,10 @@ var reassembled := false
 var phase := 1
 var moves: Array = []        # enemies: the current move list
 var pending_move := {}       # enemies: a telegraphed move that fires next turn
+var creep := 0               # mannequins: steps taken toward the party while unwatched
+var pocketed := false        # Pick's Snatch already emptied its pockets
+var stripped_part := false   # Pick's Strip already took its part
+var stripped_chip := false   # its chip is gone (Strip or Sign for It)
 var home := Vector3.ZERO
 var height := 1.5
 var width := 1.0
@@ -51,6 +55,8 @@ func power() -> int:
 	var value := base_power
 	if statuses.has("boosted"):
 		value += 2
+	if statuses.has("distracted"):
+		value -= 1
 	return maxi(0, value)
 
 
@@ -58,7 +64,16 @@ func plating() -> int:
 	var value := base_plating
 	if statuses.has("rusted"):
 		value -= 1
+	if statuses.has("exposed"):
+		value -= 2
+	if statuses.has("submerged"):
+		value += 3
 	return maxi(0, value)
+
+
+## Mannequins: close enough to grab on their next unwatched turn.
+func in_reach() -> bool:
+	return data.has("creeps") and creep >= int(data.get("creeps", 1))
 
 
 ## Builds the card. Art faces right; enemies pass mirrored = true.

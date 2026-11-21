@@ -172,5 +172,62 @@
     "level": 4,
     "power": 5,
     "sync": "press"
+  },
+  "snatch": {
+    "name": "Snatch",
+    "kind": "pocket",
+    "target": "enemy",
+    "charge": 1,
+    "heat": 1,
+    "desc": "A quick pinch that lifts something out of the enemy's pockets. Once per enemy.",
+    "level": 1,
+    "power": -1,
+    "sync": "press"
+  },
+  "strip": {
+    "name": "Strip",
+    "kind": "strip",
+    "target": "enemy",
+    "charge": 2,
+    "heat": 2,
+    "desc": "Pry a part off an enemy: it gets weaker and EXPOSED, and on a Perfect Pick keeps the part. A worn-down enemy gives up its chip instead (a third of its Integrity, half on a Perfect).",
+    "level": 1,
+    "power": 0,
+    "sync": "press"
+  },
+  "cheap_shot": {
+    "name": "Cheap Shot",
+    "kind": "damage",
+    "target": "enemy",
+    "charge": 2,
+    "heat": 3,
+    "desc": "A low blow. Double damage on an enemy that's off guard: Exposed, Distracted, Stunned, Jammed, or winding up a big move.",
+    "level": 1,
+    "power": 1,
+    "sync": "press",
+    "cheap": true
+  },
+  "dust_up": {
+    "name": "Dust Up",
+    "kind": "debuff",
+    "target": "all_enemies",
+    "charge": 2,
+    "heat": 2,
+    "desc": "Kick silt in every enemy's sensors. They're DISTRACTED for 2 turns (3 on a Perfect): weaker hits, wide open to a Cheap Shot.",
+    "level": 1,
+    "status": "distracted",
+    "turns": 2,
+    "sync": "press"
+  },
+  "scuttle": {
+    "name": "Scuttle",
+    "kind": "status",
+    "target": "self",
+    "charge": 1,
+    "heat": 1,
+    "desc": "Sidle out of the way. The next hit meant for Pick misses completely, and Pick pinches back.",
+    "level": 10,
+    "status": "evade",
+    "turns": 3
   }
 }

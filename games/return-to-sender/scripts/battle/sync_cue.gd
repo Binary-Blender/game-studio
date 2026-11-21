@@ -15,7 +15,7 @@ const RING_TARGET := 44.0
 
 var auto := false        # demo: resolves itself, mostly well
 var fast := false        # tests: resolves at once
-var forced := ""         # tests: always this result
+var forced := ""         # tests: always this result ("mixed": a random spread)
 var window := 1.0        # >1 widens the timing windows (chips)
 var aim_window := 1.0    # >1 widens the aim zone (Lock-On chip)
 var hint := ""           # tutorial text under the cue
@@ -66,7 +66,11 @@ func _start(mode: String, at: Vector2, duration: float, guard: bool) -> String:
 	_meter = 0.0
 	_auto_at = -1.0
 	_aim_target = randf_range(0.22, 0.78)
-	if forced != "" or fast:
+	if forced == "mixed":
+		# Balance runs: a young player's spread of presses.
+		var r := randf()
+		_finish.call_deferred("perfect" if r < 0.3 else ("good" if r < 0.75 else "miss"))
+	elif forced != "" or fast:
 		_finish.call_deferred(forced if forced != "" else "good")
 	elif auto:
 		var roll := randf()

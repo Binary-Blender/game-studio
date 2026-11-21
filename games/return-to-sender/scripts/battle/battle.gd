@@ -25,7 +25,11 @@ const SAFE_TOP := 0.15
 const SAFE_BOTTOM := 0.79
 const BACKDROP_Z := -7.5
 const STATUS_NAMES := {"jammed": "JAMMED", "rusted": "RUSTED", "shorted": "SHORTED", "stunned": "STUNNED",
-	"boosted": "BOOSTED", "cover": "COVERING", "taunt": "TAUNTING", "counter": "RETURN"}
+	"boosted": "BOOSTED", "cover": "COVERING", "taunt": "TAUNTING", "counter": "RETURN",
+	"distracted": "DISTRACTED", "exposed": "EXPOSED", "submerged": "SUBMERGED", "evade": "SCUTTLING",
+	"member": "MEMBER", "warranty": "WARRANTY"}
+## Where a mannequin stands after each step it creeps toward the party.
+const CREEP_STEP := 1.3
 
 signal _picked(value)
 
@@ -85,6 +89,16 @@ var _boss_bar: ProgressBar
 var _boss_name: Label
 var _boss_warn: Label
 var _demo_lose := false
+## Tests and demos: how the party answers a Limited Time Offer ("accept", "decline",
+## or "" to take turns, accepting first).
+var offer_policy := ""
+## Every offer made this fight: [offer id, "accept" | "decline"].
+var offers: Array = []
+var _looked := {}           # enemies the party kept an eye on this round (mannequins)
+var _actor = null           # the robot whose Sync it is on the party's turn
+var _pocketed: Array = []   # what Pick lifted this fight (already in the inventory)
+var _reclaimed := {}        # the Reclaimer Mk2's prize: {"robot", "slot", "part", "boss"}
+var _debt := {}             # Buy Now, Pay Later: {"scrap", "turns"}
 
 
 func setup(encounter_name: String) -> void:
@@ -146,13 +160,26 @@ func _ready() -> void:
 
 
 func _demo_party() -> void:
-	for id in ["stamp", "howie", "mercy"]:
+	var ids := ["stamp", "howie", "mercy"]
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--demo-party")
+	if at >= 0 and at + 1 < args.size():
+		ids = Array(args[at + 1].split(","))
+	for id in ids:
 		if DB.party.has(id):
 			Game.join_party(id)
 	var boss := false
 	for e in encounter.get("enemies", []):
 		boss = boss or DB.enemies.get(e, {}).get("boss", false)
-	Game.progress["level"] = 5 if boss else 2
+	# Chapter 3 starts around level 8 (QA measured the end of Chapter 2).
+	if int(encounter.get("chapter", 1)) >= 3:
+		Game.progress["level"] = 10 if boss else 8
+		Game.scrap = 40
+		if "howie" in Game.party:
+			Game.give("reinforced_chassis")
+			Rules.equip("howie", "chassis", "reinforced_chassis")
+	else:
+		Game.progress["level"] = 5 if boss else 2
 	Game.give("oil_can", 3)
 	Game.give("spare_cell", 1)
 	Game.give("scrap_bomb", 1)
@@ -191,10 +218,15 @@ func _intro() -> void:
 	if _tutorial:
 		_say("Press A / Space / E when the ring meets the circle. On attacks AND when you're hit!")
 		await _wait(2.4)
+	# A boss can open with a move (the Valued Customer's first offer), shown a turn ahead.
+	for e in _alive(enemies):
+		if e.data.has("opening"):
+			e.pending_move = _offer_move(str(e.data.opening))
 
 
 func _player_phase() -> void:
 	_bring_in_reserves()
+	_looked = {}
 	var cool := 3 if Rules.has_effect("cooling") else 2
 	for f in _alive(party):
 		f.heat = maxi(0, f.heat - cool)
@@ -222,7 +254,10 @@ func _player_phase() -> void:
 			await _wait(0.6)
 			continue
 		var action: Dictionary = await _choose(f)
+		_watch(f, action)
+		_actor = f
 		await _perform(f, action)
+		_actor = null
 		if is_instance_valid(f) and f.alive() and f.heat >= f.heat_cap and not f.overheated:
 			f.overheated = true
 			Audio.sfx("overheat")
@@ -236,6 +271,7 @@ func _player_phase() -> void:
 
 
 func _enemy_phase() -> void:
+	await _collect_debt()
 	for e in enemies:
 		if outcome != "" or not e.alive():
 			continue
@@ -248,6 +284,12 @@ func _enemy_phase() -> void:
 		if e.statuses.has("stunned"):
 			_popup(e, "STUNNED", PAPER)
 			await _wait(0.5)
+			continue
+		if e.data.has("creeps") and e.pending_move.is_empty():
+			await _mannequin_turn(e)
+			_refresh_hud()
+			if _check_end():
+				return
 			continue
 		var move: Dictionary
 		if not e.pending_move.is_empty():
@@ -346,7 +388,19 @@ func _auto_choose(f) -> Dictionary:
 				if low != null and low.hp * 2 < low.max_hp:
 					return {"type": "skill", "skill": s, "target": "all" if sk.get("target") == "all_allies" else low}
 			"extract":
-				if weakest.hp * 3 <= weakest.max_hp and str(weakest.data.get("chip", "")) != "" and not weakest.data.get("boss", false):
+				if weakest.hp * 3 <= weakest.max_hp and _has_chip(weakest) and not weakest.data.get("boss", false):
+					return {"type": "skill", "skill": s, "target": weakest}
+			"strip":
+				if _strippable(weakest) and randf() < 0.6:
+					return {"type": "skill", "skill": s, "target": weakest}
+			"pocket":
+				if not weakest.pocketed and randf() < 0.35:
+					return {"type": "skill", "skill": s, "target": weakest}
+			"debuff":
+				if foes.size() >= 2 and not foes.any(func(e): return e.statuses.has(str(sk.get("status", "")))) and randf() < 0.5:
+					return {"type": "skill", "skill": s, "target": "all"}
+			"damage":
+				if sk.get("cheap", false) and _off_guard(weakest):
 					return {"type": "skill", "skill": s, "target": weakest}
 	if f.heat >= f.heat_cap - 2 and randf() < 0.6:
 		return {"type": "vent"}
@@ -355,6 +409,46 @@ func _auto_choose(f) -> Dictionary:
 		var s = attacks.pick_random()
 		return {"type": "skill", "skill": s, "target": "all" if DB.skills[s].get("target") == "all_enemies" else weakest}
 	return {"type": "attack", "target": weakest}
+
+
+## Mannequins move only while nobody is looking: whatever a robot aims at this
+## round, it's watching. A Distracted robot is watching the ads instead.
+func _watch(f, action: Dictionary) -> void:
+	if f.statuses.has("distracted"):
+		return
+	var target = action.get("target")
+	if target is Object and is_instance_valid(target) and target.is_enemy:
+		_looked[target] = true
+	elif str(target) == "all":
+		var aims := ""
+		if action.get("type") == "skill":
+			aims = str(DB.skills.get(str(action.skill), {}).get("target", ""))
+		elif action.get("type") == "item":
+			aims = str(DB.items.get(str(action.item), {}).get("target", ""))
+		if aims == "all_enemies":
+			for e in _alive(enemies):
+				_looked[e] = true
+
+
+func _has_chip(e) -> bool:
+	return str(e.data.get("chip", "")) != "" and not e.stripped_chip
+
+
+## Something left for Pick's Strip to take.
+func _strippable(e) -> bool:
+	if not _reclaimed.is_empty() and _reclaimed.get("boss") == e:
+		return true
+	return (str(e.data.get("part", "")) != "" and not e.stripped_part) or (_has_chip(e) and not e.data.get("boss", false))
+
+
+## Open to a Cheap Shot: any bad status, or busy winding up a big move.
+func _off_guard(e) -> bool:
+	if e.is_enemy and not e.pending_move.is_empty():
+		return true
+	for s in Rules.OFF_GUARD:
+		if e.statuses.has(s):
+			return true
+	return false
 
 
 func _learned(f) -> Array:
@@ -440,10 +534,16 @@ func _perform(f, action: Dictionary) -> void:
 func _do_attack(f, target) -> void:
 	if target == null or not target.alive():
 		target = _alive(enemies)[0]
+	# Some robots hit more than once, lighter each time (Pick's two pinches).
+	var style: Dictionary = f.data.get("attack", {}) if not f.is_enemy else {}
 	await _lunge(f, target)
-	var res := await _sync_ring(target)
-	var dmg := Rules.damage(f.power(), target.plating(), res, _use_super(f))
-	await _hit(target, dmg, res, f)
+	var superhit := _use_super(f)
+	for i in int(style.get("hits", 1)):
+		if not target.alive():
+			break
+		var res := await _sync_ring(target)
+		var dmg := Rules.damage(f.power() + int(style.get("power", 0)), target.plating(), res, superhit and i == 0)
+		await _hit(target, dmg, res, f)
 	await _go_home(f)
 
 
@@ -484,6 +584,20 @@ func _do_skill(f, skill_id: String, target) -> void:
 			await _wait(0.6)
 		"extract":
 			await _skill_extract(f, sk, target)
+		"pocket":
+			await _skill_pocket(f, sk, target)
+		"strip":
+			await _skill_strip(f, sk, target)
+		"debuff":
+			var res := "good"
+			if sk.get("sync", "") == "press":
+				res = await _sync_ring(null if target is String else target)
+			var turns := int(sk.get("turns", 2)) + (1 if res == "perfect" else (-1 if res == "miss" else 0))
+			var status := str(sk.get("status", "distracted"))
+			for w in (_alive(enemies) if target is String else [target]):
+				w.statuses[status] = maxi(1, turns)
+				_popup(w, STATUS_NAMES.get(status, status.to_upper()), Color("c58cff"))
+			await _wait(0.6)
 		"stun":
 			await _lunge(f, target, 0.6)
 			var res := await _sync_ring(target)
@@ -535,6 +649,10 @@ func _skill_damage(f, sk: Dictionary, target) -> void:
 			var res := await _sync_ring(live[0] if live.size() == 1 else null)
 			for t in live:
 				var dmg := Rules.damage(power, t.plating(), res, superhit and i == 0, sk.get("pierce", false))
+				if sk.get("cheap", false) and _off_guard(t):
+					dmg *= 2
+					_popup_result(t, "CHEAP SHOT!", GOLD)
+					log_lines.append("cheap shot")
 				await _hit(t, dmg, res, f, sk)
 	await _go_home(f)
 
@@ -555,7 +673,7 @@ func _skill_heal(sk: Dictionary, target) -> void:
 func _skill_extract(f, sk: Dictionary, target) -> void:
 	await _lunge(f, target, 0.8)
 	var res := await _sync_ring(target)
-	var chip := str(target.data.get("chip", ""))
+	var chip := str(target.data.get("chip", "")) if _has_chip(target) else ""
 	var limit := 2 if res == "perfect" else 3   # Perfect works at half health, else a third
 	if chip != "" and res != "miss" and not target.data.get("boss", false) and target.hp * limit <= target.max_hp:
 		_extracted.append(chip)
@@ -569,6 +687,101 @@ func _skill_extract(f, sk: Dictionary, target) -> void:
 	else:
 		_say("%s won't sign. Wear it down first." % target.display_name if res != "miss" else "Smudged the signature!")
 		await _hit(target, Rules.damage(f.power() + int(sk.get("power", 0)), target.plating(), "miss"), res, f)
+	await _go_home(f)
+
+
+## Pick's Snatch: a pinch that lifts something out of the enemy's pockets,
+## straight into the inventory (usable this fight). Once per enemy.
+func _skill_pocket(f, sk: Dictionary, target) -> void:
+	await _lunge(f, target)
+	var res := await _sync_ring(target)
+	var dmg := Rules.damage(f.power() + int(sk.get("power", 0)), target.plating(), res, _use_super(f))
+	await _hit(target, dmg, res, f)
+	if target.pocketed:
+		_popup_result(target, "POCKETS EMPTY", PAPER)
+	elif res == "miss":
+		_say("Pick's claw closes on nothing.")
+	else:
+		target.pocketed = true
+		var loot := _pocket_loot(target)
+		if loot != "":
+			Game.give(loot)
+			_pocketed.append(loot)
+			Audio.sfx("item")
+			_popup(f, "POCKETED!", GOLD)
+			_say("Pick pockets a %s." % Rules.entry(loot).get("name", loot))
+			log_lines.append("pocket %s" % loot)
+		else:
+			var bits := 2 + randi() % 4
+			Game.add_scrap(bits)
+			_popup(f, "+%d SCRAP" % bits, GOLD)
+		await _wait(0.5)
+	await _go_home(f)
+
+
+func _pocket_loot(e) -> String:
+	var pool: Array = e.data.get("pockets", [])
+	if pool.is_empty():
+		for d in e.data.get("drops", []):
+			if DB.items.has(str(d.get("id", ""))):
+				pool.append(str(d.id))
+	return str(pool.pick_random()) if not pool.is_empty() else ""
+
+
+## Pick's Strip: a worn-down enemy gives up its chip (it keeps fighting, Exposed);
+## otherwise its part comes off: the enemy loses that strength and is Exposed,
+## and on a Perfect Pick keeps the part (on a Good, or a second of the same
+## part in one fight, it breaks into Scrap).
+## On the Reclaimer Mk2 it takes back whatever the Mk2 reclaimed first.
+func _skill_strip(f, sk: Dictionary, target) -> void:
+	await _lunge(f, target, 0.8)
+	var res := await _sync_ring(target)
+	var boss: bool = target.data.get("boss", false)
+	var part := str(target.data.get("part", ""))
+	var limit := 2 if res == "perfect" else 3
+	if res == "miss":
+		_say("Pick's claw slips off!")
+		await _hit(target, Rules.damage(f.power() + int(sk.get("power", 0)), target.plating(), "miss"), res, f)
+	elif not _reclaimed.is_empty() and _reclaimed.get("boss") == target:
+		var who := str(DB.party.get(str(_reclaimed.robot), {}).get("name", _reclaimed.robot))
+		_say("Pick pries the %s back off and hands it to %s!" % [DB.parts.get(str(_reclaimed.part), {}).get("name", "part"), who])
+		_return_reclaimed()
+		target.statuses["exposed"] = 2
+		_popup(target, "STRIPPED!", GOLD)
+		Audio.sfx("chip")
+	elif _has_chip(target) and not boss and target.hp * limit <= target.max_hp:
+		var chip := str(target.data.chip)
+		target.stripped_chip = true
+		target.statuses["exposed"] = 2
+		_extracted.append(chip)
+		Audio.sfx("chip")
+		_popup(target, "CHIP STRIPPED!", GOLD)
+		_say("Pick pries out %s's %s chip!" % [target.display_name, DB.chips.get(chip, {}).get("name", "chip")])
+		log_lines.append("strip chip %s" % chip)
+	elif part != "" and not target.stripped_part:
+		target.stripped_part = true
+		target.statuses["exposed"] = 2
+		var loss: Dictionary = target.data.get("strip", {})
+		target.base_power = maxi(0, target.base_power + int(loss.get("power", 0)))
+		target.base_plating = maxi(0, target.base_plating + int(loss.get("plating", 0)))
+		target.speed = maxi(0, target.speed + int(loss.get("speed", 0)))
+		_popup(target, "STRIPPED!", GOLD)
+		Audio.sfx("scrap")
+		var part_name := str(DB.parts.get(part, {}).get("name", part))
+		# One of each part a fight: the rest break off as Scrap.
+		if res == "perfect" and not part in _pocketed:
+			Game.give(part)
+			_pocketed.append(part)
+			_say("Pick strips off its %s, and keeps it!" % part_name)
+		else:
+			var bits := maxi(2, int(DB.parts.get(part, {}).get("price", 10)) / 5)
+			Game.add_scrap(bits)
+			_say("Pick strips off its %s. It breaks: +%d Scrap." % [part_name, bits])
+		log_lines.append("strip part %s" % part)
+	else:
+		_say("Nothing left on %s worth taking. Yet." % target.display_name if not _has_chip(target) or boss else "%s is holding on to its chip. Wear it down first." % target.display_name)
+		await _hit(target, Rules.damage(f.power() + int(sk.get("power", 0)), target.plating(), "miss"), res, f)
+	await _wait(0.4)
 	await _go_home(f)
 
 
@@ -653,6 +866,8 @@ func _flee() -> void:
 	for e in _alive(enemies):
 		enemy_speed += e.speed / float(_alive(enemies).size())
 	var chance := Rules.flee_chance(party_speed, enemy_speed) + (1.0 if res == "perfect" else (0.25 if res == "good" else 0.0))
+	if Rules.has_effect("runner"):
+		chance += 0.3
 	if randf() < chance:
 		outcome = "flee"
 		for f in _alive(party):
@@ -696,8 +911,8 @@ func _enemy_move(e, move: Dictionary) -> void:
 	_say("%s: %s" % [e.display_name, move.get("name", "Attack")])
 	await _wait(0.3)
 	match kind:
-		"hit", "all", "steal_item", "steal_scrap":
-			var targets: Array = _alive(party) if kind == "all" else [_enemy_target()]
+		"hit", "all", "steal_item", "steal_scrap", "siphon":
+			var targets: Array = _alive(party) if kind == "all" else [_enemy_target(e, move)]
 			if targets.is_empty() or targets[0] == null:
 				return
 			if not move.get("ranged", false):
@@ -716,6 +931,14 @@ func _enemy_move(e, move: Dictionary) -> void:
 		"repair":
 			_heal(e, int(move.get("power", 4)))
 			await _wait(0.6)
+		"submerge":
+			# Under the water: hard to hurt until its next turn.
+			Audio.sfx("splash")
+			e.statuses["submerged"] = int(move.get("turns", 1))
+			_popup(e, "SUBMERGED", Color("8fd3ff"))
+			await _wait(0.6)
+		"offer":
+			await _do_offer(e, str(move.get("offer", "")))
 		"buff":
 			e.statuses["boosted"] = int(move.get("turns", 2))
 			_popup(e, "POWERED UP", RUST)
@@ -734,14 +957,35 @@ func _enemy_move(e, move: Dictionary) -> void:
 			await _wait(0.4)
 
 
-func _enemy_target():
+func _enemy_target(e = null, move := {}):
 	var live := _alive(party)
 	if live.is_empty():
 		return null
 	for f in live:
 		if f.statuses.has("taunt"):
 			return f
+	# The Reclaimer is hunting a deserter: its hunting moves go for him.
+	var hunt := ""
+	if e != null and e.phase >= 2:
+		hunt = str(e.data.get("phase2", {}).get("hunt", ""))
+	if hunt != "" and (move.get("hunt", false) or randf() < 0.5):
+		for f in live:
+			if f.id == hunt:
+				return f
 	return live.pick_random()
+
+
+## An enemy's hitting power: cart herds are braver together.
+func _enemy_power(e) -> int:
+	return e.power() + _herd_bonus(e)
+
+
+func _herd_bonus(e) -> int:
+	var cap := int(e.data.get("herd", 0))
+	if cap <= 0:
+		return 0
+	var others := _alive(enemies).filter(func(o): return o != e and o.data.has("herd")).size()
+	return mini(cap, others)
 
 
 func _enemy_hit(e, t, move: Dictionary) -> void:
@@ -751,9 +995,22 @@ func _enemy_hit(e, t, move: Dictionary) -> void:
 			_popup(f, "COVER!", GOLD)
 			t = f
 			break
-	var raw := maxi(1, e.power() + int(move.get("power", 0)) - t.plating())
+	# Pick's Scuttle: the hit whiffs, and Pick pinches back.
+	if t.statuses.has("evade"):
+		t.statuses.erase("evade")
+		_popup_result(t, "DODGED!", GOLD)
+		Audio.sfx("miss")
+		await _wait(0.3)
+		if e.alive():
+			await _hit(e, Rules.damage(t.power(), e.plating(), "good"), "", t)
+		return
+	var raw := maxi(1, _enemy_power(e) + int(move.get("power", 0)) - t.plating())
 	var res := await _sync_ring(t, true)
 	var kind := str(move.get("kind", "hit"))
+	if kind in ["steal_item", "steal_scrap"] and Rules.has_effect("loss_prevention"):
+		_popup(t, "PROTECTED", GOLD)
+		await _wait(0.5)
+		return
 	if kind == "steal_item":
 		var loot: Array = Game.items.keys().filter(func(id): return DB.items.has(id))
 		if res == "miss" and not loot.is_empty():
@@ -775,12 +1032,20 @@ func _enemy_hit(e, t, move: Dictionary) -> void:
 	if res != "miss":
 		Audio.sfx("guard")
 		_popup_result(t, "SUPERGUARD!" if res == "perfect" else "GUARD", GOLD if res == "perfect" else PAPER)
+	# The Valued Customer's small print: members take less, a warranty covers one hit.
+	if t.statuses.has("warranty") and dmg > 0:
+		t.statuses.erase("warranty")
+		dmg = 0
+		_popup(t, "COVERED!", GOLD)
+	elif t.statuses.has("member"):
+		dmg = maxi(0, dmg - 2)
 	await _hit(t, dmg, "", e)
+	if kind == "siphon" and t.alive():
+		await _siphon(e, t, res, int(move.get("drain", 3)))
 	# Statuses only land if the guard wasn't Perfect.
 	var status := str(move.get("status", ""))
 	if status != "" and res != "perfect" and t.alive() and randf() < float(move.get("chance", 1.0)):
-		t.statuses[status] = int(move.get("turns", 2))
-		_popup(t, STATUS_NAMES.get(status, status), Color("c58cff"))
+		_inflict(t, status, int(move.get("turns", 2)))
 	# Counters: Stamp's Return to Sender, the Counter chip, spiked plating.
 	if e.alive():
 		var back := 0
@@ -796,6 +1061,232 @@ func _enemy_hit(e, t, move: Dictionary) -> void:
 			await _hit(e, back, "good", t)
 
 
+## Lands a status on a robot, unless a chip keeps it off.
+func _inflict(t, status: String, turns: int) -> void:
+	if not t.is_enemy:
+		if status == "distracted" and Rules.has_effect("ad_block"):
+			_popup(t, "AD BLOCKED", GOLD)
+			return
+		if status in ["rusted", "shorted"] and Rules.has_effect("sealed"):
+			_popup(t, "SEALED", GOLD)
+			return
+		if status in Rules.NEGATIVE_STATUSES and Rules.has_effect("poker_face"):
+			turns = maxi(1, turns - 1)
+	t.statuses[status] = turns
+	_popup(t, STATUS_NAMES.get(status, status.to_upper()), Color("c58cff"))
+
+
+## A sump crawler drinks from the shared battery and heals on it.
+## A Perfect guard gives it nothing; a Good guard, one.
+func _siphon(e, t, res: String, drain: int) -> void:
+	var want := {"perfect": 0, "good": 1}.get(res, drain) as int
+	if Rules.has_effect("sealed"):
+		want = 0
+	var took := mini(Game.charge, want)
+	if took <= 0:
+		_popup(t, "NOTHING TO DRINK", GOLD)
+		await _wait(0.3)
+		return
+	Game.charge -= took
+	_popup(t, "-%d CHARGE" % took, Color("e8b13a"))
+	_heal(e, took * 2)
+	_refresh_hud()
+	await _wait(0.5)
+
+
+## A mannequin's turn. Watched (targeted this round), it holds its pose.
+## Unwatched, it creeps a step closer; in reach, it grabs and steps back.
+func _mannequin_turn(e) -> void:
+	if _looked.has(e):
+		_popup(e, "FROZEN", Color("8fd3ff"))
+		if turn == 0 or randf() < 0.3:
+			_say("%s holds its pose. You're watching it." % e.display_name)
+		await _wait(0.5)
+		return
+	var grab: bool = e.in_reach()
+	var move := {}
+	for m in e.moves:
+		if m.get("reach" if grab else "step", false):
+			move = m
+	if not grab:
+		e.creep += 1
+		_say("%s moves when you're not looking..." % e.display_name)
+		Audio.sfx("step")
+		_layout(false)
+		await _wait(0.7)
+	if move.is_empty():
+		move = _pick_move(e)
+	await _enemy_move(e, move)
+	if grab:
+		e.creep = 0
+		_layout(false)
+	elif e.in_reach():
+		_popup(e, "IN REACH!", Color("ff7a3d"))
+	await _wait(0.3)
+
+
+func _offer_move(offer_id: String) -> Dictionary:
+	return {"name": "Limited Time Offer", "kind": "offer", "offer": offer_id}
+
+
+## The Valued Customer's deals: pay Scrap or Charge for a perk, or say no and
+## live with the consequences. The fight stops while the party decides.
+func _do_offer(e, offer_id: String) -> void:
+	var offer: Dictionary = e.data.get("offers", {}).get(offer_id, {})
+	if offer.is_empty():
+		return
+	Audio.sfx("chime")
+	_popup(e, "LIMITED TIME OFFER!", GOLD)
+	_say(str(offer.get("pitch", "")))
+	await _wait(1.6)
+	var cost: Dictionary = offer.get("cost", {})
+	var afford := Game.charge >= int(cost.get("charge", 0)) and Game.scrap >= int(cost.get("scrap", 0))
+	var price := []
+	if cost.has("charge"):
+		price.append("%d CHARGE" % int(cost.charge))
+	if cost.has("scrap"):
+		price.append("%d SCRAP" % int(cost.scrap))
+	if cost.has("scrap_later"):
+		price.append("%d SCRAP LATER" % int(cost.scrap_later))
+	var accept_label := "ACCEPT  (%s)" % ", ".join(PackedStringArray(price)) if afford else "CAN'T AFFORD IT  (%s)" % ", ".join(PackedStringArray(price))
+	var policy := offer_policy
+	if policy == "":
+		policy = "accept" if offers.size() % 2 == 0 else "decline"
+	var choice = await _menu_pick([[accept_label, "accept", afford, str(offer.get("accept", {}).get("say", ""))],
+		["NO THANKS", "decline", true, str(offer.get("decline_desc", ""))]],
+		"LIMITED TIME OFFER  ·  %d SCRAP  ·  %d CHARGE" % [Game.scrap, Game.charge], null, 0 if policy == "accept" else 1)
+	choice = "accept" if str(choice) == "accept" and afford else "decline"
+	offers.append([offer_id, choice])
+	log_lines.append("offer %s %s" % [offer_id, choice])
+	var deal: Dictionary = offer.get(choice, {})
+	if choice == "accept":
+		Audio.sfx("register")
+		Game.charge = maxi(0, Game.charge - int(cost.get("charge", 0)))
+		Game.add_scrap(-int(cost.get("scrap", 0)))
+		if deal.has("charge"):
+			Game.charge = mini(Rules.max_charge(), Game.charge + int(deal.charge))
+			_popup(e, "FULL BATTERY", Color("e8b13a"))
+		if deal.has("debt"):
+			_debt = {"scrap": int(deal.debt), "turns": int(deal.get("debt_turns", 3))}
+	else:
+		Audio.sfx("pa_static")
+	_say(str(deal.get("say", "")))
+	var status := str(deal.get("status", ""))
+	if status != "":
+		var who: Array = [e] if deal.get("self", false) else _alive(party)
+		for w in who:
+			if w.is_enemy or choice == "accept":
+				w.statuses[status] = int(deal.get("turns", 2))
+				_popup(w, STATUS_NAMES.get(status, status.to_upper()), GOLD if choice == "accept" else RUST)
+			else:
+				_inflict(w, status, int(deal.get("turns", 2)))
+	if deal.has("windup"):
+		var special: Dictionary = e.data.get("special_moves", {}).get(str(deal.windup), {})
+		if not special.is_empty():
+			e.pending_move = special
+			await _wait(1.4)
+			_say(str(special.get("windup", "")))
+			_popup(e, "!", GOLD)
+	_refresh_hud()
+	await _wait(1.4)
+
+
+## Buy Now, Pay Later comes due.
+func _collect_debt() -> void:
+	if _debt.is_empty():
+		return
+	_debt.turns = int(_debt.turns) - 1
+	if int(_debt.turns) > 0:
+		return
+	var owed := int(_debt.scrap)
+	var paid := mini(Game.scrap, owed)
+	_debt = {}
+	Game.add_scrap(-paid)
+	Audio.sfx("register")
+	var boss = null
+	for e in _alive(enemies):
+		if e.data.has("offers"):
+			boss = e
+	_say("PAYMENT DUE! %d Scrap, collected with thanks." % paid if paid == owed else "PAYMENT DUE! You're %d Scrap short. It takes the rest out of your plating." % (owed - paid))
+	if boss != null:
+		_popup(boss, "-%d SCRAP" % paid, RUST)
+	await _wait(1.0)
+	if paid < owed:
+		for f in _alive(party):
+			await _hit(f, maxi(1, (owed - paid) / 4), "", boss)
+
+
+## The Reclaimer Mk2 reassembles with a part torn off one of the party
+## (the deserter first). It goes back when the Mk2 falls, or when Pick strips it.
+func _reclaim_part(boss) -> void:
+	var order: Array = [str(boss.data.get("phase2", {}).get("hunt", ""))] + Game.party
+	for id in order:
+		var parts: Dictionary = Game.robots.get(id, {}).get("parts", {})
+		if not id in Game.party or parts.is_empty():
+			continue
+		var slot: String = parts.keys()[0]
+		for preferred in ["chassis", "tool", "cell", "sensor"]:
+			if parts.has(preferred):
+				slot = preferred
+				break
+		var part_id := str(parts[slot])
+		parts.erase(slot)
+		_reclaimed = {"robot": id, "slot": slot, "part": part_id, "boss": boss}
+		var bonus: Dictionary = DB.parts.get(part_id, {}).get("bonus", {})
+		boss.base_power += int(bonus.get("power", 0)) + 1
+		boss.base_plating += int(bonus.get("plating", 0))
+		_refresh_robot(id)
+		var who := str(DB.party.get(id, {}).get("name", id))
+		_say("It tears the %s off %s and bolts it on!" % [DB.parts.get(part_id, {}).get("name", part_id), who])
+		for f in party:
+			if f.id == id:
+				_popup(f, "PART RECLAIMED!", RUST)
+				f.flutter()
+		await _wait(1.6)
+		return
+	boss.base_plating += 1
+	_say("There's nothing on you it wants. It rips down a shop sign for a shield instead.")
+	await _wait(1.4)
+
+
+## Puts the reclaimed part back on its robot (or in the bag if the slot's full).
+func _return_reclaimed() -> void:
+	if _reclaimed.is_empty():
+		return
+	var id := str(_reclaimed.robot)
+	var part_id := str(_reclaimed.part)
+	var boss = _reclaimed.get("boss")
+	if is_instance_valid(boss):
+		var bonus: Dictionary = DB.parts.get(part_id, {}).get("bonus", {})
+		boss.base_power = maxi(0, boss.base_power - int(bonus.get("power", 0)))
+		boss.base_plating = maxi(0, boss.base_plating - int(bonus.get("plating", 0)))
+	if Game.robots.has(id):
+		var parts: Dictionary = Game.robots[id].get("parts", {})
+		if parts.has(str(_reclaimed.slot)):
+			Game.give(part_id)
+		else:
+			parts[str(_reclaimed.slot)] = part_id
+			Game.robots[id]["parts"] = parts
+	else:
+		Game.give(part_id)
+	_reclaimed = {}
+	_refresh_robot(id)
+
+
+## A robot's stats after its parts changed mid-fight.
+func _refresh_robot(id: String) -> void:
+	for f in party:
+		if is_instance_valid(f) and f.id == id:
+			f.max_hp = Rules.max_integrity(id)
+			f.hp = mini(f.hp, f.max_hp)
+			f.base_power = Rules.stat(id, "power")
+			f.base_plating = Rules.stat(id, "plating")
+			f.speed = Rules.stat(id, "speed")
+			f.heat_cap = Rules.stat(id, "heat_cap")
+			_store(f)
+	_refresh_hud()
+
+
 # --- hits, healing, downs -------------------------------------------------------------
 
 func _hit(t, dmg: int, res: String, attacker, sk := {}) -> void:
@@ -803,6 +1294,8 @@ func _hit(t, dmg: int, res: String, attacker, sk := {}) -> void:
 		_popup_result(t, res.to_upper() + ("!" if res == "perfect" else ""), GOLD if res == "perfect" else (PAPER if res == "good" else Color("9a9a9a")))
 	t.hp = maxi(0, t.hp - dmg)
 	_popup(t, str(dmg), PAPER if t.is_enemy else Color("ff8a6a"), 1.0 + minf(dmg, 12) * 0.06)
+	if res == "perfect" and t.is_enemy and attacker != null and not attacker.is_enemy and Rules.has_effect("siphon"):
+		Game.charge = mini(Rules.max_charge(), Game.charge + 1)
 	if dmg > 0:
 		Audio.sfx("hit_heavy" if dmg >= 6 or res == "perfect" else "hit")
 		_shake = 0.08 + minf(dmg, 12) * 0.018
@@ -858,6 +1351,10 @@ func _on_down(t, attacker) -> void:
 		Audio.sfx("scrap")
 		await _tween_wait(t.fall())
 		_remove_hud(t)
+		if t == _reclaimed.get("boss"):
+			_return_reclaimed()
+		if Rules.has_effect("salvage") and attacker != null and is_instance_valid(attacker) and not attacker.is_enemy and attacker.alive():
+			_heal(attacker, 4)
 		if t.data.get("explodes", false) and attacker != null and not attacker.is_enemy and attacker.alive():
 			_say("The %s goes off!" % t.display_name)
 			_shake = 0.35
@@ -883,11 +1380,29 @@ func _reassemble(t, phase2: Dictionary) -> void:
 	t.hp = int(phase2.get("integrity", t.max_hp / 2))
 	t.max_hp = t.hp
 	await _tween_wait(t.rise())
+	if phase2.get("reclaim_part", false):
+		await _reclaim_part(t)
 	_refresh_hud()
 
 
 func _check_phase(t) -> void:
-	if not t.is_enemy or t.phase != 1 or t.data.get("reassemble", false):
+	if not t.is_enemy or not t.alive():
+		return
+	# Bosses with several phases ("phases": [{"at": 0.66, ...}, ...]), in order.
+	var phases: Array = t.data.get("phases", [])
+	if not phases.is_empty():
+		while t.phase - 1 < phases.size() and t.hp <= t.max_hp * float(phases[t.phase - 1].get("at", 0.5)):
+			var next: Dictionary = phases[t.phase - 1]
+			t.phase += 1
+			_apply_phase2(t, next)
+			_say(str(next.get("banner", "%s gets serious." % t.display_name)))
+			_shake = 0.3
+			Audio.sfx("chime")
+			if next.has("offer"):
+				t.pending_move = _offer_move(str(next.offer))
+			log_lines.append("phase %d" % t.phase)
+		return
+	if t.phase != 1 or t.data.get("reassemble", false):
 		return
 	var phase2: Dictionary = t.data.get("phase2", {})
 	if phase2.is_empty() or not t.alive() or t.hp > t.max_hp * float(phase2.get("at", 0.5)):
@@ -904,7 +1419,10 @@ func _apply_phase2(t, phase2: Dictionary) -> void:
 	if phase2.has("moves"):
 		t.moves = phase2.moves
 	t.pending_move = {}
-	if t.has_anim("phase2"):
+	var anim := "phase%d" % t.phase
+	if t.has_anim(anim):
+		t.play(anim)
+	elif t.has_anim("phase2"):
 		t.play("phase2")
 
 
@@ -932,6 +1450,7 @@ func _finish() -> void:
 	for f in party:
 		f.heat = 0
 		_store(f)
+	_return_reclaimed()
 	match outcome:
 		"win":
 			await _victory()
@@ -972,6 +1491,8 @@ func _victory() -> void:
 			_extracted.append(str(e.data.chip))
 	if Rules.has_effect("scavenger"):
 		scrap = int(scrap * 1.25)
+	if Rules.has_effect("loyalty"):
+		scrap = int(scrap * 1.5)
 	Game.add_scrap(scrap)
 	for id in drops:
 		Game.give(id, drops[id])
@@ -982,7 +1503,8 @@ func _victory() -> void:
 	for id in Game.party:
 		if Rules.current_hp(id) <= 0:
 			Rules.set_hp(id, 1)
-	rewards = {"xp": xp, "scrap": scrap, "items": drops, "chips": _extracted.duplicate(), "levels": levels}
+	rewards = {"xp": xp, "scrap": scrap, "items": drops, "chips": _extracted.duplicate(), "levels": levels,
+		"pocketed": _pocketed.duplicate()}
 
 	_say("VICTORY!")
 	for f in _alive(party):
@@ -992,6 +1514,8 @@ func _victory() -> void:
 		lines.append("%s x%d" % [DB.items.get(id, DB.parts.get(id, {})).get("name", id), drops[id]])
 	for chip in _extracted:
 		lines.append("CHIP: %s" % DB.chips.get(chip, {}).get("name", chip))
+	for id in _pocketed:
+		lines.append("POCKETED: %s" % Rules.entry(id).get("name", id))
 	_show_results("VICTORY", lines)
 	await _confirm()
 	if levels > 0 and _results:
@@ -1023,7 +1547,12 @@ func _sync_ring(target, guard := false) -> String:
 		sync.hint = "Press A / Space when the orange ring meets the circle"
 	elif _tutorial:
 		sync.hint = "GUARD: press as the hit lands. A Perfect blocks it all"
-	var res: String = await sync.ring(at, 0.95 if _tutorial else (0.6 if guard else 0.72), guard)
+	var duration := 0.95 if _tutorial else (0.6 if guard else 0.72)
+	# Distracted: the ad's still playing in the corner of its eye. Tighter timing.
+	var who = target if guard else _actor
+	if who != null and is_instance_valid(who) and not who.is_enemy and who.statuses.has("distracted"):
+		duration *= 0.75
+	var res: String = await sync.ring(at, duration, guard)
 	sync.hint = ""
 	Audio.sfx({"perfect": "sync_perfect", "good": "sync_good", "miss": "miss"}[res])
 	return res
@@ -1222,6 +1751,7 @@ func _build_stage() -> void:
 	var bg_name := str(encounter.get("background", "battle_yard"))
 	var night := bg_name.contains("tower")
 	var noon := bg_name.contains("suburb")
+	var mall := _is_mall()
 	var horizon := Color("b98a68")
 	var top := Color("27313c")
 	if night:
@@ -1230,6 +1760,10 @@ func _build_stage() -> void:
 	elif noon:
 		horizon = Color("b9b39a")
 		top = Color("6f8296")
+	elif mall:
+		# Indoors under grey skylights; the boss floor glows sales-pink.
+		horizon = Color("7f6a7c") if bg_name.contains("boss") else Color("8b9792")
+		top = Color("2b2233") if bg_name.contains("boss") else Color("3a4547")
 
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = top
@@ -1243,6 +1777,8 @@ func _build_stage() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("8e8f97") if not night else Color("7a7488")
+	if mall:
+		env.ambient_light_color = Color("8f9a9c")
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
@@ -1297,7 +1833,7 @@ func _layout(instant := true) -> void:
 		# At least the width of its name bar, so small enemies' bars don't overlap.
 		var half: float = maxf(e.width * 0.36, 0.95)
 		x += half
-		e.home = Vector3(x, 0.6 if e.data.get("flying", false) else 0.0, FRONT_Z if i % 2 == 0 else BACK_Z)
+		e.home = Vector3(x - e.creep * CREEP_STEP, 0.6 if e.data.get("flying", false) else 0.0, FRONT_Z if i % 2 == 0 else BACK_Z)
 		x += half + 0.15
 	for f in party + live:
 		if instant or fast:
@@ -1399,8 +1935,12 @@ func _build_backdrop() -> void:
 		add_child(backdrop)
 	else:
 		var bg := str(encounter.get("background", ""))
-		_procedural_backdrop(bg.contains("tower"), bg.contains("suburb"))
-		_sky_layers()
+		if _is_mall():
+			floor_color = Color("3c4744") if not bg.contains("boss") else Color("3d3340")
+			_mall_backdrop(bg.contains("boss"))
+		else:
+			_procedural_backdrop(bg.contains("tower"), bg.contains("suburb"))
+			_sky_layers()
 
 	# The floor: the painted ground's colour, with a little grit, catching shadows.
 	var noise := FastNoiseLite.new()
@@ -1460,6 +2000,46 @@ func _procedural_backdrop(night: bool, noon: bool) -> void:
 			block.position = Vector3(x + w / 2.0, 0, z)
 			add_child(block)
 			x += w + rng.randf_range(-0.3, 0.6)
+
+
+func _is_mall() -> bool:
+	var bg := str(encounter.get("background", ""))
+	return bg.contains("mall") or bg.contains("foodcourt")
+
+
+## Until the painted mall backdrops land: a row of shuttered shop fronts under a
+## skylight band, cut from card like everything else.
+func _mall_backdrop(boss: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(encounter_id)
+	var wall := Color("5d625c") if not boss else Color("4e3f52")
+	var shutter := Color("777a72") if not boss else Color("6a5570")
+	var neon := [Color("e0812f"), Color("d65a8a"), Color("6fb8c9"), Color("ffd25e")]
+	_card(Vector2(40, 9), Vector3(0, 0, -12.0), wall.darkened(0.2))
+	_card(Vector2(40, 1.2), Vector3(0, 7.6, -11.9), Color("c9d3cf") if not boss else Color("b08aa8"))   # skylights
+	var x := -16.0
+	while x < 16.0:
+		var w := rng.randf_range(3.0, 4.6)
+		_card(Vector2(w - 0.3, 4.2), Vector3(x + w / 2.0, 0, -11.5), wall)
+		for i in 7:
+			_card(Vector2(w - 0.9, 0.08), Vector3(x + w / 2.0, 0.4 + i * 0.42, -11.45), shutter.darkened(0.25))
+		_card(Vector2(w - 0.6, 0.5), Vector3(x + w / 2.0, 3.5, -11.4), (neon[rng.randi() % neon.size()] as Color).darkened(0.45 if not boss else 0.1))
+		x += w
+
+
+func _card(size: Vector2, at: Vector3, color: Color) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.center_offset = Vector3(0, size.y / 2.0, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 1.0
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.position = at
+	add_child(mesh)
 
 
 ## The world's far layers (the Halo, the dead city) when the art exists, so a
@@ -1526,9 +2106,14 @@ func _process(delta: float) -> void:
 		var box: Control = entry.box
 		box.visible = e.alive() and e.visible
 		var warn: Label = entry.warn
-		warn.visible = not e.pending_move.is_empty()
+		warn.visible = not e.pending_move.is_empty() or e.in_reach() or (entry.get("boss", false) and not _debt.is_empty())
 		if warn.visible:
-			warn.text = "NEXT TURN: %s!" % str(e.pending_move.get("name", "???")).to_upper()
+			if not e.pending_move.is_empty():
+				warn.text = "NEXT TURN: %s!" % str(e.pending_move.get("name", "???")).to_upper()
+			elif e.in_reach():
+				warn.text = "IN REACH! KEEP WATCHING IT!"
+			else:
+				warn.text = "PAYMENT DUE IN %d TURN%s" % [int(_debt.turns), "" if int(_debt.turns) == 1 else "S"]
 			warn.modulate.a = pulse
 		if box.visible and not entry.get("boss", false):
 			var p := camera.unproject_position(e.global_position + Vector3(0, e.height * 0.8, 0))
@@ -1719,8 +2304,11 @@ func _add_enemy_bar(e) -> void:
 	var numbers := _label("", 12, PAPER, true)
 	numbers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(numbers)
+	var tags := _label("", 12, GOLD, true)
+	tags.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(tags)
 	_hud.add_child(box)
-	_enemy_bars[e] = {"box": box, "bar": bar, "warn": warn, "numbers": numbers}
+	_enemy_bars[e] = {"box": box, "bar": bar, "warn": warn, "numbers": numbers, "tags": tags}
 
 
 func _remove_hud(f) -> void:
@@ -1765,8 +2353,25 @@ func _refresh_hud() -> void:
 			entry.bar.value = e.hp
 			if entry.has("numbers"):
 				entry.numbers.text = "%d / %d" % [e.hp, e.max_hp]
+			var tags := _enemy_tags(e)
+			if entry.has("tags"):
+				entry.tags.text = "  ".join(PackedStringArray(tags))
 			if entry.get("boss", false):
-				_boss_name.text = "%s   %d / %d%s" % [e.display_name, e.hp, e.max_hp, "   ·   PHASE 2" if e.phase > 1 else ""]
+				_boss_name.text = "%s   %d / %d%s%s" % [e.display_name, e.hp, e.max_hp, "   ·   PHASE %d" % e.phase if e.phase > 1 else "",
+					("   ·   " + "  ".join(PackedStringArray(tags))) if not tags.is_empty() else ""]
+
+
+## Short tags under an enemy's bar: its statuses, its herd, a mannequin's mood.
+func _enemy_tags(e) -> Array:
+	var tags := []
+	var herd := _herd_bonus(e)
+	if herd > 0:
+		tags.append("HERD +%d" % herd)
+	if e.data.has("creeps") and e.alive():
+		tags.append("WATCHED" if _looked.has(e) else ("CREEPING" if e.creep > 0 else "STILL"))
+	for s in e.statuses:
+		tags.append(STATUS_NAMES.get(s, str(s).to_upper()))
+	return tags
 
 
 func _show_results(title: String, lines: Array, dim := 0.35) -> void:
@@ -1936,6 +2541,8 @@ func _mark(f) -> void:
 
 func _say(text: String) -> void:
 	_banner.text = text
+	# Under a boss bar there's room for one line: long lines get a smaller hand.
+	_banner.add_theme_font_size_override("font_size", 21 if _boss_panel.visible and text.length() > 58 else 26)
 	_banner.modulate.a = 1.0
 	if _banner_tween:
 		_banner_tween.kill()
