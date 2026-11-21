@@ -2614,24 +2614,29 @@
         },
         {
           "flag": "ch3_done"
+        },
+        {
+          "fade": "out"
+        },
+        {
+          "title": "Chapter Three complete",
+          "subtitle": "A lost thing is a delivery that has not happened yet"
+        },
+        {
+          "goto": "orchard_edge",
+          "entry": "from_ladder"
         }
       ],
       "else": [
         {
           "say": "STAMP",
-          "text": "The ladder up. No-Man's Orchard is east."
+          "text": "Up the ladder. The Orchard is east."
+        },
+        {
+          "goto": "orchard_edge",
+          "entry": "from_ladder"
         }
       ]
-    },
-    {
-      "fade": "out"
-    },
-    {
-      "title": "To be continued",
-      "subtitle": "Chapter Four: No-Man's Orchard"
-    },
-    {
-      "fade": "in"
     }
   ],
   "ch3.mop_shop": [
