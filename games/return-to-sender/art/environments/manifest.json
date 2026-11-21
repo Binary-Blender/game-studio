@@ -124,6 +124,11 @@
   "height": 4.0,
   "tile": 4.0
  },
+ "ground_mall_tile": {
+  "file": "res://art/environments/ground_mall_tile.png",
+  "height": 4.0,
+  "tile": 4.0
+ },
  "halo": {
   "file": "res://art/environments/halo.png",
   "height": 26.0,
@@ -296,6 +301,12 @@
  "walk_signal": {
   "file": "res://art/environments/walk_signal.png",
   "height": 2.716
+ },
+ "water_surface": {
+  "file": "res://art/environments/water_surface.png",
+  "height": 4.0,
+  "tile": 4.0,
+  "flat": true
  },
  "wrecked_car": {
   "file": "res://art/environments/wrecked_car.png",
