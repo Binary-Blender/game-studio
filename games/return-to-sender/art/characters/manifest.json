@@ -398,6 +398,66 @@
   "frames": 1,
   "height": 1.0
  },
+ "line_soldier": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    14,
+    17
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/line_soldier.png",
+  "fps": 10,
+  "frame_size": [
+   205,
+   453
+  ],
+  "frames": 18,
+  "ground_px": 16,
+  "height": 2.159,
+  "model_height": 2.037
+ },
+ "line_soldier_other": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    14,
+    17
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/line_soldier_other.png",
+  "fps": 10,
+  "frame_size": [
+   205,
+   453
+  ],
+  "frames": 18,
+  "ground_px": 16,
+  "height": 2.159,
+  "model_height": 2.037
+ },
  "lollipop": {
   "anim_fps": {
    "idle": 6,
