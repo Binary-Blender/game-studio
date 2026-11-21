@@ -16,8 +16,11 @@ can be re-rendered at any time. Nothing is hand-painted.
 | `mallkit.py` | Chapter 3 shared bits: mall palette, `tidemark()` post (darkens below the flood's high-water line and draws a silty tide line), `tube()` bent tubes, dead `neon()`, `shutter()`, `scallops()`, dark shop `interior()`, `display_window()`, `scale_all()` |
 | `mall_family.py` | Chapter 3 inside the mall: `mall_back_wall` (tiles every 8 m, 7.2 m tall to match the `mall_flooded` ceiling), `mall_fountain`, `escalator`, `planter`, `food_counter`, `kiosk`, `store_front_a/b/c`, `mannequin_display`, `clothing_rack`, `cinema_marquee`, `food_table` (extra) |
 | `mall_lot_family.py` | Chapter 3 outside and under: `mall_facade`, `shopping_cart` (wire drawn without a cut edge), `lamp_post_lot`, `vault_door` (2-frame amber lamp; 4.3 m to fit the `mall_tunnels` ceiling), `dig_mound`, `tunnel_back_wall` (tiles every 8 m, 4.4 m tall; world's `mall_tunnels` asks for it) |
-| `paint2d.py` | numpy, no Blender: `sky_dusk`, `halo`, `sun`, and seamless `ground_dirt`, `ground_asphalt`, `ground_lawn`, `ground_concrete`, `ground_linoleum`, `creek_water`, and Chapter 3's `ground_mall_tile` (terrazzo) and `water_surface` (flat floodwater) (`python3 paint2d.py [preview] [grounds] [sky] [concrete] [linoleum] [creek] [mall]`) |
-| `battle_family.py` | `battle_yard`, `battle_road`, `battle_tower`, `battle_suburb`, `battle_depot`, `battle_hoa`, `battle_mall`, `battle_foodcourt`, `battle_mall_boss`: opaque 2400x1100 dioramas built from the rendered pieces (run last). `Stage.water()` lays a part see-through flood floor and gives every card an upside-down reflection under it |
+| `frontkit.py` | Chapter 4 shared bits: orchard and front-line palette, `Batch`/`Batches` (hundreds of leaves, apples or sandbags as one mesh per material, far faster than one object each), `tube3d()`, `leaf_cluster()`, `apple()`, `sandbag()`/`sandbag_wall()`, `concertina()`/`strand()` barbed wire, `mesh_behind()` (wire without a cut edge), `flat_kw()` (top-down render for flat pieces), `periodic()` + `clip_x()` (tiling walls) |
+| `orchard_family.py` | Chapter 4 orchard: `apple_tree_a`, `apple_tree_b`, `apple_crate`, `bushel_cart`, `mine`, `mine_marker`, `picnic_blanket` (flat), and the far layer `orchard_far` |
+| `front_family.py` | Chapter 4 front line: `sandbags`, `barbed_wire` (wire without a cut edge), `trench_wall` (tiles every 8 m), `burnt_tank`, `watchtower`, `crater` (flat), `fire_control_bunker`, `bunker_back_wall` (tiles every 8 m, 4.0 m to match the `bunker` ceiling), and the far layer `front_far` |
+| `paint2d.py` | numpy, no Blender: `sky_dusk`, `halo`, `sun`, and seamless `ground_dirt`, `ground_asphalt`, `ground_lawn`, `ground_concrete`, `ground_linoleum`, `creek_water`, and Chapter 3's `ground_mall_tile` (terrazzo) and `water_surface` (flat floodwater), Chapter 4's `ground_orchard_tile` and `ground_mud_tile` (`python3 paint2d.py [preview] [grounds] [sky] [concrete] [linoleum] [creek] [mall] [orchard]`) |
+| `battle_family.py` | `battle_yard`, `battle_road`, `battle_tower`, `battle_suburb`, `battle_depot`, `battle_hoa`, `battle_mall`, `battle_foodcourt`, `battle_mall_boss`, `battle_orchard`, `battle_trench`, `battle_fire_control`: opaque 2400x1100 dioramas built from the rendered pieces (run last). `Stage.water()` lays a part see-through flood floor and gives every card an upside-down reflection under it; `Stage.long_shadows` stretches the cast shadows for a low sun; `Stage.flat()` lays a flat piece; `tint=` washes a card (the overcast sky) |
 | `merge_manifest.py` | Folds each render's entry into `art/environments/manifest.json` |
 | `contact_sheet.py` | Review sheet of rendered PNGs |
 
@@ -53,8 +56,15 @@ Order for a full rebuild: the families and `paint2d.py`, then `battle_family.py`
   `scripts/world/backdrops.gd`): world tiles the wall art at that height, so a taller
   wall would be shrunk and stop matching the pieces in front of it.
 - **Tiling walls** are built a little wider than one period and cropped (`crop_x_m`).
-  Don't build them three periods wide: full-size renders over about 5,000 px came back
-  blank on this GPU.
+  Don't render them three periods wide: full-size renders over about 5,000 px came back
+  blank on this GPU. Chapter 4's walls build three periods with `periodic()` (each
+  period its own objects, so the painted noise repeats too) and `clip_x()` trims the
+  scene to 10 m before the render.
+- **Flat pieces** (`crater`, `picnic_blanket`) are rendered from straight above with
+  `flat_kw()`: the image top is the far side, `height` is the depth in metres, and the
+  cut edge is sized from that depth.
+- **Thin stems get no cut edge, or no stem.** A 2.5 cm cream edge round a 1 cm stalk
+  turns it into a white matchstick: the orchard's wildflowers are heads in the grass.
 
 ## Manifest notes
 

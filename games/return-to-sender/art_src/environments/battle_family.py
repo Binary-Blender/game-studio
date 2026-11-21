@@ -22,7 +22,7 @@ for part in os.listdir(K.PARTS):
 
 
 def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0, shadow=False, opacity=1.0,
-                   method="BLENDED"):
+                   method="BLENDED", tint=None, shadow_alpha=0.38):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -41,7 +41,7 @@ def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0
         L(col.outputs[0], emit.inputs[0])
         alpha = N("ShaderNodeMath")
         alpha.operation = "MULTIPLY"
-        alpha.inputs[1].default_value = 0.38
+        alpha.inputs[1].default_value = shadow_alpha
         L(tex.outputs["Alpha"], alpha.inputs[0])
         L(alpha.outputs[0], mix_shader.inputs[0])
     else:
@@ -58,7 +58,16 @@ def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0
         L(tex.outputs["Color"], mix.inputs["A"])
         mix.inputs["B"].default_value = (*C.hex_rgb(haze_color), 1)
         emit.inputs[1].default_value = dim
-        L(mix.outputs["Result"], emit.inputs[0])
+        col_out = mix.outputs["Result"]
+        if tint:
+            # A colour wash over the whole card (an overcast sky from the dusk one).
+            tm = N("ShaderNodeMix")
+            tm.data_type = "RGBA"
+            tm.inputs["Factor"].default_value = tint[1]
+            L(col_out, tm.inputs["A"])
+            tm.inputs["B"].default_value = (*C.hex_rgb(tint[0]), 1)
+            col_out = tm.outputs["Result"]
+        L(col_out, emit.inputs[0])
         if opacity < 1.0:
             op = N("ShaderNodeMath")
             op.operation = "MULTIPLY"
@@ -88,7 +97,8 @@ class Stage:
             bpy.data.objects.remove(obj)
         bpy.context.scene.eevee.taa_render_samples = 16
 
-    def card(self, name, x, y, height=None, mirror=False, dim=1.0, z=0.0, shadow=True, haze=True, scale=1.0, reflect=None):
+    def card(self, name, x, y, height=None, mirror=False, dim=1.0, z=0.0, shadow=True, haze=True, scale=1.0, reflect=None,
+             tint=None):
         entry = MANIFEST[name]
         img = bpy.data.images.load(os.path.join(ART, os.path.basename(entry["file"])), check_existing=True)
         w, h = img.size
@@ -103,8 +113,11 @@ class Stage:
             # Crop UVs to the first frame of the strip.
             for loop in obj.data.uv_layers.active.data:
                 loop.uv.x = loop.uv.x / entry["frames"]
-        mat = _card_material(name, img, self.haze, self.near, self.far, self.haze_max if haze else 0.0, dim)
+        mat = _card_material(name, img, self.haze, self.near, self.far, self.haze_max if haze else 0.0, dim, tint=tint)
         obj.data.materials.append(mat)
+        if shadow and z == 0.0 and getattr(self, "long_shadows", None):
+            self._long_shadow(name, img, entry, x, y, width, height, mirror)
+            shadow = False
         if reflect is None:
             reflect = getattr(self, "reflections", False)
         if reflect and z == 0.0:
@@ -131,6 +144,37 @@ class Stage:
             for loop in sh.data.uv_layers.active.data:
                 loop.uv.y = 1.0 - loop.uv.y
             sh.data.materials.append(_card_material(name + "_sh", img, self.haze, 0, 1, 0, shadow=True))
+        return obj
+
+    def _long_shadow(self, name, img, entry, x, y, width, height, mirror):
+        """A low sun's shadow: the silhouette laid flat and stretched. length > 0 reaches
+        back (light from the front); length < 0 reaches toward us (the sun behind the
+        scene, as in the orchard). skew leans it sideways per metre of length."""
+        length, skew, alpha = self.long_shadows
+        u = 1.0 / entry.get("frames", 1)
+        x0, x1 = x - width / 2, x + width / 2
+        L = height * length
+        verts = [(x0, y, 0.012), (x1, y, 0.012), (x1 + abs(L) * skew, y + L, 0.012), (x0 + abs(L) * skew, y + L, 0.012)]
+        mesh = bpy.data.meshes.new(name + "_lsh")
+        mesh.from_pydata(verts, [], [(0, 1, 2, 3)])
+        uv = mesh.uv_layers.new()
+        us = (u, 0.0) if mirror else (0.0, u)
+        for loop, (uu, vv) in zip(uv.data, ((us[0], 0), (us[1], 0), (us[1], 1), (us[0], 1))):
+            loop.uv = (uu, vv)
+        obj = bpy.data.objects.new(name + "_lsh", mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        obj.data.materials.append(_card_material(name + "_lsh", img, self.haze, 0, 1, 0, shadow=True, shadow_alpha=alpha))
+
+    def flat(self, name, x, y, size=None, rot=0.0, dim=1.0):
+        """A flat piece (crater, blanket) lying on the ground, image top away from us."""
+        entry = MANIFEST[name]
+        img = bpy.data.images.load(os.path.join(ART, os.path.basename(entry["file"])), check_existing=True)
+        w, h = img.size
+        d = size or entry["height"]
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, 0.015), rotation=(0, 0, rot))
+        obj = bpy.context.active_object
+        obj.scale = (d * w / h, d, 1)
+        obj.data.materials.append(_card_material(name, img, self.haze, self.near, self.far, self.haze_max, dim))
         return obj
 
     def ground(self, name, size=260.0, dim=0.92):
@@ -167,12 +211,12 @@ class Stage:
             for x in range(-44, 45, 2):
                 C.box("sky_mull", (0.12, width + 0.1, 0.1), (x, y, z - 0.1), frame)
 
-    def sky(self, dim=1.0, halo=True, sun=True, sun_x=14.0):
-        self.card("sky_dusk", 0, 130, height=95, z=-12, dim=dim, shadow=False, haze=False)
+    def sky(self, dim=1.0, halo=True, sun=True, sun_x=14.0, sun_z=10.0, tint=None, halo_dim=None):
+        self.card("sky_dusk", 0, 130, height=95, z=-12, dim=dim, shadow=False, haze=False, tint=tint)
         if halo:
-            self.card("halo", 0, 120, height=44, z=2, dim=dim, shadow=False, haze=False)
+            self.card("halo", 0, 120, height=44, z=2, dim=halo_dim or dim, shadow=False, haze=False, tint=tint)
         if sun:
-            self.card("sun", sun_x, 125, height=20, z=10, dim=dim, shadow=False, haze=False)
+            self.card("sun", sun_x, 125, height=20, z=sun_z, dim=dim, shadow=False, haze=False)
 
     def room(self, color="#0e0c0b"):
         """Indoors: no sky, a dark room colour behind everything."""
@@ -497,3 +541,85 @@ def _(s):
         s.beam(x, 6.0, 9.0, 1.6, 9.5, t, color=c, alpha=0.1)
     s.beam(0.0, 7.0, 9.0, 3.5, 9.5, 0, color="#b6c2c6", alpha=0.1)
     s.render("battle_mall_boss", cam=(0, -15, 2.6), look=(0, 10, 3.6))
+
+
+# --- Chapter 4: No-Man's Orchard -----------------------------------------------------------
+
+@scene("battle_orchard")
+def _(s):
+    """The orchard in the last gold hour: the sun going down into the hills behind rows
+    of laden trees, long shadows reaching back across the grass, red flags in the
+    minefield, Bushel's crates under the near trees."""
+    s.haze, s.near, s.far, s.haze_max = "#c99a5e", 12.0, 120.0, 0.55
+    s.long_shadows = (-1.6, 0.35, 0.34)        # the low sun is behind the trees: shadows reach for us
+    s.sky(sun_x=-9.0, sun_z=1.0, halo_dim=0.6, tint=("#e8a860", 0.22))
+    s.ground("ground_orchard_tile", dim=0.95)
+    s.card("orchard_far", -8, 78, scale=0.85, shadow=False)
+    s.card("orchard_far", 34, 82, mirror=True, scale=0.85, shadow=False)
+    # Rows of trees receding, alternating kinds, the middle kept low and open.
+    for row, (y, xs, sc) in enumerate(((40, range(-36, 40, 9), 0.95), (29, range(-31, 34, 8), 1.0),
+                                       (20, (-25, -17, -9, 9, 17, 25), 1.0))):
+        for k, x in enumerate(xs):
+            name = "apple_tree_a" if (k + row) % 2 == 0 else "apple_tree_b"
+            s.card(name, x + (row % 2) * 2.0, y + (k % 2) * 0.8, mirror=(k + row) % 3 == 0, scale=sc)
+    s.card("apple_tree_b", -12.5, 8.5, mirror=True)
+    s.card("apple_tree_a", 13.0, 9.5)
+    s.card("bushel_cart", -9.5, 3.5)
+    s.card("apple_crate", -6.2, 1.8)
+    s.card("apple_crate", -5.5, 2.6, mirror=True)
+    s.card("apple_crate", 9.2, 0.4)
+    for x, y in ((4.5, 11.0), (7.0, 13.5), (-3.5, 14.0), (1.5, 16.5)):
+        s.card("mine_marker", x, y)
+    s.card("mine", 8.6, 3.6)
+    s.card("mine_marker", 8.75, 3.7)
+    s.render("battle_orchard")
+
+
+@scene("battle_trench")
+def _(s):
+    """Down in the Line's trench under an overcast sky: the revetted wall with its sandbag
+    parapet and wire, the watchtower and the blasted horizon showing over the top, grey
+    smoke, sandbags and ammunition crates at the sides of a muddy floor."""
+    s.haze, s.near, s.far, s.haze_max = "#8a8780", 12.0, 90.0, 0.5
+    s.sky(sun=False, tint=("#8e8c86", 0.75), dim=0.95, halo_dim=0.5)
+    s.ground("ground_mud_tile", dim=0.9)
+    s.card("front_far", -6, 60, scale=0.9, shadow=False)
+    s.card("front_far", 30, 64, mirror=True, scale=0.9, shadow=False)
+    s.card("watchtower", 11.0, 22.0)
+    s.card("burnt_tank", -14.0, 26.0, mirror=True)
+    for x in (-24, -16, -8, 0, 8, 16, 24):
+        s.card("trench_wall", x, 9.0, shadow=False)
+    for x in (-13.0, -4.0, 6.0, 14.5):
+        s.card("barbed_wire", x, 9.6, z=2.7)
+    s.card("sandbags", -11.0, 5.0)
+    s.card("sandbags", 11.5, 4.5, mirror=True)
+    s.card("crate", -9.6, 0.4)
+    s.card("crate", -10.4, 1.2, mirror=True)
+    s.card("barrel", 9.4, 0.8)
+    s.card("barbed_wire", 10.6, 6.5, mirror=True)
+    s.render("battle_trench", cam=(0, -15, 2.6), look=(0, 10, 3.2))
+
+
+@scene("battle_fire_control")
+def _(s):
+    """Inside Fire Control: a low concrete room, the CRT bank and the plotting board
+    glowing green along the back wall, red alert lamps, sandbagged corners. The middle
+    stays clear: the boss's plotting-table face fills it."""
+    s.haze, s.near, s.far, s.haze_max = "#0f1a13", 10.0, 40.0, 0.45
+    s.room("#0a0d0b")
+    s.ceiling(4.0, "#262824", "#363933", beams="tiles", y_back=7.5)
+    s.ground("ground_concrete", dim=0.62)
+    for x in (-24, -16, -8, 0, 8, 16, 24):
+        s.card("bunker_back_wall", x, 7.6, dim=0.78, shadow=False)
+    s.card("sandbags", -10.0, 4.6, dim=0.78)
+    s.card("sandbags", 10.4, 4.2, mirror=True, dim=0.78)
+    s.card("crate", -9.6, 0.6, dim=0.8)
+    s.card("barrel", 9.6, 0.9, dim=0.8)
+    for x in (-10.0, -2.0, 6.0, 14.0):
+        s.pool(x, 6.4, 3.0, color="#6ef090", strength=1.0, alpha=0.2)
+    for x in (-8.0, 0.0, 8.0):
+        s.pool(x, 6.8, 1.8, color="#ff5236", strength=1.0, alpha=0.16)
+    for x in (-5.5, 5.5):
+        s.card("hanging_lamp", x, 4.0, z=2.25, height=1.7, shadow=False, haze=False, dim=0.85)
+        s.pool(x, 3.6, 2.6, color="#ffbd70", strength=1.0, alpha=0.18)
+    s.render("battle_fire_control", cam=(0, -15, 2.0), look=(0, 10, 2.3))

@@ -1,6 +1,6 @@
 """Sky pieces and tileable grounds, painted with numpy (no Blender needed).
 
-    python3 paint2d.py [preview]
+    python3 paint2d.py [preview] [grounds] [sky] [concrete] [linoleum] [creek] [mall] [orchard]
 
 Grounds are seamless: noise is band-limited in the Fourier domain (so it wraps)
 and every stroke is stamped with wrap-around. Everything is posterised into a
@@ -510,3 +510,110 @@ def water_surface():
 if not ARGS or "mall" in ARGS:
     mall_tile()
     water_surface()
+
+
+# --- Chapter 4: No-Man's Orchard -------------------------------------------------------
+
+def orchard_tile():
+    """The orchard floor: long gold-green grass, clover patches, fallen leaves going
+    brown, a windfall apple or two, a few wildflowers. Warm, but painted dark like the
+    other grounds, and low in contrast: fighters and mines stand on it."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(51)
+    v = 0.6 * tile_noise(n, 3, 51) + 0.4 * tile_noise(n, 20, 52, octaves=3)
+    v = posterise(v, 7) * 0.8 + v * 0.2
+    rgb = ramp(v, [(0.0, "#2c2a12"), (0.45, "#3e3c18"), (0.8, "#4e4a1e"), (1.0, "#5c5424")])
+    # Clover: rounder, greener patches.
+    clover = np.clip((tile_noise(n, 5, 53) - 0.62) * 6, 0, 1)[..., None] * 0.45
+    rgb = rgb * (1 - clover) + hexc("#3a4a1c") * clover
+    # Grass blades in gold and green, leaning a little the same way (the afternoon wind).
+    cols = [hexc(c) for c in ("#6e6228", "#7c6c2e", "#5a5e24", "#8a7834", "#4a4e1e", "#94803a")]
+    for _ in range(int(11000 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = -math.pi / 2 + 0.25 + rng.normal(0, 0.4)
+        L = rng.uniform(7, 17) * S
+        c = cols[rng.integers(len(cols))] * rng.uniform(0.85, 1.08)
+        for t in np.linspace(0, 1, int(L) + 2):
+            blend_disc(rgb, x + math.cos(ang) * L * t, y + math.sin(ang) * L * t, max(0.7, 1.4 * S * (1 - t)), c)
+    # Fallen leaves: small almonds in browns and old gold.
+    for _ in range(int(160 * S * S) + 20):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.uniform(0, math.pi)
+        c = hexc(rng.choice(["#7a5a2a", "#8a6a2e", "#6a4a26", "#8a7a3a"]))
+        blend_rect(rgb, x + 1.5 * S, y + 1.5 * S, 13 * S, 6 * S, ang, hexc("#1e1c0e"), 0.4)
+        blend_rect(rgb, x, y, 13 * S, 6 * S, ang, c, 0.9)
+        blend_rect(rgb, x, y, 11 * S, 1.0 * S, ang, c * 0.7, 0.8)
+    # Wildflowers: cream and yellow specks in small clusters.
+    for _ in range(int(26 * S * S) + 6):
+        cx, cy = rng.uniform(0, n), rng.uniform(0, n)
+        col = hexc(rng.choice(["#b8ae80", "#b0943a"]))
+        for k in range(rng.integers(3, 7)):
+            blend_disc(rgb, cx + rng.normal(0, 10 * S), cy + rng.normal(0, 10 * S), 2.2 * S, col, 0.9)
+    # A couple of windfall apples with a soft shadow and a lit side.
+    for _ in range(2):
+        x, y, r = rng.uniform(0, n), rng.uniform(0, n), 9 * S
+        blend_disc(rgb, x + 3 * S, y + 3 * S, r * 1.1, hexc("#14120a"), 0.5)
+        blend_disc(rgb, x, y, r, hexc("#5e2a1c"))
+        blend_disc(rgb, x - 2.5 * S, y - 2.5 * S, r * 0.55, hexc("#74361f"))
+        blend_disc(rgb, x - 0.5 * S, y - 1 * S, 1.2 * S, hexc("#3a2a18"))
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("ground_orchard_tile", rgba, {"height": 4.0, "tile": 4.0})
+
+
+def mud_tile():
+    """Trench mud: churned grey-brown earth, boot-trodden ruts, standing puddles holding
+    the overcast sky, stones, a little rotten straw. Grey and tired, low contrast."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(61)
+    v = 0.6 * tile_noise(n, 3, 61) + 0.4 * tile_noise(n, 22, 62, octaves=3)
+    v = posterise(v, 6) * 0.75 + v * 0.25
+    rgb = ramp(v, [(0.0, "#24211c"), (0.45, "#302c25"), (0.8, "#3b362e"), (1.0, "#454036")])
+    # Ruts: long wavering grooves, dark with a lit ridge beside them.
+    for _ in range(9):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.normal(0, 0.25)
+        L = rng.uniform(300, 700) * S
+        w = rng.uniform(12, 20) * S
+        for t in np.linspace(0, 1, int(L / (3 * S))):
+            px = x + math.cos(ang) * L * t
+            py = y + math.sin(ang) * L * t + math.sin(t * 9 + x) * 6 * S
+            blend_disc(rgb, px, py - w * 0.8, w * 0.45, hexc("#433e34"), 0.12)
+            blend_disc(rgb, px, py, w * 0.6, hexc("#1e1b17"), 0.12)
+    # Boot prints: pairs of rounded ovals along a few tracks.
+    for _ in range(5):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.uniform(0, math.tau)
+        for k in range(8):
+            side = 1 if k % 2 else -1
+            px = x + math.cos(ang) * k * 34 * S - math.sin(ang) * side * 7 * S
+            py = y + math.sin(ang) * k * 34 * S + math.cos(ang) * side * 7 * S
+            blend_rect(rgb, px, py, 22 * S, 10 * S, ang, hexc("#1e1b17"), 0.4)
+    # Puddles: grey sky in still water with a dark wet rim and a pale glint.
+    lvl = tile_noise(n, 4, 63, octaves=3)
+    wet = np.clip((lvl - 0.74) * 25, 0, 1)[..., None]
+    rim = np.clip((lvl - 0.68) * 12, 0, 1)[..., None] * (1 - wet)
+    rgb = rgb * (1 - rim * 0.35) + hexc("#1a1814") * rim * 0.35
+    sky = ramp(tile_noise(n, 2, 64, octaves=2), [(0.0, "#363938"), (1.0, "#454846")])
+    rgb = rgb * (1 - wet * 0.8) + sky * wet * 0.8
+    for _ in range(int(30 * S * S) + 8):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        if wet[int(y) % n, int(x) % n, 0] > 0.6:
+            blend_rect(rgb, x, y, rng.uniform(18, 40) * S, 1.8 * S, 0.0, hexc("#646a66"), 0.35)
+    # Stones and rotten straw.
+    for _ in range(int(420 * S * S)):
+        x, y, r = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(1.5, 4.5) * S
+        if wet[int(y) % n, int(x) % n, 0] > 0.3:
+            continue
+        blend_disc(rgb, x + r * 0.4, y + r * 0.4, r, hexc("#181612"), 0.5)
+        blend_disc(rgb, x, y, r, hexc(rng.choice(["#5a564c", "#4e4a42", "#62584a"])))
+    for _ in range(int(260 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        blend_rect(rgb, x, y, rng.uniform(8, 18) * S, 1.6 * S, rng.uniform(0, math.pi),
+                   hexc(rng.choice(["#5e5432", "#4e4630"])), 0.7)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("ground_mud_tile", rgba, {"height": 4.0, "tile": 4.0})
+
+
+if not ARGS or "orchard" in ARGS:
+    orchard_tile()
+    mud_tile()

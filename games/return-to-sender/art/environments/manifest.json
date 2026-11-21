@@ -1,10 +1,31 @@
 {
+ "apple_crate": {
+  "file": "res://art/environments/apple_crate.png",
+  "height": 0.596
+ },
+ "apple_tree_a": {
+  "file": "res://art/environments/apple_tree_a.png",
+  "height": 4.429
+ },
+ "apple_tree_b": {
+  "file": "res://art/environments/apple_tree_b.png",
+  "height": 4.671
+ },
+ "barbed_wire": {
+  "file": "res://art/environments/barbed_wire.png",
+  "height": 1.38
+ },
  "barrel": {
   "file": "res://art/environments/barrel.png",
   "height": 1.082
  },
  "battle_depot": {
   "file": "res://art/environments/battle_depot.png",
+  "height": 9.0,
+  "background": true
+ },
+ "battle_fire_control": {
+  "file": "res://art/environments/battle_fire_control.png",
   "height": 9.0,
   "background": true
  },
@@ -28,6 +49,11 @@
   "height": 9.0,
   "background": true
  },
+ "battle_orchard": {
+  "file": "res://art/environments/battle_orchard.png",
+  "height": 9.0,
+  "background": true
+ },
  "battle_road": {
   "file": "res://art/environments/battle_road.png",
   "height": 9.0,
@@ -43,6 +69,11 @@
   "height": 9.0,
   "background": true
  },
+ "battle_trench": {
+  "file": "res://art/environments/battle_trench.png",
+  "height": 9.0,
+  "background": true
+ },
  "battle_yard": {
   "file": "res://art/environments/battle_yard.png",
   "height": 9.0,
@@ -51,6 +82,18 @@
  "bridge_broken": {
   "file": "res://art/environments/bridge_broken.png",
   "height": 4.958
+ },
+ "bunker_back_wall": {
+  "file": "res://art/environments/bunker_back_wall.png",
+  "height": 4.062
+ },
+ "burnt_tank": {
+  "file": "res://art/environments/burnt_tank.png",
+  "height": 4.857
+ },
+ "bushel_cart": {
+  "file": "res://art/environments/bushel_cart.png",
+  "height": 2.933
  },
  "cable_car": {
   "file": "res://art/environments/cable_car.png",
@@ -80,6 +123,11 @@
   "file": "res://art/environments/crate.png",
   "height": 1.079
  },
+ "crater": {
+  "file": "res://art/environments/crater.png",
+  "height": 3.534,
+  "flat": true
+ },
  "creek_water": {
   "file": "res://art/environments/creek_water.png",
   "height": 4.0,
@@ -106,6 +154,10 @@
   "file": "res://art/environments/fence.png",
   "height": 2.328
  },
+ "fire_control_bunker": {
+  "file": "res://art/environments/fire_control_bunker.png",
+  "height": 7.311
+ },
  "folding_chairs": {
   "file": "res://art/environments/folding_chairs.png",
   "height": 1.358
@@ -121,6 +173,10 @@
  "fountain": {
   "file": "res://art/environments/fountain.png",
   "height": 3.238
+ },
+ "front_far": {
+  "file": "res://art/environments/front_far.png",
+  "height": 7.049
  },
  "gate_slot": {
   "file": "res://art/environments/gate_slot.png",
@@ -165,6 +221,16 @@
  },
  "ground_mall_tile": {
   "file": "res://art/environments/ground_mall_tile.png",
+  "height": 4.0,
+  "tile": 4.0
+ },
+ "ground_mud_tile": {
+  "file": "res://art/environments/ground_mud_tile.png",
+  "height": 4.0,
+  "tile": 4.0
+ },
+ "ground_orchard_tile": {
+  "file": "res://art/environments/ground_orchard_tile.png",
   "height": 4.0,
   "tile": 4.0
  },
@@ -251,13 +317,30 @@
   "file": "res://art/environments/mannequin_display.png",
   "height": 3.631
  },
+ "mine": {
+  "file": "res://art/environments/mine.png",
+  "height": 0.304
+ },
+ "mine_marker": {
+  "file": "res://art/environments/mine_marker.png",
+  "height": 0.833
+ },
  "notice_board": {
   "file": "res://art/environments/notice_board.png",
   "height": 2.363
  },
+ "orchard_far": {
+  "file": "res://art/environments/orchard_far.png",
+  "height": 10.33
+ },
  "picket_fence": {
   "file": "res://art/environments/picket_fence.png",
   "height": 1.168
+ },
+ "picnic_blanket": {
+  "file": "res://art/environments/picnic_blanket.png",
+  "height": 1.796,
+  "flat": true
  },
  "pigeonhole_rack": {
   "file": "res://art/environments/pigeonhole_rack.png",
@@ -290,6 +373,10 @@
  "rubble_pile": {
   "file": "res://art/environments/rubble_pile.png",
   "height": 1.582
+ },
+ "sandbags": {
+  "file": "res://art/environments/sandbags.png",
+  "height": 1.222
  },
  "school": {
   "file": "res://art/environments/school.png",
@@ -377,6 +464,10 @@
   "file": "res://art/environments/tree_dead.png",
   "height": 7.054
  },
+ "trench_wall": {
+  "file": "res://art/environments/trench_wall.png",
+  "height": 3.036
+ },
  "trophy_case": {
   "file": "res://art/environments/trophy_case.png",
   "height": 2.171
@@ -400,6 +491,10 @@
  "walk_signal": {
   "file": "res://art/environments/walk_signal.png",
   "height": 2.716
+ },
+ "watchtower": {
+  "file": "res://art/environments/watchtower.png",
+  "height": 8.626
  },
  "water_surface": {
   "file": "res://art/environments/water_surface.png",
