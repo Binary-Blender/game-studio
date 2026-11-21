@@ -1272,7 +1272,9 @@ func _build_stage() -> void:
 	_cursor = _label3d("▼", 90, GOLD)
 	_cursor.visible = false
 	add_child(_cursor)
-	_active_mark = _label3d("●", 40, ACCENT)
+	# Whose turn it is: the same big arrow as the target cursor, in orange (playtest:
+	# the small dot was easy to miss).
+	_active_mark = _label3d("▼", 100, ACCENT)
 	_active_mark.visible = false
 	add_child(_active_mark)
 
@@ -1538,7 +1540,7 @@ func _process(delta: float) -> void:
 	if _active_mark.visible and _active_mark.has_meta("f"):
 		var f = _active_mark.get_meta("f")
 		if is_instance_valid(f):
-			_active_mark.position = f.global_position + Vector3(0, f.height + 0.35 + sin(Time.get_ticks_msec() / 200.0) * 0.05, 0)
+			_active_mark.position = f.global_position + Vector3(0, f.height + 0.6 + sin(Time.get_ticks_msec() / 150.0) * 0.1, 0)
 
 
 # --- HUD -------------------------------------------------------------------------------------
@@ -1912,6 +1914,24 @@ func _mark(f) -> void:
 	_active_mark.visible = f != null
 	if f != null:
 		_active_mark.set_meta("f", f)
+	# The active robot's status card lights up too, and the others dim, so the
+	# turn reads from the HUD as well as the stage.
+	for robot in _party_panels:
+		if not is_instance_valid(robot):
+			continue
+		var panel: Control = _party_panels[robot].panel
+		var active: bool = robot == f
+		panel.modulate = Color.WHITE if (active or f == null) else Color(1, 1, 1, 0.7)
+		if not panel.has_meta("base_box"):
+			panel.set_meta("base_box", panel.get_theme_stylebox("panel"))
+		var base = panel.get_meta("base_box")
+		if active and base is StyleBoxFlat:
+			var lit: StyleBoxFlat = base.duplicate()
+			lit.border_color = ACCENT
+			lit.set_border_width_all(4)
+			panel.add_theme_stylebox_override("panel", lit)
+		elif base is StyleBox:
+			panel.add_theme_stylebox_override("panel", base)
 
 
 func _say(text: String) -> void:
