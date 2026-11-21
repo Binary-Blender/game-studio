@@ -560,18 +560,13 @@ func _chapter_three() -> bool:
 	await _dismount()
 	t.check(await _lead("stamp"), "vault: Stamp leads up the ladder")
 
-	# --- The ladder: To be continued ------------------------------------------------------------------
-	area.runner.history.clear()
+	# --- The ladder: Chapter Three complete, then up into the Orchard ------------------------------------
+	_left_history = []
 	await _use("ladder")
-	t.check(Game.check("ch3_done") and area.runner.history.has("title"), "'To be continued: Chapter Four' card at the end of Chapter 3")
-	var card := {}
-	for c in DB.event("ch3.to_be_continued"):
-		if c is Dictionary and c.has("title"):
-			card = c
-	t.check(str(card.get("title", "")) == "To be continued" and str(card.get("subtitle", "")).begins_with("Chapter Four"),
-		"the last card reads 'To be continued' / 'Chapter Four...' (%s)" % card)
+	t.check(Game.check("ch3_done") and _left_history.has("title"), "'Chapter Three complete' card at the end of Chapter 3")
+	t.check(Game.area_id == "orchard_edge", "the ladder leads up to No-Man's Orchard (%s)" % Game.area_id)
 	_end_level = Rules.level()
-	return area.runner.history.has("title")
+	return Game.area_id == "orchard_edge"
 
 
 # =====================================================================================
