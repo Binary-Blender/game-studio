@@ -1,6 +1,6 @@
 extends RefCounted
-## QA walkthrough: plays Chapters 1, 2 and 3 in story order, New Game to "To be
-## continued: Chapter Four", through the real engine.
+## QA walkthrough: plays Chapters 1 to 4 in story order, New Game to "To be
+## continued: Chapter Five: The Foundry", through the real engine.
 ##
 ## How it drives the game:
 ##  - Game.new_game(), Game.goto_area(), Game.end_battle() and Game.load_game()
@@ -21,6 +21,13 @@ extends RefCounted
 ##    while the others ride, let Pick dig mounds and the cave-in, and shop at
 ##    Customer Service through the real shop screen (rows pressed, Q to change
 ##    tab, Esc to leave).
+##  - Chapter 4 walks the minefields the way a player does: press the ability
+##    button (Mercy's Scan) every few metres, then plan a path round the red
+##    flags (a grid A* over the area's live blockers, which the marked mines
+##    are) and walk it. One unmarked mine is stepped on on purpose; the
+##    shelling is stood in, dodged once and taken once; Pick's tunnels are dug
+##    and crawled both ways; every delivery is carried and checked against
+##    data/deliveries.json (and the Courier's Log reads the same).
 ## Plus static checks on the story data, a save/load round trip in each
 ## chapter, a game-over-then-load check, and a replay sweep that re-uses every
 ## actor to catch events that pay out twice.
@@ -28,10 +35,14 @@ extends RefCounted
 const BattleScene := preload("res://scenes/battle/battle.tscn")
 const Rules := preload("res://scripts/battle/rules.gd")
 const Player := preload("res://scripts/world/player.gd")
+const CourierLog := preload("res://scripts/ui/courier_log.gd")
 const SLOT := 97          # a save slot no player uses; deleted afterwards
 const TICK := 0.06        # seconds of player movement per frame (about 0.25 m)
-const CHIP_PRIORITY := ["chip_gnaw", "chip_first_strike", "chip_counter", "chip_thick_plating",
+const CHIP_PRIORITY := ["chip_gnaw", "chip_first_strike", "chip_sandbag", "chip_counter", "chip_thick_plating",
 	"chip_edge_trim", "chip_coolant_loop", "chip_magnet"]
+const GRID := 0.2         # path-planning cell, metres
+const CLEAR := 0.3        # how far the planned path keeps from a blocker's edge
+const LEG := 4.0          # metres walked in a minefield between two scans
 
 var t
 var area: Node = null
@@ -47,11 +58,20 @@ var _end_level := 0
 var _abilities_at_entry := {} # area id -> abilities the party had on first entry
 var _end_level_ch2 := 0
 var _left_history: Array = [] # runner history of the area an event goto just left
+var _end_level_ch4 := 0
+var _blasts: Array = []       # every blast the party took: {"area", "kind", "at", "expected"}
+var _expect_blast := ""       # "mine" / "shell" while a test means to get hit
+var _results := {}            # encounter -> the battle result Dictionary (last one)
+var _turns := {}              # encounter -> turns the last fight took
+var _deliveries := {}         # data/deliveries.json, read straight from the file
 
 
 func run(runner) -> void:
 	t = runner
 	var saved := _snap_game(true)
+	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/deliveries.json"))
+	_deliveries = raw if raw is Dictionary else {}
+	t.check(not _deliveries.is_empty(), "data/deliveries.json loads")
 	_static_checks()
 
 	Game.set_meta("world_test", true)
@@ -68,7 +88,9 @@ func run(runner) -> void:
 		done = await _chapter_two()
 	if done:
 		done = await _chapter_three()
-	t.check(done, "walkthrough: Chapters 1-3 completed from New Game to 'To be continued: Chapter Four'")
+	if done:
+		done = await _chapter_four()
+	t.check(done, "walkthrough: Chapters 1-4 completed from New Game to 'To be continued: Chapter Five: The Foundry'")
 	if done:
 		_story_order_checks()
 		await _replay_sweep()
@@ -570,6 +592,693 @@ func _chapter_three() -> bool:
 
 
 # =====================================================================================
+# Chapter 4
+# =====================================================================================
+
+func _chapter_four() -> bool:
+	# --- The orchard edge: Bushel, the cart, the field post ------------------------------
+	t.check(Game.check("ch4_started"), "Chapter Four card on climbing out into the Orchard")
+	t.check(str(area.hud._title.text) == "Chapter Four" and str(area.hud._subtitle.text) == "No-Man's Orchard",
+		"the card reads 'Chapter Four: No-Man's Orchard' (%s: %s)" % [area.hud._title.text, area.hud._subtitle.text])
+	t.check(Game.party == ["stamp", "howie", "mercy", "pick"], "Chapter 4 starts with all four robots (%s)" % [Game.party])
+	t.check(area.party_has("scan") and area.party_has("dig"), "Mercy can scan and Pick can dig in the Orchard")
+	_delivery("ivys_parcel", "open", "orchard_edge")
+	_delivery("sealed_orders", "none", "orchard_edge")
+	# Back down the ladder and up again: the chapter card doesn't play twice.
+	if not await _take_exit("vault_door"):
+		return _fail("orchard_edge -> vault_door (ladder down)")
+	area.dialogue.auto_choice = 1   # "Climb up."
+	_left_history = []
+	await _use("ladder")
+	area.dialogue.auto_choice = 0
+	t.check(Game.area_id == "orchard_edge" and not area.runner.history.has("title"), "the ladder goes back up to the Orchard without the chapter card again (%s)" % Game.area_id)
+	if Game.area_id != "orchard_edge":
+		return _fail("the ladder doesn't climb back up to the Orchard")
+	await _use("first_tree")
+	await _go(10, 0)   # Bushel hails the party; the rows open
+	t.check(Game.check("met_bushel") and Game.check("trig.orchard_edge.bushel_hail"), "edge: met Bushel past x=10")
+	t.check(not area.actors.bushel.active, "edge: Bushel walks off into the rows")
+	area.shop_packed = load(area.SHOP_SCENE)
+	t.check(Game.scrap >= 2 * Rules.buy_price("apple") + Rules.buy_price("cider_cell"), "enough Scrap for Bushel's cart (%d)" % Game.scrap)
+	await _use("bushel_cart", [["buy", "apple", 2], ["buy", "cider_cell", 1]])
+	t.check("bushel_cart" in area.shops_opened and Game.check("cart_seen"), "Bushel's cart opens the bushel_cart shop")
+	await _go(20, 0)
+	t.check(Game.check("trig.orchard_edge.howie_edge"), "edge: Howie remembers the place without trees")
+	await _use_for("edge_crate", {"apple": 3})
+	await _clear_enemies(["edge_crows"])
+	await _find_and_use("field_post", {})
+	t.check(Game.check("got_field_post") and not area.actors.field_post.active, "edge: Mercy finds the field post in the grass")
+	_delivery("field_post", "open", "orchard_edge")
+	await _use_for("edge_dig", {"field_dressing": 1, "scrap": 30})
+	if not await _take_exit("orchard_rows"):
+		return _fail("orchard_edge -> orchard_rows")
+
+	# --- The rows: Bushel's safe line, one mine on purpose, the mine layer ----------------
+	t.check(Game.check("rows_seen"), "rows: on_enter ran")
+	t.check(area.hazards.mines.size() == 23, "rows: 23 mines laid (%d)" % area.hazards.mines.size())
+	t.check(_marked() == 0, "rows: every mine starts hidden")
+	await _go(6, 0)
+	t.check(Game.check("rows_shown") and Game.check("trig.orchard_rows.mines_stop"), "rows: Bushel stops the party at x=6 and walks the safe line")
+	t.check(not area.actors.bushel.active and area.actors.bushel_far.active, "rows: Bushel now waits up the rows")
+	t.check(_marked() == 0, "rows: talking about the scan doesn't scan (the player presses the button)")
+	await _mine_on_purpose("r1_3")
+	if not await _cross(27.0, -1.0, "rows (walls 1-3, the mine layer)"):
+		return false
+	t.check(Game.check("trig.orchard_rows.layer_comes") and _fought("minelayer_post"), "rows: the mine layer comes past x=21.4 and is fought")
+	if not Game.check("minelayer_beaten"):
+		return _fail("the mine layer wasn't beaten")
+	t.check(_have("pruning_hook") >= 1, "rows: Bushel gives the pruning hook after the mine layer")
+	t.check(not area.actors.mine_layer.active, "rows: the mine layer stays stopped")
+	await _find_and_use("rows_kit", {"field_dressing": 1, "cider_cell": 1})
+	if not await _cross(39.6, -1.4, "rows (walls 4-7)"):
+		return false
+	await _use_for("low_branch", {"apple": 2})
+	await _clear_enemies(["rows_scarecrow"])
+	await _use_for("rows_dig", {"cider_cell": 2, "scrap": 40})
+	t.check(_blast_count("orchard_rows", "mine") == 1, "rows: the only mine that went off is the one stepped on on purpose (%d)" % _blast_count("orchard_rows", "mine"))
+	_check_marks("rows, before the line")
+	if not await _take_exit("line_trench"):
+		return _fail("orchard_rows -> line_trench")
+
+	# --- The Line: HALT, Corporal Hatch, the quartermaster ---------------------------------
+	t.check(Game.check("line_seen"), "line: on_enter ran")
+	await _go(6, 0)
+	t.check(Game.check("line_fight_done") and _fought("mortar_pair"), "line: HALT at x=6, the dug-in mortar pair is fought")
+	if not Game.check("line_fight_done"):
+		return _fail("the Line's mortar pair didn't finish")
+	await _clear_enemies(["line_crows"])
+	t.check(await _try_locked("no_mans_land"), "line: nobody goes over the top before seeing the Corporal")
+	await _use("sentry")
+	await _use("map_table")
+	await _use_for("hatch", {"field_dressing": 2, "sealed_orders": 1})
+	t.check(Game.check("met_hatch") and Game.check("got_sealed_orders"), "line: Hatch hands over the sealed orders")
+	t.check(Game.check("field_post_line"), "line: the field post's first half goes to the Line at the first meeting")
+	_delivery("sealed_orders", "open", "line_trench")
+	_delivery("field_post", "open", "line_trench (half delivered)")
+	await _use("dot")
+	_delivery("dot_letter", "open", "line_trench")
+	await _find_and_use("line_tin", {"cider_cell": 2, "scrap_bomb": 1})
+	await _use_for("line_dig", {"scrap": 50, "apple": 1})
+	area.shop_packed = load(area.SHOP_SCENE)
+	area.dialogue.auto_choice = 0   # "Browse the stores."
+	await _use("quartermaster", [["buy", "scrap_bomb", 1], ["nosell", "sealed_orders", 0], ["sell", "apple", 1]])
+	t.check("quartermaster" in area.shops_opened, "the quartermaster opens the quartermaster shop")
+	t.check(Game.check("got_bolts") and Game.check("met_qm"), "line: Pick takes the sack of bolts")
+	_delivery("bolts", "open", "line_trench")
+	var rows_seen := _flags_with("mine_seen.orchard_rows.")
+	await _save_load_roundtrip("line_box", "mid-Chapter 4 (line_trench, rows mines marked, one spent)")
+	t.check(_flags_with("mine_seen.orchard_rows.") == rows_seen and Game.check("mine.orchard_rows.r1_3"),
+		"mid-Chapter 4: the mine marks (%d) and the spent mine come back with the save" % rows_seen.size())
+
+	# --- Back down the rows after the load: the flags are still in the ground -------------
+	if not await _take_exit("orchard_rows"):
+		return _fail("line_trench -> orchard_rows (back for apples)")
+	var spent: Dictionary = area.hazards.mine("r1_3")
+	t.check(area.hazards.mine_state(spent) == "spent" and not spent.blocker.active, "rows after the load: the mine set off before the save stays spent")
+	var still := 0
+	for m in area.hazards.mines:
+		if Game.check("mine_seen.orchard_rows.%s" % m.id) and m.id != "r1_3":
+			if area.hazards.mine_state(m) == "marked" and m.blocker.active and m.node != null and m.node.visible:
+				still += 1
+	t.check(still == rows_seen.size() and still > 0, "rows after the load: all %d marked mines still show their flags and block (%d)" % [rows_seen.size(), still])
+	if not await _cross(22.0, 0.5, "rows (back west, flags only)"):
+		return false
+	t.check(_marked() == rows_seen.size(), "rows: walking back needed no new marks (%d)" % _marked())
+	area.shop_packed = load(area.SHOP_SCENE)
+	area.dialogue.auto_choice = 0   # "Buy apples."
+	await _use("bushel_far", [["buy", "apple", 3]])
+	t.check("bushel_cart" in area.shops_opened, "Bushel sells apples in the rows after the mine layer")
+	if not await _cross(47.5, 0.0, "rows (east again)"):
+		return false
+	if not await _take_exit("line_trench"):
+		return _fail("orchard_rows -> line_trench (2)")
+	if not await _take_exit("no_mans_land"):
+		return _fail("line_trench -> no_mans_land (over the top)")
+
+	# --- No-man's-land, east: tunnel A, the shells, the bunker door, tunnel B --------------
+	t.check(Game.check("nml_seen"), "no-man's-land: the first whistle and Pick's tunnel hint")
+	t.check(area.hazards.mines.size() == 32 and area.hazards.zones.size() == 2, "no-man's-land: 32 mines and two shelling zones")
+	t.check(area.hazards.zone_live(area.hazards.zones[0]) and area.hazards.zone_live(area.hazards.zones[1]), "no-man's-land: both zones are shelled before Fire Control")
+	if not await _tunnel("tunnel_a", Vector2(18.4, -0.6), "Pick digs tunnel A"):
+		return false
+	t.check(area.actors.tunnel_a_w.active and area.actors.tunnel_a_e.active and not area.actors.tunnel_a.active,
+		"tunnel A: the mound is gone and both ends are Crawl holes")
+	await _clear_enemies(["nml_crows"])
+	await _find_and_use("nml_satchel", {"field_dressing": 2, "scrap_bomb": 1})
+	await _shell_tests()
+	if not await _cross(25.0, 0.5, "no-man's-land (walls B, to Tree One)"):
+		return false
+	t.check(Game.check("tree_one_seen"), "no-man's-land: Howie stops at Tree One")
+	await _use("tree_one")
+	await _use("old_crates")
+	await _clear_enemies(["nml_wire"])
+	await _use_for("nml_dig", {"cider_cell": 1, "scrap_bomb": 1, "scrap": 40})
+	t.check(await _try_locked("fire_control"), "no-man's-land: the bunker door wants a code")
+	t.check(not Game.check("bunker_open"), "no code, no door")
+	if not await _tunnel("tunnel_b", Vector2(47.7, -0.8), "Pick digs tunnel B"):
+		return false
+	if not await _cross(56.0, 0.0, "no-man's-land (walls D, under the shells)"):
+		return false
+	await _clear_enemies(["nml_mortars"])
+	await _use_for("shell_casing", {"scrap": 40})
+	if not await _take_exit("other_trench"):
+		return _fail("no_mans_land -> other_trench")
+
+	# --- The Other Line: Dash, the clerk, Lieutenant Vane -----------------------------------
+	t.check(Game.check("other_seen"), "other trench: on_enter ran")
+	await _use("line_sign")
+	await _use("dash")
+	_delivery("dot_letter", "done", "other_trench")
+	_delivery("dash_reply", "open", "other_trench")
+	await _use_for("clerk", {"field_dressing": 1})
+	_delivery("bolts", "done", "other_trench")
+	_delivery("nuts", "open", "other_trench")
+	await _use_for("vane", {"sealed_orders": 0, "white_flag": 1, "chip_steady_hands": 1, "cider_cell": 2})
+	t.check(Game.check("met_vane") and Game.check("orders_delivered") and Game.check("got_white_flag"), "other trench: Vane reads the orders and sends them back with a white flag")
+	_delivery("sealed_orders", "done", "other_trench")
+	_delivery("return_to_sender", "open", "other_trench")
+	_delivery("white_flag", "open", "other_trench")
+	_delivery("field_post", "done", "other_trench")
+	await _use("tea_table")
+	# Along the front of the trench, well clear of the box of letters (found later).
+	await _go(27.0, 2.2)
+	await _clear_enemies(["other_wire"])
+	await _go(43.5, 2.2)
+	t.check(await _try_locked("orchard_gate"), "other trench: the road east is in plain sight of the guns")
+	await _go(27.0, 2.2)
+	var late_letters := not Game.check("found.other_trench.vane_letters")
+	if not late_letters:
+		notes.append("other_trench: Vane's letters were found on the first visit; the late delivery at the gate is skipped")
+	if not await _take_exit("no_mans_land"):
+		return _fail("other_trench -> no_mans_land")
+
+	# --- No-man's-land, west: the marked D walls, crawl tunnel B back, walk A and B ---------
+	_check_marks("no-man's-land, coming back")
+	if not await _cross(48.6, -1.0, "no-man's-land (walls D, west)"):
+		return false
+	if not await _crawl("tunnel_b_e", Vector2(36.4, -0.6), "tunnel B, east to west"):
+		return false
+	if not await _cross(3.5, 0.0, "no-man's-land (walls B and A on foot, under the shells)"):
+		return false
+	if not await _take_exit("line_trench"):
+		return _fail("no_mans_land -> line_trench")
+
+	# --- The Line again: the reply, Dot's answer, the nuts -----------------------------------
+	await _use_for("hatch", {"sealed_orders": -1, "chip_sandbag": 1})
+	t.check(Game.check("reply_delivered"), "line: Hatch reads the reply and signs the white flag (codes APPLE and PIE)")
+	_delivery("return_to_sender", "done", "line_trench")
+	_delivery("white_flag", "open", "line_trench")
+	await _use_for("dot", {"trench_plate": 1})
+	_delivery("dash_reply", "done", "line_trench")
+	area.dialogue.auto_choice = 1   # "Leave." after the nuts
+	await _use_for("quartermaster", {"scrap": 80})
+	area.dialogue.auto_choice = 0
+	_delivery("nuts", "done", "line_trench")
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("quartermaster", [["nosell", "white_flag", 0]])
+	if not await _take_exit("no_mans_land"):
+		return _fail("line_trench -> no_mans_land (2)")
+
+	# --- No-man's-land, east again: crawl tunnel A both ways, then the bunker door -----------
+	if not await _crawl("tunnel_a_w", Vector2(18.4, -0.6), "tunnel A, west to east"):
+		return false
+	if not await _crawl("tunnel_a_e", Vector2(5.6, -0.7), "tunnel A, east to west"):
+		return false
+	if not await _crawl("tunnel_a_w", Vector2(18.4, -0.6), "tunnel A, west to east (again)"):
+		return false
+	if not await _cross(30.0, 0.0, "no-man's-land (walls B to the bunker)"):
+		return false
+	_door_code_check()
+	if not await _take_exit("fire_control"):
+		return _fail("the bunker door didn't open with APPLE and PIE")
+	t.check(Game.check("bunker_open"), "the bunker door opens to APPLE, then PIE")
+
+	# --- Fire Control -------------------------------------------------------------------------
+	t.check(Game.check("bunker_seen"), "bunker: on_enter ran")
+	await _use("back_note")
+	await _use("bunks")
+	await _use("barrage_log")
+	await _find_and_use("bunker_kit", {"field_dressing": 1, "cider_cell": 1, "scrap_bomb": 2})
+	await _clear_enemies(["bunker_mortars"])
+	await _use("bunker_box")
+	await _go(24.5, 0)
+	t.check(Game.check("trig.fire_control.plotting_room") and _fought("fire_control_boss"), "bunker: the plotting room trigger brings out Fire Control")
+	if not Game.check("fire_control_beaten"):
+		return _fail("Fire Control wasn't beaten")
+	t.check(Game.count("white_flag") == 0, "Fire Control signs for the white flag")
+	_delivery("white_flag", "done", "fire_control")
+	await _use("fire_control")
+	if not await _take_exit("no_mans_land"):
+		return _fail("fire_control -> no_mans_land")
+
+	# --- The ceasefire ----------------------------------------------------------------------------
+	t.check(Game.check("ceasefire_met") and Game.check("carrying_bushel"), "no-man's-land: the ceasefire, and Bushel hands over the bushel")
+	_delivery("bushel", "open", "no_mans_land")
+	t.check(not area.hazards.zone_live(area.hazards.zones[0]) and not area.hazards.zone_live(area.hazards.zones[1]), "no shelling zone is live after Fire Control")
+	t.check(not area.actors.old_crates.active, "the old crates are gone after the ceasefire")
+	if not await _crawl("tunnel_b_w", Vector2(47.7, -0.8), "tunnel B, west to east"):
+		return false
+	var whistles: int = area.hazards.shells_landed + area.hazards.shells.size()
+	await _wait_for(func(): return not area.hazards.shells.is_empty(), 4.5)
+	t.check(area.hazards.shells.is_empty() and area.hazards.shells_landed + area.hazards.shells.size() == whistles,
+		"after the ceasefire, standing in the old shelling zone brings no shell")
+	if not await _crawl("tunnel_b_e", Vector2(36.4, -0.6), "tunnel B, east to west (after the ceasefire)"):
+		return false
+	if not await _cross(57.5, 0.0, "no-man's-land (walls C and D, after the ceasefire)"):
+		return false
+	t.check(_blast_count("no_mans_land", "mine") == 0, "no-man's-land: no mine went off in four crossings (%d)" % _blast_count("no_mans_land", "mine"))
+	if not await _take_exit("other_trench"):
+		return _fail("no_mans_land -> other_trench (with the bushel)")
+
+	# --- The Other Line, with the bushel: Vane's letters, the crate --------------------------
+	t.check(not area.actors.vane.active and not area.actors.dash.active, "other trench: Vane and Dash have gone to the gate")
+	if late_letters:
+		await _find_and_use("vane_letters", {})
+		t.check(not Game.check("got_vane_letters"), "Stamp won't take Vane's letters without asking the sender")
+	await _clear_enemies(["other_wire"])
+	await _use_for("other_dig", {"scrap": 50, "apple": 2})
+	await _use_for("other_crate", {"apple": 3, "cider_cell": 1})
+	if not await _take_exit("orchard_gate"):
+		return _fail("other_trench -> orchard_gate")
+
+	# --- The orchard gate: the picnic, late post, Widow, the road east -------------------------
+	t.check(Game.check("gate_seen"), "gate: on_enter ran")
+	var apples := Game.count("apple")
+	var fights := battles.size()
+	await _go(9, 0)
+	t.check(Game.check("picnic_done") and Game.check("trig.orchard_gate.picnic"), "gate: the picnic at x=9")
+	_check_gain({"apple": apples}, {"apple": 5}, fights, "gate picnic")
+	_delivery("bushel", "done", "orchard_gate")
+	if late_letters:
+		await _use("vane_gate")
+		t.check(Game.check("got_vane_letters"), "gate: Vane hands over her letters after the war")
+		_delivery("vane_letters", "open", "orchard_gate")
+		await _use_for("hatch_gate", {"scrap_bomb": 2})
+		_delivery("vane_letters", "done", "orchard_gate (late delivery)")
+	else:
+		await _use("vane_gate")
+		await _use("hatch_gate")
+	await _use("dot_gate")
+	await _use("dash_gate")
+	area.shop_packed = load(area.SHOP_SCENE)
+	area.dialogue.auto_choice = 0   # "Buy apples."
+	await _use("bushel_gate", [["buy", "cider_cell", 1]])
+	await _use_for("gate_dig", {"scrap": 60})
+	await _use("gate_box")
+	await _go(27, 0)
+	t.check(_fought("widow_skirmish") and Game.check("widow_met"), "gate: Widow drops in past x=27 and is fought")
+	if not Game.check("widow_met"):
+		return _fail("the Widow skirmish didn't finish")
+	var widow: Dictionary = _results.get("widow_skirmish", {})
+	t.check(str(widow.get("outcome", "")) == "win" and str(widow.get("retreat", "")) == "widow",
+		"Widow withdraws: the fight is a win by retreat (outcome %s, retreat %s)" % [widow.get("outcome", "?"), widow.get("retreat", "-")])
+	t.check(int(widow.get("rewards", {}).get("xp", 0)) >= int(DB.enemies.widow.xp), "Widow's retreat pays full XP (%s)" % widow.get("rewards", {}))
+	t.check(not area.actors.widow.active, "gate: Widow is gone up the east road")
+	await _clear_enemies(["gate_scarecrow"])
+	await _use_for("gate_crate", {"apple": 2, "cider_cell": 1})
+	_end_level_ch4 = Rules.level()
+	await _use("road_east")
+	t.check(Game.check("ch4_done"), "gate: the road east ends Chapter 4")
+	t.check(str(area.hud._title.text) == "To be continued" and str(area.hud._subtitle.text) == "Chapter Five: The Foundry",
+		"the ending card reads 'To be continued / Chapter Five: The Foundry' (%s / %s)" % [area.hud._title.text, area.hud._subtitle.text])
+	# Every delivery in the Log is done by now, except the parcel itself.
+	for id in _deliveries:
+		_delivery(id, "open" if id == "ivys_parcel" else "done", "end of Chapter 4")
+	t.check(_unexpected_blasts().is_empty(), "no blast the walk didn't mean to take: %s" % [_unexpected_blasts()])
+	return Game.check("ch4_done")
+
+
+# =====================================================================================
+# Chapter 4 helpers: mines, shells, tunnels, deliveries
+# =====================================================================================
+
+func _on_blasted(at: Vector3, kind: String) -> void:
+	_blasts.append({"area": Game.area_id, "kind": kind, "at": Vector2(at.x, at.z), "expected": _expect_blast == kind})
+
+
+func _blast_count(area_id: String, kind: String) -> int:
+	var n := 0
+	for b in _blasts:
+		if b.area == area_id and b.kind == kind:
+			n += 1
+	return n
+
+
+func _unexpected_blasts() -> Array:
+	return _blasts.filter(func(b): return not b.expected)
+
+
+## Mines marked in this area right now.
+func _marked() -> int:
+	var n := 0
+	for m in area.hazards.mines:
+		if area.hazards.mine_state(m) == "marked":
+			n += 1
+	return n
+
+
+func _flags_with(prefix: String) -> Array:
+	var out := []
+	for f in Game.flags:
+		if str(f).begins_with(prefix):
+			out.append(str(f))
+	out.sort()
+	return out
+
+
+## Every marked mine is a live blocker with its flag showing; nothing else blocks.
+func _check_marks(label: String) -> void:
+	var bad := []
+	for m in area.hazards.mines:
+		var state: String = area.hazards.mine_state(m)
+		var ok: bool = m.blocker.active == (state == "marked")
+		if state == "marked":
+			ok = ok and m.node != null and m.node.visible
+		if not ok:
+			bad.append("%s:%s" % [m.id, state])
+	t.check(bad.is_empty(), "%s: marked mines block and show a flag, others don't (%s)" % [label, bad])
+
+
+func _hp_all() -> Dictionary:
+	var out := {}
+	for id in Game.party:
+		out[str(id)] = Rules.current_hp(str(id))
+	return out
+
+
+## What a blast should leave: 10% of max (rounded up) off each robot, never below 1.
+func _after_blast(before: Dictionary) -> Dictionary:
+	var out := {}
+	for id in before:
+		var hp := int(before[id])
+		out[id] = hp if hp <= 1 else maxi(1, hp - ceili(Rules.max_integrity(id) * 0.1))
+	return out
+
+
+## Apples from the bag for whoever is dented (the pause menu's ITEMS tab).
+func _eat_apples() -> void:
+	for id in Game.party:
+		var rid := str(id)
+		while Rules.current_hp(rid) < Rules.max_integrity(rid) and Game.count("apple") > 0:
+			var hp := Rules.current_hp(rid)
+			if not Rules.use_item_field("apple", rid):
+				break
+			t.check(Rules.current_hp(rid) == mini(Rules.max_integrity(rid), hp + int(DB.items.apple.amount)), "an apple repairs %s by %d" % [rid, int(DB.items.apple.amount)])
+
+
+func _wait_for(cond: Callable, secs: float) -> bool:
+	var end := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < end:
+		if area == null or not is_instance_valid(area):
+			return false
+		if cond.call():
+			return true
+		await t.get_tree().process_frame
+	return cond.call()
+
+
+## The ability button, as a player presses it to scan (Mercy). Next to a dig
+## mound the button would dig instead, so then it's Scan from the same code.
+func _scan() -> int:
+	var before := _marked()
+	var req := "" if area._target.is_empty() else str(area._target.data.get("requires", ""))
+	if req == "" or req == "scan":
+		await _press("ability")
+	else:
+		area.scan()
+	await t.get_tree().process_frame
+	return _marked() - before
+
+
+## Steps onto an unmarked mine on purpose and checks the blast: 10% off every
+## robot (never below 1), thrown back along the trail, the mine spent, no battle.
+func _mine_on_purpose(id: String) -> void:
+	var m: Dictionary = area.hazards.mine(id)
+	if m.is_empty():
+		t.check(false, "%s: mine %s exists" % [Game.area_id, id])
+		return
+	t.check(area.hazards.mine_state(m) == "hidden", "%s: mine %s is still unmarked" % [Game.area_id, id])
+	var real := _hp_all()
+	# Stage two dented robots to see the floor: Howie on 2 Integrity, Mercy on 1.
+	Rules.set_hp("howie", 2)
+	Rules.set_hp("mercy", 1)
+	var staged := _hp_all()
+	var fights := battles.size()
+	var blasts := _blasts.size()
+	_expect_blast = "mine"
+	var r := await _walk(Vector2(m.pos.x, m.pos.z), 0.1)
+	_expect_blast = ""
+	var p: Vector3 = area.player.position
+	t.check(_blasts.size() == blasts + 1 and _blasts.back().kind == "mine", "%s: stepping on unmarked mine %s sets it off (walk: %s)" % [Game.area_id, id, r])
+	t.check(Game.check("mine.%s.%s" % [Game.area_id, id]) and area.hazards.mine_state(m) == "spent", "the mine is spent (flag mine.%s.%s)" % [Game.area_id, id])
+	var want := _after_blast(staged)
+	t.check(_hp_all() == want, "a mine takes 10%% of max Integrity off every robot, never below 1 (%s -> %s, want %s)" % [staged, _hp_all(), want])
+	var gap := Vector2(p.x - m.pos.x, p.z - m.pos.z).length()
+	t.check(gap >= 1.2 and p.x < m.pos.x, "the leader is thrown back along the trail, clear of the blast (%.2f m, at x=%.2f)" % [gap, p.x])
+	t.check(battles.size() == fights and Game.area_id == "orchard_rows" and area.requested.is_empty(), "a mine starts no battle")
+	t.check(Game.check("mine_hint.%s" % Game.area_id) and Game.check("mine_hint_seen"), "the mine hint plays after the first mine in the area")
+	t.check(_idle() and not area.player.scripted, "the party walks again after the blast (no softlock)")
+	# Undo the staging, keep the knock, and eat apples like a player.
+	var knocked := _after_blast(real)
+	for rid in knocked:
+		Rules.set_hp(rid, int(knocked[rid]))
+	_eat_apples()
+
+
+## Stands in shelling zone A: one shell dodged by stepping away, one taken.
+func _shell_tests() -> void:
+	var spot := Vector2(17.0, 0.0)
+	var dodge := Vector2(17.0, -2.1)
+	var there: bool = await _cross(spot.x, spot.y, "no-man's-land (to the shell test spot)")
+	if not there:
+		return
+	await _scan()
+	var hz = area.hazards
+	var zone: Dictionary = hz.zones[0]
+	t.check(hz.zone_live(zone) and (zone.rect as Rect2).has_point(spot), "shells: the leader stands in live zone A")
+	var hp := _hp_all()
+	var blasts := _blasts.size()
+	var landed: int = hz.shells_landed
+	var came := await _wait_for(func(): return not area.hazards.shells.is_empty(), 12.0)
+	t.check(came, "shells: standing in the zone brings a whistle within a period")
+	if not came:
+		return
+	var shell: Dictionary = hz.shells[0]
+	var at: Vector3 = shell.pos
+	var p: Vector3 = area.player.position
+	t.check(Vector2(at.x - p.x, at.z - p.z).length() < 0.3 and (shell.rig as Node3D).visible, "shells: a shadow target grows where the leader stands")
+	var r := await _walk(dodge, 0.1)
+	await _wait_for(func(): return area.hazards.shells_landed > landed, 4.0)
+	t.check(hz.shells_landed == landed + 1 and _blasts.size() == blasts and _hp_all() == hp,
+		"shells: stepping 2 m away in time dodges the shell (walk %s, landed %d, blasts %d)" % [r, hz.shells_landed - landed, _blasts.size() - blasts])
+	# Back onto the spot and wait for the next one to land on us.
+	await _walk(spot, 0.1)
+	var fights := battles.size()
+	_expect_blast = "shell"
+	var hit := await _wait_for(func(): return _blasts.size() > blasts, 12.0)
+	await _settle()
+	_expect_blast = ""
+	t.check(hit and _blasts.back().kind == "shell", "shells: standing still, the next shell lands on the leader")
+	if not hit:
+		return
+	var at2: Vector2 = _blasts.back().at
+	p = area.player.position
+	var want := _after_blast(hp)
+	t.check(_hp_all() == want, "shells: a hit takes 10%% off every robot like a mine (%s -> %s)" % [hp, _hp_all()])
+	t.check(Vector2(p.x, p.z).distance_to(at2) >= 2.0, "shells: the leader is thrown 2 m clear (%.2f m)" % Vector2(p.x, p.z).distance_to(at2))
+	t.check(battles.size() == fights and area.requested.is_empty() and _idle(), "shells: no battle, no softlock")
+	_eat_apples()
+
+
+## Uses a dig mound that tunnels: Pick digs, the party comes up at `exit`.
+func _tunnel(id: String, exit: Vector2, label: String) -> bool:
+	var before := area.get_instance_id()
+	await _use(id)
+	var p: Vector3 = area.player.position
+	var ok: bool = Game.check("cleared.%s.%s" % [Game.area_id, id]) and area.get_instance_id() != before
+	t.check(ok and Vector2(p.x, p.z).distance_to(exit) < 0.5, "%s: and the party comes up at (%.1f, %.1f) (at %.1f, %.1f)" % [label, exit.x, exit.y, p.x, p.z])
+	if not ok:
+		return _fail("%s failed" % label)
+	return true
+
+
+## Crawls through a dug tunnel hole.
+func _crawl(id: String, exit: Vector2, label: String) -> bool:
+	var before := area.get_instance_id()
+	await _use(id)
+	var p: Vector3 = area.player.position
+	var ok: bool = area.get_instance_id() != before and Game.area_id == "no_mans_land"
+	t.check(ok and Vector2(p.x, p.z).distance_to(exit) < 0.5, "%s: crawled out at (%.1f, %.1f) (at %.1f, %.1f)" % [label, exit.x, exit.y, p.x, p.z])
+	if not ok:
+		return _fail("%s failed" % label)
+	return true
+
+
+## Crosses ground that may hide mines, the way a player does: scan, look at the
+## flags, walk a few metres round them, scan again. Fights and events on the
+## way play out. False (and a failure) if the marked mines leave no way through.
+func _cross(x: float, z: float, label: String) -> bool:
+	var goal := Vector2(x, z)
+	var from := Game.area_id
+	var stuck := 0
+	for leg in 80:
+		if Game.area_id != from:
+			return _fail("%s: left the area mid-crossing" % label)
+		var here := Vector2(area.player.position.x, area.player.position.z)
+		if here.distance_to(goal) <= 0.3:
+			return true
+		var minefield: bool = not area.hazards.mines.is_empty()
+		if minefield and area.party_has("scan"):
+			await _scan()
+		var path := _plan(goal)
+		if path.is_empty():
+			return _fail("%s: no way past the marked mines from (%.1f, %.1f) to (%.1f, %.1f)" % [label, here.x, here.y, x, z])
+		var budget := LEG if minefield else INF
+		var cur := here
+		var r := "arrived"
+		for wp in path:
+			var target: Vector2 = wp
+			var seg := cur.distance_to(wp)
+			if seg > budget:
+				target = cur + (wp - cur).normalized() * budget
+			r = await _walk(target, 0.15)
+			budget -= seg
+			cur = target
+			if r != "arrived" or budget <= 0.0:
+				break
+		if r == "left":
+			return _fail("%s: left the area mid-crossing" % label)
+		if r == "blocked" or r == "timeout":
+			stuck += 1
+			if stuck > 4:
+				return _fail("%s: stuck at (%.1f, %.1f)" % [label, area.player.position.x, area.player.position.z])
+	return _fail("%s: never got there" % label)
+
+
+## A path from the leader to `goal` round every live blocker (marked mines,
+## actors, pieces): grid A*, then pulled tight into straight legs.
+func _plan(goal: Vector2) -> Array:
+	var b: Array = area._bounds
+	var x0 := float(b[0])
+	var z0 := float(b[1])
+	var nx := int(ceil((float(b[2]) - x0) / GRID)) + 1
+	var nz := int(ceil((float(b[3]) - z0) / GRID)) + 1
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(0, 0, nx, nz)
+	grid.cell_size = Vector2.ONE
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for bl in area.blockers:
+		if not bl.get("active", true):
+			continue
+		var r: float = float(bl.radius) + CLEAR
+		var c: Vector3 = bl.pos
+		for i in range(maxi(0, int(floor((c.x - r - x0) / GRID))), mini(nx - 1, int(ceil((c.x + r - x0) / GRID))) + 1):
+			for j in range(maxi(0, int(floor((c.z - r - z0) / GRID))), mini(nz - 1, int(ceil((c.z + r - z0) / GRID))) + 1):
+				if Vector2(x0 + i * GRID - c.x, z0 + j * GRID - c.z).length() < r:
+					grid.set_point_solid(Vector2i(i, j))
+	var here := Vector2(area.player.position.x, area.player.position.z)
+	var start := _cell(here, x0, z0, nx, nz)
+	var end := _cell(goal, x0, z0, nx, nz)
+	for di in range(-2, 3):
+		for dj in range(-2, 3):
+			for c in [start, end]:
+				var n: Vector2i = c + Vector2i(di, dj)
+				if grid.is_in_boundsv(n):
+					grid.set_point_solid(n, false)
+	var cells: Array[Vector2i] = grid.get_id_path(start, end)
+	if cells.is_empty():
+		return []
+	var pts: Array = []
+	for c in cells:
+		pts.append(Vector2(x0 + c.x * GRID, z0 + c.y * GRID))
+	pts[pts.size() - 1] = goal
+	var out: Array = []
+	var cur := here
+	var k := 0
+	while k < pts.size():
+		var far := k
+		for m in range(pts.size() - 1, k, -1):
+			if _clear_line(cur, pts[m]):
+				far = m
+				break
+		out.append(pts[far])
+		cur = pts[far]
+		k = far + 1
+	return out
+
+
+func _cell(p: Vector2, x0: float, z0: float, nx: int, nz: int) -> Vector2i:
+	return Vector2i(clampi(roundi((p.x - x0) / GRID), 0, nx - 1), clampi(roundi((p.y - z0) / GRID), 0, nz - 1))
+
+
+## A straight leg that keeps clear of every live blocker.
+func _clear_line(a: Vector2, b: Vector2) -> bool:
+	for bl in area.blockers:
+		if not bl.get("active", true):
+			continue
+		var c := Vector2(bl.pos.x, bl.pos.z)
+		var need: float = float(bl.radius) + CLEAR * 0.8
+		var near := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if c.distance_to(near) < need:
+			# Standing in a blocker's margin already: a leg straight away from it is fine.
+			if near.distance_to(a) < 0.001:
+				continue
+			return false
+	return true
+
+
+## The Courier's Log state of a delivery, from data/deliveries.json's flags:
+## "none" (not started), "open" (start_flag set), "done" (done_flag set too).
+func _delivery(id: String, want: String, where: String) -> void:
+	var d: Dictionary = _deliveries.get(id, {})
+	if d.is_empty():
+		t.check(false, "deliveries.json has '%s'" % id)
+		return
+	var started := Game.check(str(d.get("start_flag", "")))
+	var done := Game.check(str(d.get("done_flag", "")))
+	var state := "done" if done and started else ("open" if started else ("done?" if done else "none"))
+	t.check(state == want, "%s: delivery '%s' is %s (start %s=%s, done %s=%s)" % [where, id, want, d.get("start_flag", ""), started, d.get("done_flag", ""), done])
+	var entry: Dictionary = CourierLog.data().get(id, {})
+	t.check(not entry.is_empty() and CourierLog.is_started(entry) == started and CourierLog.is_done(entry) == done,
+		"%s: the Courier's Log tab shows '%s' the same way" % [where, id])
+
+
+## The bunker door's code is the two halves the Lines hand out: Hatch's APPLE
+## and Vane's PIE, said in that order before the door opens.
+func _door_code_check() -> void:
+	var said := []
+	for c in DB.event("ch4.hatch"):
+		_collect_says(c, said)
+	t.check(said.any(func(s): return "Ours is APPLE" in s), "Hatch gives the Line's half of the code: APPLE")
+	said = []
+	for c in DB.event("ch4.vane"):
+		_collect_says(c, said)
+	t.check(said.any(func(s): return "Ours is PIE" in s), "Vane gives the Other Line's half of the code: PIE")
+	var door: Array = DB.event("ch4.bunker_door")
+	var steps := []
+	if not door.is_empty() and door[0] is Dictionary and str(door[0].get("if", "")) == "reply_delivered":
+		for c in door[0].get("then", []):
+			if c.has("say") and str(c.say) == "STAMP":
+				steps.append(str(c.text))
+			elif c.has("flag"):
+				steps.append("flag:" + str(c.flag))
+			elif c.has("goto"):
+				steps.append("goto:" + str(c.goto))
+	t.check(steps == ["Apple.", "Pie.", "flag:bunker_open", "goto:fire_control"], "the door: Stamp says Apple, then Pie, then it opens (%s)" % [steps])
+
+
+func _collect_says(c, out: Array) -> void:
+	if not c is Dictionary:
+		return
+	if c.has("say"):
+		out.append(str(c.get("text", "")))
+	for key in ["then", "else"]:
+		for sub in c.get(key, []):
+			_collect_says(sub, out)
+
+
+# =====================================================================================
 # Chapter 3 helpers: leader, wading, hidden things, rewards, the shop
 # =====================================================================================
 
@@ -722,7 +1431,8 @@ func _find_button(node: Node, text: String) -> Button:
 
 ## Plays a visit on the real shop screen. Plan steps: [mode ("buy" | "sell"),
 ## id, how many]. Q/E switches tab, a row is focused and pressed, a big buy is
-## confirmed with "Ring it up", Esc leaves.
+## confirmed with "Ring it up", Esc leaves. ["nosell", id, 0] checks a key
+## item the party carries isn't on the Sell tab and can't be sold.
 func _drive_shop(plan: Array) -> void:
 	var tree: SceneTree = t.get_tree()
 	var shop: Node = null
@@ -743,6 +1453,9 @@ func _drive_shop(plan: Array) -> void:
 		var mode := str(step[0])
 		var id := str(step[1])
 		var n := int(step[2])
+		var nosell := mode == "nosell"
+		if nosell:
+			mode = "sell"
 		if str(shop.mode) != mode:
 			var key := InputEventKey.new()
 			key.physical_keycode = KEY_E
@@ -751,6 +1464,15 @@ func _drive_shop(plan: Array) -> void:
 			t.get_viewport().push_input(key)
 			await tree.process_frame
 			t.check(str(shop.mode) == mode, "shop: E switches to the %s tab" % mode)
+		if nosell:
+			var have := Game.count(id)
+			var scrap_was := Game.scrap
+			t.check(have > 0, "shop %s: the party carries key item %s" % [shop.shop_id, id])
+			t.check(shop._button_for(id) == null and not id in shop.listed(), "shop %s: key item %s isn't on the Sell tab" % [shop.shop_id, id])
+			t.check(int(shop.sell(id, 1)) == 0 and Game.count(id) == have and Game.scrap == scrap_was,
+				"shop %s: key item %s can't be sold even when asked directly" % [shop.shop_id, id])
+			t.check(Rules.sell_price(id) == 0 and Rules.buy_price(id) == 0 and Rules.is_key(id), "rules: %s is a key item with no price" % id)
+			continue
 		var row: Button = shop._button_for(id)
 		if row == null:
 			t.check(false, "shop %s lists %s on the %s tab" % [shop.shop_id, id, mode])
@@ -805,6 +1527,8 @@ func _wait_new_area(old: int) -> Node:
 		await t.get_tree().process_frame
 		var cur: Node = t.get_tree().current_scene
 		if cur != null and cur.get_instance_id() != old and "is_loaded" in cur and cur.is_loaded:
+			if cur.has_signal("blasted") and not cur.is_connected("blasted", _on_blasted):
+				cur.connect("blasted", _on_blasted)
 			return cur
 	t.check(false, "softlock: no area loaded after a scene change (area_id=%s)" % Game.area_id)
 	return null
@@ -1029,7 +1753,11 @@ func _clear_enemies(ids: Array) -> void:
 					enemy = e
 			if enemy == null:
 				break
-			await _walk(Vector2(enemy.position.x, enemy.position.z), 0.1)
+			var r := await _walk(Vector2(enemy.position.x, enemy.position.z), 0.1)
+			if r == "arrived" and area._invulnerable > 0.0:
+				# Standing on it while still shaken from a blast (1.5 s of real
+				# time): wait it out and the touch starts the fight.
+				await _wait_for(func(): return area._invulnerable <= 0.0 or not _idle(), 3.0)
 		t.check(Game.check(flag), "field enemy %s beaten and stays gone" % flag)
 
 
@@ -1055,6 +1783,7 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 		return
 
 	var kit_before := _part_counts()
+	var level_in := Rules.level()
 	var odds := _odds(encounter)
 	t.check(odds.win_rounds <= odds.lose_rounds,
 		"%s at level %d looks winnable on paper (party kills in ~%d rounds, enemies in ~%.1f)" % [encounter, Rules.level(), odds.win_rounds, odds.lose_rounds])
@@ -1062,6 +1791,7 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 	seed(hash(encounter) + battles.size())
 	var how := "good"
 	var result: Dictionary = await _run_battle("good")
+	var first_turns := int(result.get("_turns", 0))
 	if str(result.get("outcome", "")) != "win":
 		_restore(snap)
 		how = "perfect"
@@ -1080,6 +1810,12 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 		Rules.heal_all()
 		result = {"outcome": "win", "rewards": {"xp": xp, "scrap": scrap}}
 		how = "forced"
+	var turns := int(result.get("_turns", 0))
+	if how == "perfect":
+		turns = first_turns + turns   # both tries count: the player had to fight it twice
+	result.erase("_turns")
+	_results[encounter] = result
+	_turns[encounter] = turns
 	var kit_after := _part_counts()
 	var kept := true
 	for part in kit_before:
@@ -1088,8 +1824,10 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 	var hp := []
 	for id in Game.party:
 		hp.append("%s %d/%d" % [id, Rules.current_hp(id), Rules.max_integrity(id)])
-	battles.append("%-18s %-15s lv%d %-7s xp+%s  %s" % [encounter, Game.area_id, Rules.level(), how,
-		str(result.get("rewards", {}).get("xp", 0)), ", ".join(PackedStringArray(hp))])
+	var lv := "lv%d" % level_in if Rules.level() == level_in else "lv%d>%d" % [level_in, Rules.level()]
+	battles.append("%-18s %-16s %-7s %-7s t%-2d xp+%s%s  %s" % [encounter, Game.area_id, lv, how, turns,
+		str(result.get("rewards", {}).get("xp", 0)), " (%s withdrew)" % result.retreat if result.has("retreat") else "",
+		", ".join(PackedStringArray(hp))])
 	var old := area.get_instance_id()
 	Game.end_battle(result)
 	area = await _wait_new_area(old)
@@ -1107,6 +1845,8 @@ func _run_battle(sync: String) -> Dictionary:
 		await t.get_tree().process_frame
 		if not box.result.is_empty():
 			break
+	if not box.result.is_empty():
+		box.result["_turns"] = int(battle.get("turn")) + 1
 	battle.queue_free()
 	await t.get_tree().process_frame
 	return box.result
@@ -1121,11 +1861,15 @@ func _odds(encounter: String) -> Dictionary:
 		if front.size() < 2:
 			front.append(id)
 	var foes: Array = DB.encounters.get(encounter, {}).get("enemies", [])
+	var retreat := float(DB.encounters.get(encounter, {}).get("retreat_at", 0.0))
 	var foe_hp := 0.0
 	var foe_plating := 0.0
 	for e in foes:
 		var d: Dictionary = DB.enemies.get(e, {})
-		foe_hp += float(d.get("integrity", 5)) + float(d.get("phase2", {}).get("integrity", 0))
+		var hp := float(d.get("integrity", 5)) + float(d.get("phase2", {}).get("integrity", 0))
+		if retreat > 0.0 and d.get("boss", false):
+			hp *= 1.0 - retreat   # it withdraws at retreat_at: only the top part has to go
+		foe_hp += hp
 		foe_plating += float(d.get("plating", 0))
 	foe_plating /= maxf(1.0, foes.size())
 	var our_plating := 0.0
@@ -1148,7 +1892,8 @@ func _odds(encounter: String) -> Dictionary:
 func _kit_up() -> void:
 	Rules.ensure_full()
 	var fits := {"reinforced_chassis": ["stamp", "chassis"], "magnet_hand": ["stamp", "tool"],
-		"cart_wheel": ["mercy", "chassis"], "mannequin_arm": ["howie", "tool"]}
+		"cart_wheel": ["mercy", "chassis"], "mannequin_arm": ["howie", "tool"],
+		"pruning_hook": ["pick", "tool"], "trench_plate": ["howie", "chassis"]}
 	for part in fits:
 		var who: String = fits[part][0]
 		if Game.count(part) > 0 and who in Game.party and not Game.robots[who].get("parts", {}).has(fits[part][1]):
@@ -1298,6 +2043,29 @@ func _story_order_checks() -> void:
 		var a: int = flag_log.find(pair[0])
 		var b: int = flag_log.find(pair[1])
 		t.check(a >= 0 and b >= 0 and a < b, "Ch3 order: %s (%s before %s)" % [pair[2], pair[0], pair[1]])
+	var ch4 := [["ch3_done", "ch4_started", "Chapter 3 ends before Chapter 4 starts"],
+		["met_bushel", "rows_shown", "Bushel is met before he walks the safe line"],
+		["rows_shown", "mine.orchard_rows.r1_3", "the scan is explained before the first mine"],
+		["minelayer_beaten", "line_fight_done", "the mine layer before the Line"],
+		["got_sealed_orders", "nml_seen", "the orders before going over the top"],
+		["cleared.no_mans_land.tunnel_a", "orders_delivered", "Pick's tunnel on the way to the Other Line"],
+		["orders_delivered", "reply_delivered", "the orders go out before the reply comes back"],
+		["reply_delivered", "bunker_open", "both halves of the code before the bunker door"],
+		["bunker_open", "fire_control_beaten", "the door before Fire Control"],
+		["fire_control_beaten", "ceasefire_met", "Fire Control before the ceasefire"],
+		["carrying_bushel", "picnic_done", "the bushel is carried before the picnic"],
+		["picnic_done", "widow_met", "the picnic before Widow"],
+		["widow_met", "ch4_done", "Widow before the road east"]]
+	for pair in ch4:
+		var a: int = flag_log.find(pair[0])
+		var b: int = flag_log.find(pair[1])
+		t.check(a >= 0 and b >= 0 and a < b, "Ch4 order: %s (%s before %s)" % [pair[2], pair[0], pair[1]])
+	for id in _deliveries:
+		var d: Dictionary = _deliveries[id]
+		var a: int = flag_log.find(str(d.get("start_flag", "")))
+		var b: int = flag_log.find(str(d.get("done_flag", "")))
+		if id != "ivys_parcel":
+			t.check(a >= 0 and b > a, "delivery %s: picked up (%s) before delivered (%s)" % [id, d.get("start_flag", ""), d.get("done_flag", "")])
 
 
 var _sweep_actor := ""
@@ -1318,6 +2086,8 @@ func _replay_sweep() -> void:
 		t.check(_wealth() == before, "replay: re-entering %s pays nothing (on_enter/triggers)" % id)
 		for e in area.enemies:
 			t.check(not Game.check("defeated.%s.%s" % [id, e.data.get("id", "")]), "replay: beaten enemy %s stays gone" % e.data.get("id", ""))
+		if not area.hazards.mines.is_empty():
+			_minefield_open(id)
 		# Hidden things: stand by each and scan.
 		for aid in area.actors:
 			if area.actors[aid].hidden:
@@ -1328,6 +2098,8 @@ func _replay_sweep() -> void:
 			var actor: Dictionary = area.actors[aid]
 			if not actor.active or not actor.data.has("event"):
 				continue
+			if _runs_goto(actor.data):
+				continue   # a crawl hole or door: it leaves the area, nothing to pay twice
 			_sweep_actor = aid
 			await _sweep_use(actor)
 			var first := _wealth()
@@ -1337,6 +2109,29 @@ func _replay_sweep() -> void:
 			t.check(_wealth() == first, "replay: using %s in %s again pays out again (%s -> %s)" % [aid, id, first, _wealth()])
 	_sweep = false
 	_sweep_actor = ""
+
+
+## With every mine in the area marked (each one a blocker), every entry can
+## still reach every exit: no mine wall is closed for good.
+func _minefield_open(id: String) -> void:
+	for m in area.hazards.mines:
+		Game.set_flag(area.hazards.seen_flag(m.id))
+	area.hazards.refresh()
+	var was: Vector3 = area.player.position
+	var entries: Dictionary = area.data.get("entries", {})
+	for e in entries:
+		for exit in area.data.get("exits", []):
+			area.player.position = area._v(entries[e])
+			var path := _plan(Vector2(float(exit.pos[0]), float(exit.pos[1])))
+			t.check(not path.is_empty(), "%s: with every mine marked, entry %s still reaches the exit to %s" % [id, e, exit.get("to", "?")])
+	area.player.position = was
+
+
+func _runs_goto(d: Dictionary) -> bool:
+	var cmds := []
+	_flatten(d.get("event", ""), cmds, {}, [])
+	_flatten(d.get("on_use", ""), cmds, {}, [])
+	return cmds.any(func(c): return c.has("goto"))
 
 
 func _sweep_use(actor: Dictionary) -> void:
@@ -1403,7 +2198,7 @@ func _story_areas() -> Array:
 	var ids := []
 	for id in DB.area_ids():
 		var chapter := int(DB.area(id).get("chapter", 0))
-		if not str(id).begins_with("dev_") and chapter >= 1 and chapter <= 3:
+		if not str(id).begins_with("dev_") and chapter >= 1 and chapter <= 4:
 			ids.append(id)
 	ids.sort()
 	return ids
@@ -1481,6 +2276,8 @@ func _static_checks() -> void:
 		for exit in a.get("exits", []):
 			roots.append(exit.get("locked_event", ""))
 		roots.append(a.get("on_enter", ""))
+		roots.append(a.get("mine_hint", ""))
+		roots.append(a.get("shell_hint", ""))
 		for root in roots:
 			if root is String and root != "":
 				t.check(not DB.event(root).is_empty(), "%s: event %s exists" % [id, root])
@@ -1501,6 +2298,37 @@ func _static_checks() -> void:
 				set_flags[str(c.flag)] = true
 	for flag in used_flags:
 		t.check(set_flags.has(flag), "flag '%s' (%s) is set by some event or the engine" % [flag, used_flags[flag]])
+
+	# The Courier's Log: every delivery's flags are ones the story can set.
+	for id in _deliveries:
+		var d: Dictionary = _deliveries[id]
+		t.check(str(d.get("title", "")) != "" and str(d.get("from", "")) != "" and str(d.get("to", "")) != "", "delivery %s has a title, a sender and an addressee" % id)
+		for key in ["start_flag", "done_flag"]:
+			var f := str(d.get(key, ""))
+			if f == "" or (id == "ivys_parcel" and key == "done_flag"):
+				continue   # the parcel is delivered at the very end of the game
+			t.check(set_flags.has(f), "delivery %s: %s '%s' is set by some event" % [id, key, f])
+	for id in ["sealed_orders", "return_to_sender", "white_flag", "bushel", "field_post", "dot_letter", "dash_reply", "bolts", "nuts", "vane_letters"]:
+		t.check(_deliveries.has(id) and int(_deliveries[id].get("chapter", 0)) == 4, "the Log has Chapter 4 delivery %s" % id)
+
+	# Mines and shelling (Chapter 4).
+	for id in _story_areas():
+		var a: Dictionary = DB.area(id)
+		var seen := {}
+		var b: Array = a.get("bounds", [-10, -2.5, 10, 2.5])
+		for m in a.get("mines", []):
+			var mid := str(m.get("id", ""))
+			t.check(mid != "" and not seen.has(mid), "%s: mine id '%s' is unique" % [id, mid])
+			seen[mid] = true
+			var pos: Array = m.get("pos", [0, 0])
+			t.check(float(pos[0]) >= float(b[0]) and float(pos[0]) <= float(b[2]) and float(pos[1]) >= float(b[1]) and float(pos[1]) <= float(b[3]),
+				"%s: mine %s lies inside the walkable strip" % [id, mid])
+		for z in a.get("shelling", []):
+			t.check(float(z.get("period", 7.0)) >= 2.0 and str(z.get("until_flag", "")) == "fire_control_beaten", "%s: shelling zone %s/%s stops when Fire Control is beaten" % [id, z.get("x", "?"), z.get("z", "?")])
+	t.check(DB.area("orchard_rows").get("mines", []).size() == 23 and DB.area("no_mans_land").get("mines", []).size() == 32, "the rows lay 23 mines and no-man's-land 32 (bible)")
+	t.check(DB.area("no_mans_land").get("shelling", []).size() == 2, "no-man's-land has two shelling zones (bible)")
+	for key in ["sealed_orders", "white_flag"]:
+		t.check(Rules.is_key(key) and Rules.sell_price(key) == 0 and Rules.buy_price(key) == 0, "%s is a key item: never bought or sold" % key)
 
 	# Items, parts, chips the data hands out.
 	for e in DB.enemies:
@@ -1554,6 +2382,7 @@ func _print_summary() -> void:
 	print("--- walkthrough: battles (%d) ---" % battles.size())
 	for line in battles:
 		print("  " + str(line))
-	print("--- walkthrough: level %d at the end of Chapter 2, %d at the end of Chapter 3, %d saves written ---" % [_end_level_ch2, _end_level, saves])
+	print("--- walkthrough: level %d at the end of Chapter 2, %d at the end of Chapter 3, %d at the end of Chapter 4, %d saves written ---" % [_end_level_ch2, _end_level, _end_level_ch4, saves])
+	print("--- walkthrough: blasts taken: %s ---" % [_blasts.map(func(b): return "%s %s at (%.1f, %.1f)%s" % [b.area, b.kind, b.at.x, b.at.y, "" if b.expected else " UNEXPECTED"])])
 	for note in notes:
 		print("  NOTE: " + str(note))
