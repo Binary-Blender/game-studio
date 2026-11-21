@@ -735,7 +735,7 @@ func _problem(id: String) -> String:
 	if is_key(id):
 		return "That's somebody's post. A courier can't sell it."
 	if sell_price(id) <= 0:
-		return "Valued Customer can't put a price on that. Sentimental value only!"
+		return "Nobody here will put a price on that. Sentimental value only!"
 	if id in Game.chips_installed and sellable_count(id) <= 0:
 		return "That chip is installed. Removing it would void your warranty! Uninstall it first."
 	return ""
