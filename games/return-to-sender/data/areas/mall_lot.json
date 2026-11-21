@@ -27,13 +27,6 @@
   },
   "pieces": [
     {
-      "art": "tree_dead",
-      "pos": [
-        -1.0,
-        -4.8
-      ]
-    },
-    {
       "art": "lamp_post_lot",
       "pos": [
         4.0,
