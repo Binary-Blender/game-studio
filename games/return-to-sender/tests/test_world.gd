@@ -360,7 +360,6 @@ func _chapter_four(t) -> void:
 			break
 	orchard.player.auto_input = Vector2.ZERO
 	t.check(hz.blasts == 1 and heard == ["mine"], "walking onto a hidden mine sets it off (and the area says so)")
-	t.check(orchard.hud.blast_count == 1, "the HUD flashes for the blast")
 	t.check(Game.check("mine.dev_orchard.m1") and hz.mine_state(m1) == "spent", "the mine is spent: flag mine.<area>.<id>")
 	var hurt_ok := true
 	for id in Game.party:

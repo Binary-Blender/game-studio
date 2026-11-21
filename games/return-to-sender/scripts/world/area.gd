@@ -24,8 +24,8 @@ extends Node3D
 ##   default half a period) a shell whistles and a shadow grows where the
 ##   leader stands; it lands 1.6 s later, a blast if the leader is still
 ##   within 1.4. shell_hint: like mine_hint, for the first shell hit.
-##   A blast: sfx mine_blast, shake, paper scraps, hud.blast_flash(), the
-##   area's `blasted(at, kind)` signal, 10% of every robot's max Integrity
+##   A blast: sfx mine_blast, shake, paper scraps, hud.flash_damage() (ui-audio),
+##   the area's `blasted(at, kind)` signal, 10% of every robot's max Integrity
 ##   (never below 1), and the leader thrown back along their trail to the
 ##   last safe spot. No battle; nothing can strand the party.
 ## Piece keys: art, pos, height, y, mirror, block, shaded, if_flag, unless_flag.
@@ -96,7 +96,7 @@ const INK := Color("201a15")
 
 signal loaded
 ## A mine went off under the party, or a shell landed on it ("mine" | "shell").
-## The HUD has already flashed (hud.blast_flash); listeners add to it.
+## The HUD has already flashed (hud.flash_damage); listeners add to it.
 signal blasted(at: Vector3, kind: String)
 
 var data := {}

@@ -10,7 +10,7 @@ extends Node3D
 ## shell lands SHELL_WARN seconds later. Craters are only cosmetic.
 ## A blast (a mine, or a shell landing within SHELL_RADIUS of the leader):
 ## sfx mine_blast, a shake, a burst of paper scraps, a red flash on the HUD
-## (hud.blast_flash), every robot loses BLAST_SHARE of its max Integrity but
+## (ui-audio's hud.flash_damage), every robot loses BLAST_SHARE of its max Integrity but
 ## never drops below 1, and the leader is thrown back along their own trail to
 ## the last safe spot. No battle starts, and nothing here can strand the party.
 
@@ -174,7 +174,11 @@ func blast(at: Vector3, kind: String, boom := true) -> void:
 	if boom:
 		explode(at)
 	area.shake(0.8)
-	area.hud.blast_flash(1.0)
+	# The red flash is ui-audio's (hud.flash_damage); a plain flash until it's there.
+	if area.hud.has_method("flash_damage"):
+		area.hud.flash_damage(1.0)
+	else:
+		area.hud.flash(0.6)
 	area.blasted.emit(at, kind)
 	hurt_party()
 	area.hud.toast("A mine! Everyone took a knock." if kind == "mine" else "A shell landed right on top of us!")

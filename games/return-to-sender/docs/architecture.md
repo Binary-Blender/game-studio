@@ -460,13 +460,11 @@ and shelling live in `scripts/world/hazards.gd`.
   of the blast (1.2 m for mines, 2.0 m for shells), inside the bounds, out of
   blockers, out of deep water unless the leader wades, and 1.2 m from every
   hidden mine. If no point qualifies the leader stays put. No battle starts.
-- **HUD hook (for ui-audio):** `hud.blast_flash(strength)` is called on every
-  blast and emits the HUD signal `blast_flashed(strength: float)`. If
-  `res://scenes/ui/blast_flash.tscn` exists, the HUD adds it once and calls its
-  `play(strength: float)` instead of drawing its own red flash, so ui-audio can
-  own the look without touching world files. The area also emits
-  `blasted(at: Vector3, kind: String)` ("mine" or "shell") and is in the group
-  `"area"` (`get_tree().get_first_node_in_group("area")`).
+- **HUD hook:** every blast calls ui-audio's `hud.flash_damage(1.0)` (guarded
+  with `has_method`; a plain `hud.flash()` stands in without it). The area also
+  emits `blasted(at: Vector3, kind: String)` ("mine" or "shell") and is in the
+  group `"area"` (`get_tree().get_first_node_in_group("area")`), for anything
+  else that wants to react (a sound layer, a rumble).
 - **Craters:** a piece with `"art": "crater"` draws a scorch until the art exists.
 - **Backdrops:** `orchard` (low gold sun, long shadows, drawn hills and apple-tree
   rows, grass tufts, pollen motes, sun glow, a faint Halo; it also tiles an
