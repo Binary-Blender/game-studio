@@ -37,6 +37,45 @@
   "height": 1.553,
   "model_height": 1.447
  },
+ "bushel": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    14,
+    17
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/bushel.png",
+  "fps": 8,
+  "frame_size": [
+   267,
+   679
+  ],
+  "frames": 18,
+  "ground_px": 19,
+  "height": 3.232,
+  "model_height": 3.107
+ },
+ "bushel_portrait": {
+  "file": "res://art/characters/bushel_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
  "cart_stray": {
   "anim_fps": {
    "idle": 6,
