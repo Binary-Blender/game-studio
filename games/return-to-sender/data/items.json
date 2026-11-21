@@ -77,7 +77,8 @@
     "desc": "6 damage to every enemy. No Sync, no mercy.",
     "field": false,
     "battle": true,
-    "price": 25
+    "price": 25,
+    "flush": true
   },
   "smoke_flare": {
     "name": "Smoke Flare",
@@ -128,5 +129,57 @@
     "field": true,
     "battle": true,
     "price": 20
+  },
+  "apple": {
+    "name": "Apple",
+    "kind": "heal",
+    "amount": 8,
+    "target": "ally",
+    "desc": "Repairs 8 Integrity. Crisp, red, and grown exactly between the mines.",
+    "field": true,
+    "battle": true,
+    "price": 6
+  },
+  "cider_cell": {
+    "name": "Cider Cell",
+    "kind": "charge",
+    "amount": 6,
+    "target": "none",
+    "desc": "Restores 6 Charge. A battery cell topped up from Bushel's press. Fizzes.",
+    "field": true,
+    "battle": true,
+    "price": 18
+  },
+  "field_dressing": {
+    "name": "Field Dressing",
+    "kind": "revive",
+    "amount": 40,
+    "target": "ally_down",
+    "desc": "Trench-issue. Brings a downed robot back with two-fifths of its Integrity.",
+    "field": true,
+    "battle": true,
+    "price": 24
+  },
+  "sealed_orders": {
+    "name": "Sealed Orders",
+    "kind": "key",
+    "key": true,
+    "amount": 0,
+    "target": "none",
+    "desc": "Orders in a wax-sealed envelope. Couriers don't open mail. Not for sale.",
+    "field": false,
+    "battle": false,
+    "price": 0
+  },
+  "white_flag": {
+    "name": "White Flag",
+    "kind": "key",
+    "key": true,
+    "amount": 0,
+    "target": "none",
+    "desc": "A white flag on a broom handle. Kept folded for years, just in case. Not for sale.",
+    "field": false,
+    "battle": false,
+    "price": 0
   }
 }

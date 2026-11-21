@@ -1043,5 +1043,478 @@
       }
     ],
     "blurb": "The mall's host AI. It has greeted the flood water every morning for thirty-eight years. It would love to help you today."
+  },
+  "crow_drone": {
+    "name": "CROW DRONE",
+    "art": "crow_drone",
+    "integrity": 22,
+    "power": 9,
+    "plating": 0,
+    "speed": 11,
+    "xp": 9,
+    "scrap": 8,
+    "chip": "chip_tattered_wings",
+    "height": 1.0,
+    "color": "#2b2a30",
+    "flying": true,
+    "pockets": [
+      "apple",
+      "cider_cell"
+    ],
+    "drops": [
+      {
+        "id": "apple",
+        "chance": 0.35
+      }
+    ],
+    "moves": [
+      {
+        "name": "Peck",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Flurry",
+        "kind": "hit",
+        "power": -4,
+        "hits": 3,
+        "weight": 2
+      },
+      {
+        "name": "Shiny!",
+        "kind": "steal_item",
+        "power": -3,
+        "weight": 1,
+        "needs": "has_items",
+        "sfx": "crow"
+      },
+      {
+        "name": "Dive",
+        "kind": "hit",
+        "power": 5,
+        "weight": 1,
+        "telegraph": true,
+        "sfx": "crow",
+        "windup": "CROW DRONE climbs high over the trees and circles... it's going to DIVE! (guard!)"
+      }
+    ],
+    "blurb": "A scavenger scout with tattered black-paper wings. It pecks in threes, and it steals anything shiny if you don't guard."
+  },
+  "mortar_bot": {
+    "name": "MORTAR BOT",
+    "art": "mortar_bot",
+    "integrity": 28,
+    "power": 10,
+    "plating": 2,
+    "speed": 3,
+    "xp": 11,
+    "scrap": 11,
+    "chip": "chip_sandbag",
+    "height": 0.85,
+    "color": "#5d6142",
+    "dug_in": true,
+    "part": "trench_plate",
+    "strip": {
+      "plating": -1
+    },
+    "pockets": [
+      "cider_cell",
+      "field_dressing"
+    ],
+    "drops": [
+      {
+        "id": "field_dressing",
+        "chance": 0.2
+      },
+      {
+        "id": "trench_plate",
+        "chance": 0.03
+      }
+    ],
+    "moves": [
+      {
+        "name": "Lob",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3,
+        "ranged": true
+      },
+      {
+        "name": "Airburst",
+        "kind": "all",
+        "power": -3,
+        "weight": 2,
+        "ranged": true
+      },
+      {
+        "name": "Fire for Effect",
+        "kind": "all",
+        "power": 2,
+        "weight": 1,
+        "ranged": true,
+        "telegraph": true,
+        "sfx": "shell_whistle",
+        "windup": "MORTAR BOT drops a shell down the tube... and another... and another! (guard!)"
+      }
+    ],
+    "blurb": "A small mortar, dug in behind sandbags: double Plating, and Pick can't reach its pockets. Howie's Smash, a Scrap Bomb or any Perfect hit flushes it out."
+  },
+  "wire_crawler": {
+    "name": "WIRE CRAWLER",
+    "art": "wire_crawler",
+    "integrity": 32,
+    "power": 9,
+    "plating": 3,
+    "speed": 4,
+    "xp": 11,
+    "scrap": 10,
+    "chip": "chip_barbed_wire",
+    "height": 0.8,
+    "color": "#6a5a4a",
+    "barb": 3,
+    "pockets": [
+      "grease_tin",
+      "oil_can"
+    ],
+    "drops": [
+      {
+        "id": "oil_can",
+        "chance": 0.3
+      }
+    ],
+    "moves": [
+      {
+        "name": "Lash",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Tangle",
+        "kind": "hit",
+        "power": -2,
+        "weight": 2,
+        "ranged": true,
+        "status": "jammed",
+        "chance": 0.5,
+        "turns": 2
+      },
+      {
+        "name": "Coil Up",
+        "kind": "self_status",
+        "status": "barbed",
+        "turns": 2,
+        "weight": 2,
+        "needs": "fresh"
+      },
+      {
+        "name": "Barbed Net",
+        "kind": "all",
+        "power": 1,
+        "weight": 1,
+        "ranged": true,
+        "telegraph": true,
+        "status": "jammed",
+        "chance": 0.4,
+        "turns": 1,
+        "windup": "WIRE CRAWLER spins a net of barbed wire over its head... (guard, or get tangled!)"
+      }
+    ],
+    "blurb": "Lays barbed wire, and wears it. When it's BARBED, hitting it up close cuts you, unless the hit is Perfect. Ranged attacks are safe."
+  },
+  "scarecrow_sentry": {
+    "name": "SCARECROW SENTRY",
+    "art": "scarecrow_sentry",
+    "integrity": 38,
+    "power": 11,
+    "plating": 2,
+    "speed": 2,
+    "xp": 13,
+    "scrap": 12,
+    "chip": "chip_steady_hands",
+    "height": 2.0,
+    "color": "#7a6a3a",
+    "stationary": true,
+    "part": "pruning_hook",
+    "strip": {
+      "power": -2
+    },
+    "pockets": [
+      "apple"
+    ],
+    "drops": [
+      {
+        "id": "apple",
+        "chance": 0.5
+      },
+      {
+        "id": "pruning_hook",
+        "chance": 0.03
+      }
+    ],
+    "moves": [
+      {
+        "name": "Rifle",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3,
+        "ranged": true
+      },
+      {
+        "name": "Long Shot",
+        "kind": "hit",
+        "power": 6,
+        "weight": 2,
+        "ranged": true,
+        "telegraph": true,
+        "lock": true,
+        "windup": "SCARECROW SENTRY's rifle turret swings round to {target}, and stops. ({target}: guard!)"
+      },
+      {
+        "name": "Stare",
+        "kind": "all",
+        "power": -4,
+        "weight": 1,
+        "ranged": true,
+        "status": "distracted",
+        "chance": 0.35,
+        "turns": 2
+      },
+      {
+        "name": "Flap the Rags",
+        "kind": "summon",
+        "summon": "crow_drone",
+        "weight": 1,
+        "needs": "few_allies",
+        "sfx": "crow"
+      }
+    ],
+    "blurb": "An orchard scarecrow with an old rifle turret for a head. It picks one robot, aims for a whole turn, then fires. It shoos crows in, too."
+  },
+  "mine_layer": {
+    "name": "MINE LAYER",
+    "art": "mine_layer",
+    "integrity": 46,
+    "power": 10,
+    "plating": 3,
+    "speed": 3,
+    "xp": 16,
+    "scrap": 16,
+    "chip": "chip_tripwire",
+    "height": 1.5,
+    "color": "#8a4a2a",
+    "pockets": [
+      "scrap_bomb",
+      "field_dressing"
+    ],
+    "drops": [
+      {
+        "id": "field_dressing",
+        "chance": 0.3
+      },
+      {
+        "id": "scrap_bomb",
+        "chance": 0.2
+      }
+    ],
+    "moves": [
+      {
+        "name": "Plough",
+        "kind": "hit",
+        "power": 1,
+        "weight": 3
+      },
+      {
+        "name": "Sow Mines",
+        "kind": "summon",
+        "summon": "tick",
+        "weight": 2,
+        "needs": "few_allies"
+      },
+      {
+        "name": "Detonate",
+        "kind": "detonate",
+        "power": 5,
+        "weight": 2,
+        "needs": "has_mines",
+        "telegraph": true,
+        "sfx": "alarm",
+        "windup": "MINE LAYER flips a red switch. Every mine on the field is ARMED! (break them first, or guard!)"
+      }
+    ],
+    "blurb": "A tractor that sows mines like seed: little walking TICKS. Then it sets them all off at once. Break the ticks before it does."
+  },
+  "gun_battery": {
+    "name": "GUN BATTERY",
+    "art": "gun_battery",
+    "integrity": 24,
+    "power": 9,
+    "plating": 3,
+    "speed": 2,
+    "xp": 8,
+    "scrap": 8,
+    "chip": "chip_spotter",
+    "height": 1.3,
+    "color": "#4a5040",
+    "stationary": true,
+    "battery": true,
+    "pockets": [
+      "spare_cell"
+    ],
+    "drops": [
+      {
+        "id": "spare_cell",
+        "chance": 0.25
+      }
+    ],
+    "moves": [
+      {
+        "name": "Shell",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3,
+        "ranged": true
+      },
+      {
+        "name": "Shrapnel",
+        "kind": "all",
+        "power": -4,
+        "weight": 1,
+        "ranged": true
+      }
+    ],
+    "blurb": "One of Fire Control's gun pods. Every pod still standing makes the BARRAGE hit harder."
+  },
+  "fire_control_boss": {
+    "name": "FIRE CONTROL",
+    "art": "fire_control_boss",
+    "integrity": 140,
+    "power": 11,
+    "plating": 3,
+    "speed": 4,
+    "xp": 130,
+    "scrap": 110,
+    "chip": "chip_fire_plan",
+    "height": 2.8,
+    "color": "#3d5a45",
+    "boss": true,
+    "chip_on_defeat": true,
+    "stationary": true,
+    "drops": [],
+    "schedule": [
+      "Ranging Shot",
+      "Map Pin",
+      "Signal Lamp"
+    ],
+    "moves": [
+      {
+        "name": "Ranging Shot",
+        "kind": "ranging",
+        "power": -4,
+        "ranged": true,
+        "barrage": "barrage",
+        "sfx": "shell_whistle"
+      },
+      {
+        "name": "Map Pin",
+        "kind": "hit",
+        "power": 0,
+        "ranged": true
+      },
+      {
+        "name": "Signal Lamp",
+        "kind": "all",
+        "power": -5,
+        "ranged": true,
+        "status": "distracted",
+        "chance": 0.3,
+        "turns": 2
+      }
+    ],
+    "special_moves": {
+      "barrage": {
+        "name": "BARRAGE",
+        "kind": "barrage",
+        "power": 4,
+        "per_battery": 3,
+        "ranged": true,
+        "sfx": "mine_blast",
+        "windup": "FIRE CONTROL: \"TARGET RANGED.\" BARRAGE NEXT TURN! Guard to halve it. A PERFECT guard from {target} calls it off!"
+      }
+    },
+    "phases": [
+      {
+        "at": 0.5,
+        "power": 1,
+        "summon": "gun_battery",
+        "summon_max": 2,
+        "schedule": [
+          "Ranging Shot",
+          "Map Pin"
+        ],
+        "banner": "FIRE CONTROL: \"FIRE MISSION: CONTINUOUS.\" A fresh gun pod rattles up the rail!"
+      }
+    ],
+    "blurb": "A bunker computer with a plotting table for a face. It still shells no-man's land on schedule. It can't see that the war is over."
+  },
+  "widow": {
+    "name": "WIDOW",
+    "art": "widow",
+    "integrity": 96,
+    "power": 12,
+    "plating": 2,
+    "speed": 14,
+    "xp": 90,
+    "scrap": 60,
+    "chip": "chip_silk_line",
+    "height": 1.3,
+    "color": "#1e1c22",
+    "boss": true,
+    "chip_on_defeat": true,
+    "actions": 2,
+    "drops": [],
+    "retreat_line": "WIDOW: \"...Enough. You'll do.\" She folds her legs, and she's gone up the east road.",
+    "moves": [
+      {
+        "name": "Needle",
+        "kind": "hit",
+        "power": -4,
+        "hits": 2,
+        "weight": 3
+      },
+      {
+        "name": "Sweep",
+        "kind": "all",
+        "power": -5,
+        "weight": 2
+      },
+      {
+        "name": "Silk",
+        "kind": "hit",
+        "power": -6,
+        "weight": 1,
+        "ranged": true,
+        "status": "jammed",
+        "chance": 0.5,
+        "turns": 1
+      },
+      {
+        "name": "Pin",
+        "kind": "hit",
+        "power": 7,
+        "weight": 2,
+        "telegraph": true,
+        "lock": true,
+        "windup": "WIDOW goes very still. Her red eye-slit settles on {target}. ({target}: guard!)"
+      }
+    ],
+    "phases": [
+      {
+        "at": 0.75,
+        "banner": "WIDOW: \"Faster.\""
+      }
+    ],
+    "blurb": "A Foundry hunter drone: eight legs, one red eye-slit. She moves twice a turn, and tells you exactly where she'll strike."
   }
 }

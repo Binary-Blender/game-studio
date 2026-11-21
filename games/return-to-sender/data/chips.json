@@ -183,5 +183,80 @@
     "effect": "loyalty",
     "desc": "Every fight pays half as much Scrap again.",
     "source": "valued_customer_boss"
+  },
+  "chip_sandbag": {
+    "name": "Sandbag",
+    "memory": 1,
+    "price": 90,
+    "effect": "sandbag",
+    "desc": "Every robot starts a fight behind sandbags: for two enemy turns, a missed guard still counts as a Good one.",
+    "source": "mortar_bot"
+  },
+  "chip_steady_hands": {
+    "name": "Steady Hands",
+    "memory": 1,
+    "price": 100,
+    "effect": "steady",
+    "desc": "A wider, slower Sync ring: easier Perfects on hits and guards.",
+    "source": "scarecrow_sentry"
+  },
+  "chip_tattered_wings": {
+    "name": "Tattered Wings",
+    "memory": 1,
+    "price": 80,
+    "bonus": {
+      "speed": 3
+    },
+    "desc": "+3 Speed for the whole party.",
+    "source": "crow_drone"
+  },
+  "chip_barbed_wire": {
+    "name": "Barbed Wire",
+    "memory": 1,
+    "price": 90,
+    "bonus": {
+      "plating": 1,
+      "speed": -2
+    },
+    "desc": "+1 Plating, -2 Speed for the whole party. Prickly, and slow to move in.",
+    "source": "wire_crawler"
+  },
+  "chip_tripwire": {
+    "name": "Tripwire",
+    "memory": 1,
+    "price": 100,
+    "effect": "tripwire",
+    "desc": "The first time each enemy makes a move, it trips a wire for 3 damage.",
+    "source": "mine_layer"
+  },
+  "chip_spotter": {
+    "name": "Spotter",
+    "memory": 1,
+    "price": 90,
+    "effect": "spotter",
+    "desc": "A missed aimed shot still lands, for half damage.",
+    "source": "gun_battery"
+  },
+  "chip_fire_plan": {
+    "name": "Fire Plan",
+    "memory": 2,
+    "price": 240,
+    "effect": "fire_plan",
+    "bonus": {
+      "charge": 5
+    },
+    "desc": "+5 Charge, and every Perfect guard puts 1 Charge back in the battery.",
+    "source": "fire_control_boss"
+  },
+  "chip_silk_line": {
+    "name": "Silk Line",
+    "memory": 2,
+    "price": 200,
+    "bonus": {
+      "power": 1,
+      "speed": 2
+    },
+    "desc": "+1 Power, +2 Speed for the whole party. Widow left it behind. On purpose?",
+    "source": "widow"
   }
 }
