@@ -11,7 +11,11 @@
     "depot_dark": "res://audio/music/depot_dark.wav",
     "school": "res://audio/music/school.wav",
     "clinic": "res://audio/music/clinic.wav",
-    "hoa": "res://audio/music/hoa.wav"
+    "hoa": "res://audio/music/hoa.wav",
+    "mall": "res://audio/music/mall.wav",
+    "mall_tunnels": "res://audio/music/mall_tunnels.wav",
+    "customer_boss": "res://audio/music/customer_boss.wav",
+    "shop": "res://audio/music/shop.wav"
   },
   "sfx": {
     "confirm": "res://audio/sfx/confirm.wav",
@@ -49,6 +53,13 @@
     "engine_far": "res://audio/sfx/engine_far.wav",
     "static": "res://audio/sfx/static.wav",
     "alarm": "res://audio/sfx/alarm.wav",
-    "crash": "res://audio/sfx/crash.wav"
+    "crash": "res://audio/sfx/crash.wav",
+    "chime": "res://audio/sfx/chime.wav",
+    "splash": "res://audio/sfx/splash.wav",
+    "wade": "res://audio/sfx/wade.wav",
+    "dig": "res://audio/sfx/dig.wav",
+    "register": "res://audio/sfx/register.wav",
+    "pa_static": "res://audio/sfx/pa_static.wav",
+    "coin": "res://audio/sfx/coin.wav"
   }
 }

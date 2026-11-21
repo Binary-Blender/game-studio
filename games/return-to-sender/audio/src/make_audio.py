@@ -186,6 +186,41 @@ def tom(f0=150, vel=1.0):
     return vel * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 7)
 
 
+def epiano(f, vel=1.0, dur=1.5, detune=0.0):
+    """A soft electric piano (two-operator FM with a tine click and tremolo)."""
+    n = int((dur + 0.7) * SR)
+    t = np.arange(n) / SR
+    f = f * (1 + detune)
+    mod = np.sin(2 * np.pi * f * t) * (1.1 * np.exp(-t * 6) + 0.2)
+    y = np.sin(2 * np.pi * f * t + mod) + 0.12 * np.sin(2 * np.pi * f * 14 * t) * np.exp(-t * 45)
+    e = env_ad(n, 0.003, 1.4) * np.where(t > dur, np.exp(-(t - dur) * 7), 1.0)
+    return vel * 0.6 * y * e * (1 + 0.12 * np.sin(2 * np.pi * 4.6 * t))
+
+
+def drip(f0, vel=1.0):
+    """A water drop: a short sine that bends upward."""
+    n = int(0.22 * SR)
+    t = np.arange(n) / SR
+    f = f0 * (1 + 0.9 * (1 - np.exp(-t * 45)))
+    return vel * np.sin(2 * np.pi * np.cumsum(f) / SR) * env_ad(n, 0.001, 28)
+
+
+def soft_kick(vel, fc):
+    """A kick through a low-pass: a distant thump. Padded so the filter can't wrap its tail round."""
+    return lowpass(pad_zeros(kick(vel), 0.25), fc)
+
+
+def echo(x, delay, fb=0.45, taps=5, lp=3000):
+    """Tape echo that wraps round the loop (np.roll), so loops stay seamless."""
+    d = int(round(delay * SR))
+    y = x.copy()
+    tap = x
+    for _ in range(taps):
+        tap = lowpass(np.roll(tap, d), lp, 1) * fb
+        y += tap
+    return y
+
+
 # --- music engine ------------------------------------------------------------------------
 
 SCALES = {"minor": [0, 2, 3, 5, 7, 8, 10], "dorian": [0, 2, 3, 5, 7, 9, 10], "major": [0, 2, 4, 5, 7, 9, 11],
@@ -535,6 +570,133 @@ def build_track(name):
             T.add("pad", bar * 4, pad_voice(hz(ch[-1] + 12) * 1.008, T.sec(4) - 0.2, 0.05, bright=1.2))
         melody(T, lambda f, v, d: vibes(f, v, max(d, 0.8)), root, "major", prog, 67, 83, 103, 0.5, 0.3, "mel", 2)
         return T.mix({"bass": (1, .1), "keys": (1, .3), "kit": (.7, .2), "pad": (.8, .5), "mel": (1, .4)}, target_rms=0.11)
+    if name == "mall":
+        # Muzak gone wrong: Db major smooth-jazz chords, slowed, detuned, echoing
+        # down an empty atrium, with the PA chime's shape (5 - 3 - 8) as a hook.
+        T = Track(70, 16)
+        root = 49
+        prog = [[49, 53, 56, 60, 63], [48, 51, 55, 58], [53, 56, 60, 63, 67], [46, 49, 53, 56, 60]]
+        bars = [prog[(b // 2) % 4] for b in range(T.bars)]
+        for bar in range(T.bars):
+            ch = bars[bar]
+            if bar % 2 == 0:
+                for m in voice(ch, 50, 67):
+                    T.add("pad", bar * 4, pad_voice(hz(m) * 0.996, T.sec(8) - 0.3, 0.07, bright=2.2, attack=1.5))
+            for b, length, v in [(0, 1.8, 0.15), (2.5, 0.9, 0.1)]:
+                for m in voice(ch, 55, 70):
+                    T.add("keys", bar * 4 + b, epiano(hz(m), v, T.sec(length), detune=-0.004))
+                    T.add("keys", bar * 4 + b + 0.02, epiano(hz(m), v * 0.6, T.sec(length), detune=0.005))
+            T.add("bass", bar * 4, bass(hz(ch[0] - 12), T.sec(1.7), 0.42, 1.0))
+            T.add("bass", bar * 4 + 2, bass(hz(ch[0] - 5), T.sec(1.4), 0.3, 1.0))
+            T.add("kit", bar * 4, kick(0.14))
+            T.add("kit", bar * 4 + 2.5, kick(0.08))
+            for b in range(8):
+                T.add("kit", bar * 4 + b * 0.5, hat(0.05 if b % 2 else 0.035))
+            T.add("kit", bar * 4 + 1, brush(0.1, 0.2))
+            T.add("kit", bar * 4 + 3, brush(0.12, 0.2))
+        for bar in (0, 8):
+            for k, m in enumerate((80, 77, 85)):   # the PA chime, far away
+                T.add("chime", bar * 4 + k * 0.75, vibes(hz(m) * 0.994, 0.22, 3.0))
+        melody(T, lambda f, v, d: vibes(f * 0.993, v, max(d, 1.4)), root, "major", bars, 68, 82, 211, 0.34, 0.24, "mel", 2)
+        T.buses["mel"] = echo(T.buses["mel"], T.sec(1.5), 0.42, 5, 2400)
+        T.buses["chime"] = echo(T.buses["chime"], T.sec(0.75), 0.5, 6, 2000)
+        return T.mix({"pad": (1, .7), "keys": (1, .55), "bass": (.85, .15), "kit": (.55, .3), "mel": (.9, .75), "chime": (.8, .9)},
+                     master_lp=4200, wobble=0.0022, hiss=0.01, target_rms=0.105)
+    if name == "mall_tunnels":
+        # Service tunnels under the flood: low drones, a pump, drips that echo.
+        T = Track(54, 12)
+        r = np.random.default_rng(307)
+        prog = [[38, 45, 52, 53], [34, 41, 50, 53], [31, 38, 46, 50], [33, 40, 45, 52]]
+        for bar in range(T.bars):
+            ch = prog[(bar // 3) % 4]
+            if bar % 3 == 0:
+                for m in voice(ch, 41, 57):
+                    T.add("pad", bar * 4, pad_voice(hz(m), T.sec(12) - 0.5, 0.09, bright=2.8, attack=3.0, release=3.0))
+                T.add("drone", bar * 4, pad_voice(hz(ch[0] - 12), T.sec(12) - 0.5, 0.3, bright=4.0, attack=2.5, release=3.0))
+            if bar % 2 == 0:
+                T.add("pump", bar * 4 + 0.25, soft_kick(0.7, 300))
+                T.add("pump", bar * 4 + 0.85, soft_kick(0.4, 250))
+            for _ in range(r.integers(2, 5)):
+                T.add("drip", bar * 4 + r.uniform(0, 4), drip(r.uniform(650, 1500), r.uniform(0.08, 0.2)))
+            if bar % 4 == 2:
+                T.add("creak", bar * 4 + r.uniform(0.5, 3), metal([(r.uniform(90, 160), .5, 2.0), (r.uniform(300, 520), .3, 3.5)], 1.8) * 0.1)
+        n = T.n
+        L = n / SR
+        swell = 0.6 + 0.4 * np.sin(2 * np.pi * round(L / 9) / L * np.arange(n) / SR)
+        T.buses["water"] = lowpass(noise(n), 500) * swell * 0.05
+        T.buses["drip"] = echo(T.buses["drip"], T.sec(0.75), 0.5, 6, 2500)
+        return T.mix({"pad": (1, .8), "drone": (.9, .3), "pump": (.8, .6), "drip": (1, .9), "creak": (1, .9), "water": (1, .5)},
+                     master_lp=3600, hiss=0.008, target_rms=0.075)
+    if name == "customer_boss":
+        # The Valued Customer jingle, in minor, at full tilt.
+        T = Track(152, 16)
+        root = 48
+        prog = [[48, 51, 55], [44, 48, 51], [49, 53, 56], [43, 47, 50, 53]]   # Cm Ab Db G7: phrygian push
+        jingle = [(0, 7), (0.5, 12), (1, 15), (1.5, 19), (2.5, 15), (3, 12), (3.5, 13), (4, 12), (6, 7), (6.5, 11)]
+        for bar in range(T.bars):
+            ch = prog[bar % 4]
+            for i in range(8):
+                m = ch[0] - 12 + (12 if i in (3, 7) else 0)
+                T.add("bass", bar * 4 + i * 0.5, bass(hz(m), T.sec(0.4), 0.5, 3.0))
+            for b in (0.5, 1.5, 2.5, 3.5):
+                for m in voice(ch, 60, 72):
+                    T.add("stab", bar * 4 + b, pluck(hz(m), 0.12, 0.25, 2.2))
+            for m in voice(ch, 52, 64):
+                T.add("pad", bar * 4, pad_voice(hz(m), T.sec(4) - 0.1, 0.05, bright=1.2, attack=0.1, release=0.3))
+            for b in range(4):
+                T.add("kit", bar * 4 + b, kick(0.6))
+            for i in range(16):
+                T.add("kit", bar * 4 + i * 0.25, hat(0.14 if i % 2 else 0.07, open_=(i == 14)))
+            T.add("kit", bar * 4 + 1, snare(0.5))
+            T.add("kit", bar * 4 + 3, snare(0.55))
+            if bar % 4 == 3:
+                for k in range(4):
+                    T.add("kit", bar * 4 + 2 + k * 0.5, tom(170 - 20 * k, 0.45))
+            if bar % 4 == 0:
+                T.add("ding", bar * 4, metal([(2217, .6, 4), (3322, .3, 6), (4430, .15, 9)], 1.2))
+        for bar in range(0, T.bars, 2):
+            second_half = bar >= 8
+            for b, d in jingle:
+                m = root + 24 + d
+                if second_half:
+                    T.add("mel", bar * 4 + b, lead(hz(m), T.sec(0.45), 0.3))
+                    T.add("mel", bar * 4 + b, lead(hz(m) * 1.008, T.sec(0.45), 0.16))
+                else:
+                    T.add("box", bar * 4 + b, music_box(hz(m), 0.26, 0.8))
+                    T.add("box", bar * 4 + b, pluck(hz(m - 12), 0.12, 0.3, 2.0))
+        T.buses["ding"] = echo(T.buses["ding"], T.sec(0.75), 0.4, 3, 4000)
+        return T.mix({"bass": (1, .05), "stab": (.8, .25), "pad": (1, .3), "kit": (.9, .1), "mel": (1, .3), "box": (1, .35), "ding": (.5, .5)},
+                     master_lp=9000, wobble=0.0004, target_rms=0.155)
+    if name == "shop":
+        # A bright little counter loop: bossa bass, offbeat keys, the jingle in major.
+        T = Track(116, 16)
+        root = 53
+        prog = [[53, 57, 60, 64], [50, 53, 57, 60], [55, 58, 62, 65], [48, 52, 55, 58]]   # Fmaj7 Dm7 Gm7 C7
+        jingle = [(0, 7), (0.5, 12), (1, 16), (1.5, 19), (2.5, 16), (3, 12), (3.5, 14), (4, 12)]
+        for bar in range(T.bars):
+            ch = prog[bar % 4]
+            for b, m in [(0, ch[0] - 12), (1.5, ch[0] - 5), (2, ch[0] - 12), (3.5, ch[0] - 5)]:
+                T.add("bass", bar * 4 + b, bass(hz(m), T.sec(0.45), 0.38, 1.1))
+            for b in (0.5, 1.5, 2.5, 3.25):
+                for m in voice(ch, 57, 72):
+                    T.add("keys", bar * 4 + b, epiano(hz(m), 0.07, T.sec(0.3)))
+            for i in range(16):
+                T.add("kit", bar * 4 + i * 0.25, hat(0.06 if i % 4 == 2 else 0.03))
+            T.add("kit", bar * 4, kick(0.2))
+            T.add("kit", bar * 4 + 2, kick(0.14))
+            for b in (1.5, 3):
+                T.add("kit", bar * 4 + b, metal([(1900, .4, 70), (3300, .2, 90)], .06))
+            if bar % 8 in (2, 3, 6, 7):
+                arp = voice(ch, 72, 86)
+                for i in range(4):
+                    T.add("box", bar * 4 + i + 0.5, music_box(hz(arp[(i + bar) % len(arp)]), 0.1))
+        for bar in (0, 8):
+            for b, d in jingle:
+                T.add("mel", bar * 4 + b, vibes(hz(root + 12 + d), 0.32, 1.0))
+        for bar in (4, 12):
+            for b, d in jingle[:6]:
+                T.add("mel", bar * 4 + b, vibes(hz(root + 9 + d), 0.28, 1.0))
+        return T.mix({"bass": (1, .1), "keys": (1, .3), "kit": (.7, .15), "box": (1, .45), "mel": (1, .4)}, target_rms=0.11)
     raise KeyError(name)
 
 
@@ -687,6 +849,46 @@ SFX = {
 }
 
 
+# Chapter 3 (the Drowned Mall). Generated after everything above, so adding
+# them left every earlier sound bit-for-bit the same.
+def _pa_static():
+    """A mall PA keying up: mic thump, mains hum, crackle, through a phone-band speaker."""
+    dur = 1.0
+    t = t_axis(dur)
+    n = len(t)
+    hum = sum(np.sin(2 * np.pi * 120 * k * t) / k for k in range(1, 7))
+    hiss = noise(n) * (0.5 + 0.5 * np.abs(np.sin(2 * np.pi * 7 * t)))
+    crackle = layer(dur, *[(rng.uniform(0, dur - .02), noise_burst(.012, 500, 4000, 300) * 2.5) for _ in range(20)])
+    thump = layer(dur, (0, soft_kick(0.9, 300)))
+    x = bandpass(0.55 * hiss + 0.35 * hum + crackle + 0.8 * thump, 300, 3400)
+    return x * np.clip(t / 0.01, 0, 1) * np.clip((dur - t) / 0.12, 0, 1)
+
+
+SFX_CH3 = {
+    "chime": lambda: small_room(layer(2.6, *[(k * 0.36, vibes(hz(m), 0.6, 1.8) + 0.25 * metal([(hz(m) * 2.76, .5, 6)], 1.8))
+                                             for k, m in enumerate((84, 81, 89))]), 0.55, 1.4),
+    "splash": lambda: small_room(layer(1.0, (0, 1.0 * noise_burst(.7, 250, 5000, 7) * np.clip(t_axis(.7) / 0.008, 0, 1)),
+                                       (0, 0.5 * soft_kick(0.6, 400)),
+                                       *[(rng.uniform(.08, .55), drip(rng.uniform(500, 1400), rng.uniform(.2, .45))) for _ in range(9)]), 0.2, 0.4),
+    "wade": lambda: layer(0.7, (0, swept_noise(0.55, 150, 900, 300, 1800, lambda t: np.sin(np.pi * t / 0.55) ** 2) * 1.4),
+                          *[(rng.uniform(.15, .5), drip(rng.uniform(350, 800), rng.uniform(.1, .25))) for _ in range(4)]),
+    "dig": lambda: small_room(layer(1.0, *[(d + rng.uniform(0, .02), lowpass(noise_burst(.12, 200, 4000, 30), 2500)
+                                            + 0.4 * layer(.12, *[(rng.uniform(0, .08), noise_burst(.006, 1500, 7000, 600)) for _ in range(6)]))
+                                           for d in (0, .26, .5)],
+                                        (0.72, 0.9 * soft_kick(0.7, 600)), (0.74, 0.5 * noise_burst(.2, 150, 1500, 20))), 0.15, 0.3),
+    "register": lambda: small_room(layer(1.3, *[(i * 0.045, 0.5 * noise_burst(.03, 1500, 6000, 150) + 0.3 * metal([(rng.uniform(1800, 2600), .4, 90)], .03))
+                                                for i in range(3)],
+                                         (0.16, metal([(2093, 1, 3.5), (4186, .35, 6), (6280, .15, 10)], 1.1)),
+                                         (0.30, 0.6 * swept_noise(0.25, 800, 3000, 300, 1500, lambda t: np.clip(t / 0.02, 0, 1) * np.exp(-t * 6))),
+                                         (0.52, 0.8 * kick(0.6)), (0.52, 0.4 * metal([(260, 1, 14), (710, .5, 20)], .3)),
+                                         *[(0.56 + rng.uniform(0, .25), metal([(rng.uniform(3000, 5200), .3, 60)], .06)) for _ in range(7)]), 0.25, 0.5),
+    "pa_static": lambda: _pa_static(),
+    "coin": lambda: small_room(layer(0.6, (0, metal([(2793, 1, 22), (4434, .6, 30), (6203, .35, 40)], .4)),
+                                     (0.11, 0.45 * metal([(2793, 1, 30), (4434, .6, 40)], .25)),
+                                     (0.17, 0.2 * metal([(2793, 1, 40)], .15))), 0.2, 0.3),
+}
+
+
 # --- output --------------------------------------------------------------------------------------
 
 def write_wav(path, x):
@@ -707,27 +909,45 @@ def fade_edges(x, ms=4):
     return x
 
 
+QUIET = ("cursor", "talk_blip", "step", "beep", "alarm", "wade", "coin")
+OLD_MUSIC = ("title", "depot", "road", "tower", "suburb", "battle", "boss", "victory",
+             "depot_dark", "school", "clinic", "hoa")
+CH3_MUSIC = ("mall", "mall_tunnels", "customer_boss", "shop")
+
+
+def make_sfx(name, make, manifest, stats):
+    x = np.asarray(make(), dtype=np.float64)
+    x = highpass(pad_zeros(x, 0.05), 40)
+    x = x / (np.max(np.abs(x)) + 1e-9) * 0.7               # -3 dBFS peaks
+    loud = np.nonzero(np.abs(x) > 0.002)[0]                # trim the silent tail
+    x = fade_edges(x[: min(len(x), loud[-1] + int(0.03 * SR))] if len(loud) else x)
+    if name in QUIET:
+        x *= 0.6
+    write_wav(ROOT / "sfx" / f"{name}.wav", x)
+    manifest["sfx"][name] = f"res://audio/sfx/{name}.wav"
+    stats.append((name, len(x) / SR, np.max(np.abs(x)), np.sqrt(np.mean(x ** 2)), 0.0))
+
+
+def make_music(name, manifest, stats):
+    x = build_track(name)
+    write_wav(ROOT / "music" / f"{name}.wav", x)
+    manifest["music"][name] = f"res://audio/music/{name}.wav"
+    seam = abs(x[0] - x[-1]) / (np.mean(np.abs(np.diff(x))) + 1e-9)   # seam jump vs a typical step
+    stats.append((name, len(x) / SR, np.max(np.abs(x)), np.sqrt(np.mean(x ** 2)), seam))
+
+
 def main():
     manifest = {"music": {}, "sfx": {}}
     stats = []
+    # Order matters: everything shares one random stream, so new sounds go last.
     for name, make in SFX.items():
-        x = np.asarray(make(), dtype=np.float64)
-        x = highpass(pad_zeros(x, 0.05), 40)
-        x = x / (np.max(np.abs(x)) + 1e-9) * 0.7               # -3 dBFS peaks
-        loud = np.nonzero(np.abs(x) > 0.002)[0]                # trim the silent tail
-        x = fade_edges(x[: min(len(x), loud[-1] + int(0.03 * SR))] if len(loud) else x)
-        if name in ("cursor", "talk_blip", "step", "beep", "alarm"):
-            x *= 0.6
-        write_wav(ROOT / "sfx" / f"{name}.wav", x)
-        manifest["sfx"][name] = f"res://audio/sfx/{name}.wav"
-        stats.append((name, len(x) / SR, np.max(np.abs(x)), np.sqrt(np.mean(x ** 2)), 0.0))
-    for name in ("title", "depot", "road", "tower", "suburb", "battle", "boss", "victory",
-                 "depot_dark", "school", "clinic", "hoa"):
-        x = build_track(name)
-        write_wav(ROOT / "music" / f"{name}.wav", x)
-        manifest["music"][name] = f"res://audio/music/{name}.wav"
-        seam = abs(x[0] - x[-1]) / (np.mean(np.abs(np.diff(x))) + 1e-9)   # seam jump vs a typical step
-        stats.append((name, len(x) / SR, np.max(np.abs(x)), np.sqrt(np.mean(x ** 2)), seam))
+        make_sfx(name, make, manifest, stats)
+    for name in OLD_MUSIC:
+        make_music(name, manifest, stats)
+    for name, make in SFX_CH3.items():
+        make_sfx(name, make, manifest, stats)
+    for name in CH3_MUSIC:
+        make_music(name, manifest, stats)
     (ROOT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for s in stats:
         print("%-13s %6.2fs  peak %.2f  rms %.3f  seam %.2f" % s)
