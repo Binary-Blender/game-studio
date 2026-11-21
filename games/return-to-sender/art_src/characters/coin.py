@@ -95,9 +95,10 @@ sphere("net_bag", 0.11, (0.6, 0.33, 1.08), M("#7a8f88", shadow=0.7), net, scale=
 for k in range(4):
     cyl("net_coin", 0.03, 0.008, (0.56 + 0.03 * k, 0.3 + 0.02 * (k % 2), 1.13 + 0.01 * (k % 3)), M(GOLD), net,
         rot=(0.5 * k, 0.3, 0))
-flip = pivot("flip", (0.25, -0.32, 0.62), root)
-coin = cyl("coin", 0.04, 0.01, (0.25, -0.32, 0.62), M(GOLD), flip, rot=(math.pi / 2, 0, 0))
-torus("coin_rim", 0.04, 0.005, (0.25, -0.32, 0.62), M("#c99a2a"), flip, rot=(math.pi / 2, 0, 0))
+flip = pivot("flip", (0.52, -0.3, 0.6), root)
+coin = cyl("coin", 0.06, 0.012, (0.52, -0.3, 0.6), M(GOLD), flip, rot=(math.pi / 2, 0, 0))
+torus("coin_rim", 0.06, 0.007, (0.52, -0.3, 0.6), M("#c99a2a"), coin, rot=(math.pi / 2, 0, 0))
+rig.star("coin_star", (0.52, -0.308, 0.6), 0.03, M("#c99a2a"), coin)
 # a little heap of counted coins at its feet
 for k in range(5):
     cyl("heap_coin", 0.035, 0.012, (0.32 + 0.025 * (k % 2), 0.12 - 0.02 * k, 0.006 + 0.012 * k), M(GOLD), root)
@@ -105,8 +106,8 @@ for k in range(5):
 
 def coin_flip(i, n):
     u = (i % n) / n
-    flip.location.z += 0.42 * math.sin(math.pi * u)
-    coin.rotation_euler.y = 2 * math.pi * u * 1.5
+    flip.location.z += 0.3 * math.sin(math.pi * u)
+    coin.rotation_euler.z = math.pi * u * 1.6         # tumbling, so it catches the light edge-on and face-on
     arms["n"][0].rotation_euler.y = -0.25 * max(0.0, math.cos(math.pi * u * 2))
 
 

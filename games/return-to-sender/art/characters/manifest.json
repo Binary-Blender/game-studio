@@ -29,13 +29,13 @@
   "file": "res://art/characters/ad_drone.png",
   "fps": 12,
   "frame_size": [
-   402,
-   368
+   401,
+   326
   ],
   "frames": 22,
-  "ground_px": 37,
-  "height": 1.754,
-  "model_height": 1.45
+  "ground_px": -5,
+  "height": 1.553,
+  "model_height": 1.447
  },
  "cart_stray": {
   "anim_fps": {
@@ -431,13 +431,13 @@
   "file": "res://art/characters/mop.png",
   "fps": 10,
   "frame_size": [
-   273,
-   369
+   274,
+   370
   ],
   "frames": 18,
   "ground_px": 26,
-  "height": 1.759,
-  "model_height": 1.626
+  "height": 1.76,
+  "model_height": 1.623
  },
  "mop_portrait": {
   "file": "res://art/characters/mop_portrait.png",
@@ -803,12 +803,12 @@
   "fps": 12,
   "frame_size": [
    313,
-   439
+   432
   ],
   "frames": 14,
   "ground_px": 23,
-  "height": 2.092,
-  "model_height": 1.778
+  "height": 2.058,
+  "model_height": 1.596
  },
  "sentry_turret": {
   "anim_fps": {
