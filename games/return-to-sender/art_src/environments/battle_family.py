@@ -21,7 +21,7 @@ for part in os.listdir(K.PARTS):
         MANIFEST.update(json.load(f))
 
 
-def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0, shadow=False):
+def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0, shadow=False, opacity=1.0):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -58,7 +58,14 @@ def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0
         mix.inputs["B"].default_value = (*C.hex_rgb(haze_color), 1)
         emit.inputs[1].default_value = dim
         L(mix.outputs["Result"], emit.inputs[0])
-        L(tex.outputs["Alpha"], mix_shader.inputs[0])
+        if opacity < 1.0:
+            op = N("ShaderNodeMath")
+            op.operation = "MULTIPLY"
+            op.inputs[1].default_value = opacity
+            L(tex.outputs["Alpha"], op.inputs[0])
+            L(op.outputs[0], mix_shader.inputs[0])
+        else:
+            L(tex.outputs["Alpha"], mix_shader.inputs[0])
     L(transparent.outputs[0], mix_shader.inputs[1])
     L(emit.outputs[0], mix_shader.inputs[2])
     L(mix_shader.outputs[0], out.inputs[0])
@@ -79,7 +86,7 @@ class Stage:
             bpy.data.objects.remove(obj)
         bpy.context.scene.eevee.taa_render_samples = 16
 
-    def card(self, name, x, y, height=None, mirror=False, dim=1.0, z=0.0, shadow=True, haze=True, scale=1.0):
+    def card(self, name, x, y, height=None, mirror=False, dim=1.0, z=0.0, shadow=True, haze=True, scale=1.0, reflect=None):
         entry = MANIFEST[name]
         img = bpy.data.images.load(os.path.join(ART, os.path.basename(entry["file"])), check_existing=True)
         w, h = img.size
@@ -96,6 +103,19 @@ class Stage:
                 loop.uv.x = loop.uv.x / entry["frames"]
         mat = _card_material(name, img, self.haze, self.near, self.far, self.haze_max if haze else 0.0, dim)
         obj.data.materials.append(mat)
+        if reflect is None:
+            reflect = getattr(self, "reflections", False)
+        if reflect and z == 0.0:
+            # Upside-down twin under a see-through water floor: the flood's reflection.
+            bpy.ops.mesh.primitive_plane_add(size=1, location=(x, y, -height / 2), rotation=(math.pi / 2, 0, 0))
+            ref = bpy.context.active_object
+            ref.scale = (width * (-1 if mirror else 1), -height, 1)
+            if entry.get("frames"):
+                for loop in ref.data.uv_layers.active.data:
+                    loop.uv.x = loop.uv.x / entry["frames"]
+            ref.data.materials.append(_card_material(name + "_ref", img, self.haze, self.near, self.far,
+                                                     self.haze_max if haze else 0.0, dim * 0.8))
+            shadow = False     # a shadow on water would hide the reflection
         if shadow and z == 0.0:
             # The same silhouette laid flat behind the piece: a shaped cast shadow.
             bpy.ops.mesh.primitive_plane_add(size=1, location=(x + width * 0.08, y + height * 0.3, 0.01))
@@ -121,6 +141,29 @@ class Stage:
             loop.uv *= reps
         obj.data.materials.append(_card_material(name, img, self.haze, self.near, self.far, self.haze_max, dim))
         return obj
+
+    def water(self, name="water_surface", size=260.0, dim=0.9, opacity=0.78):
+        """A flooded floor: the water tile, part see-through, over the reflections."""
+        entry = MANIFEST[name]
+        img = bpy.data.images.load(os.path.join(ART, os.path.basename(entry["file"])), check_existing=True)
+        bpy.ops.mesh.primitive_plane_add(size=size, location=(0, size / 2 - 20, 0))
+        obj = bpy.context.active_object
+        reps = size / entry["height"]
+        for loop in obj.data.uv_layers.active.data:
+            loop.uv *= reps
+        obj.data.materials.append(_card_material(name, img, self.haze, self.near, self.far, self.haze_max, dim,
+                                                 opacity=opacity))
+        self.reflections = True
+        return obj
+
+    def skylights(self, z, ys=(-2.0, 4.0, 10.0), color="#a9b3b4", strength=1.0, width=2.2):
+        """Long strips of grey roof light running across the ceiling."""
+        mat = self._flat_emit("skylight", color, strength)
+        frame = self._flat_emit("skylight_frame", "#2a2e2e")
+        for y in ys:
+            C.box("sky_strip", (90, width, 0.05), (0, y, z - 0.05), mat)
+            for x in range(-44, 45, 2):
+                C.box("sky_mull", (0.12, width + 0.1, 0.1), (x, y, z - 0.1), frame)
 
     def sky(self, dim=1.0, halo=True, sun=True, sun_x=14.0):
         self.card("sky_dusk", 0, 130, height=95, z=-12, dim=dim, shadow=False, haze=False)
@@ -371,3 +414,84 @@ def _(s):
     for x in (-9.0, -3.0, 3.5, 9.5):
         s.beam(x, 10.6, 3.6, 1.5, 4.8, -18, color="#e8c890", alpha=0.1)
     s.render("battle_hoa", cam=(0, -15, 2.6), look=(0, 10, 3.0))
+
+
+# --- Chapter 3: the Drowned Mall -----------------------------------------------------------
+
+@scene("battle_mall")
+def _(s):
+    """The flooded shopping gallery: shop fronts under grey roof light, the floor a
+    sheet of still water holding their reflections."""
+    s.haze, s.near, s.far, s.haze_max = "#4d5653", 12.0, 48.0, 0.4
+    s.room("#161a19")
+    s.ceiling(8.4, "#1f2423", "#2e3433", beams="truss", y_back=12.5)
+    s.skylights(8.3, ys=(-3.0, 3.5, 10.0))
+    s.water(dim=0.85)
+    for x in (-24, -16, -8, 0, 8, 16, 24):
+        s.card("mall_back_wall", x, 12.6, dim=0.78, shadow=False)
+    s.card("store_front_a", -10.0, 11.0, dim=0.85)
+    s.card("store_front_b", -1.0, 11.2, dim=0.85)
+    s.card("store_front_c", 8.5, 11.0, dim=0.85)
+    s.card("mannequin_display", -9.5, 5.5, dim=0.9)
+    s.card("planter", 4.6, 7.2, dim=0.88)
+    s.card("clothing_rack", -6.6, 3.0, dim=0.9)
+    s.card("kiosk", 9.6, 4.6, mirror=True, dim=0.9)
+    s.card("shopping_cart", 9.2, -0.2, mirror=True, dim=0.92)
+    s.card("planter", -12.5, 1.2, dim=0.9)
+    for x in (-8.0, -1.5, 5.0, 11.0):
+        s.beam(x, 9.0, 8.2, 2.0, 8.5, 14, color="#b6c2c6", alpha=0.09)
+    s.render("battle_mall", cam=(0, -15, 2.6), look=(0, 10, 3.4))
+
+
+@scene("battle_foodcourt")
+def _(s):
+    """The food court on its raised terrazzo island, above the worst of the flood:
+    dead stalls in a row, tables left mid-meal, a kiosk cart."""
+    s.haze, s.near, s.far, s.haze_max = "#4f544e", 12.0, 48.0, 0.38
+    s.room("#171a18")
+    s.ceiling(8.4, "#1f2423", "#2e3433", beams="tiles", y_back=12.5)
+    s.skylights(8.3, ys=(1.0, 9.0), width=3.0)
+    s.ground("ground_mall_tile", dim=0.8)
+    for x in (-24, -16, -8, 0, 8, 16, 24):
+        s.card("mall_back_wall", x, 12.6, dim=0.78, shadow=False)
+    for x in (-11.0, -5.2, 0.6, 6.4, 12.2):
+        s.card("food_counter", x, 10.6, dim=0.86)
+    s.card("planter", -2.2, 7.0, dim=0.88)
+    s.card("food_table", -8.0, 5.8, dim=0.9)
+    s.card("food_table", 6.8, 6.4, mirror=True, dim=0.9)
+    s.card("food_table", -10.6, 1.4, dim=0.92)
+    s.card("kiosk", 10.0, 2.0, mirror=True, dim=0.9)
+    s.card("shopping_cart", -6.4, -0.6, dim=0.92)
+    for x in (-6.0, 2.0, 9.0):
+        s.beam(x, 9.0, 8.2, 2.6, 8.5, -12, color="#b6c2c6", alpha=0.08)
+    s.render("battle_foodcourt", cam=(0, -15, 2.6), look=(0, 10, 3.4))
+
+
+@scene("battle_mall_boss")
+def _(s):
+    """The grand atrium, where Valued Customer makes its stand: the wishing fountain,
+    escalators climbing either side to the dark mezzanine, and the mall's neon woken
+    for the show, pink and teal pools of it on the water."""
+    s.haze, s.near, s.far, s.haze_max = "#3e3a46", 12.0, 50.0, 0.42
+    s.room("#141218")
+    s.ceiling(9.2, "#1a1820", "#2c2a33", beams="truss", y_back=13.0)
+    s.skylights(9.1, ys=(5.0,), width=4.0, color="#9ea8ac", strength=0.85)
+    s.water(dim=0.8, opacity=0.74)
+    for x in (-24, -16, -8, 0, 8, 16, 24):
+        s.card("mall_back_wall", x, 13.4, dim=0.7, shadow=False)
+    s.card("cinema_marquee", 0.0, 12.2, dim=0.8)
+    s.card("escalator", -9.5, 9.5, mirror=True, dim=0.82)
+    s.card("escalator", 9.5, 9.5, dim=0.82)
+    s.card("mall_fountain", 0.0, 7.6, dim=0.88)
+    s.card("mannequin_display", -11.6, 3.8, dim=0.88)
+    s.card("mannequin_display", 11.8, 4.2, mirror=True, dim=0.88)
+    s.card("planter", -6.6, 5.6, dim=0.86)
+    s.card("planter", 6.8, 5.8, mirror=True, dim=0.86)
+    s.card("clothing_rack", 9.8, -0.4, mirror=True, dim=0.9)
+    s.card("shopping_cart", -9.6, -0.2, dim=0.9)
+    for x, c in ((-7.0, "#d06a9a"), (0.0, "#5ec4c0"), (7.0, "#d06a9a")):
+        s.pool(x, 3.0, 3.6, color=c, strength=1.0, alpha=0.22)
+    for x, c, t in ((-5.0, "#d06a9a", 16), (5.0, "#5ec4c0", -16)):
+        s.beam(x, 6.0, 9.0, 1.6, 9.5, t, color=c, alpha=0.1)
+    s.beam(0.0, 7.0, 9.0, 3.5, 9.5, 0, color="#b6c2c6", alpha=0.1)
+    s.render("battle_mall_boss", cam=(0, -15, 2.6), look=(0, 10, 3.6))

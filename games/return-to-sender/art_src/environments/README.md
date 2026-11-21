@@ -13,8 +13,11 @@ can be re-rendered at any time. Nothing is hand-painted.
 | `suburb_family.py` | Chapter 2: `house_a/b/c`, `picket_fence`, `mailbox`, `lawn_patch`, `tree_dead`, `school`, `playground`, `community_center`, `hedge`, `street_lamp` (2-frame flicker) |
 | `interior_family.py` | Inside the depot (`depot_dark`): `interior_back_wall` (tiles every 12 m), `hanging_lamp` (2-frame flicker, hang it with the piece's `"y"`), `interior_pillar`, `mail_sacks`, `pigeonhole_rack` |
 | `hoa_family.py` | Prim's clubhouse: `clubhouse_wall` (tiles every 8 m), `stage_curtain`, `folding_chairs`, `trophy_case` |
-| `paint2d.py` | numpy, no Blender: `sky_dusk`, `halo`, `sun`, and seamless `ground_dirt`, `ground_asphalt`, `ground_lawn`, `ground_concrete`, `ground_linoleum` (`python3 paint2d.py [preview] [grounds] [sky] [concrete] [linoleum]`) |
-| `battle_family.py` | `battle_yard`, `battle_road`, `battle_tower`, `battle_suburb`, `battle_depot`, `battle_hoa`: opaque 2400x1100 dioramas built from the rendered pieces (run last) |
+| `mallkit.py` | Chapter 3 shared bits: mall palette, `tidemark()` post (darkens below the flood's high-water line and draws a silty tide line), `tube()` bent tubes, dead `neon()`, `shutter()`, `scallops()`, dark shop `interior()`, `display_window()`, `scale_all()` |
+| `mall_family.py` | Chapter 3 inside the mall: `mall_back_wall` (tiles every 8 m, 7.2 m tall to match the `mall_flooded` ceiling), `mall_fountain`, `escalator`, `planter`, `food_counter`, `kiosk`, `store_front_a/b/c`, `mannequin_display`, `clothing_rack`, `cinema_marquee`, `food_table` (extra) |
+| `mall_lot_family.py` | Chapter 3 outside and under: `mall_facade`, `shopping_cart` (wire drawn without a cut edge), `lamp_post_lot`, `vault_door` (2-frame amber lamp; 4.3 m to fit the `mall_tunnels` ceiling), `dig_mound`, `tunnel_back_wall` (tiles every 8 m, 4.4 m tall; world's `mall_tunnels` asks for it) |
+| `paint2d.py` | numpy, no Blender: `sky_dusk`, `halo`, `sun`, and seamless `ground_dirt`, `ground_asphalt`, `ground_lawn`, `ground_concrete`, `ground_linoleum`, `creek_water`, and Chapter 3's `ground_mall_tile` (terrazzo) and `water_surface` (flat floodwater) (`python3 paint2d.py [preview] [grounds] [sky] [concrete] [linoleum] [creek] [mall]`) |
+| `battle_family.py` | `battle_yard`, `battle_road`, `battle_tower`, `battle_suburb`, `battle_depot`, `battle_hoa`, `battle_mall`, `battle_foodcourt`, `battle_mall_boss`: opaque 2400x1100 dioramas built from the rendered pieces (run last). `Stage.water()` lays a part see-through flood floor and gives every card an upside-down reflection under it |
 | `merge_manifest.py` | Folds each render's entry into `art/environments/manifest.json` |
 | `contact_sheet.py` | Review sheet of rendered PNGs |
 
@@ -43,6 +46,12 @@ Order for a full rebuild: the families and `paint2d.py`, then `battle_family.py`
 - **No see-through glass.** A cutout can't show what's behind glass: build cabinets and
   doors as frames, with a pale glint stroke.
 - **Fine mesh is drawn without a cut edge** (the fence's `post()`), or the edge fills it.
+- **The flood line.** Every Drowned Mall piece that stands in the water wears the same
+  tide line (`mallkit.tidemark`, 0.9 m indoors, lower outside), so pieces from different
+  scripts read as one flooded place, wet or dry.
+- **Fit the room.** Interior walls are as tall as their preset's ceiling (`ceiling_y` in
+  `scripts/world/backdrops.gd`): world tiles the wall art at that height, so a taller
+  wall would be shrunk and stop matching the pieces in front of it.
 - **Tiling walls** are built a little wider than one period and cropped (`crop_x_m`).
   Don't build them three periods wide: full-size renders over about 5,000 px came back
   blank on this GPU.
