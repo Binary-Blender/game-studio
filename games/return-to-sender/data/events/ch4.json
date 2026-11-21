@@ -14,7 +14,12 @@
       "save": true
     }
   ],
-  "ch4.nothing": [],
+  "ch4.nothing": [
+    {
+      "say": "STAMP",
+      "text": "Thank you. Good afternoon."
+    }
+  ],
   "ch4.mound_look": [
     {
       "say": "STAMP",
@@ -409,7 +414,11 @@
     },
     {
       "say": "STAMP",
-      "text": "I do not open mail. But the label says: LETTERS TO THE TROOPS. FROM CLASS 4B, MAPLE HOLLOW SCHOOL."
+      "text": "I do not open mail."
+    },
+    {
+      "say": "STAMP",
+      "text": "But the label says: LETTERS TO THE TROOPS. FROM CLASS 4B, MAPLE HOLLOW SCHOOL."
     },
     {
       "say": "HOWIE",
@@ -2309,7 +2318,7 @@
     },
     {
       "say": "HOWIE",
-      "text": "Titan Four stepped around it. The whole column had to stop and wait."
+      "text": "Titan Four stepped around it. The whole column waited."
     },
     {
       "say": "MERCY",

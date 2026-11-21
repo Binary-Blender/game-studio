@@ -2630,13 +2630,33 @@
       "else": [
         {
           "say": "STAMP",
-          "text": "Up the ladder. The Orchard is east."
+          "text": "The ladder up to the Orchard."
         },
         {
-          "goto": "orchard_edge",
-          "entry": "from_ladder"
+          "choice": [
+            [
+              "Not yet.",
+              "ch3.ladder_stay"
+            ],
+            [
+              "Climb up.",
+              "ch3.ladder_up"
+            ]
+          ]
         }
       ]
+    }
+  ],
+  "ch3.ladder_stay": [
+    {
+      "say": "STAMP",
+      "text": "Not yet."
+    }
+  ],
+  "ch3.ladder_up": [
+    {
+      "goto": "orchard_edge",
+      "entry": "from_ladder"
     }
   ],
   "ch3.mop_shop": [
