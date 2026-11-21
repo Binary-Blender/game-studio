@@ -41,6 +41,14 @@
   "file": "res://art/environments/cable_car.png",
   "height": 4.233
  },
+ "cinema_marquee": {
+  "file": "res://art/environments/cinema_marquee.png",
+  "height": 6.936
+ },
+ "clothing_rack": {
+  "file": "res://art/environments/clothing_rack.png",
+  "height": 2.312
+ },
  "clubhouse": {
   "file": "res://art/environments/clubhouse.png",
   "height": 10.779
@@ -71,6 +79,14 @@
   "file": "res://art/environments/depot_interior_wall.png",
   "height": 4.669
  },
+ "dig_mound": {
+  "file": "res://art/environments/dig_mound.png",
+  "height": 0.777
+ },
+ "escalator": {
+  "file": "res://art/environments/escalator.png",
+  "height": 5.273
+ },
  "fence": {
   "file": "res://art/environments/fence.png",
   "height": 2.328
@@ -78,6 +94,14 @@
  "folding_chairs": {
   "file": "res://art/environments/folding_chairs.png",
   "height": 1.358
+ },
+ "food_counter": {
+  "file": "res://art/environments/food_counter.png",
+  "height": 4.22
+ },
+ "food_table": {
+  "file": "res://art/environments/food_table.png",
+  "height": 2.401
  },
  "fountain": {
   "file": "res://art/environments/fountain.png",
@@ -172,6 +196,14 @@
   "file": "res://art/environments/interior_pillar.png",
   "height": 5.711
  },
+ "kiosk": {
+  "file": "res://art/environments/kiosk.png",
+  "height": 3.214
+ },
+ "lamp_post_lot": {
+  "file": "res://art/environments/lamp_post_lot.png",
+  "height": 8.266
+ },
  "lawn_patch": {
   "file": "res://art/environments/lawn_patch.png",
   "height": 1.065
@@ -188,6 +220,22 @@
   "file": "res://art/environments/mailbox.png",
   "height": 1.666
  },
+ "mall_back_wall": {
+  "file": "res://art/environments/mall_back_wall.png",
+  "height": 7.29
+ },
+ "mall_facade": {
+  "file": "res://art/environments/mall_facade.png",
+  "height": 7.627
+ },
+ "mall_fountain": {
+  "file": "res://art/environments/mall_fountain.png",
+  "height": 5.649
+ },
+ "mannequin_display": {
+  "file": "res://art/environments/mannequin_display.png",
+  "height": 3.631
+ },
  "notice_board": {
   "file": "res://art/environments/notice_board.png",
   "height": 2.363
@@ -199,6 +247,10 @@
  "pigeonhole_rack": {
   "file": "res://art/environments/pigeonhole_rack.png",
   "height": 2.776
+ },
+ "planter": {
+  "file": "res://art/environments/planter.png",
+  "height": 4.358
  },
  "playground": {
   "file": "res://art/environments/playground.png",
@@ -236,6 +288,10 @@
   "file": "res://art/environments/shelf.png",
   "height": 2.71
  },
+ "shopping_cart": {
+  "file": "res://art/environments/shopping_cart.png",
+  "height": 1.33
+ },
  "sign_depot": {
   "file": "res://art/environments/sign_depot.png",
   "height": 2.454
@@ -260,6 +316,18 @@
  "stage_curtain": {
   "file": "res://art/environments/stage_curtain.png",
   "height": 5.589
+ },
+ "store_front_a": {
+  "file": "res://art/environments/store_front_a.png",
+  "height": 5.196
+ },
+ "store_front_b": {
+  "file": "res://art/environments/store_front_b.png",
+  "height": 5.751
+ },
+ "store_front_c": {
+  "file": "res://art/environments/store_front_c.png",
+  "height": 5.073
  },
  "street_lamp": {
   "file": "res://art/environments/street_lamp.png",
@@ -297,6 +365,22 @@
  "trophy_case": {
   "file": "res://art/environments/trophy_case.png",
   "height": 2.171
+ },
+ "tunnel_back_wall": {
+  "file": "res://art/environments/tunnel_back_wall.png",
+  "height": 4.468
+ },
+ "vault_door": {
+  "file": "res://art/environments/vault_door.png",
+  "height": 4.337,
+  "frames": 2,
+  "fps": 1.5,
+  "anims": {
+   "idle": [
+    0,
+    1
+   ]
+  }
  },
  "walk_signal": {
   "file": "res://art/environments/walk_signal.png",
