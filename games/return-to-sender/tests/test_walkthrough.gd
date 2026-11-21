@@ -1,6 +1,6 @@
 extends RefCounted
-## QA walkthrough: plays Chapters 1 and 2 in story order, New Game to "To be
-## continued", through the real engine.
+## QA walkthrough: plays Chapters 1, 2 and 3 in story order, New Game to "To be
+## continued: Chapter Four", through the real engine.
 ##
 ## How it drives the game:
 ##  - Game.new_game(), Game.goto_area(), Game.end_battle() and Game.load_game()
@@ -16,6 +16,11 @@ extends RefCounted
 ##    returns to the area and the parked rest of the event plays.
 ##  - Between fights the "player" equips parts and installs chips with the
 ##    battle rules (what the pause menu does).
+##  - Chapter 3 adds what a player does with the new mechanics: switch the
+##    leader with the switch_leader action (Tab), let Howie wade deep water
+##    while the others ride, let Pick dig mounds and the cave-in, and shop at
+##    Customer Service through the real shop screen (rows pressed, Q to change
+##    tab, Esc to leave).
 ## Plus static checks on the story data, a save/load round trip in each
 ## chapter, a game-over-then-load check, and a replay sweep that re-uses every
 ## actor to catch events that pay out twice.
@@ -40,6 +45,8 @@ var _lose_next := ""          # encounter to lose on purpose (game-over test)
 var _sweep := false
 var _end_level := 0
 var _abilities_at_entry := {} # area id -> abilities the party had on first entry
+var _end_level_ch2 := 0
+var _left_history: Array = [] # runner history of the area an event goto just left
 
 
 func run(runner) -> void:
@@ -59,7 +66,9 @@ func run(runner) -> void:
 	var done: bool = await _chapter_one()
 	if done:
 		done = await _chapter_two()
-	t.check(done, "walkthrough: Chapters 1-2 completed from New Game to 'To be continued'")
+	if done:
+		done = await _chapter_three()
+	t.check(done, "walkthrough: Chapters 1-3 completed from New Game to 'To be continued: Chapter Four'")
 	if done:
 		_story_order_checks()
 		await _replay_sweep()
@@ -323,11 +332,467 @@ func _chapter_two() -> bool:
 	var saves_before := saves
 	await _use("ledger")
 	t.check(Game.check("ledger_read") and saves > saves_before, "ledger read, save prompt offered")
-	area.runner.history.clear()
+	_left_history = []
 	await _use("mall_road")
-	t.check(area.runner.history.has("title"), "'To be continued' card: end of Chapter 2")
+	t.check(_left_history.has("title"), "'Chapter Two complete' card at the end of Chapter 2")
+	_end_level_ch2 = Rules.level()
+	if Game.area_id != "mall_lot":
+		return _fail("the mall road doesn't lead on to the Drowned Mall car park")
+	return true
+
+
+# =====================================================================================
+# Chapter 3
+# =====================================================================================
+
+func _chapter_three() -> bool:
+	# --- The car park: Pick, and the first deep water ----------------------------------
+	t.check(Game.check("ch3_started"), "Chapter Three card on reaching the mall car park")
+	t.check(Game.party == ["stamp", "howie", "mercy"], "Chapter 3 starts with Stamp leading Howie and Mercy (%s)" % [Game.party])
+	t.check(area.party_has("wade") and not area.leader_has("wade"), "Howie can wade (Ch3), but Stamp leads")
+	await _use("lot_dig")
+	t.check(not Game.check("cleared.mall_lot.lot_dig") and area.actors.lot_dig.active, "car park mound stays put without a digger")
+	await _use_for("lot_glovebox", {"mall_soda": 2})
+	area.dialogue.auto_choice = 0   # buy Pick's tip
+	var before := {"scrap": Game.scrap, "mall_soda": Game.count("mall_soda")}
+	var fights := battles.size()
+	await _go(12, 0)   # Pick hails the party, then the wade hint
+	_check_gain(before, {"scrap": -20, "mall_soda": 1}, fights, "mall_lot Pick's tip (bought)")
+	t.check(Game.check("met_pick") and not area.actors.pick.active, "car park: met Pick, who snips Stamp's flag and scuttles off")
+	t.check(Game.check("wade_learned"), "car park: the wade hint trigger fired")
+	if not await _wade_over(16.5, 22.5, 0.0, "mall_lot"):
+		return false
+	await _find_and_use("lot_handbag", {"gift_card": 1})
+	await _clear_enemies(["lot_carts", "lot_herd"])
+	await _dismount()
+	t.check(await _lead("stamp"), "car park: Tab twice puts Stamp back in front on dry ground")
+	t.check(Game.party == ["stamp", "howie", "mercy"], "the party order goes back round to Stamp, Howie, Mercy (%s)" % [Game.party])
+	await _use_for("cart_wheel", {"cart_wheel": 1})
+	await _use("facade_sign")
+	if not await _take_exit("mall_atrium"):
+		return _fail("mall_lot -> mall_atrium")
+
+	# --- The atrium: Valued Customer, Mop, Coin, Customer Service ------------------------
+	t.check(Game.check("met_vc"), "atrium: Valued Customer greets the party on entry")
+	await _use_for("planter_gift", {"gift_card": 1})
+	await _use("mop")
+	t.check(Game.check("met_mop"), "met Mop")
+	await _use("valued_customer")
+	t.check(Game.check("vc_talked"), "talked to Valued Customer")
+	await _use("coin")
+	t.check(Game.check("met_coin"), "met Coin")
+	t.check(await _try_locked("upper_gallery"), "atrium: the escalator is stopped")
+	t.check(await _try_locked("service_tunnels"), "atrium: the staff door wants a key card")
+	t.check(not _fought("customer_boss") and not Game.check("customer_beaten"), "no key card, no Customer Service fight")
+	# First shop visit: a cheap buy, a pricey one (it asks first), and sell a gift card.
+	area.shop_packed = load(area.SHOP_SCENE)
+	t.check(Game.scrap >= 12 + 60 and Game.count("gift_card") >= 1, "enough Scrap and a gift card to go shopping (%d Scrap)" % Game.scrap)
+	await _use("service_desk", [["buy", "oil_can", 1], ["buy", "patch_kit", 2], ["sell", "gift_card", 1]])
+	t.check("customer_service" in area.shops_opened, "Customer Service opens the customer_service shop")
+	await _use("pick")
+	t.check(Game.check("pick_atrium_done") and not area.actors.pick.active, "the planter with legs (Pick) talked to and gone")
+	await _save_load_roundtrip("atrium_box", "mid-Chapter 3 (mall_atrium)")
+	if not await _take_exit("food_court"):
+		return _fail("atrium -> food_court")
+
+	# --- The food court: Howie in front all the way ---------------------------------------
+	t.check(Game.check("food_seen"), "food court: on_enter ran")
+	t.check(await _lead("howie"), "food court: Tab puts Howie in front")
+	await _find_and_use("soda_stash", {"mall_soda": 3})
+	await _clear_enemies(["food_sump"])
+	if not await _wade_over(9.0, 14.5, 0.0, "food_court"):
+		return false
+	await _clear_enemies(["food_ads"])
+	await _use_for("till", {"scrap": 45})
+	area.dialogue.auto_choice = 1   # ask Pick nicely for Mop's sign
+	await _use_for("pick", {"scrap": 0})
+	area.dialogue.auto_choice = 0
+	t.check(Game.check("got_wet_sign") and not area.actors.pick.active, "food court: Pick hands back Mop's sign when asked nicely")
+	await _use("coin_glint")   # under deep water: only a wading leader reaches it
+	t.check(Game.check("got_coin"), "food court: Howie fishes Coin's last coin out of the deep water")
+	await _clear_enemies(["food_carts"])
+	await _use_for("freezer", {"coolant": 2})
+	if not await _take_exit("department_store"):
+		return _fail("food_court -> department_store (wading)")
+
+	# --- The department store: the Reclaimer Mk2 -------------------------------------------
+	t.check(Game.check("store_seen"), "department store: on_enter ran")
+	t.check(await _lead("stamp"), "store: Stamp back in front on dry ground")
+	t.check(await _try_refused("food_court"), "store: the flooded way back won't let Stamp lead the party in")
+	await _clear_enemies(["store_mannequins"])
+	await _use("mannequin")
+	await _clear_enemies(["store_kiosk"])
+	await _use("pick")
+	await _find_and_use("fitting_room", {"foam_patch": 2})
+	t.check(not area.actors.reclaimer_mk2.active, "store: no Reclaimer yet")
+	var parts_before := _part_counts()
+	# Probe: hugging the back wall past the trigger (radius 2.6 at z=0, back wall z=-2.6).
+	await _go(26.0, -2.6, 0.2)
+	await _go(33.5, -2.6, 0.2)
+	t.check(Game.check("trig.department_store.reclaimer"), "store: hugging the back wall still trips the Reclaimer trigger")
+	var r := await _go(30.0, 0.0)
+	t.check(_fought("reclaimer_mk2_boss"), "store: the Reclaimer Mk2 ambush fires and is fought (got %s)" % r)
+	if not Game.check("reclaimer2_beaten"):
+		return _fail("Reclaimer Mk2 fight didn't finish")
+	t.check(not area.actors.reclaimer_mk2.active, "the Reclaimer drags itself off into the water")
+	t.check(JSON.stringify(_part_counts()) == JSON.stringify(parts_before), "the part the Mk2 reclaimed comes back when it falls (%s)" % _part_counts())
+	await _clear_enemies(["store_mix"])
+	await _use("stock_rubble")
+	t.check(Game.check("cleared.department_store.stock_rubble"), "store: Howie smashes the stockroom rubble")
+	await _use_for("stockroom", {"mannequin_arm": 1})
+	if not await _take_exit("upper_gallery"):
+		return _fail("department_store -> upper_gallery")
+
+	# --- The upper gallery: the office, Pick's key card, the escalator ----------------------
+	t.check(Game.check("gallery_seen"), "gallery: on_enter ran")
+	await _find_and_use("lost_box", {"gift_card": 2})
+	await _clear_enemies(["gallery_ads", "gallery_kiosk", "gallery_mannequins"])
+	await _use("office")
+	t.check(Game.check("office_seen"), "gallery: the manager's office (IOU one key card, P.)")
+	await _use("pick")
+	t.check(Game.check("has_staff_key") and not area.actors.pick.active, "Pick gives up the staff key card")
+	await _use_for("projector", {"spare_cell": 2, "scrap": 30})
+	t.check(await _try_locked("mall_atrium"), "gallery: the escalator down is jammed")
+	await _use("escalator_motor")
+	t.check(Game.check("escalator_on"), "Howie hits the escalator motor and it runs")
+	if not await _take_exit("mall_atrium"):
+		return _fail("upper_gallery -> mall_atrium (escalator)")
+
+	# --- Back in the atrium: Mop's sign, Coin's coin, a discount, the staff door -------------
+	await _use_for("mop", {"chip_wade_guard": 1})
+	t.check(Game.check("mop_done"), "Mop gets his sign back")
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("mop", [["buy", "grease_tin", 2]])   # now he offers his closet
+	t.check("mop_closet" in area.shops_opened, "Mop's closet opens the mop_closet shop")
+	await _use_for("coin", {"scrap": 50, "chip_haggle": 1})
+	t.check(Game.check("coin_done"), "Coin's count balances")
+	# A player fits the haggle chip before shopping again.
+	if not Rules.can_install("chip_haggle") and not Game.chips_installed.is_empty():
+		Rules.uninstall_chip(str(Game.chips_installed.back()))
+	t.check(Rules.install_chip("chip_haggle"), "chip_haggle installs")
+	t.check(Rules.buy_price("foam_patch") == roundi(int(DB.items.foam_patch.price) * Rules.HAGGLE_MULT), "chip_haggle knocks a fifth off (foam patch %d)" % Rules.buy_price("foam_patch"))
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("service_desk", [["buy", "foam_patch", 1]])
+	Rules.uninstall_chip("chip_haggle")
+	await _use("valued_customer")   # the key card line
+	var gifts := Game.count("gift_card")
+	var door := await _walk(Vector2(38.0, -2.5), 0.05)   # the staff door: its locked event is the boss
+	t.check(door == "battle" and _fought("customer_boss"), "atrium: the staff door with the key card brings out Valued Customer (got %s)" % door)
+	if not Game.check("customer_beaten"):
+		return _fail("Valued Customer fight didn't finish")
+	t.check(Game.count("gift_card") == gifts + 2, "Valued Customer gives two gift cards after the fight")
+	t.check(Game.area_id == "mall_atrium", "the fight ends back in the atrium")
+	if not await _take_exit("service_tunnels"):
+		return _fail("atrium -> service_tunnels (staff door)")
+
+	# --- The service tunnels -------------------------------------------------------------------
+	t.check(Game.check("tunnels_seen"), "tunnels: on_enter ran")
+	await _use_for("tunnel_crate", {"scrap_bomb": 2})
+	await _clear_enemies(["tunnel_carts"])
+	await _use("lost_property")
+	t.check(Game.check("lost_property_seen"), "tunnels: Pick's Lost Property room")
+	await _clear_enemies(["tunnel_sump"])
+	if not await _wade_over(26.0, 31.5, 0.0, "service_tunnels"):
+		return false
+	await _use("tunnel_dig")
+	t.check(not Game.check("got.ch3.tunnel_dig"), "tunnels: the mound needs a digger (nobody digs yet)")
+	await _clear_enemies(["tunnel_mix"])
+	await _dismount()
+	t.check(await _lead("stamp"), "tunnels: Stamp back in front")
+	if not await _take_exit("vault_door"):
+		return _fail("service_tunnels -> vault_door")
+
+	# --- Vault Twelve: Pick joins, Pick digs -----------------------------------------------------
+	t.check(Game.check("vault_seen"), "vault: on_enter ran")
+	await _use("pick")
+	await _use("vault_clock")
+	t.check(Game.check("vault_clock_seen"), "vault: the clock stopped at four")
+	await _use("vault_dig")
+	t.check(not Game.check("got.ch3.vault_dig"), "vault: the mound waits for a digger")
+	await _clear_enemies(["vault_sump"])
+	var cave := await _go(32.0, 0.0)
+	t.check(cave == "blocked" and area.player.position.x < 28.0, "vault: the cave-in stops the party (got %s at x=%.1f)" % [cave, area.player.position.x])
+	await _use("collapse")
+	t.check(not Game.check("tunnel_dug"), "the cave-in needs a digger")
+	await _use("vault")
+	if not ("pick" in Game.party and Game.check("pick_joined")):
+		return _fail("Pick didn't join")
+	t.check(Game.party == ["stamp", "howie", "mercy", "pick"], "Pick joins at the back of the line (%s)" % [Game.party])
+	t.check(not area.actors.pick.active, "vault: Pick stops standing about once it's in the party")
+	t.check(area.party_has("dig") and Game.check("got_wet_sign"), "party can dig; Mop's sign is accounted for")
+	t.check(Rules.current_hp("pick") == Rules.max_integrity("pick"), "Pick joins fully repaired")
+	await _save_load_roundtrip("vault_box", "late Chapter 3 (vault_door, four robots)")
+	await _use_for("vault_dig", {"scrap": 80, "foam_patch": 1})   # Pick digs from the back of the line
+	t.check(Game.check("cleared.vault_door.vault_dig") and not area.actors.vault_dig.active, "vault: Pick digs up the strongbox")
+	await _use("collapse")
+	t.check(Game.check("tunnel_dug") and Game.check("cleared.vault_door.collapse"), "Pick digs through the cave-in")
+	t.check(await _go(32.0, 0.0) == "arrived", "the dug-out cave-in lets the party through")
+
+	# --- Backtrack with a digger: the tunnel mound, then the car park's ---------------------------
+	if not await _take_exit("service_tunnels"):
+		return _fail("vault_door -> service_tunnels (backtrack)")
+	t.check(await _lead("pick"), "tunnels: Tab three times puts Pick in front")
+	await _use_for("tunnel_dig", {"foam_patch": 1, "gift_card": 1})
+	t.check(Game.check("cleared.service_tunnels.tunnel_dig"), "tunnels: Pick digs up somebody's lunch")
+	if not await _wade_over(31.5, 26.0, 0.0, "service_tunnels (back, four robots)"):
+		return false
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("lost_property", [["buy", "smoke_flare", 1], ["sell", "gift_card", 1]])   # Pick's hoard is a shop now
+	t.check("pick_stall" in area.shops_opened, "Pick's Lost Property opens the pick_stall shop")
+	if not await _take_exit("mall_atrium"):
+		return _fail("service_tunnels -> mall_atrium (backtrack)")
+	if not await _take_exit("mall_lot"):
+		return _fail("mall_atrium -> mall_lot (backtrack)")
+	if not await _wade_over(22.5, 16.5, 0.0, "mall_lot (back)"):
+		return false
+	await _use_for("lot_dig", {"scrap": 60})
+	t.check(Game.check("got.ch3.lot_dig") and Game.check("cleared.mall_lot.lot_dig"), "car park: Pick digs up the full parking meter")
+	if not await _wade_over(16.5, 22.5, 0.0, "mall_lot (east again)"):
+		return false
+	if not await _take_exit("mall_atrium"):
+		return _fail("mall_lot -> mall_atrium (return)")
+	if not await _take_exit("service_tunnels"):
+		return _fail("mall_atrium -> service_tunnels (return)")
+	if not await _wade_over(26.0, 31.5, 0.0, "service_tunnels (return)"):
+		return false
+	if not await _take_exit("vault_door"):
+		return _fail("service_tunnels -> vault_door (return)")
+	await _dismount()
+	t.check(await _lead("stamp"), "vault: Stamp leads up the ladder")
+
+	# --- The ladder: To be continued ------------------------------------------------------------------
+	area.runner.history.clear()
+	await _use("ladder")
+	t.check(Game.check("ch3_done") and area.runner.history.has("title"), "'To be continued: Chapter Four' card at the end of Chapter 3")
+	var card := {}
+	for c in DB.event("ch3.to_be_continued"):
+		if c is Dictionary and c.has("title"):
+			card = c
+	t.check(str(card.get("title", "")) == "To be continued" and str(card.get("subtitle", "")).begins_with("Chapter Four"),
+		"the last card reads 'To be continued' / 'Chapter Four...' (%s)" % card)
 	_end_level = Rules.level()
 	return area.runner.history.has("title")
+
+
+# =====================================================================================
+# Chapter 3 helpers: leader, wading, hidden things, rewards, the shop
+# =====================================================================================
+
+## Presses an input action the way a player does: through the viewport.
+func _press(action: String) -> void:
+	var down := InputEventAction.new()
+	down.action = action
+	down.pressed = true
+	t.get_viewport().push_input(down)
+	await t.get_tree().process_frame
+	var up := InputEventAction.new()
+	up.action = action
+	up.pressed = false
+	t.get_viewport().push_input(up)
+	await t.get_tree().process_frame
+
+
+## Presses switch_leader (Tab) until `id` leads. False if a press is refused.
+func _lead(id: String) -> bool:
+	for k in Game.party.size():
+		if str(Game.party[0]) == id:
+			break
+		var before := str(Game.party[0])
+		await _press("switch_leader")
+		if str(Game.party[0]) == before:
+			return false
+	var ok: bool = str(Game.party[0]) == id and area.leader_id() == id
+	if ok:
+		var art := str(DB.party.get(id, {}).get("art", id))
+		t.check(str(area.player.card.art_name) == art, "%s's card walks in front after the switch (%s)" % [id, area.player.card.art_name])
+	return ok
+
+
+func _riders() -> int:
+	var n := 0
+	for f in area.followers:
+		if f.riding:
+			n += 1
+	return n
+
+
+## Waits for anyone on Howie's back to hop down.
+func _dismount() -> void:
+	for i in 120:
+		if _riders() == 0:
+			return
+		await t.get_tree().process_frame
+
+
+## Crosses a band of deep water from its `near` edge to its `far` edge the way a
+## player does: walk in (a non-wader is stopped at the edge), Tab until Howie
+## leads, wade; everyone else rides on Howie's back, and nobody can swap the
+## lead mid-water.
+func _wade_over(near: float, far: float, z: float, label: String) -> bool:
+	var dir := signf(far - near)
+	var mid := (near + far) / 2.0
+	if not area.leader_has("wade"):
+		var r := await _go(mid, z)
+		var p: Vector3 = area.player.position
+		t.check(r == "blocked" and area.water_depth(p) != "deep" and (p.x - near) * dir <= 0.05,
+			"%s: deep water stops %s at its edge (got %s at x=%.2f)" % [label, area.leader_id(), r, p.x])
+		await _dismount()
+		if not await _lead("howie"):
+			return _fail("%s: couldn't put Howie in front to wade" % label)
+	if await _go(mid, z) != "arrived":
+		return _fail("%s: Howie couldn't wade into the deep water" % label)
+	for i in 30:
+		await t.get_tree().process_frame
+	t.check(area.water_depth(area.player.position) == "deep", "%s: Howie stands in deep water mid-crossing" % label)
+	t.check(_riders() == Game.party.size() - 1, "%s: the others ride on Howie's back (%d of %d riding)" % [label, _riders(), Game.party.size() - 1])
+	await _press("switch_leader")
+	t.check(area.leader_id() == "howie", "%s: Tab can't swap the leader in the middle of deep water" % label)
+	# Out far enough that the whole line's trail is on dry ground again.
+	var tail := 0.0
+	for f in area.followers:
+		tail = maxf(tail, float(f.distance))
+	if await _go(far + dir * (tail + 1.0), z) != "arrived":
+		return _fail("%s: Howie couldn't wade out the far side" % label)
+	await _dismount()
+	t.check(_riders() == 0, "%s: riders hop down on the far bank" % label)
+	return true
+
+
+## Walks past a hidden thing with Mercy along (she spots it), then uses it.
+func _find_and_use(id: String, gain: Dictionary) -> void:
+	var actor: Dictionary = area.actors.get(id, {})
+	if actor.is_empty():
+		t.check(false, "%s: hidden actor %s exists" % [Game.area_id, id])
+		return
+	if not Game.check("found.%s.%s" % [Game.area_id, id]):
+		t.check(not actor.active, "%s: %s stays hidden until Mercy is close" % [Game.area_id, id])
+	var pos: Vector3 = actor.node.position
+	await _go(pos.x, clampf(pos.z + 2.0, area._bounds[1], area._bounds[3]))
+	await t.get_tree().process_frame
+	t.check(Game.check("found.%s.%s" % [Game.area_id, id]) and area.actors[id].active, "%s: Mercy finds the hidden %s walking by" % [Game.area_id, id])
+	await _use_for(id, gain)
+
+
+## Owned (in the bag or fitted), or Scrap for "scrap".
+func _have(id: String) -> int:
+	if id == "scrap":
+		return Game.scrap
+	return Game.count(id) + _equipped(id)
+
+
+## Uses an actor and checks what it paid out.
+func _use_for(id: String, gain: Dictionary) -> void:
+	var before := {}
+	for k in gain:
+		before[k] = _have(k)
+	var fights := battles.size()
+	await _use(id)
+	_check_gain(before, gain, fights, "%s %s" % [Game.area_id, id])
+
+
+## Exact gains when no fight happened in between (fights pay and use items).
+func _check_gain(before: Dictionary, gain: Dictionary, fights: int, label: String) -> void:
+	if battles.size() != fights:
+		notes.append("%s: a fight came in between, reward check skipped (%s)" % [label, gain])
+		return
+	for k in gain:
+		var got: int = _have(k) - int(before[k])
+		t.check(got == int(gain[k]), "%s: %s %+d (got %+d)" % [label, k, int(gain[k]), got])
+
+
+## Walks into an exit that a wading leader needs while someone else leads;
+## true if the party stays put.
+func _try_refused(to: String) -> bool:
+	var from := Game.area_id
+	var exit := _exit_to(to)
+	if exit.is_empty():
+		return false
+	await _walk(Vector2(float(exit.pos[0]), float(exit.pos[1])), 0.05)
+	var stayed: bool = Game.area_id == from
+	var p: Vector3 = area.player.position
+	var away := signf((area._bounds[0] + area._bounds[2]) / 2.0 - p.x)
+	await _walk(Vector2(p.x + away * 2.0, 0.0), 0.2)
+	return stayed
+
+
+func _find_button(node: Node, text: String) -> Button:
+	if node is Button and (node as Button).text == text:
+		return node
+	for child in node.get_children():
+		var b := _find_button(child, text)
+		if b != null:
+			return b
+	return null
+
+
+## Plays a visit on the real shop screen. Plan steps: [mode ("buy" | "sell"),
+## id, how many]. Q/E switches tab, a row is focused and pressed, a big buy is
+## confirmed with "Ring it up", Esc leaves.
+func _drive_shop(plan: Array) -> void:
+	var tree: SceneTree = t.get_tree()
+	var shop: Node = null
+	for i in 600:
+		await tree.process_frame
+		if shop == null:
+			for c in area.get_children():
+				if c.has_meta("shop_id"):
+					shop = c
+		if shop != null and bool(shop.get("_armed")):
+			break
+	if shop == null:
+		t.check(false, "%s: the shop screen opens" % Game.area_id)
+		return
+	t.check(tree.paused, "the game pauses under the shop")
+	t.check(str(shop.shop_id) == str(area.shops_opened.back()), "the shop screen got its shop_id (%s)" % shop.shop_id)
+	for step in plan:
+		var mode := str(step[0])
+		var id := str(step[1])
+		var n := int(step[2])
+		if str(shop.mode) != mode:
+			var key := InputEventKey.new()
+			key.physical_keycode = KEY_E
+			key.keycode = KEY_E
+			key.pressed = true
+			t.get_viewport().push_input(key)
+			await tree.process_frame
+			t.check(str(shop.mode) == mode, "shop: E switches to the %s tab" % mode)
+		var row: Button = shop._button_for(id)
+		if row == null:
+			t.check(false, "shop %s lists %s on the %s tab" % [shop.shop_id, id, mode])
+			continue
+		row.grab_focus()
+		await tree.process_frame
+		for k in n - 1:
+			shop.change_qty(1)
+		t.check(str(shop.selected) == id and int(shop.qty) == n, "shop: %s × %d picked (%s × %d)" % [id, n, shop.selected, shop.qty])
+		var price: int = Rules.buy_price(id) if mode == "buy" else Rules.sell_price(id)
+		var asks: int = int(shop.buy_price(id)) if mode == "buy" else int(shop.sell_price(id))
+		t.check(asks == price and price > 0, "shop: %s %s at the rules' price (%d vs %d)" % [mode, id, asks, price])
+		var scrap_before := Game.scrap
+		var have_before := Game.count(id)
+		row.pressed.emit()
+		await tree.process_frame
+		if bool(shop.get("_confirming")):
+			await tree.create_timer(0.3, true, false, true).timeout   # past the double-tap guard
+			var yes := _find_button(shop, "Ring it up")
+			t.check(yes != null, "shop: a big buy asks first, with 'Ring it up'")
+			if yes != null:
+				yes.pressed.emit()
+			await tree.process_frame
+		var way := -1 if mode == "buy" else 1
+		t.check(Game.scrap == scrap_before + way * price * n and Game.count(id) == have_before - way * n,
+			"shop: %s %d × %s at %d (Scrap %d -> %d, owned %d -> %d)" % [mode, n, id, price, scrap_before, Game.scrap, have_before, Game.count(id)])
+	await _press("ui_cancel")
+	for i in 30:
+		if not is_instance_valid(shop) or not shop.is_inside_tree():
+			break
+		await tree.process_frame
+	var left: bool = not is_instance_valid(shop) or not shop.is_inside_tree()
+	t.check(left, "Esc leaves the shop")
+	if not left:
+		shop.close()
+	await tree.process_frame
+	t.check(not tree.paused, "the game runs again after the shop")
 
 
 # =====================================================================================
@@ -379,6 +844,7 @@ func _settle() -> Dictionary:
 			t.check(not DB.area(to).is_empty(), "goto target %s exists" % to)
 			t.check(entry == "" or DB.area(to).get("entries", {}).has(entry), "entry %s exists in %s" % [entry, to])
 			var old := area.get_instance_id()
+			_left_history = area.runner.history.duplicate()
 			Game.goto_area(to, entry)
 			area = await _wait_new_area(old)
 			_enter_log()
@@ -396,7 +862,7 @@ func _enter_log() -> void:
 	visited.append(Game.area_id)
 	if not _abilities_at_entry.has(Game.area_id):
 		var have := []
-		for ab in ["flatpack", "smash", "scan"]:
+		for ab in ["flatpack", "smash", "scan", "wade", "dig"]:
 			if area.party_has(ab):
 				have.append(ab)
 		_abilities_at_entry[Game.area_id] = have
@@ -468,13 +934,24 @@ func _take_exit(to: String) -> bool:
 		t.check(false, "%s has a visible exit to %s" % [from, to])
 		return false
 	var need := str(exit.get("requires", ""))
-	if need != "":
+	if need == "wade":
+		t.check(area.leader_has(need), "%s -> %s needs a wading leader and %s leads" % [from, to, area.leader_id()])
+	elif need != "":
 		t.check(area.party_has(need), "%s -> %s needs %s and the party has it" % [from, to, need])
+	var stepped_out := false
 	for k in 5:
 		var r := await _walk(Vector2(float(exit.pos[0]), float(exit.pos[1])), 0.05)
 		if Game.area_id == to:
 			t.check(DB.area(to).get("entries", {}).has(str(exit.get("entry", ""))), "exit %s -> %s lands on a real entry" % [from, to])
 			return true
+		if r == "arrived" and not stepped_out:
+			# Already standing in the exit (put back there after a fight): exits
+			# arm only once you leave their circle, so step out and walk in again.
+			stepped_out = true
+			var p: Vector3 = area.player.position
+			var away := signf((area._bounds[0] + area._bounds[2]) / 2.0 - p.x)
+			await _walk(Vector2(p.x + away * (float(exit.get("radius", 1.2)) + 1.0), 0.0), 0.2)
+			continue
 		if r == "arrived" or r == "blocked" or r == "timeout":
 			break
 	t.check(false, "couldn't walk from %s through the exit to %s" % [from, to])
@@ -502,8 +979,9 @@ func _try_locked(to: String) -> bool:
 	return ok
 
 
-## Walks up to an actor and presses Interact on it.
-func _use(id: String) -> bool:
+## Walks up to an actor and presses Interact on it. With a shop_plan, the
+## actor opens a shop: the plan is played on the shop screen (see _drive_shop).
+func _use(id: String, shop_plan: Array = []) -> bool:
 	for attempt in 4:
 		var actor: Dictionary = area.actors.get(id, {})
 		if actor.is_empty() or not actor.active:
@@ -531,8 +1009,13 @@ func _use(id: String) -> bool:
 			continue
 		if area._target.is_empty() or str(area._target.data.get("id", "")) != id:
 			continue
-		await area.interact()
+		if shop_plan.is_empty():
+			await area.interact()
+		else:
+			area.interact()   # parks on the shop's `closed`; drive the screen meanwhile
+			await _drive_shop(shop_plan)
 		await _settle()
+		await t.get_tree().process_frame   # the area re-checks conditions next frame
 		return true
 	t.check(false, "%s: couldn't reach and use '%s'" % [Game.area_id, id])
 	return false
@@ -576,6 +1059,7 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 		await _game_over_and_load(encounter)
 		return
 
+	var kit_before := _part_counts()
 	var odds := _odds(encounter)
 	t.check(odds.win_rounds <= odds.lose_rounds,
 		"%s at level %d looks winnable on paper (party kills in ~%d rounds, enemies in ~%.1f)" % [encounter, Rules.level(), odds.win_rounds, odds.lose_rounds])
@@ -601,6 +1085,11 @@ func _fight(encounter: String, opts: Dictionary) -> void:
 		Rules.heal_all()
 		result = {"outcome": "win", "rewards": {"xp": xp, "scrap": scrap}}
 		how = "forced"
+	var kit_after := _part_counts()
+	var kept := true
+	for part in kit_before:
+		kept = kept and int(kit_after.get(part, 0)) >= int(kit_before[part])
+	t.check(kept, "%s: every part the party had is still theirs after the fight (%s -> %s)" % [encounter, kit_before, kit_after])
 	var hp := []
 	for id in Game.party:
 		hp.append("%s %d/%d" % [id, Rules.current_hp(id), Rules.max_integrity(id)])
@@ -663,7 +1152,8 @@ func _odds(encounter: String) -> Dictionary:
 ## What a player does in the pause menu between fights: fit parts, install chips.
 func _kit_up() -> void:
 	Rules.ensure_full()
-	var fits := {"reinforced_chassis": ["stamp", "chassis"], "magnet_hand": ["stamp", "tool"]}
+	var fits := {"reinforced_chassis": ["stamp", "chassis"], "magnet_hand": ["stamp", "tool"],
+		"cart_wheel": ["mercy", "chassis"], "mannequin_arm": ["howie", "tool"]}
 	for part in fits:
 		var who: String = fits[part][0]
 		if Game.count(part) > 0 and who in Game.party and not Game.robots[who].get("parts", {}).has(fits[part][1]):
@@ -671,6 +1161,16 @@ func _kit_up() -> void:
 	for chip in CHIP_PRIORITY:
 		if Rules.can_install(chip):
 			Rules.install_chip(chip)
+
+
+## Every part the party owns, in the bag or fitted: id -> count.
+func _part_counts() -> Dictionary:
+	var out := {}
+	for id in DB.parts:
+		var n: int = Game.count(id) + _equipped(id)
+		if n > 0:
+			out[id] = n
+	return out
 
 
 func _equipped(part: String) -> int:
@@ -792,6 +1292,17 @@ func _story_order_checks() -> void:
 	t.check(flag_log.find("howie_joined") < flag_log.find("cleared.titan_field.field_rubble"), "Howie joins before the first smash")
 	t.check(flag_log.find("mercy_joined") < flag_log.find("found.cul_de_sac.hedge_gap"), "Mercy joins before the hedge needs a scan")
 	t.check(flag_log.find("halo_ping") < flag_log.find("ch2_started"), "Chapter 1 ends before Chapter 2 starts")
+	var ch3 := [["ledger_read", "ch3_started", "Chapter 2 ends before Chapter 3 starts"],
+		["wade_learned", "food_seen", "the wade hint comes before the food court's deep water"],
+		["reclaimer2_beaten", "gallery_seen", "the Reclaimer Mk2 guards the stairs to the gallery"],
+		["has_staff_key", "customer_beaten", "the key card from Pick comes before the staff door fight"],
+		["customer_beaten", "tunnels_seen", "Valued Customer is beaten before the tunnels open"],
+		["pick_joined", "tunnel_dug", "Pick joins before the cave-in needs digging"],
+		["tunnel_dug", "ch3_done", "the cave-in is dug before the ladder"]]
+	for pair in ch3:
+		var a: int = flag_log.find(pair[0])
+		var b: int = flag_log.find(pair[1])
+		t.check(a >= 0 and b >= 0 and a < b, "Ch3 order: %s (%s before %s)" % [pair[2], pair[0], pair[1]])
 
 
 var _sweep_actor := ""
@@ -897,7 +1408,7 @@ func _story_areas() -> Array:
 	var ids := []
 	for id in DB.area_ids():
 		var chapter := int(DB.area(id).get("chapter", 0))
-		if not str(id).begins_with("dev_") and chapter >= 1 and chapter <= 2:
+		if not str(id).begins_with("dev_") and chapter >= 1 and chapter <= 3:
 			ids.append(id)
 	ids.sort()
 	return ids
@@ -939,7 +1450,7 @@ func _static_checks() -> void:
 		for trig in a.get("triggers", []):
 			set_flags["trig.%s.%s" % [id, trig.get("id", "")]] = true
 		for thing in a.get("actors", []) + a.get("pieces", []):
-			if str(thing.get("requires", "")) == "smash":
+			if str(thing.get("requires", "")) in ["smash", "dig"]:
 				set_flags["cleared.%s.%s" % [id, thing.get("id", "")]] = true
 			if thing.get("hidden", false):
 				set_flags["found.%s.%s" % [id, thing.get("id", "")]] = true
@@ -957,7 +1468,7 @@ func _static_checks() -> void:
 	# Every event the story areas can run, with the actor ids of its area.
 	for id in _story_areas():
 		var a: Dictionary = DB.area(id)
-		var actor_ids := {"player": true, "stamp": true, "howie": true, "mercy": true}
+		var actor_ids := {"player": true, "stamp": true, "howie": true, "mercy": true, "pick": true}
 		for thing in a.get("actors", []) + a.get("pieces", []):
 			if thing.has("id"):
 				actor_ids[str(thing.id)] = true
@@ -965,6 +1476,11 @@ func _static_checks() -> void:
 		for thing in a.get("actors", []) + a.get("pieces", []):
 			roots.append(thing.get("event", ""))
 			roots.append(thing.get("on_use", ""))
+			if str(thing.get("requires", "")) == "dig":
+				var gives = thing.get("gives", null)
+				if gives != null:
+					var gid := str(gives[0]) if gives is Array else str(gives)
+					t.check(DB.kind_of(gid) != "", "%s dig spot %s gives a real thing %s" % [id, thing.get("id", "?"), gid])
 		for thing in a.get("triggers", []):
 			roots.append(thing.get("event", ""))
 		for exit in a.get("exits", []):
@@ -995,7 +1511,7 @@ func _static_checks() -> void:
 	for e in DB.enemies:
 		for d in DB.enemies[e].get("drops", []):
 			t.check(DB.kind_of(str(d.get("id", ""))) != "", "enemy %s drops real thing %s" % [e, d.get("id", "")])
-	for p in ["stamp", "howie", "mercy"]:
+	for p in ["stamp", "howie", "mercy", "pick"]:
 		t.check(DB.party.has(p) and str(DB.party[p].get("field", "")) != "", "%s has a field ability" % p)
 
 
@@ -1004,7 +1520,9 @@ func _check_command(c: Dictionary, area_id: String, actor_ids: Dictionary, set_f
 		set_flags[str(c.flag)] = true
 	if c.has("if"):
 		var cond := str(c["if"]).trim_prefix("!")
-		if not cond.begins_with("item:"):
+		if cond.begins_with("scrap:"):
+			t.check(cond.substr(6).is_valid_int(), "%s: condition %s names a whole Scrap amount" % [area_id, cond])
+		elif not cond.begins_with("item:"):
 			used_flags[cond] = "%s if" % area_id
 		else:
 			t.check(DB.kind_of(cond.substr(5)) != "", "%s: condition item %s exists" % [area_id, cond])
@@ -1017,6 +1535,11 @@ func _check_command(c: Dictionary, area_id: String, actor_ids: Dictionary, set_f
 		var to: Dictionary = DB.area(str(c.goto))
 		t.check(not to.is_empty() and to.get("entries", {}).has(str(c.get("entry", "start"))),
 			"%s: goto %s:%s exists" % [area_id, c.goto, c.get("entry", "")])
+	if c.has("shop"):
+		var shop: Dictionary = DB.shops.get(str(c.shop), {})
+		t.check(not shop.is_empty(), "%s: shop %s is in shops.json" % [area_id, c.shop])
+		for id in shop.get("stock", []):
+			t.check(DB.kind_of(str(id)) != "" and Rules.buy_price(str(id)) > 0, "shop %s sells real, priced %s" % [c.shop, id])
 	for key in ["join", "leave"]:
 		if c.has(key):
 			t.check(DB.party.has(str(c[key])), "%s: %s %s is a party robot" % [area_id, key, c[key]])
@@ -1036,6 +1559,6 @@ func _print_summary() -> void:
 	print("--- walkthrough: battles (%d) ---" % battles.size())
 	for line in battles:
 		print("  " + str(line))
-	print("--- walkthrough: level %d at the end of Chapter 2, %d saves written ---" % [_end_level, saves])
+	print("--- walkthrough: level %d at the end of Chapter 2, %d at the end of Chapter 3, %d saves written ---" % [_end_level_ch2, _end_level, saves])
 	for note in notes:
 		print("  NOTE: " + str(note))
