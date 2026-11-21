@@ -104,7 +104,7 @@
       "id": "mop",
       "pos": [
         9.5,
-        0.8
+        -0.4
       ],
       "verb": "Talk",
       "event": "ch3.mop",
