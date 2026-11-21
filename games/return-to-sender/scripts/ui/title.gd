@@ -172,6 +172,8 @@ func _build_front() -> void:
 	var tilts := [-1.4, 0.9, -0.6, 1.2, -0.8, 1.0]
 	var entries := [["New Game", _new_game], ["Continue", _continue], ["Load", _open_load],
 		["Settings", _open_settings], ["Credits", _credits], ["Quit", _quit]]
+	if OS.has_feature("web"):
+		entries.pop_back()   # a browser tab can't quit; the player just closes it
 	for i in entries.size():
 		var b := UI.button(entries[i][0], 22, 300)
 		b.custom_minimum_size.y = 44

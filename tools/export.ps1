@@ -2,9 +2,10 @@
 #   tools\export.ps1 games\return-to-sender            -> builds\return-to-sender\
 #   tools\export.ps1 games\return-to-sender -Install   ...and installs it into the Arcade library
 #   tools\export.ps1 launcher -Install                 Arcade.exe + Start menu and desktop shortcuts
+#   tools\export.ps1 games\return-to-sender -Web       browser build -> builds\<id>-web\index.html
 #
 # Needs the export templates: tools\setup.ps1 -Templates
-param([Parameter(Mandatory)][string]$Project, [switch]$Install)
+param([Parameter(Mandatory)][string]$Project, [switch]$Install, [switch]$Web)
 
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot '_engine.ps1')
@@ -17,6 +18,23 @@ if ($isLauncher) {
 } else {
     $manifest = Get-Content (Join-Path $dir 'game.json') -Raw | ConvertFrom-Json
     $id = $manifest.id; $exeName = $manifest.exe; $title = $manifest.title
+}
+
+if ($Web) {
+    # A browser build for Harry's World: index.html + .wasm + .pck, served by any static host.
+    $out = Join-Path $Repo "builds\$id-web"
+    if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+    New-Item -ItemType Directory -Force $out | Out-Null
+    Write-Host "Exporting $title for the web..."
+    $log = & $GodotConsole --headless --path $dir --export-release 'Web' (Join-Path $out 'index.html') 2>&1 | Out-String
+    if (-not (Test-Path (Join-Path $out 'index.html'))) {
+        Write-Host $log
+        Write-Host 'Web export failed: no index.html was written.' -ForegroundColor Red
+        exit 1
+    }
+    Get-ChildItem $out | ForEach-Object { '{0,-40} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB) }
+    Write-Host "Built $out"
+    exit 0
 }
 
 $out = Join-Path $Repo "builds\$id"
