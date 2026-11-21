@@ -1,0 +1,179 @@
+{
+  "id": "vault_door",
+  "name": "The Vault Door",
+  "chapter": 3,
+  "music": "mall_tunnels",
+  "backdrop": "mall_tunnels",
+  "ground": "ground_concrete",
+  "bounds": [
+    -2,
+    -2.6,
+    40,
+    2.2
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 36
+  },
+  "entries": {
+    "from_tunnels": [
+      0.5,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "crate",
+      "pos": [
+        3.5,
+        -3.1
+      ]
+    },
+    {
+      "art": "vault_door",
+      "pos": [
+        12.0,
+        -3.4
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        19.5,
+        -3.1
+      ]
+    }
+  ],
+  "water": [
+    {
+      "x": [
+        21.5,
+        25.0
+      ],
+      "z": [
+        -2.6,
+        2.2
+      ],
+      "depth": "shallow"
+    }
+  ],
+  "actors": [
+    {
+      "id": "vault_box",
+      "pos": [
+        1.5,
+        -2.3
+      ],
+      "verb": "File report",
+      "event": "ch3.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "pick",
+      "pos": [
+        6.8,
+        -1.8
+      ],
+      "verb": "Talk",
+      "event": "ch3.pick_vault",
+      "radius": 2.0,
+      "art": "pick",
+      "block": 0.4,
+      "unless_flag": "pick_joined"
+    },
+    {
+      "id": "vault",
+      "pos": [
+        12.0,
+        -2.2
+      ],
+      "verb": "Look",
+      "event": "ch3.vault_door",
+      "radius": 2.6,
+      "prompt_height": 2.6
+    },
+    {
+      "id": "vault_clock",
+      "pos": [
+        15.2,
+        -2.4
+      ],
+      "verb": "Read",
+      "event": "ch3.vault_clock",
+      "radius": 1.6,
+      "prompt_height": 3.0
+    },
+    {
+      "id": "vault_dig",
+      "pos": [
+        19.5,
+        -2.0
+      ],
+      "verb": "Dig",
+      "event": "ch3.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.vault_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch3.vault_dig",
+      "sets_flag": "got.ch3.vault_dig"
+    },
+    {
+      "id": "collapse",
+      "pos": [
+        28.0,
+        0
+      ],
+      "verb": "Look",
+      "event": "ch3.collapse_look",
+      "radius": 3.4,
+      "art": "dig_mound",
+      "height": 2.4,
+      "block": 3.0,
+      "requires": "dig",
+      "on_use": "ch3.collapse_dug",
+      "sets_flag": "tunnel_dug",
+      "unless_flag": "tunnel_dug"
+    },
+    {
+      "id": "ladder",
+      "pos": [
+        37.0,
+        -1.6
+      ],
+      "verb": "Climb",
+      "event": "ch3.to_be_continued",
+      "radius": 2.0,
+      "art": "road_sign"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "service_tunnels",
+      "entry": "from_vault",
+      "label": "Tunnels"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "vault_sump",
+      "art": "sump_crawler",
+      "encounter": "sump_pair",
+      "pos": [
+        22.5,
+        1.0
+      ],
+      "patrol": 1.5
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch3.vault_enter"
+}

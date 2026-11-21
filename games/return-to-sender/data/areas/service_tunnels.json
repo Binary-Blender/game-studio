@@ -1,0 +1,214 @@
+{
+  "id": "service_tunnels",
+  "name": "Service Tunnel B",
+  "chapter": 3,
+  "music": "mall_tunnels",
+  "backdrop": "mall_tunnels",
+  "ground": "ground_concrete",
+  "bounds": [
+    -2,
+    -2.6,
+    50,
+    2.2
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 46
+  },
+  "entries": {
+    "from_atrium": [
+      0.5,
+      0.0
+    ],
+    "from_vault": [
+      48,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "barrel",
+      "pos": [
+        4.5,
+        -3.1
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        10.0,
+        -3.1
+      ]
+    },
+    {
+      "art": "store_front_b",
+      "pos": [
+        20.5,
+        -3.6
+      ]
+    },
+    {
+      "art": "barrel",
+      "pos": [
+        35.0,
+        -3.1
+      ]
+    }
+  ],
+  "water": [
+    {
+      "x": [
+        7.0,
+        13.0
+      ],
+      "z": [
+        0.2,
+        2.2
+      ],
+      "depth": "shallow"
+    },
+    {
+      "x": [
+        25.0,
+        26.0
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "shallow"
+    },
+    {
+      "x": [
+        26.0,
+        31.5
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "deep"
+    },
+    {
+      "x": [
+        31.5,
+        32.5
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "shallow"
+    }
+  ],
+  "actors": [
+    {
+      "id": "tunnel_box",
+      "pos": [
+        1.5,
+        -2.3
+      ],
+      "verb": "File report",
+      "event": "ch3.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "tunnel_crate",
+      "pos": [
+        12.0,
+        -2.3
+      ],
+      "verb": "Open",
+      "event": "ch3.tunnel_crate",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.tunnel_crate",
+      "art": "crate",
+      "block": 0.5
+    },
+    {
+      "id": "lost_property",
+      "pos": [
+        20.5,
+        -2.3
+      ],
+      "verb": "Look",
+      "event": "ch3.lost_property",
+      "radius": 2.2,
+      "prompt_height": 2.0
+    },
+    {
+      "id": "tunnel_dig",
+      "pos": [
+        37.5,
+        -2.0
+      ],
+      "verb": "Dig",
+      "event": "ch3.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.tunnel_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch3.tunnel_dig",
+      "sets_flag": "got.ch3.tunnel_dig"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "mall_atrium",
+      "entry": "from_tunnels",
+      "label": "Staff door"
+    },
+    {
+      "pos": [
+        49.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "vault_door",
+      "entry": "from_tunnels",
+      "label": "Down"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "tunnel_carts",
+      "art": "cart_stray",
+      "encounter": "carts_pair",
+      "pos": [
+        15.0,
+        1.0
+      ],
+      "patrol": 2.5
+    },
+    {
+      "id": "tunnel_sump",
+      "art": "sump_crawler",
+      "encounter": "sump_pair",
+      "pos": [
+        28.5,
+        1.0
+      ],
+      "patrol": 1.5
+    },
+    {
+      "id": "tunnel_mix",
+      "art": "mannequin_guard",
+      "encounter": "sump_mannequin",
+      "pos": [
+        42.0,
+        -0.4
+      ],
+      "patrol": 2.5
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch3.tunnels_enter"
+}

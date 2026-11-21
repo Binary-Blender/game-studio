@@ -19,6 +19,10 @@
     "from_close": [
       0.5,
       0.0
+    ],
+    "from_mall": [
+      34.0,
+      0.0
     ]
   },
   "pieces": [
@@ -109,7 +113,8 @@
       "event": "ch2.to_be_continued",
       "radius": 2.0,
       "art": "road_sign",
-      "if_flag": "prim_beaten"
+      "if_flag": "prim_beaten",
+      "unless_flag": "ch3_started"
     },
     {
       "id": "club_box",
@@ -134,6 +139,17 @@
       "to": "cul_de_sac",
       "entry": "from_clubhouse",
       "label": "Covenant Close"
+    },
+    {
+      "pos": [
+        35.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "mall_lot",
+      "entry": "from_road",
+      "label": "The Drowned Mall",
+      "if_flag": "ch3_started"
     }
   ],
   "enemies": [],

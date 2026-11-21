@@ -1,0 +1,321 @@
+{
+  "id": "mall_lot",
+  "name": "Lakeside Galleria: Car Park",
+  "chapter": 3,
+  "music": "mall",
+  "backdrop": "mall_lot",
+  "ground": "ground_asphalt",
+  "bounds": [
+    -2,
+    -2.6,
+    44,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 40
+  },
+  "entries": {
+    "from_road": [
+      0.5,
+      0.0
+    ],
+    "from_atrium": [
+      40,
+      -1.4
+    ]
+  },
+  "pieces": [
+    {
+      "art": "tree_dead",
+      "pos": [
+        -1.0,
+        -4.8
+      ]
+    },
+    {
+      "art": "lamp_post_lot",
+      "pos": [
+        4.0,
+        -3.4
+      ]
+    },
+    {
+      "art": "wrecked_car",
+      "pos": [
+        7.0,
+        -3.6
+      ]
+    },
+    {
+      "art": "shopping_cart",
+      "pos": [
+        10.5,
+        -2.9
+      ],
+      "mirror": true
+    },
+    {
+      "art": "lamp_post_lot",
+      "pos": [
+        15.0,
+        -3.4
+      ]
+    },
+    {
+      "art": "wrecked_car",
+      "pos": [
+        19.5,
+        -4.2
+      ],
+      "mirror": true
+    },
+    {
+      "art": "shopping_cart",
+      "pos": [
+        24.0,
+        -3.0
+      ]
+    },
+    {
+      "art": "lamp_post_lot",
+      "pos": [
+        27.0,
+        -3.4
+      ]
+    },
+    {
+      "art": "wrecked_car",
+      "pos": [
+        30.5,
+        -3.6
+      ],
+      "mirror": true
+    },
+    {
+      "art": "mall_facade",
+      "pos": [
+        40.0,
+        -6.0
+      ]
+    }
+  ],
+  "water": [
+    {
+      "x": [
+        3.0,
+        6.5
+      ],
+      "z": [
+        0.6,
+        2.4
+      ],
+      "depth": "shallow"
+    },
+    {
+      "x": [
+        14.8,
+        16.5
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "shallow"
+    },
+    {
+      "x": [
+        16.5,
+        22.5
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "deep"
+    },
+    {
+      "x": [
+        22.5,
+        24.0
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "shallow"
+    },
+    {
+      "x": [
+        27.5,
+        31.0
+      ],
+      "z": [
+        -2.6,
+        -0.6
+      ],
+      "depth": "shallow"
+    }
+  ],
+  "actors": [
+    {
+      "id": "lot_box",
+      "pos": [
+        1.5,
+        -2.3
+      ],
+      "verb": "File report",
+      "event": "ch3.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "lot_glovebox",
+      "pos": [
+        7.0,
+        -2.4
+      ],
+      "verb": "Open",
+      "event": "ch3.lot_glovebox",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.lot_glovebox",
+      "prompt_height": 1.6
+    },
+    {
+      "id": "pick",
+      "pos": [
+        12.5,
+        -1.8
+      ],
+      "verb": "Talk",
+      "event": "ch3.pick_lot",
+      "radius": 2.2,
+      "art": "pick",
+      "block": 0.5,
+      "unless_flag": "met_pick"
+    },
+    {
+      "id": "lot_dig",
+      "pos": [
+        9.0,
+        1.6
+      ],
+      "verb": "Dig",
+      "event": "ch3.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.lot_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch3.lot_dig",
+      "sets_flag": "got.ch3.lot_dig"
+    },
+    {
+      "id": "cart_wheel",
+      "pos": [
+        33.5,
+        -2.3
+      ],
+      "verb": "Take",
+      "event": "ch3.cart_wheel",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.cart_wheel",
+      "art": "shopping_cart",
+      "block": 0.6
+    },
+    {
+      "id": "lot_handbag",
+      "pos": [
+        26.0,
+        1.4
+      ],
+      "verb": "Open",
+      "event": "ch3.lot_handbag",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.lot_handbag",
+      "art": "crate",
+      "block": 0.5,
+      "hidden": true
+    },
+    {
+      "id": "facade_sign",
+      "pos": [
+        36.5,
+        -2.3
+      ],
+      "verb": "Read",
+      "event": "ch3.facade",
+      "radius": 1.8,
+      "prompt_height": 1.4
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "hoa_clubhouse",
+      "entry": "from_mall",
+      "label": "Maple Hollow"
+    },
+    {
+      "pos": [
+        40,
+        -2.5
+      ],
+      "radius": 1.2,
+      "to": "mall_atrium",
+      "entry": "from_lot",
+      "label": "Mall doors"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "lot_carts",
+      "art": "cart_stray",
+      "encounter": "carts_pair",
+      "pos": [
+        27.5,
+        1.2
+      ],
+      "patrol": 3.0
+    },
+    {
+      "id": "lot_herd",
+      "art": "cart_stray",
+      "encounter": "carts_herd",
+      "pos": [
+        34.5,
+        0.4
+      ],
+      "patrol": 2.5
+    }
+  ],
+  "triggers": [
+    {
+      "id": "pick_hail",
+      "pos": [
+        10.0,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch3.pick_lot",
+      "once": true,
+      "unless_flag": "met_pick"
+    },
+    {
+      "id": "wade_hint",
+      "pos": [
+        14.4,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch3.wade_hint",
+      "once": true
+    }
+  ],
+  "on_enter": "ch3.lot_enter"
+}
