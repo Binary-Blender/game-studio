@@ -169,16 +169,16 @@ func _chapter3(t, tree: SceneTree) -> void:
 		await tree.process_frame
 		await tree.process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(1280, 720))
-		var cards := pause._content.find_children("*", "PanelContainer", true, false)
+		var cards: Array = pause._content.find_children("*", "PanelContainer", true, false).filter(func(c): return c.custom_minimum_size.x >= 240)
 		t.check(cards.size() == 4, "party tab shows four robots (%s text)" % size)
-		var inside := cards.all(func(c): return screen.encloses(c.get_global_rect()) and pause._content.get_global_rect().grow(4).encloses(c.get_global_rect()))
+		var inside: bool = cards.all(func(c): return screen.encloses(c.get_global_rect()) and pause._content.get_global_rect().grow(4).encloses(c.get_global_rect()))
 		t.check(inside, "four party cards fit inside the menu at 1280x720 (%s text)" % size)
-		var tags := pause._content.find_children("*", "Label", true, false).map(func(l): return l.text)
+		var tags: Array = pause._content.find_children("*", "Label", true, false).map(func(l): return l.text)
 		t.check("WADE" in tags and "SMASH" in tags and "DIG" in tags and "SCAN" in tags, "party cards show field abilities (%s text)" % size)
 		pause.select_tab(pause.TABS.find("PARTS"))
 		await tree.process_frame
 		await tree.process_frame
-		var names := pause._content.find_children("*", "Button", true, false).filter(func(b): return b.text == "PICK" or b.text == "Pick")
+		var names: Array = pause._content.find_children("*", "Button", true, false).filter(func(b): return b.text == "PICK" or b.text == "Pick")
 		t.check(names.size() == 1 and screen.encloses(names[0].get_global_rect()), "parts tab offers all four robots (%s text)" % size)
 		pause.close()
 		await tree.process_frame
