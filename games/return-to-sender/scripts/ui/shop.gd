@@ -467,8 +467,14 @@ func _rebuild_list(keep: String) -> void:
 	selected = focus_id
 	var target := _button_for(focus_id)
 	if target:
-		target.grab_focus.call_deferred()
+		_focus_later.call_deferred(target)
 	_show_detail()
+
+
+## Focus once the rebuilt list is laid out, unless it was rebuilt again meanwhile.
+func _focus_later(target: Control) -> void:
+	if is_instance_valid(target) and target.is_inside_tree():
+		target.grab_focus()
 
 
 func _button_for(id: String) -> Button:
@@ -756,7 +762,7 @@ func _build_confirm() -> void:
 	row.add_child(UI.tilted(no, 1.0))
 	yes.focus_neighbor_right = no.get_path()
 	no.focus_neighbor_left = yes.get_path()
-	yes.grab_focus.call_deferred()
+	_focus_later.call_deferred(yes)
 
 
 func cancel_confirm() -> void:
@@ -869,7 +875,7 @@ func _stamp(word: String, line: String) -> void:
 	col.add_child(small)
 	_stamp_layer.add_child(box)
 	box.reset_size()
-	box.position = Vector2(_stamp_layer.size.x - box.size.x - 10, 70)
+	box.position = Vector2(_stamp_layer.size.x - box.size.x - 20, 150)
 	box.pivot_offset = box.size / 2.0
 	box.rotation_degrees = -9.0
 	box.scale = Vector2(1.9, 1.9)

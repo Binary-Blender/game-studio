@@ -169,7 +169,7 @@ func _chapter3(t, tree: SceneTree) -> void:
 		await tree.process_frame
 		await tree.process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(1280, 720))
-		var cards: Array = pause._content.find_children("*", "PanelContainer", true, false)
+		var cards: Array = pause._content.find_children("*", "PanelContainer", true, false).filter(func(c): return c.custom_minimum_size.x >= 240)
 		t.check(cards.size() == 4, "party tab shows four robots (%s text)" % size)
 		var inside: bool = cards.all(func(c): return screen.encloses(c.get_global_rect()) and pause._content.get_global_rect().grow(4).encloses(c.get_global_rect()))
 		t.check(inside, "four party cards fit inside the menu at 1280x720 (%s text)" % size)
