@@ -236,7 +236,9 @@ price tags and escalator treads).
 `vault_door` (a sealed round blast door), `dig_mound`, `mall_back_wall` (tileable interior
 wall with skylight band), `water_surface` (flat, tileable murky water with reflections
 painted in), `ground_mall_tile` (tileable), plus battle backgrounds `battle_mall`,
-`battle_foodcourt`, `battle_mall_boss`.
+`battle_foodcourt`, `battle_mall_boss`. Also built: `tunnel_back_wall` (service-tunnel
+interior wall) and `food_table` (food-court table and stools). An interior wall's art height
+should match its preset's `ceiling_y` (see art_src/environments/README.md).
 
 **Encounters** (battle defines; story uses): `carts_pair`, `carts_herd`, `mannequins_pair`,
 `mannequin_ads`, `ads_trio`, `sump_pair`, `sump_mannequin`, `kiosk_post`,
