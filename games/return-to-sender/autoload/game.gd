@@ -53,7 +53,13 @@ var pending_event := ""
 func _ready() -> void:
 	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if arg.contains("run_tests") or arg.begins_with("--demo") or arg in ["--ui-demo", "--battle-demo"]:
-			save_dir = TEST_SAVE_DIR
+			# One folder per process: several worktrees run their tests at once.
+			save_dir = TEST_SAVE_DIR.path_join(str(OS.get_process_id()))
+
+
+func _exit_tree() -> void:
+	if save_dir != SAVE_DIR:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_dir))   # only if empty
 
 
 func _process(delta: float) -> void:

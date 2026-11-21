@@ -19,6 +19,10 @@ var facing := 1.0
 ## Set by the area: the walkable strip and the blockers enemies respect too.
 var bounds := Rect2(-1000, -1000, 2000, 2000)
 var blockers: Array = []
+## Set by the area: its water.gd node. Enemies keep out of deep water unless
+## they live in it (their home is in a deep zone).
+var water = null
+var aquatic := false
 
 var _dir := 1.0
 var _alert_clock := 0.0
@@ -49,6 +53,7 @@ func setup(entry: Dictionary, piece: Node3D) -> void:
 
 func _ready() -> void:
 	home = position
+	aquatic = water != null and water.is_deep(home)
 	_alert.position = Vector3(0, card.height + 0.35, 0)
 
 
@@ -97,6 +102,8 @@ func update(delta: float, target: Vector3, can_chase: bool) -> bool:
 	Player.push_out(self, blockers, before)
 	position.x = clampf(position.x, bounds.position.x, bounds.end.x)
 	position.z = clampf(position.z, bounds.position.y, bounds.end.y)
+	if water != null and not aquatic and water.is_deep(position) and not water.is_deep(before):
+		position = before
 	if absf(velocity.x) > 0.05:
 		face(signf(velocity.x))
 	Player.animate(card, velocity.length() > 0.05, delta)

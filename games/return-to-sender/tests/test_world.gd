@@ -165,6 +165,8 @@ func run(t) -> void:
 	t.check(not Game.check("resumed_flee"), "fleeing an event battle drops the rest of the event")
 	t.check(Game.check("resumed_win"), "winning plays the rest of the event")
 
+	await _chapter_three(t)
+
 	# Every backdrop preset builds.
 	for preset in Backdrops.PRESETS:
 		var holder := Node3D.new()
@@ -187,3 +189,149 @@ func _load_area(t, id: String, entry: String):
 		if area.is_loaded:
 			break
 	return area
+
+
+## Chapter 3 world features: flat pieces, water, wading, digging, shops,
+## and the party's field abilities as a string or a list.
+func _chapter_three(t) -> void:
+	Game.flags = {}
+	Game.items = {}
+	Game.scrap = 0
+	Game.party = []
+	for id in ["stamp", "howie", "mercy"]:
+		Game.join_party(id)
+
+	# party.json "field": a string or a list; the contract's defaults always count.
+	DB.party["t_list"] = {"field": ["dig", "wade"]}
+	DB.party["t_string"] = {"field": "scan"}
+	var AreaScript = load("res://scripts/world/area.gd")
+	t.check(AreaScript.abilities_of("t_list") == ["dig", "wade"], "field as a list")
+	t.check(AreaScript.abilities_of("t_string") == ["scan"], "field as a string")
+	t.check("wade" in AreaScript.abilities_of("howie") and "smash" in AreaScript.abilities_of("howie"), "Howie smashes and wades")
+	t.check("dig" in AreaScript.abilities_of("pick"), "Pick digs")
+	DB.party.erase("t_list")
+	DB.party.erase("t_string")
+
+	var mall = await _load_area(t, "dev_mall", "start")
+	t.check(mall.is_loaded, "dev_mall loads")
+
+	# Flat pieces lie on the ground; water art gets the water surface.
+	var rug = null
+	var puddle = null
+	for piece in mall._pieces:
+		if piece.data.get("art") == "ground_linoleum":
+			rug = piece.node
+		if piece.data.get("art") == "creek_water":
+			puddle = piece.node
+	t.check(rug != null and rug.mesh != null and is_equal_approx(rug.mesh.rotation_degrees.x, -90.0), "a flat piece lies on the ground")
+	t.check(rug != null and is_equal_approx((rug.mesh.material_override as StandardMaterial3D).uv1_scale.x, 2.0), "a flat piece tiles its art")
+	t.check(puddle is MeshInstance3D and puddle.mesh is PlaneMesh, "manifest-flat water art is a water surface")
+	t.check(mall.water.zones.size() == 3 and mall.water.surfaces.size() >= 4, "water zones and surfaces built")
+
+	# Shallow water slows walking.
+	t.check(mall.water.speed_scale(Vector3(0, 0, 0)) < 1.0 and mall.water.speed_scale(Vector3(-12, 0, 0)) == 1.0, "shallow water has a speed scale")
+	var dry := await _walk_for(t, mall, Vector3(-13, 0, 1.6), 20)
+	var wet := await _walk_for(t, mall, Vector3(-1.5, 0, 1.6), 20)
+	t.check(wet < dry * 0.9, "shallow water slows walking (%.2f vs %.2f)" % [wet, dry])
+
+	# Deep water stops the party unless Howie leads.
+	await _walk_for(t, mall, Vector3(4.5, 0, 0), 70)
+	t.check(mall.player.position.x < 6.0, "deep water stops Stamp (x=%.2f)" % mall.player.position.x)
+	t.check(mall.switch_leader("howie") and Game.party[0] == "howie", "Howie takes the lead")
+	t.check(mall.player.can_wade and Game.party.size() == 3 and mall.followers.size() == 2, "the party re-forms behind Howie")
+	await _walk_for(t, mall, Vector3(5.0, 0, 0), 80)
+	t.check(mall.player.position.x > 8.0, "Howie wades into deep water (x=%.2f)" % mall.player.position.x)
+	for i in 30:
+		await t.get_tree().physics_frame
+	var all_riding := true
+	for f in mall.followers:
+		all_riding = all_riding and f.riding and f.position.y > 0.3
+	t.check(all_riding, "the others ride on Howie's back")
+	t.check(not mall.switch_leader() and Game.party[0] == "howie", "no changing leader in deep water")
+	mall.player.position = Vector3(-12, 0, 0)
+	for i in 50:
+		await t.get_tree().physics_frame
+	t.check(mall.followers.all(func(f): return not f.riding and f.position.y < 0.05), "riders hop down on dry land")
+	t.check(mall.switch_leader("stamp") and Game.party[0] == "stamp" and not mall.player.can_wade, "Stamp leads again")
+
+	# Dig: nothing without Pick; with Pick the mound gives its contents for good.
+	var cache = null
+	for piece in mall._pieces:
+		if piece.data.get("id", "") == "cache":
+			cache = piece.node
+	t.check(cache != null and not cache.visible, "a buried cache starts hidden")
+	await mall.use_actor(mall.actors.mound)
+	t.check(not Game.check("cleared.dev_mall.mound"), "no digging without a digger")
+	await mall.runner.run([{"join": "pick"}])
+	mall.player.position = Vector3(-7.2, 0, -1.0)
+	await t.get_tree().process_frame
+	await mall.use_actor(mall.actors.mound)
+	for i in 5:
+		await t.get_tree().process_frame
+	t.check(Game.check("cleared.dev_mall.mound") and not mall.actors.mound.node.visible, "Pick digs the mound up for good")
+	t.check(Game.count("oil_can") == 2 and Game.scrap == 15, "digging gives its contents")
+	t.check(cache.visible, "digging reveals the buried cache")
+	t.check(not mall.busy, "player free after digging")
+
+	# The shop command: skipped (and logged) without the scene; with it, the
+	# game pauses until the shop closes, then the event goes on.
+	await mall.runner.run([{"shop": "customer_service"}, {"flag": "t_after_shop"}])
+	t.check("customer_service" in mall.shops_opened and Game.check("t_after_shop") and not mall.busy, "shop without a scene is skipped")
+	var script := GDScript.new()
+	script.source_code = "extends Node\nsignal closed\nvar shop_id := \"\"\nfunc _ready() -> void:\n\tGame.set_meta(\"t_shop_seen\", shop_id)\n\tawait get_tree().create_timer(0.15).timeout\n\tclosed.emit()\n"
+	script.reload()
+	var stand_in := Node.new()
+	stand_in.set_script(script)
+	var packed := PackedScene.new()
+	packed.pack(stand_in)
+	stand_in.free()
+	mall.shop_packed = packed
+	mall.runner.run([{"shop": "food_court"}, {"flag": "t_after_shop2"}])
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	t.check(t.get_tree().paused and not Game.check("t_after_shop2"), "the game pauses under the shop")
+	for i in 60:
+		await t.get_tree().process_frame
+		if Game.check("t_after_shop2"):
+			break
+	t.check(Game.get_meta("t_shop_seen", "") == "food_court", "the shop gets its id")
+	t.check(not t.get_tree().paused and Game.check("t_after_shop2") and not mall.busy, "the event goes on after the shop closes")
+	Game.remove_meta("t_shop_seen")
+	mall.queue_free()
+	await t.get_tree().process_frame
+
+	# Wade on exits and actors: the leader must wade; asking puts Howie in front.
+	Game.party = []
+	for id in ["stamp", "howie", "mercy"]:
+		Game.join_party(id)
+	var tunnels = await _load_area(t, "dev_tunnels", "start")
+	var flood: Dictionary = tunnels.actors.flood
+	t.check(flood.blocker.active, "deep-water actor blocks while Stamp leads")
+	tunnels._exits_armed = true
+	tunnels.player.position = Vector3(21.5, 0, 0)
+	for i in 4:
+		await t.get_tree().process_frame
+	t.check(tunnels.requested.is_empty() and tunnels.player.position.x < 21.0, "wade exit pushes Stamp back")
+	tunnels.player.position = Vector3(3.6, 0, 0)
+	await t.get_tree().process_frame
+	await tunnels.use_actor(flood)
+	t.check(Game.party[0] == "howie" and not flood.blocker.active, "asking to wade puts Howie in front")
+	t.check(tunnels.player.position.x > 9.0, "Howie wades across (x=%.2f)" % tunnels.player.position.x)
+	tunnels._exits_armed = true
+	tunnels.player.position = Vector3(21.5, 0, 0)
+	for i in 4:
+		await t.get_tree().process_frame
+	t.check(tunnels.requested.get("goto", "") == "dev_lot", "wade exit lets Howie through")
+	tunnels.queue_free()
+	await t.get_tree().process_frame
+	Game.flags = {}
+
+
+## Walks right from `from` for `frames` physics frames; returns the distance.
+func _walk_for(t, area, from: Vector3, frames: int) -> float:
+	area.player.position = from
+	area.player.auto_input = Vector2(1, 0)
+	for i in frames:
+		await t.get_tree().physics_frame
+	area.player.auto_input = Vector2.ZERO
+	return area.player.position.x - from.x
