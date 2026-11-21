@@ -155,12 +155,14 @@ class Stage:
         x0, x1 = x - width / 2, x + width / 2
         L = height * length
         verts = [(x0, y, 0.012), (x1, y, 0.012), (x1 + abs(L) * skew, y + L, 0.012), (x0 + abs(L) * skew, y + L, 0.012)]
-        mesh = bpy.data.meshes.new(name + "_lsh")
-        mesh.from_pydata(verts, [], [(0, 1, 2, 3)])
-        uv = mesh.uv_layers.new()
         us = (u, 0.0) if mirror else (0.0, u)
-        for loop, (uu, vv) in zip(uv.data, ((us[0], 0), (us[1], 0), (us[1], 1), (us[0], 1))):
-            loop.uv = (uu, vv)
+        uvs = [(us[0], 0), (us[1], 0), (us[1], 1), (us[0], 1)]
+        order = [0, 1, 2, 3] if L > 0 else [0, 3, 2, 1]     # keep the face pointing up
+        mesh = bpy.data.meshes.new(name + "_lsh")
+        mesh.from_pydata(verts, [], [order])
+        uv = mesh.uv_layers.new()
+        for loop, vi in zip(uv.data, order):
+            loop.uv = uvs[vi]
         obj = bpy.data.objects.new(name + "_lsh", mesh)
         bpy.context.scene.collection.objects.link(obj)
         obj.data.materials.append(_card_material(name + "_lsh", img, self.haze, 0, 1, 0, shadow=True, shadow_alpha=alpha))
@@ -551,7 +553,7 @@ def _(s):
     of laden trees, long shadows reaching back across the grass, red flags in the
     minefield, Bushel's crates under the near trees."""
     s.haze, s.near, s.far, s.haze_max = "#c99a5e", 12.0, 120.0, 0.55
-    s.long_shadows = (-1.6, 0.35, 0.34)        # the low sun is behind the trees: shadows reach for us
+    s.long_shadows = (-1.7, 0.35, 0.55)        # the low sun is behind the trees: shadows reach for us
     s.sky(sun_x=-9.0, sun_z=1.0, halo_dim=0.6, tint=("#e8a860", 0.22))
     s.ground("ground_orchard_tile", dim=0.95)
     s.card("orchard_far", -8, 78, scale=0.85, shadow=False)
@@ -616,10 +618,10 @@ def _(s):
     s.card("crate", -9.6, 0.6, dim=0.8)
     s.card("barrel", 9.6, 0.9, dim=0.8)
     for x in (-10.0, -2.0, 6.0, 14.0):
-        s.pool(x, 6.4, 3.0, color="#6ef090", strength=1.0, alpha=0.2)
+        s.pool(x, 6.4, 3.0, color="#6ef090", strength=1.0, alpha=0.12)
     for x in (-8.0, 0.0, 8.0):
-        s.pool(x, 6.8, 1.8, color="#ff5236", strength=1.0, alpha=0.16)
+        s.pool(x, 6.8, 1.8, color="#ff5236", strength=1.0, alpha=0.1)
     for x in (-5.5, 5.5):
         s.card("hanging_lamp", x, 4.0, z=2.25, height=1.7, shadow=False, haze=False, dim=0.85)
-        s.pool(x, 3.6, 2.6, color="#ffbd70", strength=1.0, alpha=0.18)
+        s.pool(x, 3.6, 2.6, color="#ffbd70", strength=1.0, alpha=0.12)
     s.render("battle_fire_control", cam=(0, -15, 2.0), look=(0, 10, 2.3))
