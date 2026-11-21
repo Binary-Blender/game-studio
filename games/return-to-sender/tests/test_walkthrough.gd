@@ -79,7 +79,7 @@ func run(runner) -> void:
 		if Game.has_meta(meta):
 			Game.remove_meta(meta)
 	_restore(saved)
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/slot_%d.json" % SLOT))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game._slot_path(SLOT)))
 	await tree.process_frame
 	await tree.process_frame
 

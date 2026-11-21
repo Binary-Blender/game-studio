@@ -85,7 +85,7 @@ func run(t) -> void:
 	t.check(saves.slot_lines(3)[0] != "Empty" and not saves.slot_buttons[2].disabled, "a filled slot shows its save")
 	saves.queue_free()
 	if not had_slot:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/slot_3.json"))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game._slot_path(3)))
 
 	# Pause menu pauses, every tab builds, closing unpauses and emits closed.
 	var pause: CanvasLayer = load("res://scenes/ui/pause_menu.tscn").instantiate()

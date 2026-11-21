@@ -339,4 +339,4 @@ static func seed_demo_state() -> void:
 
 func _exit_tree() -> void:
 	if _demo_save_written:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://saves/slot_1.json"))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Game._slot_path(1)))

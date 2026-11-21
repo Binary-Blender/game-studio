@@ -13,7 +13,11 @@ signal inventory_changed
 const TITLE_SCENE := "res://scenes/ui/title.tscn"
 const AREA_SCENE := "res://scenes/world/area.tscn"
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
+## Real saves. Tests and demo runs switch to TEST_SAVE_DIR (see _ready) so
+## they can never leave a stray save in the player's Continue slot.
 const SAVE_DIR := "user://saves"
+const TEST_SAVE_DIR := "user://test_saves"
+var save_dir := SAVE_DIR
 const SAVE_SLOTS := 3
 
 # --- saved state ----------------------------------------------------------------
@@ -44,6 +48,12 @@ var battle_request := {}
 var last_battle := {}
 ## The event to run when the next area finishes loading (new game opening).
 var pending_event := ""
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if arg.contains("run_tests") or arg.begins_with("--demo") or arg in ["--ui-demo", "--battle-demo"]:
+			save_dir = TEST_SAVE_DIR
 
 
 func _process(delta: float) -> void:
@@ -190,7 +200,7 @@ func _change_scene(path: String) -> void:
 # --- saving ---------------------------------------------------------------------------
 
 func save_game(slot: int) -> bool:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+	DirAccess.make_dir_recursive_absolute(save_dir)
 	var data := {
 		"version": 1, "saved_at": int(Time.get_unix_time_from_system()),
 		"party": party, "robots": robots, "progress": progress, "charge": charge,
@@ -248,4 +258,4 @@ func _read_slot(slot: int) -> Dictionary:
 
 
 func _slot_path(slot: int) -> String:
-	return SAVE_DIR.path_join("slot_%d.json" % slot)
+	return save_dir.path_join("slot_%d.json" % slot)
