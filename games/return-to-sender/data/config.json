@@ -1,6 +1,0 @@
-{
-  "start_area": "depot_interior",
-  "start_entry": "start",
-  "start_event": "ch1.opening",
-  "start_robot": "stamp"
-}
