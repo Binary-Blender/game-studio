@@ -329,3 +329,184 @@ if not ARGS or "linoleum" in ARGS:
     linoleum()
 if not ARGS or "creek" in ARGS:
     creek()
+
+
+# --- Chapter 3: the Drowned Mall ------------------------------------------------------
+
+def ring(rgb, x, y, r, color, alpha, width=1.0):
+    """A thin soft ring (ripple, cup rim) into a wrapping RGB canvas."""
+    n = rgb.shape[0]
+    ri = int(math.ceil(r + width)) + 1
+    iy = np.arange(int(y) - ri, int(y) + ri + 1)
+    ix = np.arange(int(x) - ri, int(x) + ri + 1)
+    d = np.sqrt((iy[:, None] - y) ** 2 + (ix[None, :] - x) ** 2)
+    m = (np.clip(width - np.abs(d - r), 0, 1) * alpha)[..., None]
+    sel = np.ix_(iy % n, ix % n)
+    rgb[sel] = rgb[sel] * (1 - m) + color * m
+
+
+def blend_rect(rgb, x, y, w, h, ang, color, alpha=1.0):
+    """A soft-edged rotated rectangle (centre x, y) into a wrapping RGB canvas."""
+    n = rgb.shape[0]
+    ri = int(math.ceil(max(w, h))) + 2
+    iy = np.arange(int(y) - ri, int(y) + ri + 1)
+    ix = np.arange(int(x) - ri, int(x) + ri + 1)
+    dy, dx = iy[:, None] - y, ix[None, :] - x
+    u = dx * math.cos(ang) + dy * math.sin(ang)
+    v = -dx * math.sin(ang) + dy * math.cos(ang)
+    m = np.clip(w / 2 + 0.5 - np.abs(u), 0, 1) * np.clip(h / 2 + 0.5 - np.abs(v), 0, 1)
+    m = (m * alpha)[..., None]
+    sel = np.ix_(iy % n, ix % n)
+    rgb[sel] = rgb[sel] * (1 - m) + color * m
+
+
+def mall_tile():
+    """Drowned Mall floor: 1960s terrazzo in big two-tone squares with brass divider
+    strips, chipped and cracked, with dried flood rings and silt where the water went
+    down. Low contrast: fighters stand on it."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(31)
+    sq = 4                                   # 1 m squares over the 4 m tile
+    yy, xx = np.mgrid[0:n, 0:n] * sq // n
+    check = ((xx + yy) % 2).astype(np.float32)[..., None]
+    a, b = hexc("#7d776c"), hexc("#7a6a62")
+    rgb = a * (1 - check) + b * check
+    # Terrazzo chips: sparse blobs of marble colour in each tone.
+    for seed, col, thr in ((32, "#a8a090", 0.66), (33, "#57524a", 0.68), (34, "#9c7f68", 0.70), (35, "#b8b09c", 0.72),
+                           (36, "#64706c", 0.72)):
+        chips = tile_noise(n, int(200 * S), seed, octaves=1)
+        m = np.clip((chips - thr) * 30, 0, 1)[..., None] * 0.75
+        rgb = rgb * (1 - m) + hexc(col) * m
+    # Soft wear: big low-frequency blotches, posterised into painted tones.
+    wear = posterise(tile_noise(n, 3, 37), 5)
+    rgb = rgb * (0.86 + 0.14 * wear[..., None])
+    # Brass divider strips on the square grid, dulled and green in places.
+    strip = np.zeros((n, n), np.float32)
+    step = n // sq
+    w = max(1, int(3 * S))
+    for c in range(0, n, step):
+        strip[:, c:c + w] = 1
+        strip[c:c + w, :] = 1
+    verd = tile_noise(n, 6, 38)[..., None]
+    brass = hexc("#8a7448") * (1 - verd * 0.5) + hexc("#5f7466") * verd * 0.5
+    rgb = rgb * (1 - strip[..., None] * 0.85) + brass * strip[..., None] * 0.85
+    # Flood rings: where the water stood and dried, a darker silt wash with a sharp tide line.
+    lvl = tile_noise(n, 2, 39, octaves=3)
+    gy, gx = np.gradient(lvl)
+    slope = np.sqrt(gx ** 2 + gy ** 2) + 1e-4
+    for L, k in ((0.58, 0.10), (0.70, 0.1)):
+        inside = np.clip((lvl - L) * 40, 0, 1)[..., None]
+        rgb = rgb * (1 - inside * k) + hexc("#5a5040") * inside * k
+        # A tide line of even width: distance to the contour is |lvl - L| / slope.
+        line = np.clip(2.2 * S + 0.5 - np.abs(lvl - L) / slope, 0, 1)[..., None] * 0.4
+        rgb = rgb * (1 - line) + hexc("#4a4236") * line
+    # Still-wet patches: darker and a touch green, with a couple of pale glints.
+    wet = np.clip((tile_noise(n, 3, 40) - 0.8) * 12, 0, 1)[..., None]
+    rgb = rgb * (1 - wet * 0.3) + hexc("#454a44") * wet * 0.3
+    for _ in range(int(14 * S * S) + 6):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        if wet[int(y) % n, int(x) % n, 0] > 0.5:
+            blend_rect(rgb, x, y, rng.uniform(20, 50) * S, 2.0 * S, 0.0, hexc("#8a9290"), 0.35)
+    # Cracks across the squares, and a few chipped corners.
+    mask = np.zeros((n, n), np.float32)
+    for _ in range(7):
+        crack(mask, rng, n, rng.uniform(120, 320) * S, 1.1 * S)
+    rgb = rgb * (1 - mask[..., None] * 0.45)
+    for _ in range(10):
+        cx, cy = rng.integers(0, sq) * step, rng.integers(0, sq) * step
+        blend_disc(rgb, cx + rng.uniform(-6, 6) * S, cy + rng.uniform(-6, 6) * S, rng.uniform(5, 11) * S,
+                   hexc("#4f4a42"), 0.8)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("ground_mall_tile", rgba, {"height": 4.0, "tile": 4.0})
+
+
+def water_surface():
+    """Floodwater in the mall, seen from above: still, murky green-grey, with grey
+    skylight reflected in broken bands, oily sheen, and the mall's litter floating
+    on it (cups, lids, straws, foam trays, a price tag, leaves). Tileable; lies flat."""
+    n = int(1024 * S)
+    rng = np.random.default_rng(41)
+    v = 0.55 * flow_noise(n, 3, 5, 41) + 0.45 * flow_noise(n, 12, 24, 42)
+    v = posterise(v, 8) * 0.5 + v * 0.5
+    rgb = ramp(v, [(0.0, "#222d2a"), (0.4, "#303c36"), (0.75, "#3f4b43"), (1.0, "#525c53")])
+    silt = np.clip((flow_noise(n, 2, 3, 43) - 0.6) * 4, 0, 1)[..., None] * 0.35
+    rgb = rgb * (1 - silt) + hexc("#4a4232") * silt
+    # Skylight reflections: rows of pale panes, broken by ripples into horizontal slivers.
+    refl = np.zeros((n, n), np.float32)
+    for _ in range(2):
+        x0, y0 = rng.uniform(0, n), rng.uniform(0, n)
+        pw, ph = rng.uniform(80, 110) * S, rng.uniform(150, 200) * S
+        for i in range(3):
+            for j in range(2):
+                px, py = int(x0 + i * pw * 1.15), int(y0 + j * ph * 1.08)
+                fade = 1.0 - 0.45 * j
+                refl[np.ix_(np.arange(py, py + int(ph)) % n, np.arange(px, px + int(pw)) % n)] = fade
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    wob = flow_noise(n, 6, 20, 44)
+    bands = np.sin(yy / n * math.tau * 70 + wob * 14) * 0.5 + 0.5
+    refl = refl * np.clip((bands - 0.35) * 3, 0, 1)
+    refl = np.real(np.fft.ifft2(np.fft.fft2(refl) * np.exp(-(np.fft.fftfreq(n)[:, None] ** 2 + np.fft.fftfreq(n)[None, :] ** 2) / (2 * (0.25 / max(1.5 * S, 0.5)) ** 2))))
+    rgb = rgb * (1 - refl[..., None] * 0.3) + hexc("#97a2a2") * refl[..., None] * 0.3
+    # Oily sheen: long faint lilac and green streaks.
+    for _ in range(int(40 * S * S) + 10):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        L = rng.uniform(60, 180) * S
+        col = hexc(rng.choice(["#6f6a86", "#5f7a6a", "#7a7060"]))
+        for t in np.linspace(0, 1, int(L / 2)):
+            blend_disc(rgb, x + L * t, y + math.sin(t * 4 + x) * 3 * S, 1.8 * S, col, 0.08)
+    # Small ripple highlights everywhere.
+    for _ in range(int(260 * S * S)):
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        L = rng.uniform(8, 20) * S
+        for t in np.linspace(0, 1, max(3, int(L))):
+            blend_disc(rgb, x + L * t, y - math.sin(t * math.pi) * 1.8 * S, 0.8 * S, hexc("#7c8a80"), 0.3)
+    # Floating litter, each with a faint ripple ring.
+    shadow = hexc("#151c1a")
+
+    def ripple(x, y, r):
+        ring(rgb, x, y, r * 1.6, hexc("#7c8a80"), 0.25, 1.0 * S)
+        ring(rgb, x, y, r * 2.3, hexc("#7c8a80"), 0.12, 1.0 * S)
+
+    for _ in range(9):     # paper cups seen from above: rim, dark inside, coloured band
+        x, y, r = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(14, 18) * S
+        ripple(x, y, r)
+        blend_disc(rgb, x + 2 * S, y + 2 * S, r, shadow, 0.5)
+        blend_disc(rgb, x, y, r, hexc(rng.choice(["#b8ae98", "#a8a290"])))
+        ring(rgb, x, y, r * 0.8, hexc(rng.choice(["#9a4a3a", "#3f6f8c", "#b08a3a"])), 0.9, 2.2 * S)
+        blend_disc(rgb, x, y, r * 0.55, hexc("#4a4438"), 0.9)
+    for _ in range(6):     # lids on their side: flat discs with a cross for the straw
+        x, y, r = rng.uniform(0, n), rng.uniform(0, n), rng.uniform(12, 16) * S
+        ripple(x, y, r)
+        blend_disc(rgb, x, y, r, hexc("#a8a493"))
+        blend_rect(rgb, x, y, r * 0.8, 1.6 * S, 0.6, hexc("#6a665a"), 0.8)
+        blend_rect(rgb, x, y, r * 0.8, 1.6 * S, 0.6 + math.pi / 2, hexc("#6a665a"), 0.8)
+    for _ in range(12):    # straws
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        blend_rect(rgb, x, y, rng.uniform(44, 64) * S, 4.0 * S, rng.uniform(0, math.pi),
+                   hexc(rng.choice(["#b04a3a", "#c8b48a", "#4a7a8a"])), 0.85)
+    for _ in range(4):     # foam food trays
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.uniform(0, math.pi)
+        ripple(x, y, 30 * S)
+        blend_rect(rgb, x + 3 * S, y + 3 * S, 70 * S, 48 * S, ang, shadow, 0.45)
+        blend_rect(rgb, x, y, 70 * S, 48 * S, ang, hexc("#b5b0a0"))
+        blend_rect(rgb, x, y, 58 * S, 36 * S, ang, hexc("#9e9a8c"))
+    for _ in range(3):     # price tags: a card with a punched hole and a string
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        ang = rng.uniform(0, math.pi)
+        blend_rect(rgb, x, y, 26 * S, 40 * S, ang, hexc("#c4b48a"))
+        blend_disc(rgb, x - math.sin(ang) * 9 * S, y + math.cos(ang) * 9 * S, 2.2 * S, hexc("#2a332f"))
+        for t in np.linspace(0, 1, 12):
+            blend_disc(rgb, x - math.sin(ang) * (9 + 22 * t) * S + math.sin(t * 7) * 3 * S,
+                       y + math.cos(ang) * (9 + 22 * t) * S, 0.8 * S, hexc("#8a3a2a"), 0.9)
+    for _ in range(int(40 * S * S) + 10):   # leaves and scum from the planters
+        x, y = rng.uniform(0, n), rng.uniform(0, n)
+        blend_rect(rgb, x, y, rng.uniform(10, 18) * S, rng.uniform(6, 9) * S, rng.uniform(0, math.pi),
+                   hexc(rng.choice(["#6a5a30", "#5a6a34", "#7a5a32"])), 0.85)
+    rgba = np.concatenate([rgb, np.ones((n, n, 1), np.float32)], axis=2)
+    save("water_surface", rgba, {"height": 4.0, "tile": 4.0, "flat": True})
+
+
+if not ARGS or "mall" in ARGS:
+    mall_tile()
+    water_surface()
