@@ -93,25 +93,27 @@ def _():
         ang = math.atan2(1.0, 1.08) * (1 if k % 2 == 0 else -1)
         box(f"diag{k}", (0.1, 0.12, 1.47), (k + 0.5, -0.32, 6.44), steel, rot=(0, ang, 0))
     box("roof_beam", (width, 0.4, 0.16), (0, -0.1, 7.1), steel)
-    # Ground-floor furniture, once per tile: the mall directory, a clock hung from the fascia.
-    box("dir_frame", (1.5, 0.1, 1.9), (-2.0, -0.06, 2.0), chrome, bevel=0.02)
-    box("dir_board", (1.32, 0.06, 1.72), (-2.0, -0.1, 2.0), flat("#d6ccb2", shadow=0.85))
+    # Ground-floor furniture, once per tile, on the centre pilaster: world tiles this wall
+    # mirrored every other time, and only the centre maps onto itself (off-centre things
+    # came out in pairs 4 m apart). The mall directory, a clock hung from the fascia.
+    box("dir_frame", (1.3, 0.1, 1.7), (0.0, -0.36, 1.95), chrome, bevel=0.02)
+    box("dir_board", (1.14, 0.06, 1.52), (0.0, -0.4, 1.95), flat("#d6ccb2", shadow=0.85))
     rnd = random.Random(9)
     for i in range(9):
-        w, h = rnd.uniform(0.2, 0.42), rnd.uniform(0.2, 0.36)
-        box(f"plan{i}", (w, 0.02, h), (-2.4 + (i % 3) * 0.42, -0.14, 2.5 - (i // 3) * 0.46),
+        w, h = rnd.uniform(0.18, 0.34), rnd.uniform(0.18, 0.3)
+        box(f"plan{i}", (w, 0.02, h), (-0.36 + (i % 3) * 0.36, -0.44, 2.4 - (i // 3) * 0.4),
             flat(rnd.choice((CORAL, TEAL, MUSTARD, "#8fae9f", "#9a7fa0")), shadow=0.8))
-    C.sphere("you_are_here", 0.06, (-1.8, -0.16, 1.7), flat("#b8432f"), scale=(1, 0.4, 1))
-    cz = 3.1
-    box("clock_hanger", (0.05, 0.05, 0.25), (2.0, -0.95, 3.48), chrome)
-    C.torus("clock_rim", 0.3, 0.04, (2.0, -0.95, cz), chrome, rot=(math.radians(90), 0, 0))
-    cyl("clock_face", 0.29, 0.06, (2.0, -0.95, cz), flat("#dcd2ba", shadow=0.85), rot=(math.radians(90), 0, 0))
+    C.sphere("you_are_here", 0.06, (0.2, -0.46, 1.65), flat("#b8432f"), scale=(1, 0.4, 1))
+    cz, cx = 3.1, 0.0
+    box("clock_hanger", (0.05, 0.05, 0.25), (cx, -0.95, 3.48), chrome)
+    C.torus("clock_rim", 0.3, 0.04, (cx, -0.95, cz), chrome, rot=(math.radians(90), 0, 0))
+    cyl("clock_face", 0.29, 0.06, (cx, -0.95, cz), flat("#dcd2ba", shadow=0.85), rot=(math.radians(90), 0, 0))
     for t in range(12):
         a = t * math.tau / 12
-        box(f"tick{t}", (0.025, 0.02, 0.06), (2.0 + 0.23 * math.sin(a), -0.99, cz + 0.23 * math.cos(a)), flat(DARK),
+        box(f"tick{t}", (0.025, 0.02, 0.06), (cx + 0.23 * math.sin(a), -0.99, cz + 0.23 * math.cos(a)), flat(DARK),
             rot=(0, a, 0))
-    box("hand_h", (0.03, 0.02, 0.15), (2.0 + 0.05, -1.0, cz + 0.05), flat(DARK), rot=(0, math.radians(45), 0))
-    box("hand_m", (0.025, 0.02, 0.22), (2.0 - 0.075, -1.01, cz + 0.075), flat(DARK), rot=(0, math.radians(-45), 0))
+    box("hand_h", (0.03, 0.02, 0.15), (cx, -1.0, cz + 0.07), flat(DARK))
+    box("hand_m", (0.025, 0.02, 0.22), (cx, -1.01, cz - 0.1), flat(DARK))
     # Stains: run-off under the fascia, moss at the water line.
     for xs, L in [(-3.1, 1.6), (-0.7, 2.2), (1.1, 1.2), (3.2, 1.9)]:
         for k in (-1, 0, 1):
