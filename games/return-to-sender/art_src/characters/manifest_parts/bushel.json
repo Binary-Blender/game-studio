@@ -1,0 +1,41 @@
+{
+ "bushel": {
+  "file": "res://art/characters/bushel.png",
+  "height": 3.232,
+  "frames": 18,
+  "fps": 8,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "talk": [
+    14,
+    17
+   ]
+  },
+  "frame_size": [
+   267,
+   679
+  ],
+  "ground_px": 19,
+  "model_height": 3.107,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ },
+ "bushel_portrait": {
+  "file": "res://art/characters/bushel_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "widow": {
+  "file": "res://art/characters/widow.png",
+  "height": 3.437,
+  "frames": 26,
+  "fps": 14,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "skill": [
+    21,
+    24
+   ],
+   "ko": [
+    25,
+    25
+   ]
+  },
+  "frame_size": [
+   419,
+   354
+  ],
+  "ground_px": 56,
+  "model_height": 2.236,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ },
+ "widow_portrait": {
+  "file": "res://art/characters/widow_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

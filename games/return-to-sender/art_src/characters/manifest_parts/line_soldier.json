@@ -1,0 +1,32 @@
+{
+ "line_soldier": {
+  "file": "res://art/characters/line_soldier.png",
+  "height": 2.159,
+  "frames": 18,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "talk": [
+    14,
+    17
+   ]
+  },
+  "frame_size": [
+   205,
+   453
+  ],
+  "ground_px": 16,
+  "model_height": 2.037,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ }
+}

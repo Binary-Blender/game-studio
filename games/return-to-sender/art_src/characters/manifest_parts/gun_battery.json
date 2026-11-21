@@ -1,0 +1,40 @@
+{
+ "gun_battery": {
+  "file": "res://art/characters/gun_battery.png",
+  "height": 1.645,
+  "frames": 14,
+  "fps": 12,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "attack": [
+    6,
+    10
+   ],
+   "hurt": [
+    11,
+    12
+   ],
+   "ko": [
+    13,
+    13
+   ],
+   "walk": [
+    0,
+    5
+   ]
+  },
+  "frame_size": [
+   393,
+   345
+  ],
+  "ground_px": 23,
+  "model_height": 0.96,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ }
+}
