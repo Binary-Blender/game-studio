@@ -43,7 +43,7 @@ sphere("wring_knob", 0.03, (-0.05, 0.2, 0.9), M("#b8322a"), wring)
 body = pivot("body", (-0.12, 0, 0.55), root)
 tube("spine", (-0.12, 0, 0.5), (-0.1, 0, 0.78), 0.05, M(CHROME), body)
 torus("spine_ring", 0.055, 0.012, (-0.11, 0, 0.66), M(DARK), body)
-torso = box("torso", (0.34, 0.38, 0.46), (-0.06, 0, 1.0), M(BLUE), body, bevel=0.09, rot=(0, 0.18, 0))
+torso = box("torso", (0.34, 0.38, 0.46), (-0.06, 0, 1.0), M(BLUE), body, bevel=0.06, rot=(0, 0.18, 0))
 box("bib", (0.02, 0.22, 0.2), (0.11, 0, 1.06), M(BLUE_HI), body, bevel=0.01, rot=(0, 0.18, 0))
 box("pocket", (0.08, 0.005, 0.07), (-0.0, -0.192, 0.94), M(BLUE_LO), body)
 tube("pen", (0.0, -0.198, 0.95), (0.005, -0.198, 1.02), 0.008, M("#b8322a"), body)
@@ -84,7 +84,8 @@ sphere("cap_crown", 0.17, (0.06, 0, 1.53), M(CAP), cap, scale=(1.08, 1.0, 0.42))
 rig.prism("cap_peak", [(0.12, 1.53), (0.32, 1.5), (0.33, 1.515), (0.12, 1.56)], 0.26, (0, 0, 0), M("#3a3a35"), cap)
 sphere("cap_button", 0.02, (0.06, 0, 1.6), M("#3a3a35"), cap)
 for y in (-0.16, 0.16):
-    cyl("ear", 0.05, 0.03, (0.08, y, 1.4), M(CHROME), head, rot=(math.pi / 2, 0, 0))
+    cyl("ear", 0.03, 0.02, (0.04, y, 1.38), M(DARK), head, rot=(math.pi / 2, 0, 0))
+head.rotation_euler.z = -0.5                    # turned to see who's talking
 
 # --- arms and the mop ---
 arms = {}
@@ -145,7 +146,7 @@ def talk(i, n):
     # leans on the mop, looks up, moustache wagging
     t = rig.phase(i, n)
     head.rotation_euler.y = -0.12
-    head.rotation_euler.z = -0.12
+    head.rotation_euler.z = -0.62
     body.rotation_euler.y = -0.02
     stache.rotation_euler.y = 0.0
     stache.location.z += 0.012 if i % 2 == 0 else -0.004

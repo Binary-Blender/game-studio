@@ -1,0 +1,41 @@
+{
+ "mop": {
+  "file": "res://art/characters/mop.png",
+  "height": 1.759,
+  "frames": 18,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "talk": [
+    14,
+    17
+   ]
+  },
+  "frame_size": [
+   273,
+   369
+  ],
+  "ground_px": 26,
+  "model_height": 1.626,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ },
+ "mop_portrait": {
+  "file": "res://art/characters/mop_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}

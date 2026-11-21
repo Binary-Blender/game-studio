@@ -1,7 +1,7 @@
 {
  "cart_stray": {
   "file": "res://art/characters/cart_stray.png",
-  "height": 1.374,
+  "height": 1.416,
   "frames": 22,
   "fps": 14,
   "anims": {
@@ -27,11 +27,11 @@
    ]
   },
   "frame_size": [
-   454,
-   289
+   467,
+   297
   ],
   "ground_px": 21,
-  "model_height": 1.188,
+  "model_height": 1.234,
   "anim_fps": {
    "idle": 6,
    "talk": 8

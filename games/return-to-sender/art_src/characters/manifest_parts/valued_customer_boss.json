@@ -1,7 +1,7 @@
 {
  "valued_customer_boss": {
   "file": "res://art/characters/valued_customer_boss.png",
-  "height": 4.008,
+  "height": 3.939,
   "frames": 18,
   "fps": 10,
   "anims": {
@@ -31,11 +31,11 @@
    ]
   },
   "frame_size": [
-   536,
-   698
+   583,
+   789
   ],
-  "ground_px": 37,
-  "model_height": 3.665,
+  "ground_px": 38,
+  "model_height": 3.65,
   "anim_fps": {
    "idle": 6,
    "talk": 8

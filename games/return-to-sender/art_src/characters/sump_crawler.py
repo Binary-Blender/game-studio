@@ -12,7 +12,7 @@ import rig  # noqa: E402
 from rig import G, M, box, cone, cyl, pivot, sphere, torus, tube  # noqa: E402
 
 rig.begin(seed=127)
-PUMP, PUMP_LO, HOSE, HOSE_RIB, ALGAE = "#55774a", "#40603a", "#2c322f", "#3c4440", "#6d8a3c"
+PUMP, PUMP_LO, HOSE, HOSE_RIB, ALGAE = "#5d8250", "#46683e", "#3b4540", "#56625a", "#7fa046"
 CHROME, DARK, FLOAT = "#b9c0c3", "#151716", "#e0952e"
 EYE = "#c8ff5a"
 L = rig.keys

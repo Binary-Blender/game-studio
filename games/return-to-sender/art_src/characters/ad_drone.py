@@ -156,9 +156,9 @@ def hurt(i, n):
 
 def ko(i, n):
     # down on the floor, propped on one corner, screen dead and cracked
-    core.location.z -= 0.72
-    core.rotation_euler.y = 0.35
-    core.rotation_euler.x = -0.25
+    core.location.z -= 0.56
+    core.rotation_euler.y = 0.3
+    core.rotation_euler.x = -0.2
     dead.scale = (1, 1, 1)
     ad_a.scale = (0, 0, 0)
     crack.scale = (1, 1, 1)

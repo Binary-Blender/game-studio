@@ -58,6 +58,7 @@ lens = sphere("lens", 0.04, (0.38, 0.05, 1.42), G("#ff2a1a", 4.0), cam, scale=(0
 sphere("lens_glint", 0.012, (0.395, 0.03, 1.44), G("#ffe0d8", 3.0), cam)
 box("cam_stripe", (0.2, 0.162, 0.02), (0.12, 0.05, 1.38), M(NAVY), cam)
 cam_led = sphere("cam_led", 0.012, (0.05, -0.03, 1.47), G("#5aff7a", 3.0), cam)
+cam.scale = (1.3, 1.3, 1.3)
 
 # the barrier arm, hinged on the near side, held up
 boom = pivot("boom", (0.05, -0.33, 0.86), body)
@@ -67,7 +68,7 @@ for k in range(8):
     box("boom_bar", (0.14, 0.04, 0.06), (0.15 + 0.14 * k, -0.37, 0.86), M("#c8322a" if k % 2 == 0 else "#f0ebe0"), boom,
         bevel=0.004)
 box("boom_tip", (0.04, 0.045, 0.07), (1.24, -0.37, 0.86), M(DARK), boom, bevel=0.01)
-UP = -0.95
+UP = -0.5
 boom.rotation_euler.y = UP
 spark = []
 for k in range(4):
@@ -94,7 +95,7 @@ def idle(i, n):
 def attack(i, n):
     # the barrier comes down, hard
     t = i / (n - 1)
-    boom.rotation_euler.y = L(t, [(0, UP), (0.3, UP - 0.35), (0.6, 0.38), (0.8, 0.3), (1, 0.1)])
+    boom.rotation_euler.y = L(t, [(0, UP), (0.3, UP - 0.75), (0.6, 0.38), (0.8, 0.3), (1, 0.1)])
     head.rotation_euler.z = L(t, [(0, 0), (0.3, -0.2), (1, 0)])
     cam.rotation_euler.y = L(t, [(0, 0.05), (0.6, 0.35), (1, 0.15)])
     body.rotation_euler.y = L(t, [(0, 0), (0.3, -0.03), (0.6, 0.04), (1, 0)])
