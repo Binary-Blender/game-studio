@@ -143,7 +143,7 @@ def hurt(i, n):
 
 
 def ko(i, n):
-    core.location.z -= Z - 0.14
+    core.location.z -= Z - 0.42                # talons in the mud
     core.rotation_euler.x = 0.6
     core.rotation_euler.y = 0.15
     wing_n.rotation_euler.x = 0.05

@@ -1,7 +1,7 @@
 {
  "crow_drone": {
   "file": "res://art/characters/crow_drone.png",
-  "height": 2.731,
+  "height": 2.44,
   "frames": 22,
   "fps": 14,
   "anims": {
@@ -27,11 +27,11 @@
    ]
   },
   "frame_size": [
-   340,
-   573
+   338,
+   512
   ],
-  "ground_px": 119,
-  "model_height": 2.056,
+  "ground_px": 58,
+  "model_height": 2.052,
   "anim_fps": {
    "idle": 6,
    "talk": 8
