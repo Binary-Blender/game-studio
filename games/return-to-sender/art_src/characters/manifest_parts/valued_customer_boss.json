@@ -1,0 +1,53 @@
+{
+ "valued_customer_boss": {
+  "file": "res://art/characters/valued_customer_boss.png",
+  "height": 3.939,
+  "frames": 18,
+  "fps": 10,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "attack": [
+    6,
+    10
+   ],
+   "hurt": [
+    11,
+    12
+   ],
+   "skill": [
+    13,
+    16
+   ],
+   "ko": [
+    17,
+    17
+   ],
+   "walk": [
+    0,
+    5
+   ]
+  },
+  "frame_size": [
+   583,
+   789
+  ],
+  "ground_px": 38,
+  "model_height": 3.65,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ },
+ "valued_customer_boss_portrait": {
+  "file": "res://art/characters/valued_customer_boss_portrait.png",
+  "height": 1.0,
+  "frames": 1,
+  "frame_size": [
+   256,
+   256
+  ]
+ }
+}
