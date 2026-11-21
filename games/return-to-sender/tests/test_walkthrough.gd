@@ -429,8 +429,7 @@ func _chapter_three() -> bool:
 	# Probe: hugging the back wall past the trigger (radius 2.6 at z=0, back wall z=-2.6).
 	await _go(26.0, -2.6, 0.2)
 	await _go(33.5, -2.6, 0.2)
-	if not Game.check("trig.department_store.reclaimer"):
-		notes.append("BUG department_store.json reclaimer trigger: walking along the back wall (z=-2.6) slips past it (radius 2.6 at z=0 only reaches the wall's edge); the stairs then bump back with no message")
+	t.check(Game.check("trig.department_store.reclaimer"), "store: hugging the back wall still trips the Reclaimer trigger")
 	var r := await _go(30.0, 0.0)
 	t.check(_fought("reclaimer_mk2_boss"), "store: the Reclaimer Mk2 ambush fires and is fought (got %s)" % r)
 	if not Game.check("reclaimer2_beaten"):
@@ -462,6 +461,9 @@ func _chapter_three() -> bool:
 	# --- Back in the atrium: Mop's sign, Coin's coin, a discount, the staff door -------------
 	await _use_for("mop", {"chip_wade_guard": 1})
 	t.check(Game.check("mop_done"), "Mop gets his sign back")
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("mop", [["buy", "grease_tin", 2]])   # now he offers his closet
+	t.check("mop_closet" in area.shops_opened, "Mop's closet opens the mop_closet shop")
 	await _use_for("coin", {"scrap": 50, "chip_haggle": 1})
 	t.check(Game.check("coin_done"), "Coin's count balances")
 	# A player fits the haggle chip before shopping again.
@@ -534,6 +536,9 @@ func _chapter_three() -> bool:
 	t.check(Game.check("cleared.service_tunnels.tunnel_dig"), "tunnels: Pick digs up somebody's lunch")
 	if not await _wade_over(31.5, 26.0, 0.0, "service_tunnels (back, four robots)"):
 		return false
+	area.shop_packed = load(area.SHOP_SCENE)
+	await _use("lost_property", [["buy", "smoke_flare", 1], ["sell", "gift_card", 1]])   # Pick's hoard is a shop now
+	t.check("pick_stall" in area.shops_opened, "Pick's Lost Property opens the pick_stall shop")
 	if not await _take_exit("mall_atrium"):
 		return _fail("service_tunnels -> mall_atrium (backtrack)")
 	if not await _take_exit("mall_lot"):
@@ -1515,7 +1520,9 @@ func _check_command(c: Dictionary, area_id: String, actor_ids: Dictionary, set_f
 		set_flags[str(c.flag)] = true
 	if c.has("if"):
 		var cond := str(c["if"]).trim_prefix("!")
-		if not cond.begins_with("item:"):
+		if cond.begins_with("scrap:"):
+			t.check(cond.substr(6).is_valid_int(), "%s: condition %s names a whole Scrap amount" % [area_id, cond])
+		elif not cond.begins_with("item:"):
 			used_flags[cond] = "%s if" % area_id
 		else:
 			t.check(DB.kind_of(cond.substr(5)) != "", "%s: condition item %s exists" % [area_id, cond])
