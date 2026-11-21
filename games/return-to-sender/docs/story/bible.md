@@ -78,7 +78,7 @@ In the Vaults (Chapter 6) we learn that 47-year-old Ivy still stops, every day, 
 | **Howie**, HW-1E siege walker | Clipped military calm. Short sentences. Reports feelings as status ("Morale: adequate."). | To never fire again, and to stop being hunted. | Chooses to be a shield, not a weapon. Plants the flower from his barrel on Launch Ridge. |
 | **Mercy**, field-hospital orderly drone | Warm, brisk, triage-minded, gallows humour. Calls everyone "patient". | To be needed. She stayed with the people who couldn't be moved, and lost them. | Learns that care is also letting go. |
 | **Gridlock**, hacked traffic-control unit (Ch5) | Fast, sarcastic, talks in signal phases ("Red. Red. GREEN."). | Freedom from any network: the Foundry hacked it once. | Plugs back in, by choice, to open the Launch Ridge lift. |
-| **Pick**, salvage crab (Ch4) | Chirpy hoarder, values everything in scrap. Pockets things mid-sentence. | Enough. Pick has never felt like it has enough. | Gives away its whole hoard to rebuild the elevator. |
+| **Pick**, salvage crab (Ch3) | Chirpy hoarder, values everything in scrap. Haggles. Pockets things mid-sentence. Was the mall's Lost Property unit, Level B. | Enough. Pick priced every lost thing so it would know their worth when the owners came back. Nobody came. | Gives away its whole hoard to rebuild the elevator. |
 | **Widow**, Foundry hunter drone, deserted (Ch5) | Quiet, exact, frightening, then unexpectedly funny. | To learn what a choice feels like. | Takes the Reclaimer's last hit for Howie. Survives, barely; Mercy's best patch job. |
 
 **The Reclaimer** is the Foundry's hunter. It's assembled from whatever it
@@ -122,15 +122,44 @@ gives it what the Foundry never could, the order *you are relieved*.
    service tunnels; Halo personnel via Launch Ridge. Signal crackles in: the
    Reclaimer has reported Howie's position to the Foundry. The road to Launch
    Ridge runs through the Drowned Mall.
-3. **The Drowned Mall.** A flooded shopping centre whose host AI, **Valued
-   Customer**, can't stop greeting and upselling. Mannequin security. Pick, a salvage
-   crab, haggles with the party and follows at a distance, pocketing things. Under the mall, the service tunnels
-   to the Vaults are sealed from below. Stamp notes the return address and says
-   nothing yet.
+3. **The Drowned Mall: Lakeside Galleria.** The road from Maple Hollow ends in
+   a car park that is now a lake. The mall's host AI, **Valued Customer** (it
+   named itself after the thing it says most), greets the party over every
+   speaker: first customers in thirty-eight years. Every night at nine it
+   announces closing time and then doesn't close, in case somebody is on their
+   way. Howie learns to **wade** ("Siege walkers ford rivers. I am rated to four
+   metres."). **Pick**, a salvage crab, haggles over a tip, snips Stamp's mailbox
+   flag, and follows at a distance, pocketing Mercy's penlight and Howie's
+   eyebrow plate. **Mop**, the janitor, mops a floor that floods every night
+   because somebody might slip; Pick has his WET FLOOR sign. **Coin** counts the
+   wishing-fountain coins for a charity van that never came and is one short:
+   the last coin, thrown on Evacuation Day by a man in an engineer's jacket
+   ("Keep them safe down there", a quiet hint of Tomas). In Fashions, the
+   Reclaimer returns rebuilt from mannequin arms, a cart chassis and a SALE
+   sign, and has caught the mall's sales patter ("RETURN FOR RECLAMATION. TODAY
+   ONLY."). Howie notices it falls to the left, like someone he knew. Upstairs,
+   the manager's office counter reads *Customers today: three*, and the staff
+   key card has been replaced by an IOU from Pick, who gives it back for free
+   once Stamp says where the parcel is going. When the party uses the staff door,
+   Valued Customer can't bear to be left again and locks the mall down (boss).
+   Beaten, it gets its first-ever customer survey (five stars), finally reads the
+   whole closing announcement, and the muzak stops. In the service tunnels is
+   Pick's den, Lost Property: thirty-eight years of things nobody came back for,
+   and Stamp's flag on the front shelf tagged NOT FOR SALE. At the bottom, a
+   round blast door: VAULT ACCESS TWELVE, SEALED FROM BELOW, its clock stopped
+   at four. Stamp reads the parcel's return address, starts to quote rule
+   fourteen, and stops. "Morale?" "...Adequate." Pick asks what the parcel is
+   worth; "Somebody put eleven stamps on it." Pick tells them about Lost Property
+   and joins: not for business, to see one lost thing get home. It gives back
+   everything it took, then digs through the cave-in to the east. Signal calls
+   in from Relay Nine: the road to Launch Ridge runs through No-Man's Orchard, and
+   something new and fast has rolled out of the Foundry.
 4. **No-Man's Orchard.** The old front line, now apple trees in a minefield, tended
    by farm bots who step precisely between mines. Both Lines' machines are still
    dug in a hundred metres apart and haven't fired in years: nobody remembers how
-   to stop. The party brokers a ceasefire with a bushel of apples. Pick joins.
+   to stop. Pick, already with the party, digs safe paths under the minefield and
+   haggles with both Lines in turn; the party brokers a ceasefire with a bushel
+   of apples. Howie walks the Orchard he remembers without apples.
 5. **The Foundry.** The party goes in to stop the Reclaimer at its source. Gridlock,
    hacked and leashed, breaks free with Stamp's help. Widow, a hunter sent after
    them, deserts mid-fight. Revelation: the Reclaimer is built around Titan Four's
@@ -161,6 +190,16 @@ gives it what the Foundry never could, the order *you are relieved*.
 
 - **The Courier Handbook**: Stamp quotes numbered rules. They get more human as
   the game goes on, and the last rule is one Stamp writes itself.
+  Rules used so far: 1 the parcel comes first; 3 a route is finished when you
+  reach the end; 4 what goes in through a slot can come out through a slot; 5 I
+  do not stand aside for anyone who shouts in capitals; 6 greet the locals before
+  you leave town; 7 dogs and rats (and, Stamp adds, mannequins) may be reasoned
+  with; 8 you don't have to tell me where a parcel's been, only where it's going;
+  9 never leave a good can behind; 10 always confirm delivery; 11 if you can
+  carry it, carry it; 12 The Occupant is everybody; 13 keep the parcel dry (Ch3);
+  14 undeliverable mail goes back to the sender (begun and abandoned at the vault
+  door in Ch3, invoked in Ch5); 15 a lost thing is a delivery that has not
+  happened yet (Ch3, to Pick). Rule 2 is saved for the last line of the game.
 - **Post boxes are save points**: Stamp "files a route report". Saving heals.
 - **Four o'clock**: in-game clocks stop at 4:00 in places tied to Ivy.
 - **Signal's broadcasts**: between chapters, Signal's show recaps the story as
@@ -176,3 +215,34 @@ gives it what the Foundry never could, the order *you are relieved*.
   empty crossings, greeting floodwater).
 - Stamp's lines are short. Howie's are shorter.
 - Never explain the war in detail. Show its leftovers.
+
+## Chapter 3 route (for QA and world)
+
+Areas, in story order: `hoa_clubhouse` road sign (`ch2.to_be_continued`, goto) >
+`mall_lot` > `mall_atrium` > `food_court` > `department_store` > `upper_gallery`
+> escalator > `mall_atrium` > staff door > `service_tunnels` > `vault_door`.
+
+| Where | Do | Flag |
+|---|---|---|
+| mall_lot | on_enter: chapter card | `ch3_started` |
+| mall_lot | walk past x=10 (trigger `pick_hail`) | `met_pick` |
+| mall_lot | Howie leads across the deep water (x 16.5 to 22.5) | |
+| mall_atrium | on_enter: Valued Customer's greeting | `met_vc` |
+| food_court | Howie leads; exit east `requires: wade` | |
+| department_store | trigger `reclaimer` (x=30): `reclaimer_mk2_boss` | `reclaimer2_beaten` |
+| upper_gallery | talk to `pick` in the cinema | `has_staff_key` |
+| upper_gallery | use `escalator_motor` | `escalator_on` |
+| mall_atrium | walk into the Staff only exit (locked_event `ch3.staff_door`): `customer_boss` | `customer_beaten` |
+| service_tunnels | Howie leads across the deep water (x 26 to 31.5) | |
+| vault_door | look at `vault`: Pick joins | `pick_joined` |
+| vault_door | dig `collapse` (`requires: dig`, `on_use`) | `tunnel_dug` |
+| vault_door | use `ladder`: "To be continued" | `ch3_done` |
+
+Side quests: **Mop** (`met_mop`; get the sign from `pick` in the food court,
+`got_wet_sign`; back to Mop, `mop_done`, gives `chip_wade_guard`). **Coin**
+(`met_coin`; `coin_glint` in the food court's deep pool, `got_coin`; back to
+Coin, `coin_done`, gives `chip_haggle` + 50 Scrap). Shop: `service_desk` in the
+atrium (`{"shop": "customer_service"}`), beside a save box and the staff door.
+Dig spots after Pick joins: `collapse` and `vault_dig` (vault door),
+`tunnel_dig` and `lot_dig` (backtrack). Mercy-scan secrets: `lot_handbag`,
+`soda_stash`, `fitting_room`, `lost_box`. Smash: `stock_rubble` in Fashions.

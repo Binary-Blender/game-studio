@@ -932,14 +932,19 @@
           "text": "And somebody is playing elevator music. Underwater."
         },
         {
+          "say": "STAMP",
+          "text": "Then that is where the road goes. Courier Handbook, rule three: a route is finished when you reach the end."
+        },
+        {
           "fade": "out"
         },
         {
-          "title": "To be continued",
-          "subtitle": "Chapter Three: The Drowned Mall"
+          "title": "Chapter Two complete",
+          "subtitle": "Residents shall return"
         },
         {
-          "fade": "in"
+          "goto": "mall_lot",
+          "entry": "from_road"
         }
       ],
       "else": [

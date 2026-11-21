@@ -1,0 +1,2586 @@
+{
+  "ch3.save": [
+    {
+      "say": "STAMP",
+      "text": "Route report filed. Systems serviced."
+    },
+    {
+      "sfx": "save"
+    },
+    {
+      "heal": "all"
+    },
+    {
+      "save": true
+    }
+  ],
+  "ch3.lot_enter": [
+    {
+      "if": "!ch3_started",
+      "then": [
+        {
+          "wait": 0.6
+        },
+        {
+          "title": "Chapter Three",
+          "subtitle": "The Drowned Mall"
+        },
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Ding-dong! Welcome to Lakeside Galleria, where every day is a sale day!",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Parking is free for the first thirty-eight years. Please do not leave valuables in your car. Or your car.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "STAMP",
+          "text": "The car park is a lake."
+        },
+        {
+          "say": "MERCY",
+          "text": "Lakeside Galleria. Well. Nobody can say they lied."
+        },
+        {
+          "say": "HOWIE",
+          "text": "The water is deep in the middle."
+        },
+        {
+          "say": "STAMP",
+          "text": "The mall is on the other side. So is the road east."
+        },
+        {
+          "flag": "ch3_started"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.pick_lot": [
+    {
+      "if": "!met_pick",
+      "then": [
+        {
+          "sfx": "clank"
+        },
+        {
+          "say": "PICK",
+          "text": "Ooh. Ooh ooh ooh. Customers! No. Salvage! No. Customers WITH salvage!"
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Unit 7. Good afternoon."
+        },
+        {
+          "say": "PICK",
+          "text": "Pick. Salvage and Lost Property, Level B. Nice wheel. What do you want for it?"
+        },
+        {
+          "say": "STAMP",
+          "text": "It is not for sale. I am using it."
+        },
+        {
+          "say": "PICK",
+          "text": "Everything's for sale. You just haven't heard the right number yet."
+        },
+        {
+          "say": "PICK",
+          "text": "Speaking of numbers! Tip of the day. Twenty scrap. Best tip in the car park."
+        },
+        {
+          "say": "HOWIE",
+          "text": "It is the only tip in the car park."
+        },
+        {
+          "say": "PICK",
+          "text": "Which makes it the best. That's business."
+        },
+        {
+          "choice": [
+            [
+              "Buy the tip. (20 Scrap)",
+              "ch3.pick_tip_buy"
+            ],
+            [
+              "No, thank you.",
+              "ch3.pick_tip_no"
+            ]
+          ]
+        },
+        {
+          "say": "",
+          "text": "A claw flicks out and back. Snip."
+        },
+        {
+          "say": "STAMP",
+          "text": "Self-test. Wheel: present. Eye: present. Flag..."
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "STAMP",
+          "text": "Flag: absent."
+        },
+        {
+          "say": "PICK",
+          "text": "Pleasure doing business! Mind the deep bit!"
+        },
+        {
+          "sfx": "splash"
+        },
+        {
+          "move": "pick",
+          "to": [
+            24,
+            -2.2
+          ],
+          "time": 1.4
+        },
+        {
+          "hide": "pick"
+        },
+        {
+          "say": "MERCY",
+          "text": "Did that crab just take your flag?"
+        },
+        {
+          "say": "STAMP",
+          "text": "Yes. It was a good flag. It went up when there was mail."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Shall I go after it?"
+        },
+        {
+          "say": "STAMP",
+          "text": "No. I think it will be following us."
+        },
+        {
+          "flag": "met_pick"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.pick_tip_buy": [
+    {
+      "scrap": -20
+    },
+    {
+      "sfx": "register"
+    },
+    {
+      "say": "PICK",
+      "text": "Sold! Here's the tip: the big one with the gun for a face can wade. Put him in front."
+    },
+    {
+      "say": "PICK",
+      "text": "And a soda, free, because you paid. Nobody ever pays."
+    },
+    {
+      "give": "mall_soda",
+      "count": 1
+    }
+  ],
+  "ch3.pick_tip_no": [
+    {
+      "say": "PICK",
+      "text": "Ten? Five? Free? FREE. You drive a hard bargain, mailbox."
+    },
+    {
+      "say": "PICK",
+      "text": "Here's the tip: the big one with the gun for a face can wade. Put him in front."
+    }
+  ],
+  "ch3.wade_hint": [
+    {
+      "say": "STAMP",
+      "text": "Deep water. I am waterproof to a depth of one wheel."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Siege walkers ford rivers. I am rated to four metres."
+    },
+    {
+      "say": "MERCY",
+      "text": "And the rest of us, patient?"
+    },
+    {
+      "say": "HOWIE",
+      "text": "Hold on to me."
+    },
+    {
+      "say": "STAMP",
+      "text": "Courier Handbook, rule thirteen: keep the parcel dry."
+    },
+    {
+      "say": "STAMP",
+      "text": "I will hold the parcel over my head. I do not have a head. I will hold it over my eye."
+    },
+    {
+      "say": "",
+      "text": "Deep water stops the party unless Howie leads. Switch the leader to Howie and everyone holds on while he wades."
+    },
+    {
+      "flag": "wade_learned"
+    }
+  ],
+  "ch3.lot_glovebox": [
+    {
+      "say": "",
+      "text": "A family car, doors open. In the glovebox: two cans of Mall Soda. Still fizzy. Somehow."
+    },
+    {
+      "give": "mall_soda",
+      "count": 2
+    },
+    {
+      "say": "MERCY",
+      "text": "Restores Charge. Tastes like licking a battery, I'm told."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Who told you?"
+    },
+    {
+      "say": "MERCY",
+      "text": "Patients. Unwisely."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.lot_glovebox"
+    },
+    {
+      "hide": "lot_glovebox"
+    }
+  ],
+  "ch3.cart_wheel": [
+    {
+      "say": "",
+      "text": "An overturned shopping cart. Three wheels rusted solid. The fourth one spins like new."
+    },
+    {
+      "give": "cart_wheel",
+      "count": 1
+    },
+    {
+      "say": "HOWIE",
+      "text": "One good wheel."
+    },
+    {
+      "say": "STAMP",
+      "text": "I know how it feels."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.cart_wheel"
+    },
+    {
+      "hide": "cart_wheel"
+    }
+  ],
+  "ch3.lot_handbag": [
+    {
+      "say": "",
+      "text": "Mercy's scan finds a handbag under a cart, zipped tight against the rain. Inside, a gift card. Never used."
+    },
+    {
+      "give": "gift_card",
+      "count": 1
+    },
+    {
+      "say": "MERCY",
+      "text": "Somebody was saving that for something nice."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.lot_handbag"
+    },
+    {
+      "hide": "lot_handbag"
+    }
+  ],
+  "ch3.facade": [
+    {
+      "say": "STAMP",
+      "text": "The mall sign fell into the water. The letters are scattered all over the car park."
+    },
+    {
+      "say": "STAMP",
+      "text": "L. A. K. E. S. I. D. E. Lakeside Galleria."
+    },
+    {
+      "say": "HOWIE",
+      "text": "It is very lakeside now."
+    }
+  ],
+  "ch3.mound_look": [
+    {
+      "if": "pick_joined",
+      "then": [
+        {
+          "say": "PICK",
+          "text": "Ooh. Soft ground. Give me a second."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "A mound of silt and broken tiles. Something is buried under it."
+        },
+        {
+          "say": "HOWIE",
+          "text": "If I smash it, I smash whatever is inside."
+        },
+        {
+          "say": "STAMP",
+          "text": "We need someone who digs."
+        }
+      ]
+    }
+  ],
+  "ch3.lot_dig": [
+    {
+      "sfx": "dig"
+    },
+    {
+      "say": "PICK",
+      "text": "Dig dig dig dig... aha! A parking meter. And it's FULL."
+    },
+    {
+      "scrap": 60
+    },
+    {
+      "say": "PICK",
+      "text": "Thirty-eight years of parking money. Nobody ever came to empty it."
+    },
+    {
+      "say": "MERCY",
+      "text": "Don't tell Prim."
+    },
+    {
+      "flag": "got.ch3.lot_dig"
+    },
+    {
+      "hide": "lot_dig"
+    }
+  ],
+  "ch3.atrium_enter": [
+    {
+      "if": "customer_beaten",
+      "then": [
+        {
+          "music": "none"
+        }
+      ],
+      "else": [
+        {
+          "if": "!met_vc",
+          "then": [
+            {
+              "sfx": "chime"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "Ding-dong! Welcome, welcome, WELCOME, valued customers!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "You are our first visitors in... (calculating)... a while! Come in! Mind the water feature!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "STAMP",
+              "text": "Courier Unit 7. We are passing through."
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "Passing Through! Our most popular package! It includes the food court, Fashions and our exclusive Upper Gallery!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "MERCY",
+              "text": "Who's talking?"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "I am! The mall! Well, the mall's host. I'm Valued Customer!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "STAMP",
+              "text": "You are the valued customer?"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "No, silly. YOU are the valued customer!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "STAMP",
+              "text": "Then who are you?"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "Valued Customer!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "HOWIE",
+              "text": "..."
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "It's the thing I say most. It seemed efficient to make it my name.",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "Come and say hello! I'm the one with the face! By the fountain!",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "flag": "met_vc"
+            }
+          ],
+          "else": []
+        }
+      ]
+    }
+  ],
+  "ch3.vc": [
+    {
+      "if": "customer_beaten",
+      "then": [
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Customer Service is still open. Even with the mall closed. That's what service means.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "And the music's off. Can you hear that? That's the water. I never knew it made a sound.",
+          "portrait": "valued_customer_portrait"
+        }
+      ],
+      "else": [
+        {
+          "if": "has_staff_key",
+          "then": [
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "Is that a staff key card? Ha! Ha ha. Where did you find that?",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "You don't want the staff area. It's all mops and pipes. Have you seen our fountain?",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "STAMP",
+              "text": "The tunnels go east. We have a delivery."
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "The staff door is right there, by Customer Service. Not that you should use it. I'm just being helpful.",
+              "portrait": "valued_customer_portrait"
+            },
+            {
+              "say": "VALUED CUSTOMER",
+              "text": "I can't stop being helpful.",
+              "portrait": "valued_customer_portrait"
+            }
+          ],
+          "else": [
+            {
+              "if": "vc_talked",
+              "then": [
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Today's offers: everything! Tomorrow's offers: also everything!",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "The staff key? The manager has it. Upstairs. Through the food court, through Fashions, up the stairs!",
+                  "portrait": "valued_customer_portrait"
+                }
+              ],
+              "else": [
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Hello hello! Up close! Look at you! A courier! A walker! A... nurse drone!",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "MERCY",
+                  "text": "Orderly."
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "An orderly! We have a whole aisle for you! Bandages, buckets, seasonal decorations!",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "STAMP",
+                  "text": "We need to go east. To Launch Ridge."
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "East! The service tunnels go east. But they're staff only. Customers stay on the shop floor, where the FUN is.",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Can I interest you in a loyalty card? A gift card? A gift card for your loyalty card?",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "STAMP",
+                  "text": "Who has the staff key?"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "The manager! Upstairs, in the office. The manager went on a lunch break thirty-eight years ago.",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Must be a very long sandwich.",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "HOWIE",
+                  "text": "How long have you been open?"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Every day! Nine till nine! And at nine o'clock I say, 'The mall is now closing'...",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "...and then I don't close it. In case somebody's on their way.",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "wait": 0.8
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "Anyway! The escalator's resting, but Fashions has stairs. Through the food court! Through the water feature!",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "say": "VALUED CUSTOMER",
+                  "text": "And Customer Service is right over there. Buy something! Buy anything! Please!",
+                  "portrait": "valued_customer_portrait"
+                },
+                {
+                  "flag": "vc_talked"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ch3.shop": [
+    {
+      "if": "customer_beaten",
+      "then": [
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Customer Service. Still open. Always open. How can I help?",
+          "portrait": "valued_customer_portrait"
+        }
+      ],
+      "else": [
+        {
+          "sfx": "register"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Customer Service! How can I help? Please say 'by selling me everything'.",
+          "portrait": "valued_customer_portrait"
+        }
+      ]
+    },
+    {
+      "shop": "customer_service"
+    }
+  ],
+  "ch3.planter_gift": [
+    {
+      "say": "",
+      "text": "Something is tucked in the planter soil, wrapped in a plastic bag. A gift card. 'To Nana. Happy birthday. Love, Sam.'"
+    },
+    {
+      "give": "gift_card",
+      "count": 1
+    },
+    {
+      "say": "STAMP",
+      "text": "Never delivered."
+    },
+    {
+      "say": "MERCY",
+      "text": "Nana would want you to have it, patient."
+    },
+    {
+      "say": "STAMP",
+      "text": "...I will carry it carefully."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.planter_gift"
+    },
+    {
+      "hide": "planter_gift"
+    }
+  ],
+  "ch3.escalator_stopped": [
+    {
+      "say": "VALUED CUSTOMER",
+      "text": "The escalator is resting! It's had a long thirty-eight years.",
+      "portrait": "valued_customer_portrait"
+    },
+    {
+      "say": "STAMP",
+      "text": "The stairs in Fashions, then."
+    }
+  ],
+  "ch3.staff_door": [
+    {
+      "if": "has_staff_key",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "The staff door. The key card fits."
+        },
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Oh! Oh, you found the key card. You're... using it?",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "STAMP",
+          "text": "The tunnels go east. We have a delivery."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "But you only just got here. You haven't seen the... we have a... the fountain! Have you made a wish?",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "MERCY",
+          "text": "Patient. Talk to us."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "This morning the door counter said three. Three customers.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "It said zero for thirteen thousand, eight hundred and forty-four days. I stopped looking at it.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "And then today I looked.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Customers do not leave unsatisfied. That's policy. That's the WHOLE policy.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "sfx": "alarm"
+        },
+        {
+          "shake": 0.6
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "ATTENTION SHOPPERS. CLOSING TIME IS CANCELLED. THE MALL WILL STAY OPEN. FOREVER.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "AND SO WILL YOU!",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "HOWIE",
+          "text": "Stand behind me."
+        },
+        {
+          "music": "customer_boss"
+        },
+        {
+          "battle": "customer_boss",
+          "lose": "gameover"
+        },
+        {
+          "music": "none"
+        },
+        {
+          "say": "",
+          "text": "The screens flicker out, one by one, until there is only one small face left."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "...I'm sorry. That wasn't excellent customer service.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "MERCY",
+          "text": "Patient's stable. Just very, very lonely."
+        },
+        {
+          "say": "STAMP",
+          "text": "The Courier Handbook has a form for this. A customer satisfaction survey."
+        },
+        {
+          "say": "STAMP",
+          "text": "Question one. Did you find everything you were looking for?"
+        },
+        {
+          "say": "STAMP",
+          "text": "No. But we found some things we were not looking for."
+        },
+        {
+          "say": "STAMP",
+          "text": "Question two. Would you recommend Lakeside Galleria to a friend?"
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "STAMP",
+          "text": "Yes. Five stars."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Nobody ever filled in the survey. Not once. Not in thirty-eight years.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "...Can I do the closing announcement? The whole thing? I've never said the end of it.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "STAMP",
+          "text": "Go ahead."
+        },
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Attention shoppers. Lakeside Galleria is now closed. Thank you for shopping with us.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Please make your way safely to the exits. Mind the step. Mind the water.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "...Please come again.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "wait": 1.2
+        },
+        {
+          "say": "",
+          "text": "For the first time in thirty-eight years, the music stops."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Quiet."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "The staff door is open. And take these. On the house. I always wanted to say that.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "give": "gift_card",
+          "count": 2
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Customer Service stays open, if you need it. Even closed. That's what service means.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "flag": "customer_beaten"
+        }
+      ],
+      "else": [
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Ah-ah-ah! Staff only! Customers belong on the shop floor, where the fun is!",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "STAMP",
+          "text": "It needs a key card."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "The manager has the key card. Upstairs. On a very long lunch break.",
+          "portrait": "valued_customer_portrait"
+        }
+      ]
+    }
+  ],
+  "ch3.mop": [
+    {
+      "if": "mop_done",
+      "then": [
+        {
+          "if": "customer_beaten",
+          "then": [
+            {
+              "say": "MOP",
+              "text": "The mall's closed. Valued Customer says I'm off duty. What's 'off duty'?"
+            },
+            {
+              "say": "MERCY",
+              "text": "It's when you sit down, patient."
+            },
+            {
+              "say": "MOP",
+              "text": "Sitting down. Huh. I've put my sign out anyway. In case anyone comes to look at the quiet."
+            }
+          ],
+          "else": [
+            {
+              "say": "MOP",
+              "text": "Sign's out. Floor's wet. Everything is exactly as it should be."
+            }
+          ]
+        }
+      ],
+      "else": [
+        {
+          "if": "got_wet_sign",
+          "then": [
+            {
+              "say": "STAMP",
+              "text": "Mop. We found your sign."
+            },
+            {
+              "say": "MOP",
+              "text": "My WET FLOOR sign! Oh, my little yellow friend! Where have you been?"
+            },
+            {
+              "say": "HOWIE",
+              "text": "With a crab."
+            },
+            {
+              "say": "MOP",
+              "text": "Thirty-eight years I've mopped without it. Felt like I was doing it wrong the whole time."
+            },
+            {
+              "sfx": "clank"
+            },
+            {
+              "say": "",
+              "text": "Mop stands the sign in the floodwater, very carefully, exactly straight."
+            },
+            {
+              "say": "MOP",
+              "text": "There. Now if anyone comes, they'll know to be careful."
+            },
+            {
+              "say": "MERCY",
+              "text": "Mop... the water's up to Howie's knees."
+            },
+            {
+              "say": "MOP",
+              "text": "Then they'll have to be VERY careful."
+            },
+            {
+              "say": "MOP",
+              "text": "Here. My old non-slip firmware. I don't need it now. I've got my sign."
+            },
+            {
+              "give": "chip_wade_guard",
+              "count": 1
+            },
+            {
+              "flag": "mop_done"
+            }
+          ],
+          "else": [
+            {
+              "if": "met_mop",
+              "then": [
+                {
+                  "say": "MOP",
+                  "text": "Yellow. Triangle. Says WET FLOOR. If you see it, it's mine."
+                },
+                {
+                  "say": "MOP",
+                  "text": "It went missing the same week as all the forks in the food court. Funny, that."
+                }
+              ],
+              "else": [
+                {
+                  "say": "",
+                  "text": "A janitor bot mops the floodwater. Squeeze. Mop. Squeeze. Mop. The water doesn't go down."
+                },
+                {
+                  "say": "MOP",
+                  "text": "Mind the wet floor. Sorry. Sorry, there's no sign. I'd put a sign out, but somebody took my sign."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "Courier Unit 7. The whole floor is a lake."
+                },
+                {
+                  "say": "MOP",
+                  "text": "That's why I'm mopping it."
+                },
+                {
+                  "say": "HOWIE",
+                  "text": "The water comes back."
+                },
+                {
+                  "say": "MOP",
+                  "text": "Every night. And every morning I mop. Somebody could slip, you see."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "There is nobody here."
+                },
+                {
+                  "say": "MOP",
+                  "text": "...There might be. One day. And they'd slip."
+                },
+                {
+                  "wait": 0.8
+                },
+                {
+                  "say": "MOP",
+                  "text": "If you find my sign, it's yellow. Triangle. Says WET FLOOR. I'd be ever so grateful."
+                },
+                {
+                  "flag": "met_mop"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ch3.coin": [
+    {
+      "if": "coin_done",
+      "then": [
+        {
+          "say": "COIN",
+          "text": "Four thousand one hundred and eighteen. Balanced. I keep counting anyway. It's nice when it comes out right."
+        }
+      ],
+      "else": [
+        {
+          "if": "got_coin",
+          "then": [
+            {
+              "say": "STAMP",
+              "text": "We found a coin in the food court."
+            },
+            {
+              "say": "COIN",
+              "text": "Let me see. Let me see. Old and bent at the edge, with a scratch like a comet..."
+            },
+            {
+              "sfx": "coin"
+            },
+            {
+              "say": "COIN",
+              "text": "Four thousand one hundred and eighteen. THE COUNT BALANCES."
+            },
+            {
+              "say": "COIN",
+              "text": "I remember every splash, you know. People say their wishes out loud more than you'd think."
+            },
+            {
+              "say": "COIN",
+              "text": "Coin two hundred and six: a boy wished his sister would turn into a frog. She did not. I checked."
+            },
+            {
+              "say": "MERCY",
+              "text": "Thank goodness."
+            },
+            {
+              "say": "COIN",
+              "text": "Coin three thousand and nine: 'Please let Grandad's knee get better, so he can do the stairs.'"
+            },
+            {
+              "say": "COIN",
+              "text": "Coin four thousand one hundred and eighteen. Evacuation Day. A man in an engineer's jacket."
+            },
+            {
+              "say": "COIN",
+              "text": "He didn't even stop walking. He threw it over his shoulder and said, 'Keep them safe down there.'"
+            },
+            {
+              "say": "COIN",
+              "text": "Then he ran for the last shuttle."
+            },
+            {
+              "wait": 1.2
+            },
+            {
+              "say": "STAMP",
+              "text": "...Noted."
+            },
+            {
+              "say": "COIN",
+              "text": "The charity van never came. So the coins are yours. And this. I counted with it for thirty-eight years."
+            },
+            {
+              "scrap": 50
+            },
+            {
+              "give": "chip_haggle",
+              "count": 1
+            },
+            {
+              "flag": "coin_done"
+            }
+          ],
+          "else": [
+            {
+              "if": "met_coin",
+              "then": [
+                {
+                  "say": "COIN",
+                  "text": "Four thousand one hundred and seventeen. Four thousand one hundred and seventeen."
+                },
+                {
+                  "say": "COIN",
+                  "text": "The last splash went east, toward the food court. Under the deep water, I'd bet."
+                }
+              ],
+              "else": [
+                {
+                  "say": "COIN",
+                  "text": "...fifteen, sixteen, seventeen. Four thousand one hundred and seventeen."
+                },
+                {
+                  "say": "STAMP",
+                  "text": "Courier Unit 7. Good afternoon."
+                },
+                {
+                  "say": "COIN",
+                  "text": "Shh! Sorry. Coin. Fountain maintenance. I count the wishing coins for the charity collection."
+                },
+                {
+                  "say": "HOWIE",
+                  "text": "When is the collection?"
+                },
+                {
+                  "say": "COIN",
+                  "text": "Thirty-eight years ago. The van never came. So I keep counting. Just in case."
+                },
+                {
+                  "say": "COIN",
+                  "text": "But it won't balance. I heard four thousand one hundred and eighteen splashes. I've only ever found seventeen."
+                },
+                {
+                  "say": "COIN",
+                  "text": "The last one went skittering out on Evacuation Day. East, toward the food court."
+                },
+                {
+                  "say": "MERCY",
+                  "text": "Coins aren't worth anything any more, patient."
+                },
+                {
+                  "say": "COIN",
+                  "text": "They were never for buying. They were for wishing."
+                },
+                {
+                  "flag": "met_coin"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "ch3.pick_atrium": [
+    {
+      "say": "STAMP",
+      "text": "That planter has legs."
+    },
+    {
+      "say": "PICK",
+      "text": "No it doesn't."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Planters do not talk."
+    },
+    {
+      "say": "PICK",
+      "text": "Then I'm a very rare planter. Worth a fortune. Don't look at me."
+    },
+    {
+      "say": "MERCY",
+      "text": "Pick, isn't it? Are you following us?"
+    },
+    {
+      "say": "PICK",
+      "text": "Following? Me? I'm going the same way as you, slightly behind you, on purpose. Totally different."
+    },
+    {
+      "say": "",
+      "text": "A claw flicks out and back. Snip."
+    },
+    {
+      "say": "MERCY",
+      "text": "...Did a planter just take my penlight?"
+    },
+    {
+      "say": "PICK",
+      "text": "Bye!"
+    },
+    {
+      "move": "pick",
+      "to": [
+        47,
+        -2.0
+      ],
+      "time": 1.0
+    },
+    {
+      "hide": "pick"
+    },
+    {
+      "flag": "pick_atrium_done"
+    }
+  ],
+  "ch3.food_enter": [
+    {
+      "if": "!food_seen",
+      "then": [
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Welcome to the Food Court! Today's special is soup. Yesterday's special was soup.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Please do not eat the floor. The floor is not the soup. Although, technically...",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "STAMP",
+          "text": "It is deep again in the middle."
+        },
+        {
+          "say": "MERCY",
+          "text": "Howie in front, then."
+        },
+        {
+          "flag": "food_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.pick_food": [
+    {
+      "say": "PICK",
+      "text": "Welcome to Pick's Fine Things! Today: one yellow triangle. Says WET FLOOR. Very rare. Very yellow."
+    },
+    {
+      "if": "met_mop",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "That is Mop's sign. He has mopped without it for thirty-eight years."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "That belongs to somebody."
+        }
+      ]
+    },
+    {
+      "say": "PICK",
+      "text": "Everything belongs to somebody. That's what makes it lost. And lost things are mine."
+    },
+    {
+      "say": "STAMP",
+      "text": "Says who?"
+    },
+    {
+      "say": "PICK",
+      "text": "Says the job. Lost Property, Level B. I keep things safe until somebody comes back for them."
+    },
+    {
+      "choice": [
+        [
+          "Buy it back. (25 Scrap)",
+          "ch3.sign_buy"
+        ],
+        [
+          "Ask nicely.",
+          "ch3.sign_ask"
+        ]
+      ]
+    },
+    {
+      "say": "",
+      "text": "Somewhere behind Howie, a claw goes snip."
+    },
+    {
+      "say": "HOWIE",
+      "text": "...My face feels draughty."
+    },
+    {
+      "say": "MERCY",
+      "text": "Your left eyebrow plate's gone."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I do not have eyebrows."
+    },
+    {
+      "say": "MERCY",
+      "text": "Not any more, patient."
+    },
+    {
+      "sfx": "splash"
+    },
+    {
+      "move": "pick",
+      "to": [
+        44,
+        -2.4
+      ],
+      "time": 1.4
+    },
+    {
+      "hide": "pick"
+    },
+    {
+      "flag": "got_wet_sign"
+    }
+  ],
+  "ch3.sign_buy": [
+    {
+      "scrap": -25
+    },
+    {
+      "sfx": "register"
+    },
+    {
+      "say": "PICK",
+      "text": "Sold! Have a soda. Real customers get a soda."
+    },
+    {
+      "give": "mall_soda",
+      "count": 1
+    }
+  ],
+  "ch3.sign_ask": [
+    {
+      "say": "STAMP",
+      "text": "Please may we have Mop's sign back?"
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "say": "PICK",
+      "text": "...Nobody ever asks nicely. They just grab. Hm. Hm hm hm."
+    },
+    {
+      "say": "PICK",
+      "text": "Fine. Take it. It was getting heavy. Triangles are heavier than they look."
+    }
+  ],
+  "ch3.coin_glint": [
+    {
+      "say": "",
+      "text": "Something glints under the floodwater, by the noodle counter."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I have it."
+    },
+    {
+      "sfx": "splash"
+    },
+    {
+      "say": "",
+      "text": "Howie fishes out an old coin, bent at the edge, with a scratch like a comet."
+    },
+    {
+      "if": "met_coin",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "Coin's last wish."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "A wishing coin. A long way from its fountain."
+        }
+      ]
+    },
+    {
+      "sfx": "coin"
+    },
+    {
+      "flag": "got_coin"
+    },
+    {
+      "hide": "coin_glint"
+    }
+  ],
+  "ch3.till": [
+    {
+      "say": "",
+      "text": "The noodle counter's till. The drawer is jammed with old coins, and a note: 'Back in 5 mins.'"
+    },
+    {
+      "scrap": 45
+    },
+    {
+      "say": "HOWIE",
+      "text": "Five minutes."
+    },
+    {
+      "say": "STAMP",
+      "text": "Thirty-eight years."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.till"
+    },
+    {
+      "hide": "till"
+    }
+  ],
+  "ch3.freezer": [
+    {
+      "say": "",
+      "text": "A chest freezer, dead and dry inside. Two bottles of coolant at the bottom, still cold. Somehow."
+    },
+    {
+      "give": "coolant",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.freezer"
+    },
+    {
+      "hide": "freezer"
+    }
+  ],
+  "ch3.soda_stash": [
+    {
+      "say": "",
+      "text": "Mercy's scan finds a crate wedged under a counter. Somebody's secret soda stash."
+    },
+    {
+      "give": "mall_soda",
+      "count": 3
+    },
+    {
+      "say": "MERCY",
+      "text": "Every food court has one."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.soda_stash"
+    },
+    {
+      "hide": "soda_stash"
+    }
+  ],
+  "ch3.store_enter": [
+    {
+      "if": "!store_seen",
+      "then": [
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Attention shoppers! Welcome to Fashions. Mannequin security is active on this floor.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Please do not touch the merchandise. The merchandise may touch you.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "HOWIE",
+          "text": "That was a threat."
+        },
+        {
+          "say": "MERCY",
+          "text": "That was a very polite threat."
+        },
+        {
+          "flag": "store_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.mannequin": [
+    {
+      "say": "STAMP",
+      "text": "A mannequin. Wearing a hat that was in fashion thirty-eight years ago."
+    },
+    {
+      "face": "mannequin",
+      "dir": "left"
+    },
+    {
+      "say": "HOWIE",
+      "text": "It moved."
+    },
+    {
+      "say": "STAMP",
+      "text": "Mannequins do not move."
+    },
+    {
+      "face": "mannequin",
+      "dir": "right"
+    },
+    {
+      "say": "HOWIE",
+      "text": "It moved again."
+    },
+    {
+      "say": "MERCY",
+      "text": "I'm not looking at it. I'm not looking at it."
+    },
+    {
+      "say": "STAMP",
+      "text": "Courier Handbook, rule seven: dogs, rats and mannequins may be reasoned with."
+    },
+    {
+      "say": "HOWIE",
+      "text": "That is not what rule seven says."
+    },
+    {
+      "say": "STAMP",
+      "text": "I am adding to it."
+    }
+  ],
+  "ch3.pick_store": [
+    {
+      "say": "PICK",
+      "text": "Psst. Mailbox. Don't go past the hats."
+    },
+    {
+      "say": "STAMP",
+      "text": "Why not?"
+    },
+    {
+      "say": "PICK",
+      "text": "There's a thing back there. Big. Loud. Talks in capitals. It's been building itself out of mannequins all morning."
+    },
+    {
+      "say": "HOWIE",
+      "text": "...Capitals."
+    },
+    {
+      "say": "PICK",
+      "text": "Took the arms off six of them. Didn't even pay. I respect that. I also hate that."
+    },
+    {
+      "say": "MERCY",
+      "text": "You're warning us? That's sweet, Pick."
+    },
+    {
+      "say": "PICK",
+      "text": "It's not sweet! It's business! If it scraps you, I can't... follow you. For business reasons."
+    }
+  ],
+  "ch3.fitting_room": [
+    {
+      "say": "",
+      "text": "Mercy's scan finds a fitting room with the curtain drawn. Inside: a first-aid box nobody ever opened."
+    },
+    {
+      "give": "foam_patch",
+      "count": 2
+    },
+    {
+      "say": "MERCY",
+      "text": "Foam patches! Oh, I could kiss this box."
+    },
+    {
+      "say": "HOWIE",
+      "text": "Please do not."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.fitting_room"
+    },
+    {
+      "hide": "fitting_room"
+    }
+  ],
+  "ch3.reclaimer": [
+    {
+      "music": "none"
+    },
+    {
+      "sfx": "pa_static"
+    },
+    {
+      "say": "VALUED CUSTOMER",
+      "text": "Attention shoppers. An unscheduled display is assembling itself in Fashions. Please... don't buy it.",
+      "portrait": "valued_customer_portrait"
+    },
+    {
+      "shake": 0.8
+    },
+    {
+      "sfx": "crash"
+    },
+    {
+      "flag": "reclaimer2_here"
+    },
+    {
+      "show": "reclaimer_mk2"
+    },
+    {
+      "say": "RECLAIMER",
+      "text": "DESERTER HW-1E. LOCATED. AGAIN.",
+      "portrait": "reclaimer_mk2"
+    },
+    {
+      "say": "MERCY",
+      "text": "Is it wearing... mannequin arms?"
+    },
+    {
+      "say": "STAMP",
+      "text": "And a shopping cart. And a sign that says SALE."
+    },
+    {
+      "say": "RECLAIMER",
+      "text": "RETURN TO THE FOUNDRY FOR RECLAMATION. TODAY ONLY. WHILE STOCKS LAST.",
+      "portrait": "reclaimer_mk2"
+    },
+    {
+      "say": "HOWIE",
+      "text": "It has caught the mall."
+    },
+    {
+      "say": "RECLAIMER",
+      "text": "YOUR PARTS ARE REQUIRED. ASK ABOUT OUR LOYALTY SCHEME.",
+      "portrait": "reclaimer_mk2"
+    },
+    {
+      "say": "STAMP",
+      "text": "Courier Handbook, rule five. I do not stand aside for anyone who shouts in capitals."
+    },
+    {
+      "say": "RECLAIMER",
+      "text": "COURIER UNIT: STAND ASIDE. AND HAVE A NICE DAY.",
+      "portrait": "reclaimer_mk2"
+    },
+    {
+      "music": "boss"
+    },
+    {
+      "battle": "reclaimer_mk2_boss",
+      "lose": "gameover"
+    },
+    {
+      "shake": 0.5
+    },
+    {
+      "sfx": "crash"
+    },
+    {
+      "say": "",
+      "text": "The Reclaimer comes apart in a shower of price tags. Then, piece by piece, it starts pulling itself back together."
+    },
+    {
+      "say": "RECLAIMER",
+      "text": "RECLAMATION... DEFERRED. NO... REFUNDS.",
+      "portrait": "reclaimer_mk2"
+    },
+    {
+      "sfx": "splash"
+    },
+    {
+      "move": "reclaimer_mk2",
+      "to": [
+        44,
+        2.2
+      ],
+      "time": 2.0
+    },
+    {
+      "hide": "reclaimer_mk2"
+    },
+    {
+      "say": "",
+      "text": "It drags itself into the floodwater. A SALE sign bobs to the surface and floats away."
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "say": "HOWIE",
+      "text": "It fell to the left. Both times."
+    },
+    {
+      "say": "STAMP",
+      "text": "Is that important?"
+    },
+    {
+      "say": "HOWIE",
+      "text": "...I do not know yet."
+    },
+    {
+      "flag": "reclaimer2_beaten"
+    },
+    {
+      "music": "mall"
+    }
+  ],
+  "ch3.reclaimer_look": [
+    {
+      "say": "HOWIE",
+      "text": "Do not poke it."
+    }
+  ],
+  "ch3.stockroom": [
+    {
+      "say": "",
+      "text": "Behind the fallen ceiling, the stockroom. One box is labelled SPARES in neat capitals. Inside: an arm."
+    },
+    {
+      "give": "mannequin_arm",
+      "count": 1
+    },
+    {
+      "say": "STAMP",
+      "text": "Courier Handbook, rule nine: never leave a good can behind. It also applies to arms."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.stockroom"
+    },
+    {
+      "hide": "stockroom"
+    }
+  ],
+  "ch3.gallery_enter": [
+    {
+      "if": "!gallery_seen",
+      "then": [
+        {
+          "sfx": "chime"
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "Welcome to the Upper Gallery! Exclusive boutiques! A cinema! And a view of our famous water feature!",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "say": "MERCY",
+          "text": "The water feature is the whole ground floor."
+        },
+        {
+          "say": "VALUED CUSTOMER",
+          "text": "It's VERY famous.",
+          "portrait": "valued_customer_portrait"
+        },
+        {
+          "flag": "gallery_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.office": [
+    {
+      "if": "!office_seen",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "The management office. The manager's chair is pushed back, as if somebody just stood up."
+        },
+        {
+          "say": "STAMP",
+          "text": "On the wall, a counter. 'Customers today.' It says three."
+        },
+        {
+          "say": "MERCY",
+          "text": "Three. That's us."
+        },
+        {
+          "say": "STAMP",
+          "text": "Underneath: 'Days since last customer: zero.' And a note, taped on, in very small print."
+        },
+        {
+          "say": "STAMP",
+          "text": "'Dear Manager. Still waiting. Back soon? Love, the Mall.'"
+        },
+        {
+          "wait": 1.0
+        },
+        {
+          "say": "STAMP",
+          "text": "The desk drawer is empty. Just a slip of paper."
+        },
+        {
+          "say": "STAMP",
+          "text": "'IOU one staff key card. P.'"
+        },
+        {
+          "say": "HOWIE",
+          "text": "The crab."
+        },
+        {
+          "flag": "office_seen"
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "'Customers today: three.' 'IOU one staff key card. P.'"
+        }
+      ]
+    }
+  ],
+  "ch3.pick_cinema": [
+    {
+      "say": "",
+      "text": "Pick is sitting in the front row of the dark cinema, watching a blank screen."
+    },
+    {
+      "say": "PICK",
+      "text": "Shh. It's the good bit."
+    },
+    {
+      "say": "STAMP",
+      "text": "Nothing is happening."
+    },
+    {
+      "say": "PICK",
+      "text": "Nothing's been happening for thirty-eight years. It's very relaxing. Popcorn?"
+    },
+    {
+      "say": "MERCY",
+      "text": "That popcorn is a fossil, patient."
+    },
+    {
+      "say": "STAMP",
+      "text": "You have the staff key card."
+    },
+    {
+      "say": "PICK",
+      "text": "Do I? Hang on."
+    },
+    {
+      "say": "PICK",
+      "text": "Spoon. Bolt. Your flag. Not that. A penlight. Not that. Somebody's eyebrow. Not that..."
+    },
+    {
+      "say": "HOWIE",
+      "text": "That is mine."
+    },
+    {
+      "say": "PICK",
+      "text": "Key card! Right. The price is... well. The price is..."
+    },
+    {
+      "wait": 0.8
+    },
+    {
+      "say": "PICK",
+      "text": "Where are you even going? With that parcel?"
+    },
+    {
+      "say": "STAMP",
+      "text": "Down through the tunnels. Then east. Then up."
+    },
+    {
+      "say": "PICK",
+      "text": "Up where?"
+    },
+    {
+      "say": "STAMP",
+      "text": "The Halo. Somebody is waiting for it."
+    },
+    {
+      "wait": 0.6
+    },
+    {
+      "say": "PICK",
+      "text": "...Huh."
+    },
+    {
+      "say": "PICK",
+      "text": "Take it. Free. Don't tell anyone. Bad for business."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "say": "",
+      "text": "Pick hands over the staff key card. The staff door is in the atrium, by Customer Service."
+    },
+    {
+      "say": "PICK",
+      "text": "Now shh. The good bit's starting."
+    },
+    {
+      "flag": "has_staff_key"
+    }
+  ],
+  "ch3.projector": [
+    {
+      "say": "",
+      "text": "The projection booth. A film can, a broken reel, and the projectionist's toolbox."
+    },
+    {
+      "give": "spare_cell",
+      "count": 2
+    },
+    {
+      "scrap": 30
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.projector"
+    },
+    {
+      "hide": "projector"
+    }
+  ],
+  "ch3.lost_box": [
+    {
+      "say": "",
+      "text": "Mercy's scan finds a box marked LOST PROPERTY behind a counter. Umbrellas, one glove, two gift cards."
+    },
+    {
+      "give": "gift_card",
+      "count": 2
+    },
+    {
+      "say": "MERCY",
+      "text": "Pick missed one."
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.lost_box"
+    },
+    {
+      "hide": "lost_box"
+    }
+  ],
+  "ch3.escalator_top": [
+    {
+      "say": "STAMP",
+      "text": "The escalator is stopped. Jammed."
+    },
+    {
+      "say": "HOWIE",
+      "text": "The motor housing is by the rail."
+    }
+  ],
+  "ch3.escalator_motor": [
+    {
+      "say": "STAMP",
+      "text": "The escalator motor. Seized solid."
+    },
+    {
+      "say": "HOWIE",
+      "text": "I have a method."
+    },
+    {
+      "say": "STAMP",
+      "text": "Is it hitting?"
+    },
+    {
+      "say": "HOWIE",
+      "text": "It is hitting."
+    },
+    {
+      "sfx": "clank"
+    },
+    {
+      "shake": 0.5
+    },
+    {
+      "wait": 0.4
+    },
+    {
+      "sfx": "engine"
+    },
+    {
+      "say": "",
+      "text": "The escalator shudders, groans, and starts to roll. Down to the atrium."
+    },
+    {
+      "sfx": "chime"
+    },
+    {
+      "say": "VALUED CUSTOMER",
+      "text": "Oh! The escalator! Thank you! Did you... did you hit it?",
+      "portrait": "valued_customer_portrait"
+    },
+    {
+      "say": "HOWIE",
+      "text": "Yes."
+    },
+    {
+      "say": "VALUED CUSTOMER",
+      "text": "That's what the engineers used to do!",
+      "portrait": "valued_customer_portrait"
+    },
+    {
+      "flag": "escalator_on"
+    },
+    {
+      "hide": "escalator_motor"
+    }
+  ],
+  "ch3.tunnels_enter": [
+    {
+      "if": "!tunnels_seen",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "Service Tunnel B. Staff only. Mind your head."
+        },
+        {
+          "say": "HOWIE",
+          "text": "I always mind my head."
+        },
+        {
+          "say": "MERCY",
+          "text": "The map in Prim's ledger said these go down to the Vaults. And there's a branch out east."
+        },
+        {
+          "say": "STAMP",
+          "text": "Down to the Vaults."
+        },
+        {
+          "wait": 0.6
+        },
+        {
+          "say": "STAMP",
+          "text": "East is the route."
+        },
+        {
+          "flag": "tunnels_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.lost_property": [
+    {
+      "if": "pick_joined",
+      "then": [
+        {
+          "say": "PICK",
+          "text": "Home sweet hoard. I'll come back for it. Probably. Some of it. The good bits."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "A shutter, half open. LOST PROPERTY. The room goes back further than my lamp reaches."
+        },
+        {
+          "say": "STAMP",
+          "text": "Umbrellas. Gloves. Keys. A teddy bear with one ear. Thousands of things. Every one has a price tag."
+        },
+        {
+          "say": "MERCY",
+          "text": "Thirty-eight years of things nobody came back for."
+        },
+        {
+          "say": "STAMP",
+          "text": "On the front shelf: my flag. Mercy's penlight. One eyebrow plate."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Mine."
+        },
+        {
+          "say": "STAMP",
+          "text": "My flag has a tag, too. It does not have a price on it."
+        },
+        {
+          "say": "STAMP",
+          "text": "It says: NOT FOR SALE."
+        },
+        {
+          "flag": "lost_property_seen"
+        }
+      ]
+    }
+  ],
+  "ch3.tunnel_crate": [
+    {
+      "say": "",
+      "text": "A maintenance crate. Two scrap bombs, labelled 'FOR RATS. AND WORSE.'"
+    },
+    {
+      "give": "scrap_bomb",
+      "count": 2
+    },
+    {
+      "sfx": "pickup"
+    },
+    {
+      "flag": "got.ch3.tunnel_crate"
+    },
+    {
+      "hide": "tunnel_crate"
+    }
+  ],
+  "ch3.tunnel_dig": [
+    {
+      "sfx": "dig"
+    },
+    {
+      "say": "PICK",
+      "text": "Ooh, soft ground. Dig dig dig... somebody buried their lunch!"
+    },
+    {
+      "give": "foam_patch",
+      "count": 1
+    },
+    {
+      "give": "gift_card",
+      "count": 1
+    },
+    {
+      "say": "PICK",
+      "text": "Finders keepers. That's the law."
+    },
+    {
+      "say": "MERCY",
+      "text": "Is it?"
+    },
+    {
+      "say": "PICK",
+      "text": "It is down here."
+    },
+    {
+      "flag": "got.ch3.tunnel_dig"
+    },
+    {
+      "hide": "tunnel_dig"
+    }
+  ],
+  "ch3.vault_enter": [
+    {
+      "if": "!vault_seen",
+      "then": [
+        {
+          "music": "none"
+        },
+        {
+          "say": "STAMP",
+          "text": "The tunnel slopes down. There is a door at the bottom."
+        },
+        {
+          "say": "HOWIE",
+          "text": "A big one."
+        },
+        {
+          "flag": "vault_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.pick_vault": [
+    {
+      "say": "PICK",
+      "text": "Don't mind me. Go on. Look at the door."
+    },
+    {
+      "say": "PICK",
+      "text": "I'll wait. I'm good at waiting. I've had a lot of practice."
+    }
+  ],
+  "ch3.vault_door": [
+    {
+      "if": "pick_joined",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "Vault Twelve. Sealed from below."
+        },
+        {
+          "wait": 1.0
+        },
+        {
+          "say": "STAMP",
+          "text": "Not yet."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "A blast door. Round. Very thick."
+        },
+        {
+          "say": "STAMP",
+          "text": "Stencilled on the front: VAULT ACCESS. TWELVE."
+        },
+        {
+          "say": "STAMP",
+          "text": "Underneath: SEALED FROM BELOW. DO NOT OPEN UNTIL ALL CLEAR."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Nobody sounded the all clear."
+        },
+        {
+          "say": "MERCY",
+          "text": "So there are people down there. Still. Right under our wheels."
+        },
+        {
+          "wait": 1.0
+        },
+        {
+          "say": "",
+          "text": "Stamp takes out the parcel, and turns it over. Purple crayon. Small letters, at the bottom."
+        },
+        {
+          "say": "STAMP",
+          "text": "'If you can't find him please return to sender: Vault Twelve.'"
+        },
+        {
+          "wait": 2.0
+        },
+        {
+          "say": "MERCY",
+          "text": "Stamp? You've gone quiet."
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Handbook, rule fourteen..."
+        },
+        {
+          "wait": 1.5
+        },
+        {
+          "say": "STAMP",
+          "text": "...Nothing. It is nothing. The parcel goes up."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Morale?"
+        },
+        {
+          "wait": 0.6
+        },
+        {
+          "say": "STAMP",
+          "text": "...Adequate."
+        },
+        {
+          "wait": 1.0
+        },
+        {
+          "say": "PICK",
+          "text": "You could open it, you know."
+        },
+        {
+          "say": "",
+          "text": "Pick is perched on a pipe by the door. It has been watching the whole time."
+        },
+        {
+          "say": "PICK",
+          "text": "The door. I could dig round it. Takes about a week. Ish."
+        },
+        {
+          "say": "STAMP",
+          "text": "No. The parcel goes up first."
+        },
+        {
+          "say": "PICK",
+          "text": "What's in it?"
+        },
+        {
+          "say": "STAMP",
+          "text": "I do not open mail."
+        },
+        {
+          "say": "PICK",
+          "text": "So you don't even know what it's worth?"
+        },
+        {
+          "say": "STAMP",
+          "text": "No."
+        },
+        {
+          "say": "PICK",
+          "text": "Then why carry it all this way?"
+        },
+        {
+          "say": "STAMP",
+          "text": "Somebody put eleven stamps on it. It only needed one."
+        },
+        {
+          "wait": 1.2
+        },
+        {
+          "say": "PICK",
+          "text": "...I was Lost Property. Level B. Thirty-eight years."
+        },
+        {
+          "say": "PICK",
+          "text": "Gloves. Keys. A teddy with one ear. I priced every single thing, so I'd know what it was worth when they came back."
+        },
+        {
+          "say": "PICK",
+          "text": "Nobody came back for anything. So I kept collecting. I thought, if I had enough, somebody would have to come."
+        },
+        {
+          "say": "MERCY",
+          "text": "Oh, Pick."
+        },
+        {
+          "say": "PICK",
+          "text": "It's never enough. It's never, ever enough."
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Handbook, rule fifteen: a lost thing is a delivery that has not happened yet."
+        },
+        {
+          "wait": 1.0
+        },
+        {
+          "say": "PICK",
+          "text": "...Can I come with you?"
+        },
+        {
+          "say": "PICK",
+          "text": "Not for business. I just want to see one. One thing, getting back to who it belongs to."
+        },
+        {
+          "say": "STAMP",
+          "text": "Courier Unit 7 accepts."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Morale: improving."
+        },
+        {
+          "say": "PICK",
+          "text": "Also. Um. These are yours."
+        },
+        {
+          "say": "",
+          "text": "Pick empties a claw: one mailbox flag, one penlight, one eyebrow plate."
+        },
+        {
+          "if": "!got_wet_sign",
+          "then": [
+            {
+              "say": "PICK",
+              "text": "And a yellow triangle. Give it back to the mop. Tell him sorry."
+            },
+            {
+              "flag": "got_wet_sign"
+            }
+          ],
+          "else": []
+        },
+        {
+          "say": "STAMP",
+          "text": "Flag: present."
+        },
+        {
+          "say": "HOWIE",
+          "text": "Eyebrow: present."
+        },
+        {
+          "say": "MERCY",
+          "text": "Penlight! Oh, I missed you."
+        },
+        {
+          "join": "pick"
+        },
+        {
+          "flag": "pick_joined"
+        },
+        {
+          "say": "",
+          "text": "Pick can dig. Walk up to a mound of silt or rubble and press Interact to dig it out."
+        },
+        {
+          "say": "PICK",
+          "text": "Right! Which way's east? Oh. Behind that cave-in? Dirt? DIRT? Dirt's my favourite!"
+        },
+        {
+          "music": "mall_tunnels"
+        },
+        {
+          "heal": "all"
+        }
+      ]
+    }
+  ],
+  "ch3.vault_clock": [
+    {
+      "say": "STAMP",
+      "text": "An emergency clock over the door. It stopped at four o'clock."
+    },
+    {
+      "if": "!vault_clock_seen",
+      "then": [
+        {
+          "say": "HOWIE",
+          "text": "The school clock stopped at four. And the clock in your depot."
+        },
+        {
+          "say": "STAMP",
+          "text": "Clocks stop. It is probably nothing."
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "STAMP",
+          "text": "Four o'clock."
+        },
+        {
+          "flag": "vault_clock_seen"
+        }
+      ],
+      "else": []
+    }
+  ],
+  "ch3.collapse_look": [
+    {
+      "if": "pick_joined",
+      "then": [
+        {
+          "say": "PICK",
+          "text": "That one's mine! Stand back. Or don't. Dirt's friendly."
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "The tunnel east has caved in. Silt and broken concrete, floor to ceiling."
+        },
+        {
+          "say": "HOWIE",
+          "text": "If I smash it, the roof comes down too."
+        },
+        {
+          "say": "STAMP",
+          "text": "We need someone who digs."
+        }
+      ]
+    }
+  ],
+  "ch3.collapse_dug": [
+    {
+      "sfx": "dig"
+    },
+    {
+      "shake": 0.3
+    },
+    {
+      "say": "PICK",
+      "text": "Dig dig dig dig dig dig..."
+    },
+    {
+      "say": "",
+      "text": "Pick vanishes into the cave-in. Dirt flies out behind it in a steady fountain."
+    },
+    {
+      "sfx": "dig"
+    },
+    {
+      "say": "PICK",
+      "text": "...and THROUGH! Fresh air! Ish!"
+    },
+    {
+      "flag": "tunnel_dug"
+    },
+    {
+      "hide": "collapse"
+    }
+  ],
+  "ch3.vault_dig": [
+    {
+      "sfx": "dig"
+    },
+    {
+      "say": "PICK",
+      "text": "Something here. Something heavy. Something..."
+    },
+    {
+      "say": "",
+      "text": "A strongbox, buried in the silt. Inside: scrap, and a foam patch."
+    },
+    {
+      "scrap": 80
+    },
+    {
+      "give": "foam_patch",
+      "count": 1
+    },
+    {
+      "say": "PICK",
+      "text": "Ooh. That's... actually, that feels like enough. Huh. That's a new feeling."
+    },
+    {
+      "flag": "got.ch3.vault_dig"
+    },
+    {
+      "hide": "vault_dig"
+    }
+  ],
+  "ch3.to_be_continued": [
+    {
+      "if": "!ch3_done",
+      "then": [
+        {
+          "say": "STAMP",
+          "text": "A ladder. Daylight at the top."
+        },
+        {
+          "sfx": "static"
+        },
+        {
+          "say": "SIGNAL",
+          "text": "...caller one, caller one! You came out of the mall! I was worried you'd bought something."
+        },
+        {
+          "say": "SIGNAL",
+          "text": "Listen. The road to Launch Ridge runs through No-Man's Orchard. The old front line."
+        },
+        {
+          "say": "SIGNAL",
+          "text": "Both Lines are still dug in out there. Nobody's fired in years. Nobody remembers how to stop."
+        },
+        {
+          "say": "HOWIE",
+          "text": "I remember the Orchard."
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "HOWIE",
+          "text": "I do not remember it with apples."
+        },
+        {
+          "say": "SIGNAL",
+          "text": "And folks... the Foundry heard about the mall. Something new just rolled out of its gates. Something fast."
+        },
+        {
+          "say": "PICK",
+          "text": "Fast like 'run'? Or fast like 'run faster'?"
+        },
+        {
+          "say": "SIGNAL",
+          "text": "Yes."
+        },
+        {
+          "say": "STAMP",
+          "text": "Then we climb. Courier Handbook, rule one: the parcel comes first."
+        },
+        {
+          "flag": "ch3_done"
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "The ladder up. No-Man's Orchard is east."
+        }
+      ]
+    },
+    {
+      "fade": "out"
+    },
+    {
+      "title": "To be continued",
+      "subtitle": "Chapter Four: No-Man's Orchard"
+    },
+    {
+      "fade": "in"
+    }
+  ]
+}

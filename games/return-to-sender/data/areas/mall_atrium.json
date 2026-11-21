@@ -1,0 +1,237 @@
+{
+  "id": "mall_atrium",
+  "name": "Lakeside Galleria: Atrium",
+  "chapter": 3,
+  "music": "mall",
+  "backdrop": "mall_flooded",
+  "ground": "ground_mall_tile",
+  "bounds": [
+    -2,
+    -2.6,
+    48,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 44
+  },
+  "entries": {
+    "from_lot": [
+      0.5,
+      0.0
+    ],
+    "from_food_court": [
+      46,
+      0.0
+    ],
+    "from_escalator": [
+      13,
+      -1.6
+    ],
+    "from_tunnels": [
+      38,
+      -1.6
+    ]
+  },
+  "pieces": [
+    {
+      "art": "store_front_a",
+      "pos": [
+        4.0,
+        -3.9
+      ]
+    },
+    {
+      "art": "planter",
+      "pos": [
+        8.0,
+        -3.2
+      ]
+    },
+    {
+      "art": "escalator",
+      "pos": [
+        13.0,
+        -3.6
+      ]
+    },
+    {
+      "art": "mall_fountain",
+      "pos": [
+        23.0,
+        -3.0
+      ]
+    },
+    {
+      "art": "kiosk",
+      "pos": [
+        30.0,
+        -3.3
+      ],
+      "mirror": true
+    },
+    {
+      "art": "store_front_b",
+      "pos": [
+        44.0,
+        -3.9
+      ],
+      "mirror": true
+    },
+    {
+      "art": "planter",
+      "pos": [
+        42.0,
+        -3.2
+      ]
+    }
+  ],
+  "water": [
+    {
+      "x": [
+        6.0,
+        31.0
+      ],
+      "z": [
+        -0.4,
+        2.4
+      ],
+      "depth": "shallow"
+    }
+  ],
+  "actors": [
+    {
+      "id": "mop",
+      "pos": [
+        9.5,
+        -0.4
+      ],
+      "verb": "Talk",
+      "event": "ch3.mop",
+      "radius": 2.0,
+      "art": "mop",
+      "block": 0.6
+    },
+    {
+      "id": "planter_gift",
+      "pos": [
+        8.0,
+        -2.3
+      ],
+      "verb": "Search",
+      "event": "ch3.planter_gift",
+      "radius": 1.7,
+      "unless_flag": "got.ch3.planter_gift"
+    },
+    {
+      "id": "valued_customer",
+      "pos": [
+        18.5,
+        -1.8
+      ],
+      "verb": "Talk",
+      "event": "ch3.vc",
+      "radius": 2.4,
+      "art": "valued_customer",
+      "block": 0.8
+    },
+    {
+      "id": "coin",
+      "pos": [
+        23.5,
+        -1.6
+      ],
+      "verb": "Talk",
+      "event": "ch3.coin",
+      "radius": 2.0,
+      "art": "coin",
+      "block": 0.5
+    },
+    {
+      "id": "service_desk",
+      "pos": [
+        30.0,
+        -2.1
+      ],
+      "verb": "Shop",
+      "event": "ch3.shop",
+      "radius": 2.0,
+      "prompt_height": 1.6
+    },
+    {
+      "id": "atrium_box",
+      "pos": [
+        34.0,
+        -2.2
+      ],
+      "verb": "File report",
+      "event": "ch3.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "pick",
+      "pos": [
+        41.4,
+        -2.1
+      ],
+      "verb": "Talk",
+      "event": "ch3.pick_atrium",
+      "radius": 2.0,
+      "art": "pick",
+      "block": 0.4,
+      "if_flag": "met_pick",
+      "unless_flag": "pick_atrium_done"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "mall_lot",
+      "entry": "from_atrium",
+      "label": "Car park"
+    },
+    {
+      "pos": [
+        47.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "food_court",
+      "entry": "from_atrium",
+      "label": "Food court"
+    },
+    {
+      "pos": [
+        13,
+        -2.5
+      ],
+      "radius": 1.2,
+      "to": "upper_gallery",
+      "entry": "from_escalator",
+      "label": "Escalator",
+      "requires_flag": "escalator_on",
+      "locked_event": "ch3.escalator_stopped"
+    },
+    {
+      "pos": [
+        38,
+        -2.5
+      ],
+      "radius": 1.2,
+      "to": "service_tunnels",
+      "entry": "from_atrium",
+      "label": "Staff only",
+      "requires_flag": "customer_beaten",
+      "locked_event": "ch3.staff_door"
+    }
+  ],
+  "enemies": [],
+  "triggers": [],
+  "on_enter": "ch3.atrium_enter"
+}
