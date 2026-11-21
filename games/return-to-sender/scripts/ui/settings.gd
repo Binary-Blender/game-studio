@@ -4,6 +4,8 @@ extends RefCounted
 ##   const Settings := preload("res://scripts/ui/settings.gd")
 ##   var speed: float = Settings.value("text_speed")   # 0.5 slow .. 2.0 fast
 ##   if Settings.value("screen_shake"): ...
+##   Settings.value("text_size")      "normal" or "large" (dialogue and menus)
+##   Settings.value("hold_to_skip")   true: holding confirm fast-forwards dialogue
 
 const PATH := "user://settings.cfg"
 const DEFAULTS := {
@@ -12,6 +14,8 @@ const DEFAULTS := {
 	"fullscreen": false,
 	"text_speed": 1.0,
 	"screen_shake": true,
+	"text_size": "normal",
+	"hold_to_skip": false,
 }
 
 static var _values := {}
