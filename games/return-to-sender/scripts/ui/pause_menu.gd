@@ -182,7 +182,13 @@ func _first_focusable(node: Node) -> Control:
 
 func _update_info() -> void:
 	var level := int(Game.progress.get("level", 1))
-	_info.text = "LV %d     SCRAP %d     %s" % [level, Game.scrap, UI.format_time(Game.playtime)]
+	var charge = _call("max_charge")
+	var parts := PackedStringArray(["LV %d" % level])
+	if charge != null:
+		parts.append("CHARGE %d/%d" % [Game.charge, int(charge)])
+	parts.append("SCRAP %d" % Game.scrap)
+	parts.append(UI.format_time(Game.playtime))
+	_info.text = "     ".join(parts)
 
 
 # --- rules (the battle workstream's scripts/battle/rules.gd) ---------------------
@@ -220,9 +226,6 @@ func _party_page() -> Control:
 	for i in _party_ids().size():
 		row.add_child(UI.tilted(_robot_card(str(_party_ids()[i])), [-1.2, 0.9, -0.6, 1.1][i % 4]))
 	var foot := PackedStringArray()
-	var charge = _call("max_charge")
-	if charge != null:
-		foot.append("CHARGE %d / %d" % [Game.charge, int(charge)])
 	var next = _call("xp_to_next")
 	if next != null:
 		foot.append("NEXT FIRMWARE UPDATE IN %d XP" % int(next))
@@ -252,10 +255,13 @@ func _robot_card(id: String) -> Control:
 		sub += ("  ·  " if sub != "" else "") + str(data["class"])
 	if sub != "":
 		col.add_child(UI.label(sub, 15, UI.INK_SOFT))
+	if data.has("blurb"):
+		var blurb := UI.label(str(data.blurb), 13, UI.INK_SOFT)
+		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blurb.custom_minimum_size.x = 220
+		col.add_child(blurb)
 	var max_hp := _max_integrity(id)
-	var hp := int(Game.robots.get(id, {}).get("integrity", -1))
-	if hp < 0 or hp > max_hp:
-		hp = max_hp
+	var hp := mini(_hp(id), max_hp)
 	if max_hp > 0:
 		var bar := ProgressBar.new()
 		bar.max_value = max_hp
@@ -279,6 +285,23 @@ func _robot_card(id: String) -> Control:
 	for slot in parts:
 		col.add_child(UI.label("%s: %s" % [str(slot).capitalize(), UI.name_of(str(parts[slot]))], 14, UI.POSTAL))
 	return card
+
+
+func _hp(id: String) -> int:
+	var v = _call("current_hp", [id])
+	if v != null:
+		return int(v)
+	var hp := int(Game.robots.get(id, {}).get("integrity", -1))
+	return _max_integrity(id) if hp < 0 else hp
+
+
+## "+1 Power, +2 Plating" from a part's bonus table.
+func _bonus_text(part_id: String) -> String:
+	var bits := PackedStringArray()
+	var bonus: Dictionary = DB.parts.get(part_id, {}).get("bonus", {})
+	for key in bonus:
+		bits.append("%+d %s" % [int(bonus[key]), str(key).replace("_", " ").capitalize()])
+	return ", ".join(bits)
 
 
 func _portrait(id: String) -> Texture2D:
@@ -354,7 +377,7 @@ func _choose_target(right: VBoxContainer, item: String, status: Label) -> void:
 	right.add_child(UI.label("Use %s on:" % UI.name_of(item), 20, UI.INK, true))
 	var first: Button = null
 	for id in _party_ids():
-		var b := UI.button(UI.name_of(str(id)), 18, 220)
+		var b := UI.button("%s     %d / %d" % [UI.name_of(str(id)).capitalize(), _hp(str(id)), _max_integrity(str(id))], 18, 260)
 		b.pressed.connect(func():
 			var ok = _call("use_item_field", [item, str(id)])
 			if ok:
@@ -404,7 +427,8 @@ func _parts_page() -> Control:
 	var fitted: Dictionary = Game.robots.get(_selected_robot, {}).get("parts", {})
 	for slot in slots:
 		var current: String = fitted.get(slot, "")
-		var b := UI.button("%s   ·   %s" % [str(slot).to_upper(), UI.name_of(current) if current != "" else "(empty)"], 18)
+		var fitted_text := "%s  %s" % [UI.name_of(current), _bonus_text(current)] if current != "" else "(empty)"
+		var b := UI.button("%s   ·   %s" % [str(slot).to_upper(), fitted_text], 18)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.disabled = not can_equip
 		b.pressed.connect(func(): _choose_part(right, str(slot), status))
@@ -424,10 +448,13 @@ func _choose_part(right: VBoxContainer, slot: String, status: Label) -> void:
 	for id in _owned("part"):
 		if str(DB.parts.get(id, {}).get("slot", slot)) != slot:
 			continue
-		var b := UI.button(UI.name_of(id), 18, 260)
+		var b := UI.button("%s   %s" % [UI.name_of(id), _bonus_text(id)], 18, 300)
 		b.focus_entered.connect(func(): status.text = UI.describe(id))
 		b.pressed.connect(func():
-			_call("equip", [_selected_robot, slot, id])
+			if not _call("equip", [_selected_robot, slot, id]):
+				Audio.sfx("cancel")
+				status.text = "%s can't use that." % UI.name_of(_selected_robot).capitalize()
+				return
 			Audio.sfx("confirm")
 			select_tab_refresh())
 		right.add_child(b)

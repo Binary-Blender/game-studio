@@ -4,7 +4,7 @@ extends Control
 ## and New Game / Continue / Load / Settings / Quit.
 ##
 ## For screenshots: run this scene with `-- --ui-demo <what>`, where <what> is
-## title, settings, load, save or pause:<party|items|parts|chips|save|settings|quit>.
+## title, settings, controls, load or pause:<party|items|parts|chips|save|settings|quit>.
 
 const UI := preload("res://scripts/ui/theme.gd")
 const Logo := preload("res://scripts/ui/logo.gd")
@@ -12,6 +12,7 @@ const SaveMenu := preload("res://scripts/ui/save_menu.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 const PAUSE_SCENE := "res://scenes/ui/pause_menu.tscn"
 const PauseMenu := preload("res://scripts/ui/pause_menu.gd")
+const CREDITS_SCENE := "res://scenes/ui/credits.tscn"
 
 var menu_buttons: Array = []
 var overlay: Control
@@ -157,24 +158,23 @@ func _build_front() -> void:
 	add_child(logo)
 
 	_menu = VBoxContainer.new()
-	_menu.add_theme_constant_override("separation", 12)
+	_menu.add_theme_constant_override("separation", 9)
 	_menu.anchor_top = 1.0
 	_menu.anchor_bottom = 1.0
 	_menu.offset_left = 92
-	_menu.offset_top = -330
+	_menu.offset_top = -356
 	_menu.offset_bottom = -40
 	add_child(_menu)
-	var tilts := [-1.4, 0.9, -0.6, 1.2, -1.0]
-	var entries := [["New Game", _new_game], ["Continue", _continue], ["Load", _open_load], ["Settings", _open_settings], ["Quit", _quit]]
+	var tilts := [-1.4, 0.9, -0.6, 1.2, -0.8, 1.0]
+	var entries := [["New Game", _new_game], ["Continue", _continue], ["Load", _open_load],
+		["Settings", _open_settings], ["Credits", _credits], ["Quit", _quit]]
 	for i in entries.size():
 		var b := UI.button(entries[i][0], 22, 300)
-		b.custom_minimum_size.y = 48
+		b.custom_minimum_size.y = 44
 		b.pressed.connect(entries[i][1])
 		_menu.add_child(UI.tilted(b, tilts[i]))
 		menu_buttons.append(b)
-	var any_save := _newest_slot() > 0
-	menu_buttons[1].disabled = not any_save
-	menu_buttons[2].disabled = not any_save
+	refresh_saves()
 
 	var footer := UI.label("Binary Blender  ·  v%s" % ProjectSettings.get_setting("application/config/version", "0.1"), 14, UI.PAPER)
 	footer.add_theme_color_override("font_outline_color", UI.INK)
@@ -191,22 +191,20 @@ func _build_front() -> void:
 	add_child(footer)
 
 
+## Continue and Load only when there is something to load.
+func refresh_saves() -> void:
+	var any_save := UI.newest_slot() > 0
+	menu_buttons[1].disabled = not any_save
+	menu_buttons[2].disabled = not any_save
+
+
+## Focus Continue when there's a save, else New Game. Disabled entries can't
+## take focus at all, so the cursor skips them.
 func _focus_menu() -> void:
 	for b in menu_buttons:
-		b.focus_mode = FOCUS_ALL
+		b.focus_mode = FOCUS_NONE if b.disabled else FOCUS_ALL
 	var target: Button = menu_buttons[1] if not menu_buttons[1].disabled else menu_buttons[0]
 	target.grab_focus()
-
-
-func _newest_slot() -> int:
-	var best := 0
-	var best_time := -1
-	for slot in range(1, Game.SAVE_SLOTS + 1):
-		var info: Dictionary = Game.save_info(slot)
-		if not info.is_empty() and int(info.saved_at) > best_time:
-			best_time = int(info.saved_at)
-			best = slot
-	return best
 
 
 func _new_game() -> void:
@@ -216,7 +214,7 @@ func _new_game() -> void:
 
 
 func _continue() -> void:
-	var slot := _newest_slot()
+	var slot := UI.newest_slot()
 	if slot > 0:
 		Audio.sfx("confirm")
 		Game.load_game(slot)
@@ -265,6 +263,11 @@ func _close_overlay(refocus := true) -> void:
 		_focus_menu()
 
 
+func _credits() -> void:
+	Audio.sfx("confirm")
+	get_tree().change_scene_to_file.call_deferred(CREDITS_SCENE)
+
+
 func _quit() -> void:
 	get_tree().quit()
 
@@ -278,10 +281,15 @@ func _demo_arg() -> String:
 
 
 func _run_demo(what: String) -> void:
-	_seed_demo_state()
+	if what.begins_with("pause") or what == "load":
+		_seed_demo_state()
 	match what.get_slice(":", 0):
 		"settings":
 			_open_settings()
+		"controls":
+			_open_settings()
+			await get_tree().process_frame
+			overlay.find_children("*", "PanelContainer", true, false)[0].show_controls()
 		"load":
 			_open_load()
 		"pause":
@@ -298,18 +306,35 @@ func _run_demo(what: String) -> void:
 ## A believable mid-game state for screenshots. Writes a save to an empty slot 1
 ## only, and removes it again when the demo ends.
 func _seed_demo_state() -> void:
-	Game.party = ["stamp", "howie"]
-	Game.robots = {"stamp": {"integrity": 14, "heat": 0, "parts": {}}, "howie": {"integrity": -1, "heat": 0, "parts": {}}}
-	Game.items = {"oil_can": 3, "spare_cell": 1, "coolant": 2, "magnet_hand": 1, "chip_first_strike": 1, "chip_counter": 1}
-	Game.scrap = 140
-	Game.progress = {"level": 3, "xp": 42}
-	Game.playtime = 1520.0
-	Game.area_id = "depot_yard"
+	seed_demo_state()
 	if not Game.has_save(1):
 		Game.save_game(1)
 		_demo_save_written = true
-		menu_buttons[1].disabled = false
-		menu_buttons[2].disabled = false
+	refresh_saves()
+
+
+## Chapter 2 party with a damaged Stamp, a fitted part, chips and spare kit.
+static func seed_demo_state() -> void:
+	Game.party = ["stamp", "howie", "mercy"]
+	Game.robots = {
+		"stamp": {"integrity": 9, "heat": 0, "parts": {"tool": "magnet_hand"}},
+		"howie": {"integrity": -1, "heat": 0, "parts": {"chassis": "reinforced_chassis"}},
+		"mercy": {"integrity": -1, "heat": 0, "parts": {}},
+	}
+	Game.items = {"oil_can": 3, "grease_tin": 1, "spare_cell": 2, "coolant": 2, "patch_kit": 1, "scrap_bomb": 2,
+		"steel_knuckle": 1, "scope_lens": 1, "med_sensor": 1, "deep_cell": 1,
+		"chip_first_strike": 1, "chip_counter": 1, "chip_gnaw": 1, "chip_thick_plating": 1, "chip_triage_protocol": 1}
+	Game.chips_installed = ["chip_first_strike"]
+	Game.scrap = 140
+	Game.progress = {"level": 4, "xp": 9, "memory_bonus": 1}
+	Game.charge = 6
+	Game.playtime = 3120.0
+	Game.area_id = "maple_lane"
+	var rules := UI.rules()
+	if rules and rules.has_method("ensure_full"):
+		rules.ensure_full()
+	Game.robots["stamp"]["integrity"] = 9
+	Game.charge = 6
 
 
 func _exit_tree() -> void:

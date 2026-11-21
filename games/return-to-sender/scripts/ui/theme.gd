@@ -124,7 +124,7 @@ static func build() -> Theme:
 static func label(text: String, size := 20, color := INK, is_bold := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", roundi(size * text_scale()))
 	l.add_theme_color_override("font_color", color)
 	if is_bold:
 		l.add_theme_font_override("font", bold())
@@ -134,7 +134,7 @@ static func label(text: String, size := 20, color := INK, is_bold := false) -> L
 static func button(text: String, size := 20, min_width := 0) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", roundi(size * text_scale()))
 	b.custom_minimum_size.x = min_width
 	b.focus_entered.connect(func(): Audio.sfx("cursor"))
 	return b
@@ -216,6 +216,24 @@ static func rules() -> Object:
 	if inst is Object:
 		inst.free()
 	return script
+
+
+## The most recently written save slot, or 0 if there are none.
+static func newest_slot() -> int:
+	var best := 0
+	var best_time := -1
+	for slot in range(1, Game.SAVE_SLOTS + 1):
+		var info: Dictionary = Game.save_info(slot)
+		if not info.is_empty() and int(info.saved_at) > best_time:
+			best_time = int(info.saved_at)
+			best = slot
+	return best
+
+
+## Large text: font sizes in menus and dialogue grow by this much.
+static func text_scale() -> float:
+	const Settings := preload("res://scripts/ui/settings.gd")
+	return 1.2 if str(Settings.value("text_size")) == "large" else 1.0
 
 
 static func format_time(seconds: float) -> String:
