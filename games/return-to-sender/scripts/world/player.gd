@@ -14,6 +14,14 @@ var frozen := false        # events, menus and transitions
 var scripted := false      # an event is moving us: leave the animation alone
 ## Lets demos and tests drive the player without a controller.
 var auto_input := Vector2.ZERO
+## Set by the area: its water.gd node (or null) and whether the leader can
+## wade. Deep water is a hard edge for anyone who can't; water slows walking.
+var water = null
+var can_wade := false
+## True for a frame after deep water stopped us (the area shows a hint).
+var bumped_water := false
+## The footstep sound ("wade" while in water; water.gd sets it).
+var step_sound := "step"
 
 var card   # a card.gd node
 var facing := 1.0
@@ -27,6 +35,23 @@ var _step_clock := 0.0
 func setup(piece: Node3D) -> void:
 	card = piece
 	add_child(card)
+
+
+## Swaps in another robot's card (the leader changed) with a paper flip.
+func set_card(piece: Node3D, instant := false) -> void:
+	var old = card
+	card = piece
+	add_child(card)
+	card.set_mirrored(facing < 0.0)
+	if is_instance_valid(old):
+		old.queue_free()
+	if instant:
+		return
+	card.scale.x = 0.0
+	if _flip:
+		_flip.kill()
+	_flip = create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_flip.tween_property(card, "scale:x", 1.0, 0.28)
 
 
 ## Turns to face dir (1 right, -1 left) with the paper flip.
@@ -54,20 +79,39 @@ func _physics_process(delta: float) -> void:
 	moving = input.length() > 0.1
 	if moving:
 		var before := position
-		position += Vector3(input.x, 0, input.y) * SPEED * delta
+		var speed: float = SPEED * (water.speed_scale(position) if water != null else 1.0)
+		position += Vector3(input.x, 0, input.y) * speed * delta
 		# Push out of blockers first, then clamp: the other order lets a big
 		# blocker shove Stamp past the edge of the strip and round its back.
 		push_out(self, blockers, before)
 		position.x = clampf(position.x, bounds.position.x, bounds.end.x)
 		position.z = clampf(position.z, bounds.position.y, bounds.end.y)
+		if water != null and not can_wade:
+			_keep_out_of_deep_water(before)
 		if absf(input.x) > 0.1:
 			face(signf(input.x))
 		_step_clock += delta
 		if _step_clock >= STEP_EVERY:
 			_step_clock = 0.0
-			Audio.sfx("step")
+			Audio.sfx(step_sound)
 	if not scripted:
 		animate(card, moving, delta)
+
+
+## Deep water stops a non-wader at its edge, sliding along it rather than
+## sticking. Already in deep water (an event put us there): walk out freely.
+func _keep_out_of_deep_water(before: Vector3) -> void:
+	if not water.is_deep(position) or water.is_deep(before):
+		return
+	bumped_water = true
+	var along_x := Vector3(position.x, position.y, before.z)
+	var along_z := Vector3(before.x, position.y, position.z)
+	if not water.is_deep(along_x):
+		position = along_x
+	elif not water.is_deep(along_z):
+		position = along_z
+	else:
+		position = before
 
 
 ## Keeps `node` out of every active blocker. A blocker marked "wall" (it
