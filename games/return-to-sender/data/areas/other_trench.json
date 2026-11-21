@@ -1,0 +1,289 @@
+{
+  "id": "other_trench",
+  "name": "The Other Line",
+  "chapter": 4,
+  "music": "trenches",
+  "backdrop": "trenches",
+  "ground": "ground_mud_tile",
+  "bounds": [
+    -2,
+    -2.6,
+    46,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 42
+  },
+  "entries": {
+    "from_nml": [
+      0.5,
+      0.0
+    ],
+    "from_gate": [
+      44.0,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "trench_wall",
+      "pos": [
+        0,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        6,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        12,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        18,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        24,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        30,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        36,
+        -3.4
+      ]
+    },
+    {
+      "art": "trench_wall",
+      "pos": [
+        42,
+        -3.4
+      ]
+    },
+    {
+      "art": "sandbags",
+      "pos": [
+        -1.5,
+        -1.6
+      ]
+    },
+    {
+      "art": "sandbags",
+      "pos": [
+        8.0,
+        -2.9
+      ]
+    },
+    {
+      "art": "crate",
+      "pos": [
+        18.0,
+        -3.0
+      ]
+    },
+    {
+      "art": "sandbags",
+      "pos": [
+        29.0,
+        -2.9
+      ],
+      "mirror": true
+    },
+    {
+      "art": "watchtower",
+      "pos": [
+        38.0,
+        -4.8
+      ]
+    },
+    {
+      "art": "barbed_wire",
+      "pos": [
+        44.5,
+        -2.6
+      ]
+    }
+  ],
+  "actors": [
+    {
+      "id": "line_sign",
+      "pos": [
+        3.0,
+        -2.4
+      ],
+      "verb": "Read",
+      "event": "ch4.line_sign",
+      "radius": 1.6,
+      "prompt_height": 1.5
+    },
+    {
+      "id": "other_box",
+      "pos": [
+        6.0,
+        -2.3
+      ],
+      "verb": "File report",
+      "event": "ch4.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "dash",
+      "pos": [
+        10.5,
+        -2.0
+      ],
+      "verb": "Talk",
+      "event": "ch4.dash",
+      "radius": 2.0,
+      "art": "line_soldier",
+      "tint": "#8f9fb0",
+      "block": 0.5,
+      "unless_flag": "fire_control_beaten"
+    },
+    {
+      "id": "clerk",
+      "pos": [
+        15.0,
+        -2.0
+      ],
+      "verb": "Talk",
+      "event": "ch4.clerk",
+      "radius": 2.0,
+      "art": "line_soldier",
+      "tint": "#8f9fb0",
+      "block": 0.5,
+      "mirror": true
+    },
+    {
+      "id": "vane",
+      "pos": [
+        22.0,
+        -1.6
+      ],
+      "verb": "Talk",
+      "event": "ch4.vane",
+      "radius": 2.4,
+      "art": "lieutenant_vane",
+      "block": 0.6,
+      "mirror": true,
+      "unless_flag": "fire_control_beaten"
+    },
+    {
+      "id": "tea_table",
+      "pos": [
+        25.0,
+        -2.3
+      ],
+      "verb": "Look",
+      "event": "ch4.tea_table",
+      "radius": 1.7,
+      "art": "crate",
+      "block": 0.5
+    },
+    {
+      "id": "vane_letters",
+      "pos": [
+        29.5,
+        -2.3
+      ],
+      "verb": "Look",
+      "event": "ch4.vane_letters_found",
+      "radius": 1.7,
+      "art": "crate",
+      "block": 0.5,
+      "hidden": true,
+      "unless_flag": "got_vane_letters"
+    },
+    {
+      "id": "other_dig",
+      "pos": [
+        35.0,
+        -2.0
+      ],
+      "verb": "Dig",
+      "event": "ch4.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.other_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch4.other_dig",
+      "sets_flag": "got.ch4.other_dig"
+    },
+    {
+      "id": "other_crate",
+      "pos": [
+        40.5,
+        -2.3
+      ],
+      "verb": "Open",
+      "event": "ch4.other_crate",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.other_crate",
+      "art": "apple_crate",
+      "block": 0.5
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "no_mans_land",
+      "entry": "from_other",
+      "label": "Over the top"
+    },
+    {
+      "pos": [
+        45.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "orchard_gate",
+      "entry": "from_other",
+      "label": "Orchard gate",
+      "requires_flag": "fire_control_beaten",
+      "locked_event": "ch4.gate_locked"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "other_wire",
+      "art": "wire_crawler",
+      "encounter": "wire_pair",
+      "pos": [
+        32.5,
+        1.0
+      ],
+      "patrol": 2.0
+    }
+  ],
+  "triggers": [],
+  "on_enter": "ch4.other_enter"
+}
