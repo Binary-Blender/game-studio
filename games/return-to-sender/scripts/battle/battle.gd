@@ -27,7 +27,7 @@ const BACKDROP_Z := -7.5
 const STATUS_NAMES := {"jammed": "JAMMED", "rusted": "RUSTED", "shorted": "SHORTED", "stunned": "STUNNED",
 	"boosted": "BOOSTED", "cover": "COVERING", "taunt": "TAUNTING", "counter": "RETURN",
 	"distracted": "DISTRACTED", "exposed": "EXPOSED", "submerged": "SUBMERGED", "evade": "SCUTTLING",
-	"member": "MEMBER", "warranty": "WARRANTY"}
+	"member": "MEMBER", "warranty": "WARRANTY", "barbed": "BARBED", "sandbag": "SANDBAGGED"}
 ## Where a mannequin stands after each step it creeps toward the party.
 const CREEP_STEP := 1.3
 
@@ -100,6 +100,9 @@ var _pocketed: Array = []   # what Pick lifted this fight (already in the invent
 var _pocket_scrap := 0      # Scrap Pick's Snatch/Strip broke loose this fight (taken back on a flee)
 var _reclaimed := {}        # the Reclaimer Mk2's prize: {"robot", "slot", "part", "boss"}
 var _debt := {}             # Buy Now, Pay Later: {"scrap", "turns"}
+var _retreated = null       # the boss that withdrew (encounter "retreat_at"); the fight ends as a win
+var _tripped := {}          # chip_tripwire: enemies that already tripped it this fight
+var _melee := false         # a robot is up close (lunged): barbed enemies cut it
 
 
 func setup(encounter_name: String) -> void:
@@ -142,7 +145,7 @@ func _ready() -> void:
 	sync.auto = auto
 	sync.fast = fast
 	sync.forced = forced_sync
-	sync.window = 1.3 if Rules.has_effect("lucky_sync") else 1.0
+	sync.window = (1.3 if Rules.has_effect("lucky_sync") else 1.0) + (0.3 if Rules.has_effect("steady") else 0.0)
 	sync.aim_window = 1.8 if Rules.has_effect("lock_on") else 1.0
 	_hud.add_child(sync)
 	_spawn_fighters()
@@ -162,6 +165,8 @@ func _ready() -> void:
 
 func _demo_party() -> void:
 	var ids := ["stamp", "howie", "mercy"]
+	if int(encounter.get("chapter", 1)) >= 4:
+		ids.append("pick")
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--demo-party")
 	if at >= 0 and at + 1 < args.size():
@@ -172,8 +177,18 @@ func _demo_party() -> void:
 	var boss := false
 	for e in encounter.get("enemies", []):
 		boss = boss or DB.enemies.get(e, {}).get("boss", false)
+	# Chapter 4 starts around level 13 (the end of Chapter 3), with Ch3's kit.
+	if int(encounter.get("chapter", 1)) >= 4:
+		Game.progress["level"] = 14 if boss else 13
+		Game.progress["charge_bonus"] = 6
+		Game.progress["memory_bonus"] = 6
+		Game.scrap = 80
+		for kit in [["howie", "chassis", "reinforced_chassis"], ["stamp", "tool", "mannequin_arm"], ["pick", "chassis", "cart_wheel"]]:
+			if kit[0] in Game.party:
+				Game.give(kit[2])
+				Rules.equip(kit[0], kit[1], kit[2])
 	# Chapter 3 starts around level 8 (QA measured the end of Chapter 2).
-	if int(encounter.get("chapter", 1)) >= 3:
+	elif int(encounter.get("chapter", 1)) >= 3:
 		Game.progress["level"] = 10 if boss else 8
 		Game.scrap = 40
 		if "howie" in Game.party:
@@ -219,6 +234,12 @@ func _intro() -> void:
 	if _tutorial:
 		_say("Press A / Space / E when the ring meets the circle. On attacks AND when you're hit!")
 		await _wait(2.4)
+	# chip_sandbag: every robot starts behind sandbags (covers two enemy turns).
+	if Rules.has_effect("sandbag"):
+		for f in _alive(party):
+			f.statuses["sandbag"] = 3
+			_popup(f, "SANDBAGGED", GOLD)
+		await _wait(0.6)
 	# A boss can open with a move (the Valued Customer's first offer), shown a turn ahead.
 	for e in _alive(enemies):
 		if e.data.has("opening"):
@@ -292,23 +313,56 @@ func _enemy_phase() -> void:
 			if _check_end():
 				return
 			continue
-		var move: Dictionary
-		if not e.pending_move.is_empty():
-			move = e.pending_move
-			e.pending_move = {}
-		else:
-			move = _pick_move(e)
-			if move.get("telegraph", false):
-				e.pending_move = move
-				_say(str(move.get("windup", "%s is winding up something big!" % e.display_name)))
-				_popup(e, "!", GOLD)
-				e.flutter()
-				await _wait(1.1)
-				continue
-		await _enemy_move(e, move)
-		_refresh_hud()
-		if _check_end():
+		# Most enemies act once; Widow acts twice (the second time, something quick).
+		for a in maxi(1, int(e.data.get("actions", 1))):
+			if outcome != "" or not e.alive() or e.statuses.has("stunned"):
+				break
+			if a > 0:
+				_say("%s moves again!" % e.display_name)
+				_popup(e, "AGAIN!", Color("ff7a3d"))
+				await _wait(0.6)
+			await _enemy_act(e, a > 0)
+			_refresh_hud()
+			if _check_end():
+				return
+
+
+## One enemy action: the move it telegraphed last turn, or a new one (which may
+## itself be a telegraph). quick = a follow-up action: never a wind-up.
+func _enemy_act(e, quick: bool) -> void:
+	var move: Dictionary
+	if not e.pending_move.is_empty() and not quick:
+		move = e.pending_move
+		e.pending_move = {}
+	else:
+		move = _pick_move(e, quick)
+		if move.get("telegraph", false):
+			log_lines.append("act %s windup %s" % [e.id, move.get("name", "")])
+			await _telegraph(e, move)
 			return
+	log_lines.append("act %s %s" % [e.id, move.get("name", "")])
+	await _enemy_move(e, move)
+
+
+## Shows a big move a turn ahead. A "lock" move picks its robot now and says so;
+## it lands on whoever stands in that spot next turn (unless someone taunts).
+func _telegraph(e, move: Dictionary) -> void:
+	var pending := move.duplicate()
+	var target_name := ""
+	if move.get("lock", false):
+		var target = _enemy_target(e, move)
+		if target != null:
+			pending["_slot"] = party.find(target)
+			target_name = target.display_name
+			_popup(target, "TARGETED", Color("ff7a3d"))
+	e.pending_move = pending
+	_say(str(move.get("windup", "%s is winding up something big!" % e.display_name)).replace("{target}", target_name))
+	_popup(e, "!", GOLD)
+	if move.has("sfx"):
+		Audio.sfx(str(move.sfx))
+	e.flutter()
+	_refresh_hud()
+	await _wait(1.1)
 
 
 func _check_end() -> bool:
@@ -367,8 +421,10 @@ func _choose(f) -> Dictionary:
 
 func _auto_choose(f) -> Dictionary:
 	var foes := _alive(enemies)
-	var weakest = foes[0]
-	for e in foes:
+	# Keep clear of barbed wire when there's anything else to hit.
+	var clear := foes.filter(func(e): return not e.statuses.has("barbed"))
+	var weakest = clear[0] if not clear.is_empty() else foes[0]
+	for e in (clear if not clear.is_empty() else foes):
 		if e.hp < weakest.hp:
 			weakest = e
 	if _demo_lose:
@@ -379,6 +435,11 @@ func _auto_choose(f) -> Dictionary:
 			usable.append(s)
 	for s in usable:
 		var sk: Dictionary = DB.skills[s]
+		# Dig out anything dug in first.
+		if sk.get("flush", false):
+			for e in foes:
+				if e.dug_in:
+					return {"type": "skill", "skill": s, "target": e}
 		match str(sk.get("kind", "")):
 			"revive":
 				var down := _downed_party()
@@ -395,7 +456,7 @@ func _auto_choose(f) -> Dictionary:
 				if _strippable(weakest) and randf() < 0.6:
 					return {"type": "skill", "skill": s, "target": weakest}
 			"pocket":
-				if not weakest.pocketed and randf() < 0.35:
+				if not weakest.pocketed and not weakest.dug_in and randf() < 0.35:
 					return {"type": "skill", "skill": s, "target": weakest}
 			"debuff":
 				if foes.size() >= 2 and not foes.any(func(e): return e.statuses.has(str(sk.get("status", "")))) and randf() < 0.5:
@@ -639,7 +700,8 @@ func _skill_damage(f, sk: Dictionary, target) -> void:
 		for t in targets:
 			if t.alive():
 				var dmg := Rules.damage(power, t.plating(), res, superhit, sk.get("pierce", false))
-				if res == "miss" and mode == "aim":
+				# A wild miss lands nowhere, unless a Spotter chip calls the correction.
+				if res == "miss" and mode == "aim" and not Rules.has_effect("spotter"):
 					dmg = 0
 				await _hit(t, dmg, res, f, sk)
 	else:
@@ -649,6 +711,9 @@ func _skill_damage(f, sk: Dictionary, target) -> void:
 				break
 			var res := await _sync_ring(live[0] if live.size() == 1 else null)
 			for t in live:
+				# Howie's Smash knocks the sandbags flat before it lands.
+				if sk.get("flush", false):
+					await _flush(t)
 				var dmg := Rules.damage(power, t.plating(), res, superhit and i == 0, sk.get("pierce", false))
 				if sk.get("cheap", false) and _off_guard(t):
 					dmg *= 2
@@ -700,6 +765,9 @@ func _skill_pocket(f, sk: Dictionary, target) -> void:
 	await _hit(target, dmg, res, f)
 	if target.pocketed:
 		_popup_result(target, "POCKETS EMPTY", PAPER)
+	elif target.dug_in:
+		_popup_result(target, "DUG IN", PAPER)
+		_say("%s is dug in too deep. Pick can't reach its pockets! Flush it out first." % target.display_name)
 	elif res == "miss":
 		_say("Pick's claw closes on nothing.")
 	else:
@@ -812,6 +880,9 @@ func _do_item(f, item_id: String, target) -> void:
 			_popup(w, "COOLED", Color("8fd3ff"))
 		"damage_all":
 			for e in _alive(enemies):
+				# A Scrap Bomb blows the sandbags away too.
+				if item.get("flush", false):
+					await _flush(e)
 				await _hit(e, amount, "good", f)
 		"flee":
 			if _can_flee():
@@ -884,11 +955,24 @@ func _flee() -> void:
 
 # --- enemies ------------------------------------------------------------------------------
 
-func _pick_move(e) -> Dictionary:
+func _pick_move(e, quick := false) -> Dictionary:
+	# Fire Control works through its schedule, in order, every time.
+	if not e.schedule.is_empty() and not quick:
+		var wanted := str(e.schedule[e.step % e.schedule.size()])
+		e.step += 1
+		for m in e.moves:
+			if str(m.get("name", "")) == wanted:
+				return m
 	var options := []
 	var total := 0.0
 	for m in e.moves:
+		if quick and m.get("telegraph", false):
+			continue
 		var need := str(m.get("needs", ""))
+		if need == "has_mines" and not _alive(enemies).any(func(o): return o.data.get("explodes", false)):
+			continue
+		if need == "fresh" and e.statuses.has(str(m.get("status", ""))):
+			continue
 		if need == "few_allies" and _alive(enemies).size() >= 3:
 			continue
 		if need == "ally_hurt" and not _alive(enemies).any(func(o): return o != e and o.hp < o.max_hp):
@@ -911,7 +995,16 @@ func _pick_move(e) -> Dictionary:
 
 func _enemy_move(e, move: Dictionary) -> void:
 	var kind := str(move.get("kind", "hit"))
+	# chip_tripwire: each enemy's first move of the fight trips a wire.
+	if Rules.has_effect("tripwire") and not _tripped.has(e):
+		_tripped[e] = true
+		_popup_result(e, "TRIPWIRE!", GOLD)
+		await _hit(e, 3, "", null)
+		if not e.alive() or outcome != "":
+			return
 	_say("%s: %s" % [e.display_name, move.get("name", "Attack")])
+	if move.has("sfx"):
+		Audio.sfx(str(move.sfx))
 	await _wait(0.3)
 	match kind:
 		"hit", "all", "steal_item", "steal_scrap", "siphon":
@@ -946,18 +1039,179 @@ func _enemy_move(e, move: Dictionary) -> void:
 			e.statuses["boosted"] = int(move.get("turns", 2))
 			_popup(e, "POWERED UP", RUST)
 			await _wait(0.6)
+		"self_status":
+			# A wire crawler coils its barbs: up-close hits cut the attacker.
+			var status := str(move.get("status", "boosted"))
+			e.statuses[status] = int(move.get("turns", 2))
+			_popup(e, STATUS_NAMES.get(status, status.to_upper()), Color("ff7a3d"))
+			if status == "barbed":
+				_say("%s coils its wire. Hitting it up close will cut! (Ranged attacks, or a Perfect, are safe.)" % e.display_name)
+			await _wait(0.8)
 		"summon":
-			if _alive(enemies).size() >= MAX_ENEMIES:
+			if not _summon(str(move.get("summon", "scrap_rat"))):
 				_say("...but nobody answers.")
 			else:
-				var spawn = _make_enemy(str(move.get("summon", "scrap_rat")), Vector3(12, 3, 0))
-				enemies.append(spawn)
-				_add_enemy_bar(spawn)
-				_layout(false)
-				_fit_camera(false)
-				_shake = 0.2
 				await _wait(0.5)
 			await _wait(0.4)
+		"ranging":
+			await _ranging_shot(e, move)
+		"barrage":
+			await _barrage(e, move)
+		"detonate":
+			await _detonate(e, move)
+
+
+## Brings in a new enemy from off-stage. False when the stage is full.
+func _summon(id: String) -> bool:
+	if _alive(enemies).size() >= MAX_ENEMIES or not DB.enemies.has(id):
+		return false
+	var spawn = _make_enemy(id, Vector3(12, 3, 0))
+	enemies.append(spawn)
+	_add_enemy_bar(spawn)
+	_layout(false)
+	_fit_camera(false)
+	_shake = 0.2
+	return true
+
+
+## The gun pods still standing (each one makes Fire Control's barrage hit harder).
+func _batteries() -> int:
+	return _alive(enemies).filter(func(o): return o.data.get("battery", false)).size()
+
+
+## Fire Control's RANGING SHOT: a spotting round on one robot, and that spot is
+## marked. Next turn the BARRAGE lands on everyone.
+func _ranging_shot(e, move: Dictionary) -> void:
+	var target = _enemy_target(e, move)
+	if target == null:
+		return
+	await _enemy_hit(e, target, move)
+	if not e.alive() or outcome != "":
+		return
+	var barrage: Dictionary = e.data.get("special_moves", {}).get(str(move.get("barrage", "barrage")), {})
+	if barrage.is_empty():
+		return
+	var pending := barrage.duplicate()
+	pending["_slot"] = party.find(target)
+	e.pending_move = pending
+	_popup(target, "RANGED IN", Color("ff7a3d"))
+	_say(str(barrage.get("windup", "")).replace("{target}", target.display_name))
+	log_lines.append("ranging %s" % target.id)
+	e.flutter()
+	_refresh_hud()
+	await _wait(1.6)
+
+
+## The robot standing in a locked move's spot, or null.
+func _marked(move: Dictionary):
+	var slot := int(move.get("_slot", -1))
+	if slot >= 0 and slot < party.size() and is_instance_valid(party[slot]) and party[slot].alive():
+		return party[slot]
+	return null
+
+
+## Fire Control's BARRAGE: every robot guards. A Good guard halves it, a Perfect
+## takes none, and a Perfect from the marked robot calls the whole barrage off.
+## Every gun pod still standing adds to it.
+func _barrage(e, move: Dictionary) -> void:
+	var pods := _batteries()
+	var power: int = _enemy_power(e) + int(move.get("power", 0)) + pods * int(move.get("per_battery", 3))
+	var marked = _marked(move)
+	_say("BARRAGE! %s" % ("%d gun pod%s firing with it!" % [pods, "" if pods == 1 else "s"] if pods > 0 else "Every gun pod is down: it fires alone."))
+	_shake = 0.35
+	await _wait(0.6)
+	var order := _alive(party)
+	if marked != null:
+		order.erase(marked)
+		order.push_front(marked)
+	for t in order:
+		if not t.alive() or outcome != "":
+			continue
+		var res := await _sync_ring(t, true)
+		if t == marked and res == "perfect":
+			Audio.sfx("guard")
+			_popup_result(t, "CALLED OFF!", GOLD)
+			_say("%s's Perfect guard throws the ranging off! The shells land wide." % t.display_name)
+			_fire_plan(t, res)
+			log_lines.append("barrage called off")
+			_shake = 0.2
+			await _wait(1.2)
+			return
+		res = _sandbagged(t, res)
+		var raw := maxi(1, power - t.plating())
+		var dmg := raw if res == "miss" else (raw / 2 if res == "good" else 0)
+		if res != "miss":
+			Audio.sfx("guard")
+			_popup_result(t, "SUPERGUARD!" if res == "perfect" else "HALVED", GOLD if res == "perfect" else PAPER)
+		_fire_plan(t, res)
+		_shake = 0.3
+		log_lines.append("barrage %s %d (%s, %d pods)" % [t.id, dmg, res, pods])
+		await _hit(t, dmg, "", e)
+
+
+## The Mine Layer's DETONATE: every tick on the field goes off at a robot.
+func _detonate(e, move: Dictionary) -> void:
+	var mines := _alive(enemies).filter(func(o): return o.data.get("explodes", false))
+	if mines.is_empty():
+		_say("...but every mine is already broken.")
+		await _wait(0.8)
+		return
+	for m in mines:
+		var t = _enemy_target(e, move)
+		if t == null or outcome != "":
+			return
+		_popup_result(m, "BOOM!", Color("ff6a3d"))
+		Audio.sfx("mine_blast")
+		_shake = 0.4
+		var raw := maxi(1, int(m.data.get("blast", 3)) + int(move.get("power", 0)) - t.plating())
+		var res := _sandbagged(t, await _sync_ring(t, true))
+		var dmg := Rules.guarded(raw, res)
+		if res != "miss":
+			Audio.sfx("guard")
+			_popup_result(t, "SUPERGUARD!" if res == "perfect" else "GUARD", GOLD if res == "perfect" else PAPER)
+		_fire_plan(t, res)
+		m.hp = 0
+		m.fall()
+		_remove_hud(m)
+		log_lines.append("detonate %s" % t.id)
+		await _hit(t, dmg, "", m)
+	_layout(false)
+
+
+## chip_sandbag: a missed guard still counts as Good for the first two enemy turns.
+func _sandbagged(t, res: String) -> String:
+	if res == "miss" and t.statuses.has("sandbag"):
+		_popup(t, "SANDBAGS!", GOLD)
+		return "good"
+	return res
+
+
+## chip_fire_plan: every Perfect guard puts a Charge back.
+func _fire_plan(t, res: String) -> void:
+	if res == "perfect" and Rules.has_effect("fire_plan"):
+		Game.charge = mini(Rules.max_charge(), Game.charge + 1)
+		_popup(t, "+1 CHARGE", Color("e8b13a"))
+
+
+## Knocks a dug-in enemy out of its sandbags for the rest of the fight.
+func _flush(e) -> void:
+	if not e.dug_in:
+		return
+	e.dug_in = false
+	Audio.sfx("smash")
+	_popup_result(e, "FLUSHED OUT!", GOLD)
+	_say("%s is flushed out of its sandbags!" % e.display_name)
+	log_lines.append("flush %s" % e.id)
+	var bags: Node3D = e.get_node_or_null("Sandbags")
+	if bags:
+		bags.name = "Toppled"
+		var tween := create_tween()
+		tween.tween_property(bags, "rotation:x", -PI / 2.0, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_interval(0.6)
+		tween.tween_callback(bags.queue_free)
+	e.hop()
+	_refresh_hud()
+	await _wait(0.5)
 
 
 func _enemy_target(e = null, move := {}):
@@ -967,6 +1221,10 @@ func _enemy_target(e = null, move := {}):
 	for f in live:
 		if f.statuses.has("taunt"):
 			return f
+	# A locked move (a Long Shot, Widow's Pin) goes where it said it would.
+	var marked = _marked(move)
+	if marked != null:
+		return marked
 	# The Reclaimer is hunting a deserter: its hunting moves go for him.
 	var hunt := ""
 	if e != null and e.phase >= 2:
@@ -1008,7 +1266,8 @@ func _enemy_hit(e, t, move: Dictionary) -> void:
 			await _hit(e, Rules.damage(t.power(), e.plating(), "good"), "", t)
 		return
 	var raw := maxi(1, _enemy_power(e) + int(move.get("power", 0)) - t.plating())
-	var res := await _sync_ring(t, true)
+	var res := _sandbagged(t, await _sync_ring(t, true))
+	_fire_plan(t, res)
 	var kind := str(move.get("kind", "hit"))
 	if kind in ["steal_item", "steal_scrap"] and Rules.has_effect("loss_prevention"):
 		_popup(t, "PROTECTED", GOLD)
@@ -1293,9 +1552,16 @@ func _refresh_robot(id: String) -> void:
 # --- hits, healing, downs -------------------------------------------------------------
 
 func _hit(t, dmg: int, res: String, attacker, sk := {}) -> void:
+	if _retreated != null and t == _retreated:
+		return   # already leaving
 	if res != "":
 		_popup_result(t, res.to_upper() + ("!" if res == "perfect" else ""), GOLD if res == "perfect" else (PAPER if res == "good" else Color("9a9a9a")))
 	t.hp = maxi(0, t.hp - dmg)
+	# Encounter "retreat_at": the boss withdraws instead of going down. A win.
+	if t.is_enemy and _retreats(t) and t.hp <= t.max_hp * float(encounter.retreat_at):
+		t.hp = maxi(1, t.hp)
+		_retreated = t
+		outcome = "win"
 	_popup(t, str(dmg), PAPER if t.is_enemy else Color("ff8a6a"), 1.0 + minf(dmg, 12) * 0.06)
 	if res == "perfect" and t.is_enemy and attacker != null and not attacker.is_enemy and Rules.has_effect("siphon"):
 		Game.charge = mini(Rules.max_charge(), Game.charge + 1)
@@ -1310,9 +1576,18 @@ func _hit(t, dmg: int, res: String, attacker, sk := {}) -> void:
 		if not (t.data.get("boss", false) and sk.status == "stunned"):
 			t.statuses[str(sk.status)] = int(sk.get("turns", 2))
 			_popup(t, STATUS_NAMES.get(str(sk.status), str(sk.status)), Color("c58cff"))
+	var hero: bool = attacker != null and is_instance_valid(attacker) and not attacker.is_enemy
+	# Any Perfect hit knocks a dug-in enemy out of its sandbags.
+	if t.is_enemy and hero and t.dug_in and res == "perfect" and t.alive():
+		await _flush(t)
 	if not t.is_enemy:
 		_store(t)
 	log_lines.append("%s hits %s for %d (%s)" % [attacker.display_name if attacker else "-", t.display_name, dmg, res])
+	# Barbed wire cuts whoever hits it up close, unless the hit was Perfect.
+	if t.is_enemy and hero and _melee and t.statuses.has("barbed") and res in ["good", "miss"] and attacker.alive():
+		_popup_result(attacker, "BARBED!", Color("ff7a3d"))
+		log_lines.append("barbed %s" % attacker.id)
+		await _hit(attacker, int(t.data.get("barb", 3)), "", t)
 	_check_phase(t)
 	_refresh_hud()
 	if not t.alive():
@@ -1403,6 +1678,11 @@ func _check_phase(t) -> void:
 			Audio.sfx("chime")
 			if next.has("offer"):
 				t.pending_move = _offer_move(str(next.offer))
+			# Fire Control calls up a fresh gun pod if it's short.
+			if next.has("summon"):
+				var have := _alive(enemies).filter(func(o): return o.id == str(next.summon)).size()
+				if have < int(next.get("summon_max", 1)):
+					_summon(str(next.summon))
 			log_lines.append("phase %d" % t.phase)
 		return
 	if t.phase != 1 or t.data.get("reassemble", false):
@@ -1421,6 +1701,9 @@ func _apply_phase2(t, phase2: Dictionary) -> void:
 	t.base_plating += int(phase2.get("plating", 0))
 	if phase2.has("moves"):
 		t.moves = phase2.moves
+	if phase2.has("schedule"):
+		t.schedule = phase2.schedule
+		t.step = 0
 	t.pending_move = {}
 	var anim := "phase%d" % t.phase
 	if t.has_anim(anim):
@@ -1456,6 +1739,8 @@ func _finish() -> void:
 	_return_reclaimed()
 	match outcome:
 		"win":
+			if _retreated != null:
+				await _withdraw(_retreated)
 			await _victory()
 		"lose":
 			Audio.sfx("defeat")
@@ -1471,6 +1756,8 @@ func _finish() -> void:
 	for id in Game.robots:
 		Game.robots[id]["heat"] = 0
 	result = {"outcome": outcome, "rewards": rewards}
+	if _retreated != null:
+		result["retreat"] = _retreated.id
 	if finish_hook.is_valid():
 		finish_hook.call(result)
 		return
@@ -1479,6 +1766,33 @@ func _finish() -> void:
 		get_tree().quit()
 		return
 	Game.end_battle(result)
+
+
+## The encounter's "retreat_at" boss: the enemy named by "retreat_who", or any boss.
+func _retreats(e) -> bool:
+	if not encounter.has("retreat_at"):
+		return false
+	var who := str(encounter.get("retreat_who", ""))
+	return e.id == who if who != "" else bool(e.data.get("boss", false))
+
+
+## The boss withdraws: its retreat line, a leap, and gone off stage right.
+func _withdraw(e) -> void:
+	e.pending_move = {}
+	_mark(null)
+	_say(str(e.data.get("retreat_line", "%s withdraws!" % e.display_name)))
+	_popup_result(e, "WITHDRAWS", GOLD)
+	Audio.sfx("skitter")
+	await _wait(1.2)
+	if not fast:
+		var tween := create_tween()
+		tween.tween_property(e, "position:y", 0.7, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(e, "position", e.position + Vector3(16, 0.3, 0), 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await tween.finished
+	e.visible = false
+	_remove_hud(e)
+	log_lines.append("retreat %s" % e.id)
+	await _wait(2.4)
 
 
 ## Gives back what Pick lifted this fight; returns a name for the message.
@@ -1536,6 +1850,8 @@ func _victory() -> void:
 	for f in _alive(party):
 		f.hop()
 	var lines := ["+%d XP" % xp, "+%d SCRAP" % scrap]
+	if _retreated != null:
+		lines.push_front("%s WITHDREW" % _retreated.display_name)
 	if debt_paid > 0:
 		lines.append("PAY LATER: -%d SCRAP" % debt_paid)
 	for id in drops:
@@ -1600,6 +1916,8 @@ func _use_super(f) -> bool:
 
 
 func _lunge(f, target, reach := 1.0) -> void:
+	if not f.is_enemy and target != null:
+		_melee = true
 	if fast:
 		return
 	if f.has_anim("walk"):
@@ -1617,6 +1935,7 @@ func _lunge(f, target, reach := 1.0) -> void:
 
 
 func _go_home(f) -> void:
+	_melee = false
 	if fast or not is_instance_valid(f):
 		return
 	var tween := create_tween()
@@ -1766,11 +2085,86 @@ func _make_enemy(id: String, slot: Vector3):
 	f.base_plating = int(data.get("plating", 0))
 	f.speed = int(data.get("speed", 3))
 	f.moves = data.get("moves", [])
+	f.schedule = data.get("schedule", [])
+	f.dug_in = bool(data.get("dug_in", false))
 	f.position = slot
 	f.home = slot
 	add_child(f)
 	f.build(str(data.get("art", id)), float(data.get("height", 1.2)), true, Color(str(data.get("color", "#7a5a48"))))
+	if f.dug_in:
+		_add_sandbags(f)
 	return f
+
+
+## The dug-in badge: a low wall of sandbags standing in front of the enemy
+## (the "sandbags" art when it exists, cut-paper bags until then). It topples
+## when the enemy is flushed out.
+func _add_sandbags(e) -> void:
+	var info: Dictionary = DB.art("sandbags")
+	var texture: Texture2D = null
+	if not info.is_empty() and ResourceLoader.exists(str(info.get("file", ""))):
+		texture = load(str(info.file))
+	if texture == null:
+		texture = _sandbag_texture()
+	var h := clampf(e.height * 0.5, 0.42, 0.75)
+	var w := maxf(h * texture.get_width() / float(texture.get_height()), e.width * 1.05)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(w, h)
+	quad.center_offset = Vector3(0, h / 2.0, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = 0.5
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var bags := MeshInstance3D.new()
+	bags.name = "Sandbags"
+	bags.mesh = quad
+	bags.material_override = material
+	bags.position = Vector3(0, 0, 0.32)
+	e.add_child(bags)
+
+
+static var _sandbag_cache: Texture2D = null
+
+## Two rows of khaki bags on a cream cut edge, drawn once.
+static func _sandbag_texture() -> Texture2D:
+	if _sandbag_cache != null:
+		return _sandbag_cache
+	var w := 200
+	var h := 88
+	var image := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var bags: Array[Vector4] = []
+	for i in 4:
+		bags.append(Vector4(26 + i * 49, 60, 27, 18))
+	for i in 3:
+		bags.append(Vector4(50 + i * 49, 31, 27, 18))
+	var fills := [Color("8f7d55"), Color("7f6f4b"), Color("9a8760"), Color("857550")]
+	for n in bags.size():
+		var b: Vector4 = bags[n]
+		for layer in 3:
+			var grow: float = [6.0, 2.5, 0.0][layer]
+			for y in range(int(b.y - b.w - 7), int(b.y + b.w + 7)):
+				for x in range(int(b.x - b.z - 7), int(b.x + b.z + 7)):
+					if x < 0 or y < 0 or x >= w or y >= h:
+						continue
+					var dx := (x - b.x) / (b.z + grow)
+					var dy := (y - b.y) / (b.w + grow)
+					# A squared-off ellipse: a stuffed bag, not a ball.
+					if pow(absf(dx), 3.0) + pow(absf(dy), 3.0) > 1.0:
+						continue
+					var c: Color = PAPER if layer == 0 else (INK if layer == 1 else fills[n % fills.size()])
+					if layer == 2:
+						if dy < -0.45:
+							c = c.lightened(0.15)
+						elif absf(dx) > 0.82:
+							c = c.darkened(0.25)   # the tied ends
+					image.set_pixel(x, y, c)
+	image.generate_mipmaps()
+	_sandbag_cache = ImageTexture.create_from_image(image)
+	return _sandbag_cache
 
 
 # --- stage ----------------------------------------------------------------------------------
@@ -1792,6 +2186,15 @@ func _build_stage() -> void:
 		# Indoors under grey skylights; the boss floor glows sales-pink.
 		horizon = Color("7f6a7c") if bg_name.contains("boss") else Color("8b9792")
 		top = Color("2b2233") if bg_name.contains("boss") else Color("3a4547")
+	elif bg_name.contains("orchard"):
+		horizon = Color("d8a866")   # low golden late-afternoon light
+		top = Color("566a8c")
+	elif bg_name.contains("trench"):
+		horizon = Color("8e8a7c")   # overcast, smoke on the horizon
+		top = Color("4a5058")
+	elif bg_name.contains("fire_control"):
+		horizon = Color("33503d")   # a bunker lit by green CRTs
+		top = Color("121814")
 
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = top
@@ -1807,6 +2210,10 @@ func _build_stage() -> void:
 	env.ambient_light_color = Color("8e8f97") if not night else Color("7a7488")
 	if mall:
 		env.ambient_light_color = Color("8f9a9c")
+	elif bg_name.contains("fire_control"):
+		env.ambient_light_color = Color("7d9a86")
+	elif bg_name.contains("orchard"):
+		env.ambient_light_color = Color("a39a8a")
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = true
@@ -1820,6 +2227,12 @@ func _build_stage() -> void:
 	sun.light_color = Color("ffe0bd") if not night else Color("ffc9a0")
 	sun.light_energy = 1.0 if not night else 0.8
 	sun.rotation_degrees = Vector3(-40, 25, 0)
+	if bg_name.contains("orchard"):
+		sun.light_color = Color("ffcf94")   # long late-afternoon shadows
+		sun.rotation_degrees = Vector3(-24, 40, 0)
+	elif bg_name.contains("fire_control"):
+		sun.light_color = Color("c9e8cf")
+		sun.light_energy = 0.75
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.5
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -1966,6 +2379,17 @@ func _build_backdrop() -> void:
 		if _is_mall():
 			floor_color = Color("3c4744") if not bg.contains("boss") else Color("3d3340")
 			_mall_backdrop(bg.contains("boss"))
+		elif bg.contains("orchard"):
+			floor_color = Color("5a5a34")
+			_orchard_backdrop()
+			_sky_layers()
+		elif bg.contains("trench"):
+			floor_color = Color("4a3f31")
+			_trench_backdrop()
+			_sky_layers()
+		elif bg.contains("fire_control"):
+			floor_color = Color("3a3d38")
+			_bunker_backdrop()
 		else:
 			_procedural_backdrop(bg.contains("tower"), bg.contains("suburb"))
 			_sky_layers()
@@ -2055,6 +2479,112 @@ func _mall_backdrop(boss: bool) -> void:
 		x += w
 
 
+## Until battle_orchard lands: rows of gnarled card apple trees, laden with red.
+func _orchard_backdrop() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(encounter_id)
+	_card(Vector2(60, 2.2), Vector3(0, 0, -24.0), Color("6d6a4a"))   # the far field
+	for row in 2:
+		var z := -16.0 + row * 4.0
+		var shade := 0.35 - row * 0.15
+		var x := -18.0 + rng.randf_range(0.0, 2.0)
+		while x < 18.0:
+			var s := rng.randf_range(0.85, 1.2) * (1.0 + row * 0.15)
+			_card(Vector2(0.35 * s, 1.6 * s), Vector3(x, 0, z), Color("4a3a2a").darkened(shade))
+			_blob(Vector2(2.6 * s, 2.0 * s), Vector3(x, 1.25 * s, z + 0.02), Color("50612f").darkened(shade))
+			for i in 5:
+				var a := Vector3(x + rng.randf_range(-0.9, 0.9) * s, (1.6 + rng.randf_range(0.0, 1.3)) * s, z + 0.05)
+				_blob(Vector2(0.22, 0.22) * s, a, Color("b8322a").darkened(shade * 0.6))
+			x += rng.randf_range(4.2, 5.6)
+
+
+## Until battle_trench lands: a sandbag-and-timber trench wall, wire on top.
+func _trench_backdrop() -> void:
+	_card(Vector2(60, 3.0), Vector3(0, 0, -20.0), Color("57534a"))   # the far parapet
+	var bags := _sandbag_texture()
+	var x := -20.0
+	while x < 20.0:
+		var piece := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(3.4, 1.5)
+		quad.center_offset = Vector3(0, 0.75, 0)
+		piece.mesh = quad
+		var material := StandardMaterial3D.new()
+		material.albedo_texture = bags
+		material.albedo_color = Color(0.82, 0.8, 0.74)
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.roughness = 1.0
+		piece.material_override = material
+		piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		piece.position = Vector3(x, 1.7, -11.0)
+		add_child(piece)
+		_card(Vector2(0.3, 3.6), Vector3(x - 1.6, 0, -11.2), Color("3b3024"))   # timber post
+		x += 3.2
+	_card(Vector2(40, 1.9), Vector3(0, 0, -11.3), Color("4d4234"))   # planking below the bags
+	for i in 3:
+		_card(Vector2(40, 0.04), Vector3(0, 3.5 + i * 0.18, -11.1), Color("2a2622"))   # wire
+
+
+## Until battle_fire_control lands: a low concrete bunker, green screens, red lamps.
+func _bunker_backdrop() -> void:
+	_card(Vector2(40, 4.6), Vector3(0, 0, -10.0), Color("4b5048"))
+	_card(Vector2(40, 0.5), Vector3(0, 4.1, -9.9), Color("2c302b"))   # the ceiling beam
+	var x := -14.0
+	while x < 14.0:
+		_card(Vector2(1.5, 1.0), Vector3(x, 1.6, -9.8), Color("1d2a20"))
+		_glow(Vector2(1.25, 0.78), Vector3(x, 1.71, -9.75), Color("6fe08a"))   # CRT
+		_glow(Vector2(0.22, 0.22), Vector3(x + 1.6, 3.4, -9.75), Color("ff3b2e"))   # alert lamp
+		_card(Vector2(0.5, 4.1), Vector3(x + 2.4, 0, -9.85), Color("3e433c"))   # pillar
+		x += 3.6
+
+
+## An unlit, unfogged card: screens and lamps that give their own light.
+func _glow(size: Vector2, at: Vector3, color: Color) -> void:
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.center_offset = Vector3(0, size.y / 2.0, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.disable_fog = true
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.position = at
+	add_child(mesh)
+
+
+static var _blob_cache: Texture2D = null
+
+## A round cut-paper card (tree crowns, apples).
+func _blob(size: Vector2, at: Vector3, color: Color) -> void:
+	if _blob_cache == null:
+		var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0, 0, 0, 0))
+		for y in 64:
+			for x in 64:
+				var d := Vector2(x - 31.5, y - 31.5).length()
+				if d < 31.0:
+					image.set_pixel(x, y, Color.WHITE if d < 27.0 else PAPER)
+		image.generate_mipmaps()
+		_blob_cache = ImageTexture.create_from_image(image)
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.center_offset = Vector3(0, size.y / 2.0, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _blob_cache
+	material.albedo_color = color
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.roughness = 1.0
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	mesh.material_override = material
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.position = at
+	add_child(mesh)
+
+
 func _card(size: Vector2, at: Vector3, color: Color) -> void:
 	var quad := QuadMesh.new()
 	quad.size = size
@@ -2138,6 +2668,9 @@ func _process(delta: float) -> void:
 		if warn.visible:
 			if not e.pending_move.is_empty():
 				warn.text = "NEXT TURN: %s!" % str(e.pending_move.get("name", "???")).to_upper()
+				var marked = _marked(e.pending_move)
+				if marked != null:
+					warn.text = "NEXT TURN: %s AT %s!" % [str(e.pending_move.get("name", "???")).to_upper(), marked.display_name]
 			elif e.in_reach():
 				warn.text = "IN REACH! KEEP WATCHING IT!"
 			else:
@@ -2371,6 +2904,9 @@ func _refresh_hud() -> void:
 			tags.append("SUPERCHARGED")
 		for s in f.statuses:
 			tags.append(STATUS_NAMES.get(s, s))
+		for e in _alive(enemies):
+			if _marked(e.pending_move) == f and not "TARGETED" in tags:
+				tags.push_front("TARGETED")
 		if not f.alive():
 			tags = ["DOWN"]
 		p.status.text = "  ".join(PackedStringArray(tags))
@@ -2392,6 +2928,10 @@ func _refresh_hud() -> void:
 ## Short tags under an enemy's bar: its statuses, its herd, a mannequin's mood.
 func _enemy_tags(e) -> Array:
 	var tags := []
+	if e.dug_in:
+		tags.append("DUG IN")
+	if e.data.has("schedule"):
+		tags.append("GUN PODS %d" % _batteries())
 	var herd := _herd_bonus(e)
 	if herd > 0:
 		tags.append("HERD +%d" % herd)

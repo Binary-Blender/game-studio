@@ -28,6 +28,9 @@ var creep := 0               # mannequins: steps taken toward the party while un
 var pocketed := false        # Pick's Snatch already emptied its pockets
 var stripped_part := false   # Pick's Strip already took its part
 var stripped_chip := false   # its chip is gone (Strip or Sign for It)
+var dug_in := false          # trench enemies: double Plating, no Snatch, until flushed out
+var schedule: Array = []     # Fire Control: move names it works through in order
+var step := 0                # where it is in that schedule
 var home := Vector3.ZERO
 var height := 1.5
 var width := 1.0
@@ -61,7 +64,7 @@ func power() -> int:
 
 
 func plating() -> int:
-	var value := base_plating
+	var value := base_plating * (2 if dug_in else 1)
 	if statuses.has("rusted"):
 		value -= 1
 	if statuses.has("exposed"):

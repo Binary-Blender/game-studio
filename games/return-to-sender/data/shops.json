@@ -46,5 +46,34 @@
       "pump_heart",
       "chip_thick_plating"
     ]
+  },
+  "bushel_cart": {
+    "name": "Bushel's Cart",
+    "keeper": "bushel",
+    "greeting": "Apples! Thirty-eight harvests and not one stepped on a mine. Apples, and cider for your cells.",
+    "farewell": "Walk between the flags, now.",
+    "stock": [
+      "apple",
+      "cider_cell",
+      "coolant"
+    ]
+  },
+  "quartermaster": {
+    "name": "Quartermaster",
+    "keeper": "corporal_hatch",
+    "greeting": "Stores are open. Sign here, here and here. Everything's regulation, nothing's refundable.",
+    "farewell": "Dismissed.",
+    "stock": [
+      "field_dressing",
+      "oil_can",
+      "spare_cell",
+      "coolant",
+      "scrap_bomb",
+      "smoke_flare",
+      "trench_plate",
+      "pruning_hook",
+      "chip_sandbag",
+      "chip_steady_hands"
+    ]
   }
 }

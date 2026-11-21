@@ -140,5 +140,25 @@
     "robots": [
       "howie"
     ]
+  },
+  "trench_plate": {
+    "name": "Trench Plate",
+    "slot": "chassis",
+    "bonus": {
+      "plating": 2,
+      "integrity": 4,
+      "speed": -1
+    },
+    "desc": "+2 Plating, +4 Integrity, -1 Speed. A steel trench shield, bolted on.",
+    "price": 120
+  },
+  "pruning_hook": {
+    "name": "Pruning Hook",
+    "slot": "tool",
+    "bonus": {
+      "power": 3
+    },
+    "desc": "+3 Power. For apple branches, officially.",
+    "price": 140
   }
 }

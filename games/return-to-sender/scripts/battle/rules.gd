@@ -171,10 +171,15 @@ static func entry(id: String) -> Dictionary:
 	return {}
 
 
+## Key items ("key": true: orders, flags, letters) are never bought or sold.
+static func is_key(id: String) -> bool:
+	return bool(entry(id).get("key", false))
+
+
 ## What a shop charges, in Scrap (0 = not for sale). chip_haggle knocks a fifth off.
 static func buy_price(id: String) -> int:
 	var price := int(entry(id).get("price", 0))
-	if price <= 0:
+	if price <= 0 or is_key(id):
 		return 0
 	if has_effect("haggle"):
 		price = maxi(1, roundi(price * HAGGLE_MULT))
@@ -183,11 +188,15 @@ static func buy_price(id: String) -> int:
 
 ## What a shop pays: half the list price, rounded down (0 = can't be sold).
 static func sell_price(id: String) -> int:
+	if is_key(id):
+		return 0
 	return int(entry(id).get("price", 0)) / 2
 
 
 ## How many of `id` could be sold: owned, minus an installed chip's copy.
 static func sellable(id: String) -> int:
+	if is_key(id):
+		return 0
 	return maxi(0, Game.count(id) - (1 if id in Game.chips_installed else 0))
 
 

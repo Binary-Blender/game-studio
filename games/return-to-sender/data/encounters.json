@@ -249,5 +249,96 @@
     "can_flee": false,
     "chapter": 3,
     "intro": "VALUED CUSTOMER: \"WELCOME! Have we got a DEAL for YOU!\""
+  },
+  "crows_trio": {
+    "enemies": [
+      "crow_drone",
+      "crow_drone",
+      "crow_drone"
+    ],
+    "background": "battle_orchard",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "Three CROW DRONES drop out of the apple trees, wings rattling like old paper."
+  },
+  "crows_scarecrow": {
+    "enemies": [
+      "crow_drone",
+      "scarecrow_sentry",
+      "crow_drone"
+    ],
+    "background": "battle_orchard",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "The SCARECROW SENTRY turns its head. The rifle on top turns with it."
+  },
+  "mortar_pair": {
+    "enemies": [
+      "mortar_bot",
+      "mortar_bot"
+    ],
+    "background": "battle_trench",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "Two MORTAR BOTS, DUG IN behind sandbags! Flush them out: Howie's Smash, a Scrap Bomb, or any Perfect hit."
+  },
+  "wire_pair": {
+    "enemies": [
+      "wire_crawler",
+      "wire_crawler"
+    ],
+    "background": "battle_trench",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "WIRE CRAWLERS unspool from the dark, trailing barbed wire."
+  },
+  "mortar_wire": {
+    "enemies": [
+      "wire_crawler",
+      "mortar_bot"
+    ],
+    "background": "battle_trench",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "A WIRE CRAWLER guards the gap. Behind it, a MORTAR BOT is DUG IN."
+  },
+  "minelayer_post": {
+    "enemies": [
+      "mine_layer",
+      "mortar_bot"
+    ],
+    "background": "battle_orchard",
+    "music": "battle",
+    "can_flee": true,
+    "chapter": 4,
+    "intro": "A MINE LAYER chugs between the trees, sowing mines like seed. A MORTAR BOT covers it from the sandbags."
+  },
+  "fire_control_boss": {
+    "enemies": [
+      "gun_battery",
+      "fire_control_boss",
+      "gun_battery"
+    ],
+    "background": "battle_fire_control",
+    "music": "fire_control_boss",
+    "can_flee": false,
+    "chapter": 4,
+    "intro": "FIRE CONTROL: \"FIRE MISSION. TARGETS IN THE OPEN. COMMENCE RANGING.\""
+  },
+  "widow_skirmish": {
+    "enemies": [
+      "widow"
+    ],
+    "background": "battle_orchard",
+    "music": "widow",
+    "can_flee": false,
+    "chapter": 4,
+    "intro": "Something fast comes down the road. Eight legs. One red eye. WIDOW: \"Show me.\"",
+    "retreat_at": 0.5
   }
 }
