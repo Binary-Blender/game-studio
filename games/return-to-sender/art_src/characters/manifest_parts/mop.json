@@ -1,7 +1,7 @@
 {
  "mop": {
   "file": "res://art/characters/mop.png",
-  "height": 1.759,
+  "height": 1.76,
   "frames": 18,
   "fps": 10,
   "anims": {
@@ -19,11 +19,11 @@
    ]
   },
   "frame_size": [
-   273,
-   369
+   274,
+   370
   ],
   "ground_px": 26,
-  "model_height": 1.626,
+  "model_height": 1.623,
   "anim_fps": {
    "idle": 6,
    "talk": 8

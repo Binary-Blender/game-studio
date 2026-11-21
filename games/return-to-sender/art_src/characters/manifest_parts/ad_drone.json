@@ -1,7 +1,7 @@
 {
  "ad_drone": {
   "file": "res://art/characters/ad_drone.png",
-  "height": 1.754,
+  "height": 1.553,
   "frames": 22,
   "fps": 12,
   "anims": {
@@ -27,11 +27,11 @@
    ]
   },
   "frame_size": [
-   402,
-   368
+   401,
+   326
   ],
-  "ground_px": 37,
-  "model_height": 1.45,
+  "ground_px": -5,
+  "model_height": 1.447,
   "anim_fps": {
    "idle": 6,
    "talk": 8

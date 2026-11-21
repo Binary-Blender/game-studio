@@ -1,7 +1,7 @@
 {
  "security_kiosk": {
   "file": "res://art/characters/security_kiosk.png",
-  "height": 2.092,
+  "height": 2.058,
   "frames": 14,
   "fps": 12,
   "anims": {
@@ -28,10 +28,10 @@
   },
   "frame_size": [
    313,
-   439
+   432
   ],
   "ground_px": 23,
-  "model_height": 1.778,
+  "model_height": 1.596,
   "anim_fps": {
    "idle": 6,
    "talk": 8
