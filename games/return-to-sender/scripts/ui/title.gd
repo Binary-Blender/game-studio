@@ -4,7 +4,9 @@ extends Control
 ## and New Game / Continue / Load / Settings / Quit.
 ##
 ## For screenshots: run this scene with `-- --ui-demo <what>`, where <what> is
-## title, settings, controls, load or pause:<party|items|parts|chips|save|settings|quit>.
+## title, settings, controls, load, pause:<party|items|parts|chips|save|settings|quit>
+## (add a 4, e.g. pause:party4, for the four-robot Chapter 3 party with Pick),
+## or shop[:sell|confirm|bought|poor]. Add +large for the large-text setting.
 
 const UI := preload("res://scripts/ui/theme.gd")
 const Logo := preload("res://scripts/ui/logo.gd")
@@ -13,6 +15,7 @@ const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 const PAUSE_SCENE := "res://scenes/ui/pause_menu.tscn"
 const PauseMenu := preload("res://scripts/ui/pause_menu.gd")
 const CREDITS_SCENE := "res://scenes/ui/credits.tscn"
+const SHOP_SCENE := "res://scenes/ui/shop.tscn"
 
 var menu_buttons: Array = []
 var overlay: Control
@@ -281,8 +284,15 @@ func _demo_arg() -> String:
 
 
 func _run_demo(what: String) -> void:
+	const Settings := preload("res://scripts/ui/settings.gd")
+	if what.ends_with("+large"):
+		Settings.set_value("text_size", "large")   # in memory only, never saved
+		what = what.trim_suffix("+large")
 	if what.begins_with("pause") or what == "load":
 		_seed_demo_state()
+	if what.ends_with("4") or what.begins_with("shop"):
+		seed_chapter3_demo()
+		what = what.trim_suffix("4")
 	match what.get_slice(":", 0):
 		"settings":
 			_open_settings()
@@ -299,6 +309,8 @@ func _run_demo(what: String) -> void:
 			await get_tree().process_frame
 			if tab in PauseMenu.TABS:
 				menu.tab_buttons[PauseMenu.TABS.find(tab)].grab_focus()
+		"shop":
+			_demo_shop(what.get_slice(":", 1) if what.contains(":") else "")
 		_:
 			_focus_menu()
 
@@ -335,6 +347,68 @@ static func seed_demo_state() -> void:
 		rules.ensure_full()
 	Game.robots["stamp"]["integrity"] = 9
 	Game.charge = 6
+
+
+## The Chapter 3 party: Pick joins, Howie learns to wade. Pick's data is made
+## up here until battle's party.json has it (tests use this too).
+static func seed_chapter3_demo() -> void:
+	seed_demo_state()
+	if not DB.party.has("pick"):
+		DB.party["pick"] = {"name": "PICK", "title": "Salvage Crab S-5", "class": "Rogue", "art": "pick",
+			"color": "#b8643a", "blurb": "A salvage crab. Haggles over everything and pockets the rest.",
+			"base": {"integrity": 18, "power": 3, "plating": 1, "speed": 9, "heat_cap": 9},
+			"growth": {"integrity": 2.5, "power": 0.5, "plating": 0.2, "speed": 0.6, "heat_cap": 0.4},
+			"skills": [], "field": "dig", "slots": ["chassis", "tool", "sensor", "cell"]}
+	if DB.party.has("howie") and !(DB.party.howie.get("field") is Array):
+		DB.party.howie["field"] = ["smash", "wade"]
+	Game.party = ["stamp", "howie", "mercy", "pick"]
+	Game.robots["pick"] = {"integrity": -1, "heat": 0, "parts": {"chassis": "rubber_tread", "tool": "magnet_hand", "sensor": "scope_lens", "cell": "deep_cell"}}
+	Game.robots["mercy"]["parts"] = {"sensor": "med_sensor"}
+	Game.items["gift_card"] = 2
+	Game.scrap = 186
+	Game.area_id = "mall_atrium"
+	var rules := UI.rules()
+	if rules and rules.has_method("ensure_full"):
+		rules.ensure_full()
+	Game.robots["stamp"]["integrity"] = 9
+
+
+## A demo shop: data/shops.json's customer_service if there is one, else a
+## made-up counter of Chapter 1-2 stock.
+static func demo_shop_data() -> Dictionary:
+	const Shop := preload("res://scripts/ui/shop.gd")
+	var info := Shop.shop_info("customer_service")
+	if info.stock.is_empty():
+		info = {"name": "Valued Customer Service", "keeper": "valued_customer_portrait",
+			"greeting": "Welcome back, Valued Customer! We missed you. We have always been watching... for your return!",
+			"stock": ["oil_can", "mega_oil", "spare_cell", "coolant", "patch_kit", "scrap_bomb", "smoke_flare",
+				"rubber_tread", "steel_knuckle", "cooling_fins", "mall_soda", "foam_patch", "cart_wheel"]}
+	return info
+
+
+func _demo_shop(step: String) -> void:
+	var shop: CanvasLayer = load(SHOP_SCENE).instantiate()
+	shop.shop_id = "customer_service"
+	shop.shop_data = demo_shop_data()
+	if step == "poor":
+		Game.scrap = 8
+	add_child(shop)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	match step:
+		"sell":
+			shop.set_mode("sell")
+		"confirm", "bought":
+			var id := "mega_oil" if step == "confirm" else "oil_can"
+			shop.list_buttons[shop.listed().find(id)].grab_focus()
+			await get_tree().process_frame
+			shop.change_qty(1)
+			await get_tree().create_timer(0.4).timeout
+			shop._on_row_pressed(id)
+		"poor":
+			shop.list_buttons[1].grab_focus()
+			await get_tree().create_timer(0.4).timeout
+			shop._on_row_pressed(shop.listed()[1])
 
 
 func _exit_tree() -> void:

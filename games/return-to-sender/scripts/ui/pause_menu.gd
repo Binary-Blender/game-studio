@@ -216,49 +216,58 @@ func _max_integrity(id: String) -> int:
 
 func _party_page() -> Control:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 16)
+	col.add_theme_constant_override("separation", 12)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 22)
+	var ids := _party_ids()
+	var compact := ids.size() >= 4
+	row.add_theme_constant_override("separation", 14 if compact else 22)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(row)
-	if _party_ids().is_empty():
+	if ids.is_empty():
 		row.add_child(UI.label("Nobody's on the route yet.", 22, UI.INK_SOFT))
-	for i in _party_ids().size():
-		row.add_child(UI.tilted(_robot_card(str(_party_ids()[i])), [-1.2, 0.9, -0.6, 1.1][i % 4]))
+	for i in ids.size():
+		row.add_child(UI.tilted(_robot_card(str(ids[i]), compact), [-1.2, 0.9, -0.6, 1.1][i % 4]))
 	var foot := PackedStringArray()
 	var next = _call("xp_to_next")
 	if next != null:
 		foot.append("NEXT FIRMWARE UPDATE IN %d XP" % int(next))
 	foot.append("SCRAP %d" % Game.scrap)
-	col.add_child(UI.label("     ".join(foot), 17, UI.INK_SOFT, true))
+	if ids.size() > 2:
+		foot.append("THE FIRST TWO FIGHT; THE REST WAIT IN RESERVE")
+	col.add_child(UI.label("     ".join(foot), 15, UI.INK_SOFT, true))
 	return col
 
 
-func _robot_card(id: String) -> Control:
+## One robot's card. compact: four across (Chapter 3 on), so everything is
+## a little smaller and the parts share one wrapped line.
+func _robot_card(id: String, compact := false) -> Control:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(250, 0)
+	var width := 242 if compact else 250
+	card.custom_minimum_size = Vector2(width, 0)
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	card.add_theme_stylebox_override("panel", UI.card(UI.PAPER_LIGHT, UI.INK, 5, 14))
+	card.add_theme_stylebox_override("panel", UI.card(UI.PAPER_LIGHT, UI.INK, 5, 12 if compact else 14))
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 4 if compact else 6)
 	card.add_child(col)
-	var portrait := TextureRect.new()
-	portrait.texture = _portrait(id)
-	portrait.custom_minimum_size = Vector2(0, 150)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	col.add_child(portrait)
 	var data: Dictionary = DB.party.get(id, {})
-	col.add_child(UI.label(UI.name_of(id).to_upper(), 26, UI.RUST, true))
+	col.add_child(_portrait_box(id, data, 112 if compact else 150))
+	col.add_child(UI.label(UI.name_of(id).to_upper(), 24 if compact else 26, UI.RUST, true))
 	var sub := str(data.get("title", ""))
 	if data.has("class"):
 		sub += ("  ·  " if sub != "" else "") + str(data["class"])
 	if sub != "":
-		col.add_child(UI.label(sub, 15, UI.INK_SOFT))
+		var sub_label := UI.label(sub, 14 if compact else 15, UI.INK_SOFT)
+		sub_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		sub_label.custom_minimum_size.x = width - 30
+		sub_label.clip_text = true
+		col.add_child(sub_label)
 	if data.has("blurb"):
-		var blurb := UI.label(str(data.blurb), 13, UI.INK_SOFT)
+		var blurb := UI.label(str(data.blurb), 13 if not compact else 12, UI.INK_SOFT)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		blurb.custom_minimum_size.x = 220
+		blurb.custom_minimum_size.x = width - 30
+		if compact:
+			blurb.max_lines_visible = 2
+			blurb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		col.add_child(blurb)
 	var max_hp := _max_integrity(id)
 	var hp := mini(_hp(id), max_hp)
@@ -267,24 +276,88 @@ func _robot_card(id: String) -> Control:
 		bar.max_value = max_hp
 		bar.value = hp
 		bar.show_percentage = false
-		bar.custom_minimum_size.y = 18
+		bar.custom_minimum_size.y = 14 if compact else 18
 		col.add_child(UI.label("INTEGRITY  %d / %d" % [hp, max_hp], 15, UI.INK, true))
 		col.add_child(bar)
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 18)
+	grid.columns = 4 if compact else 2
+	grid.add_theme_constant_override("h_separation", 10 if compact else 18)
+	grid.add_theme_constant_override("v_separation", 0)
 	var base: Dictionary = data.get("base", {})
 	for key in base:
 		if key == "integrity":
 			continue
 		var v = _call("stat", [id, key])
-		grid.add_child(UI.label(str(key).replace("_", " ").to_upper(), 15, UI.INK_SOFT))
-		grid.add_child(UI.label(str(v if v != null else base[key]), 15, UI.INK, true))
+		var short: String = {"plating": "PLATE", "heat_cap": "HEAT"}.get(key, str(key).to_upper()) if compact else str(key).replace("_", " ").to_upper()
+		grid.add_child(UI.label(short, 14 if compact else 15, UI.INK_SOFT))
+		grid.add_child(UI.label(str(v if v != null else base[key]), 14 if compact else 15, UI.INK, true))
 	col.add_child(grid)
+	col.add_child(_field_row(id))
 	var parts: Dictionary = Game.robots.get(id, {}).get("parts", {})
-	for slot in parts:
-		col.add_child(UI.label("%s: %s" % [str(slot).capitalize(), UI.name_of(str(parts[slot]))], 14, UI.POSTAL))
+	if compact and not parts.is_empty():
+		var bits := PackedStringArray()
+		for slot in parts:
+			bits.append(UI.name_of(str(parts[slot])))
+		var line := UI.label(" · ".join(bits), 13, UI.POSTAL)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = width - 30
+		col.add_child(line)
+	else:
+		for slot in parts:
+			col.add_child(UI.label("%s: %s" % [str(slot).capitalize(), UI.name_of(str(parts[slot]))], 14, UI.POSTAL))
 	return card
+
+
+## The portrait, or a lettered paper disc in the robot's colour until its art exists.
+func _portrait_box(id: String, data: Dictionary, height: int) -> Control:
+	var tex := _portrait(id)
+	if tex:
+		var portrait := TextureRect.new()
+		portrait.texture = tex
+		portrait.custom_minimum_size = Vector2(0, height)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		return portrait
+	var holder := CenterContainer.new()
+	holder.custom_minimum_size = Vector2(0, height)
+	var disc := PanelContainer.new()
+	var box := UI.card(Color(str(data.get("color", "#8a7a66"))), UI.INK, 5, 0, 3)
+	box.set_corner_radius_all(height)
+	disc.add_theme_stylebox_override("panel", box)
+	disc.custom_minimum_size = Vector2(height - 16, height - 16)
+	var letter := UI.label(UI.name_of(id).left(1).to_upper(), int(height * 0.45), UI.PAPER, true)
+	letter.add_theme_color_override("font_outline_color", UI.INK)
+	letter.add_theme_constant_override("outline_size", 6)
+	letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	disc.add_child(letter)
+	holder.add_child(disc)
+	return holder
+
+
+## "FIELD  [Smash] [Wade]": the abilities that open paths in the world.
+func _field_row(id: String) -> Control:
+	var row := HFlowContainer.new()
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	var abilities := UI.field_abilities(id)
+	var caption := UI.label("FIELD", 13, UI.INK_SOFT, true)
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(caption)
+	if abilities.is_empty():
+		row.add_child(UI.label("—", 14, UI.INK_SOFT))
+	for ability in abilities:
+		var tag := UI.label(UI.ability_name(ability).to_upper(), 13, UI.PAPER, true)
+		var box := UI.card(UI.POSTAL, UI.INK, 2, 0, 2)
+		box.content_margin_left = 7
+		box.content_margin_right = 7
+		box.content_margin_top = 1
+		box.content_margin_bottom = 1
+		tag.add_theme_stylebox_override("normal", box)
+		tag.tooltip_text = UI.ability_text(ability)
+		tag.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(tag)
+	return row
 
 
 func _hp(id: String) -> int:

@@ -192,6 +192,38 @@ static func name_of(id: String) -> String:
 	return id.replace("_", " ").capitalize()
 
 
+## Field abilities: id -> [display name, what it does in a few words].
+const FIELD_ABILITIES := {
+	"flatpack": ["Flat-pack", "Folds flat through slots and vents"],
+	"smash": ["Smash", "Breaks walls and wrecks"],
+	"scan": ["Scan", "Shows hidden paths"],
+	"wade": ["Wade", "Leads the party through deep water"],
+	"dig": ["Dig", "Unearths caches and tunnels"],
+	"power": ["Power", "Runs dead doors and lifts"],
+	"grapple": ["Grapple", "Swings across gaps"],
+}
+## When party.json doesn't say.
+const DEFAULT_FIELD := {"stamp": "flatpack", "howie": "smash", "mercy": "scan", "pick": "dig"}
+
+
+## A robot's field ability ids. party.json's "field" may be one id or a list.
+static func field_abilities(robot_id: String) -> Array:
+	var field = DB.party.get(robot_id, {}).get("field", DEFAULT_FIELD.get(robot_id, ""))
+	var out := []
+	for f in (field if field is Array else [field]):
+		if str(f) != "":
+			out.append(str(f))
+	return out
+
+
+static func ability_name(ability: String) -> String:
+	return str(FIELD_ABILITIES.get(ability, [ability.replace("_", " ").capitalize()])[0])
+
+
+static func ability_text(ability: String) -> String:
+	return str(FIELD_ABILITIES.get(ability, ["", ""])[1])
+
+
 static func describe(id: String) -> String:
 	for table in [DB.items, DB.parts, DB.chips]:
 		if table.has(id) and table[id] is Dictionary:
