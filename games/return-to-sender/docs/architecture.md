@@ -182,3 +182,74 @@ deserters, and Howie is one.
   recorded frames** of what you built (`--write-movie`; see AGENTS.md).
 - Commit to your branch in the house format (haiku + summary + `Co-Authored-By:`).
   Don't push; the lead merges.
+
+## Chapter 3: The Drowned Mall (contract addendum, round 3)
+
+The same rules as above. These names are the contract between the six workstreams.
+
+**Story beats** (from the bible, with one change): a flooded shopping centre
+whose host AI, **Valued Customer**, can't stop greeting and upselling. Mannequin
+security. **Pick**, a salvage crab, haggles, follows at a distance and pockets
+things, then **joins the party at the end of Chapter 3** (moved up from Ch4; story
+updates the bible's Ch4 to match). Under the mall, the service tunnels to the
+Vaults are sealed from below; Stamp reads the parcel's return address (VAULT
+TWELVE) and says nothing yet. The Reclaimer returns once, rebuilt from mall parts.
+About an hour of play, 6 or 7 areas, ending with a hook into Chapter 4 (No-Man's
+Orchard).
+
+**New mechanics**
+- **Wade** (Howie's second field ability): deep floodwater blocks the party
+  unless **Howie leads** (leader switching already exists). Areas mark it with
+  `"requires": "wade"` on pieces, exits or actors, or with a `"water"` list of zones
+  (`{"x": [from, to], "z": [from, to], "depth": "deep" | "shallow"}`; shallow is
+  only cosmetic and slows walking a little).
+- **Dig** (Pick's field ability, once Pick joins): `"requires": "dig"` on actors
+  (buried caches and hidden passages; they read as a dirt or rubble mound).
+- **Flat pieces**: a manifest or piece key `"flat": true` lays the art on the
+  ground (water surfaces, puddles, rugs) instead of standing it up.
+- **Shops**: the event command `{"shop": "shop_id"}` opens the shop screen.
+  `data/shops.json` (battle owns it):
+  `{"customer_service": {"name": "...", "greeting": "...", "stock": ["oil_can", ...]}}`.
+  Prices come from a `"price"` (in Scrap) on each item, part or chip. Selling is
+  allowed at half price.
+- Backdrop presets: `mall_flooded` (indoor, skylights letting in grey daylight,
+  dripping, still water, dead neon), `mall_lot` (outdoor flooded car park at
+  overcast noon), `mall_tunnels` (dark service tunnels, emergency lights).
+
+**Party:** `pick` (salvage crab; field `dig`; a rogue: fast, steals, strips parts). Howie
+gains the field ability `wade`.
+
+**Art: characters.** Party: `pick` (+ `pick_portrait`). NPCs: `valued_customer` (the
+mall's host AI as a cheerful kiosk with a screen face; + portrait), `mop` (an old janitor
+bot who keeps mopping the flood; + portrait), `coin` (a fountain-maintenance bot that
+counts wishing-fountain coins; + portrait). Enemies: `mannequin_guard`, `cart_stray`
+(a feral shopping-cart bot), `ad_drone` (a hovering advert screen), `sump_crawler` (a
+pump-leech from the flooded basement), `security_kiosk` (stationary), `reclaimer_mk2`
+(the Reclaimer rebuilt with mall parts: mannequin arms, a cart chassis, a shop sign),
+`valued_customer_boss` (Ch3 boss: the host AI unleashed, a towering display of screens,
+price tags and escalator treads).
+
+**Art: environments.** `mall_facade` (the dead mall entrance with a fallen sign),
+`shopping_cart`, `lamp_post_lot`, `store_front_a`, `store_front_b`, `store_front_c`
+(generic shop fronts with shutters, no readable text), `food_counter`, `escalator`,
+`mall_fountain`, `kiosk`, `mannequin_display`, `planter`, `clothing_rack`, `cinema_marquee`,
+`vault_door` (a sealed round blast door), `dig_mound`, `mall_back_wall` (tileable interior
+wall with skylight band), `water_surface` (flat, tileable murky water with reflections
+painted in), `ground_mall_tile` (tileable), plus battle backgrounds `battle_mall`,
+`battle_foodcourt`, `battle_mall_boss`.
+
+**Encounters** (battle defines; story uses): `carts_pair`, `carts_herd`, `mannequins_pair`,
+`mannequin_ads`, `ads_trio`, `sump_pair`, `sump_mannequin`, `kiosk_post`,
+`reclaimer_mk2_boss`, `customer_boss`.
+
+**Items, parts, chips** story can give (battle defines, with prices): items `mall_soda`
+(Charge), `gift_card` (sell it for Scrap), `foam_patch` (revive); parts `cart_wheel`
+(speed), `mannequin_arm` (power); chips `chip_haggle` (shop discount), `chip_wade_guard`.
+
+**Audio ids**: music `mall` (muzak gone wrong, echoing), `mall_tunnels`, `customer_boss`
+(a cheerful jingle turned sinister), `shop`; sfx `chime` (mall PA), `splash`, `wade`, `dig`,
+`register` (cash register), `pa_static`, `coin`.
+
+**Ownership** is as in the table at the top. The shop screen (`scenes/ui/shop.tscn`,
+emits `closed`) belongs to ui-audio; the `shop` command, flat pieces, water zones,
+wade and dig belong to world; `data/shops.json` and prices belong to battle.
