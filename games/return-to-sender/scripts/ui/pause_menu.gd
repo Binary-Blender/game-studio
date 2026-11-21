@@ -1,5 +1,6 @@
 extends CanvasLayer
-## The pause menu: Party, Items, Parts, Chips, Save, Settings, Quit.
+## The pause menu: Party, Items, Parts, Chips, Log (the Courier's Log), Save,
+## Settings, Quit.
 ##
 ##   var menu = load("res://scenes/ui/pause_menu.tscn").instantiate()
 ##   add_child(menu)                  # pauses the tree itself
@@ -13,7 +14,8 @@ signal closed
 const UI := preload("res://scripts/ui/theme.gd")
 const SaveMenu := preload("res://scripts/ui/save_menu.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
-const TABS := ["PARTY", "ITEMS", "PARTS", "CHIPS", "SAVE", "SETTINGS", "QUIT"]
+const CourierLog := preload("res://scripts/ui/courier_log.gd")
+const TABS := ["PARTY", "ITEMS", "PARTS", "CHIPS", "LOG", "SAVE", "SETTINGS", "QUIT"]
 const DEFAULT_SLOTS := ["chassis", "tool", "sensor", "cell"]
 
 var tab_buttons: Array = []
@@ -88,7 +90,7 @@ func _build() -> void:
 		tab.custom_minimum_size.y = 44
 		tab.focus_entered.connect(select_tab.bind(i))
 		tab.pressed.connect(func(): _focus_content())
-		tabs.add_child(UI.tilted(tab, [-2.0, 1.5, -1.0, 2.0, -1.5, 1.0, -2.0][i]))
+		tabs.add_child(UI.tilted(tab, [-2.0, 1.5, -1.0, 2.0, -1.5, 1.0, -2.0, 1.5][i % 8]))
 		tab_buttons.append(tab)
 
 	_content = PanelContainer.new()
@@ -126,6 +128,7 @@ func select_tab(index: int) -> void:
 		"ITEMS": page = _items_page()
 		"PARTS": page = _parts_page()
 		"CHIPS": page = _chips_page()
+		"LOG": page = CourierLog.new()
 		"SAVE": page = _save_page()
 		"SETTINGS": page = _settings_page()
 		_: page = _quit_page()

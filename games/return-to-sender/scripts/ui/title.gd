@@ -4,9 +4,10 @@ extends Control
 ## and New Game / Continue / Load / Settings / Quit.
 ##
 ## For screenshots: run this scene with `-- --ui-demo <what>`, where <what> is
-## title, settings, controls, load, pause:<party|items|parts|chips|save|settings|quit>
+## title, settings, controls, load, pause:<party|items|parts|chips|log|save|settings|quit>
 ## (add a 4, e.g. pause:party4, for the four-robot Chapter 3 party with Pick),
-## or shop[:sell|confirm|bought|poor]. Add +large for the large-text setting.
+## shop[:sell|confirm|bought|poor], or flash (the HUD's red damage flash).
+## Add +large for the large-text setting.
 
 const UI := preload("res://scripts/ui/theme.gd")
 const Logo := preload("res://scripts/ui/logo.gd")
@@ -306,11 +307,30 @@ func _run_demo(what: String) -> void:
 			var menu: CanvasLayer = load(PAUSE_SCENE).instantiate()
 			add_child(menu)
 			var tab := what.get_slice(":", 1).to_upper()
+			if tab == "LOG":
+				seed_log_demo()
 			await get_tree().process_frame
 			if tab in PauseMenu.TABS:
 				menu.tab_buttons[PauseMenu.TABS.find(tab)].grab_focus()
+			if tab == "LOG":   # into the list, then down to the first delivered one (stamped)
+				await get_tree().create_timer(0.7).timeout
+				menu._focus_content()
+				var page: Control = menu._content.get_child(menu._content.get_child_count() - 1)
+				var done: Array = page.entries.filter(func(e): return e.done)
+				if not done.is_empty():
+					await get_tree().create_timer(0.5).timeout
+					page.rows[page.entries.find(done[0])].grab_focus()
 		"shop":
 			_demo_shop(what.get_slice(":", 1) if what.contains(":") else "")
+		"flash":   # the field HUD's red damage flash, over and over
+			var hud: CanvasLayer = load("res://scripts/world/hud.gd").new()
+			add_child(hud)
+			hud.fade_in(0.01)
+			while is_inside_tree():
+				await get_tree().create_timer(0.3).timeout
+				Audio.sfx("mine_blast")
+				hud.flash_damage()
+				await get_tree().create_timer(1.5).timeout
 		_:
 			_focus_menu()
 
@@ -371,6 +391,31 @@ static func seed_chapter3_demo() -> void:
 	if rules and rules.has_method("ensure_full"):
 		rules.ensure_full()
 	Game.robots["stamp"]["integrity"] = 9
+
+
+## A Courier's Log to look at: story's deliveries.json with every delivery
+## started and every other one done, or the built-in stand-in if there's no file
+## yet. Also puts any key items in the satchel. In memory only.
+static func seed_log_demo() -> void:
+	const CourierLog := preload("res://scripts/ui/courier_log.gd")
+	var data := CourierLog.data()
+	if data.is_empty():
+		CourierLog.fixture = CourierLog.demo_data()
+		CourierLog.seed_demo_flags()
+	else:
+		var i := 0
+		for id in data:
+			var entry: Dictionary = data[id]
+			for key in ["start_flag", "done_flag"]:
+				var flag := str(entry.get(key, ""))
+				if flag != "" and not flag.begins_with("!") and (key == "start_flag" or i % 2 == 1):
+					Game.flags[flag] = true
+			i += 1
+	if not DB.items.has("sealed_orders"):   # a stand-in until battle's items.json has it
+		DB.items["sealed_orders"] = {"name": "Sealed Orders", "description": "Orders for the Other Line.", "price": 0, "key": true}
+	for id in DB.items:
+		if DB.items[id] is Dictionary and DB.items[id].get("key", false):
+			Game.items[id] = 1
 
 
 ## A demo shop: data/shops.json's customer_service if there is one, else a

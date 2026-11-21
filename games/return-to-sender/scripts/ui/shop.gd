@@ -132,8 +132,15 @@ func sell_price(id: String) -> int:
 	return int(_data(id).get("price", 0)) / 2
 
 
-## How many the player could sell: installed chips stay behind.
+## Key items ("key": true, e.g. a delivery being carried) can't be sold.
+func is_key(id: String) -> bool:
+	return bool(_data(id).get("key", false))
+
+
+## How many the player could sell: installed chips and key items stay behind.
 func sellable_count(id: String) -> int:
+	if is_key(id):
+		return 0
 	var n := Game.count(id)
 	if id in Game.chips_installed:
 		n -= 1
@@ -164,6 +171,8 @@ func sell(id: String, n := 1) -> int:
 	var done := 0
 	for i in n:
 		var ok := false
+		if is_key(id):
+			break
 		if _has("sell"):
 			ok = bool(_rules.sell(id))
 		else:
@@ -177,13 +186,13 @@ func sell(id: String, n := 1) -> int:
 	return done
 
 
-## The ids listed on the current tab.
+## The ids listed on the current tab (selling hides key items: deliveries aren't for sale).
 func listed() -> Array:
 	if mode == "buy":
 		return shop_data.get("stock", []).filter(func(id): return not _data(str(id)).is_empty())
 	var out := []
 	for id in Game.items:
-		if Game.count(id) > 0 and not _data(id).is_empty():
+		if Game.count(id) > 0 and not _data(id).is_empty() and not is_key(id):
 			out.append(id)
 	out.sort_custom(func(a, b): return [_kind_order(a), UI.name_of(a)] < [_kind_order(b), UI.name_of(b)])
 	return out
@@ -723,6 +732,8 @@ func _problem(id: String) -> String:
 		if Game.scrap < p * qty:
 			return "You need %d more Scrap." % (p * qty - Game.scrap)
 		return ""
+	if is_key(id):
+		return "That's somebody's post. A courier can't sell it."
 	if sell_price(id) <= 0:
 		return "Valued Customer can't put a price on that. Sentimental value only!"
 	if id in Game.chips_installed and sellable_count(id) <= 0:

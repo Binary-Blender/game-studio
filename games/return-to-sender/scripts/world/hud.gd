@@ -250,6 +250,19 @@ func flash(strength := 0.8) -> void:
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.3)
 
 
+## A red flash for damage in the field (a mine blast, a shell landing).
+## strength 0..1. Doesn't wait; the look lives in scripts/ui/damage_flash.gd (ui-audio).
+func flash_damage(strength := 1.0) -> void:
+	const DamageFlash := preload("res://scripts/ui/damage_flash.gd")
+	var overlay := get_node_or_null("DamageFlash") as Control
+	if overlay == null:
+		overlay = DamageFlash.new()
+		overlay.name = "DamageFlash"
+		add_child(overlay)
+		move_child(overlay, _fade.get_index())   # under the fade to black
+	overlay.call("play", strength)
+
+
 func _label(size: int, color: Color, outline := true) -> Label:
 	var label := Label.new()
 	label.add_theme_font_override("font", _font)
