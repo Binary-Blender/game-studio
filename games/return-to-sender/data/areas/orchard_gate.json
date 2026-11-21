@@ -185,7 +185,7 @@
       "verb": "Talk",
       "event": "ch4.dash_gate",
       "radius": 1.6,
-      "art": "line_soldier",
+      "art": "line_soldier_other",
       "tint": "#8f9fb0",
       "mirror": true,
       "if_flag": "ceasefire_met"

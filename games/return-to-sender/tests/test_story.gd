@@ -42,7 +42,7 @@ const ART := ["stamp", "howie", "mercy", "grader", "signal", "lollipop", "lawnbo
 	"battle_mall", "battle_foodcourt", "battle_mall_boss",
 	# Chapter 4: characters
 	"bushel", "bushel_portrait", "corporal_hatch", "corporal_hatch_portrait", "lieutenant_vane",
-	"lieutenant_vane_portrait", "line_soldier", "crow_drone", "mortar_bot", "wire_crawler", "scarecrow_sentry",
+	"lieutenant_vane_portrait", "line_soldier", "line_soldier_other", "crow_drone", "mortar_bot", "wire_crawler", "scarecrow_sentry",
 	"mine_layer", "gun_battery", "fire_control_boss", "fire_control_boss_portrait", "widow", "widow_portrait",
 	# Chapter 4: environments (mail_sacks is Chapter 1's, already built)
 	"apple_tree_a", "apple_tree_b", "apple_crate", "bushel_cart", "mine_marker", "mine", "sandbags",

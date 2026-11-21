@@ -120,6 +120,7 @@ const PRESETS := {
 		"ambient": "9a9a98", "ambient_energy": 0.6, "fog": "8f877c", "fog_density": 0.014,
 		"light": "e4ddd0", "light_energy": 0.75, "light_rot": [-52, 24], "shadow_blur": 3.0,
 		"particles": "ash", "halo": 0.15, "sun": [],
+		"layers": [["front_far", -40, 7.0, false]],
 		"hills": [[-74, 8.0, "7d766c", 5], [-58, 5.0, "605a52", 17]],
 		"tree_rows": [[-44, 3.2, 7.5, "dead", 0.55], [-27, 3.8, 9.5, "dead", 0.3]],
 		"smoke": [[-26, -60], [9, -66], [31, -57]],

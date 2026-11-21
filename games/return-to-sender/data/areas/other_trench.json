@@ -159,7 +159,7 @@
       "verb": "Talk",
       "event": "ch4.dash",
       "radius": 2.0,
-      "art": "line_soldier",
+      "art": "line_soldier_other",
       "tint": "#8f9fb0",
       "block": 0.5,
       "unless_flag": "fire_control_beaten"
@@ -173,7 +173,7 @@
       "verb": "Talk",
       "event": "ch4.clerk",
       "radius": 2.0,
-      "art": "line_soldier",
+      "art": "line_soldier_other",
       "tint": "#8f9fb0",
       "block": 0.5,
       "mirror": true

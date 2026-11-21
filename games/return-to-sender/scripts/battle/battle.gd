@@ -1005,6 +1005,16 @@ func _enemy_move(e, move: Dictionary) -> void:
 	_say("%s: %s" % [e.display_name, move.get("name", "Attack")])
 	if move.has("sfx"):
 		Audio.sfx(str(move.sfx))
+	# Which strip plays: a move's "anim", else "skill" for a ranging shot (Fire
+	# Control's plotting arm), else "attack". Moves that stay put play it here;
+	# moves that lunge play it on arrival (_lunge).
+	var anim := str(move.get("anim", "skill" if kind == "ranging" else "attack"))
+	if not e.has_anim(anim):
+		anim = "attack"
+	e.set_meta("move_anim", anim)
+	var stays_put := kind in ["barrage", "self_status", "summon", "detonate", "buff"]
+	if stays_put and e.has_anim(anim):
+		e.play(anim, false)
 	await _wait(0.3)
 	match kind:
 		"hit", "all", "steal_item", "steal_scrap", "siphon":
@@ -1059,6 +1069,10 @@ func _enemy_move(e, move: Dictionary) -> void:
 			await _barrage(e, move)
 		"detonate":
 			await _detonate(e, move)
+	if is_instance_valid(e):
+		e.remove_meta("move_anim")
+		if stays_put and e.alive():
+			e.play("idle")
 
 
 ## Brings in a new enemy from off-stage. False when the stage is full.
@@ -1930,8 +1944,9 @@ func _lunge(f, target, reach := 1.0) -> void:
 	var tween := create_tween()
 	tween.tween_property(f, "position", to, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tween.finished
-	if f.has_anim("attack"):
-		f.play("attack", false)
+	var anim := str(f.get_meta("move_anim", "attack"))
+	if f.has_anim(anim):
+		f.play(anim, false)
 
 
 func _go_home(f) -> void:
