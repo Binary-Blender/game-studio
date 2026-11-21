@@ -836,6 +836,12 @@ func _chapter_four() -> bool:
 	_delivery("bushel", "open", "no_mans_land")
 	t.check(not area.hazards.zone_live(area.hazards.zones[0]) and not area.hazards.zone_live(area.hazards.zones[1]), "no shelling zone is live after Fire Control")
 	t.check(not area.actors.old_crates.active, "the old crates are gone after the ceasefire")
+	var unreachable := []
+	for id in ["bushel_nml", "hatch_nml", "vane_nml"]:
+		if not area.actors[id].active:
+			unreachable.append(id)
+	if not unreachable.is_empty():
+		notes.append("no_mans_land: %s show only during the ceasefire scene (if fire_control_beaten, unless ceasefire_met, which the same on_enter sets), so their Talk events can never be used" % [unreachable])
 	if not await _crawl("tunnel_b_w", Vector2(47.7, -0.8), "tunnel B, west to east"):
 		return false
 	var whistles: int = area.hazards.shells_landed + area.hazards.shells.size()
@@ -1019,9 +1025,11 @@ func _mine_on_purpose(id: String) -> void:
 		return
 	t.check(area.hazards.mine_state(m) == "hidden", "%s: mine %s is still unmarked" % [Game.area_id, id])
 	var real := _hp_all()
-	# Stage two dented robots to see the floor: Howie on 2 Integrity, Mercy on 1.
+	# Stage dented robots to see the floor: Howie on 2 Integrity, Mercy on 1,
+	# and Pick knocked out (0 stays 0).
 	Rules.set_hp("howie", 2)
 	Rules.set_hp("mercy", 1)
+	Rules.set_hp("pick", 0)
 	var staged := _hp_all()
 	var fights := battles.size()
 	var blasts := _blasts.size()
