@@ -1047,8 +1047,8 @@
   "crow_drone": {
     "name": "CROW DRONE",
     "art": "crow_drone",
-    "integrity": 22,
-    "power": 9,
+    "integrity": 32,
+    "power": 10,
     "plating": 0,
     "speed": 11,
     "xp": 9,
@@ -1104,8 +1104,8 @@
   "mortar_bot": {
     "name": "MORTAR BOT",
     "art": "mortar_bot",
-    "integrity": 28,
-    "power": 10,
+    "integrity": 40,
+    "power": 11,
     "plating": 2,
     "speed": 3,
     "xp": 11,
@@ -1163,8 +1163,8 @@
   "wire_crawler": {
     "name": "WIRE CRAWLER",
     "art": "wire_crawler",
-    "integrity": 32,
-    "power": 9,
+    "integrity": 46,
+    "power": 11,
     "plating": 3,
     "speed": 4,
     "xp": 11,
@@ -1226,8 +1226,8 @@
   "scarecrow_sentry": {
     "name": "SCARECROW SENTRY",
     "art": "scarecrow_sentry",
-    "integrity": 38,
-    "power": 11,
+    "integrity": 56,
+    "power": 12,
     "plating": 2,
     "speed": 2,
     "xp": 13,
@@ -1295,8 +1295,8 @@
   "mine_layer": {
     "name": "MINE LAYER",
     "art": "mine_layer",
-    "integrity": 46,
-    "power": 10,
+    "integrity": 66,
+    "power": 12,
     "plating": 3,
     "speed": 3,
     "xp": 16,
@@ -1348,8 +1348,8 @@
   "gun_battery": {
     "name": "GUN BATTERY",
     "art": "gun_battery",
-    "integrity": 24,
-    "power": 9,
+    "integrity": 34,
+    "power": 10,
     "plating": 3,
     "speed": 2,
     "xp": 8,
@@ -1389,8 +1389,8 @@
   "fire_control_boss": {
     "name": "FIRE CONTROL",
     "art": "fire_control_boss",
-    "integrity": 140,
-    "power": 11,
+    "integrity": 150,
+    "power": 12,
     "plating": 3,
     "speed": 4,
     "xp": 130,
@@ -1440,7 +1440,7 @@
         "per_battery": 3,
         "ranged": true,
         "sfx": "mine_blast",
-        "windup": "FIRE CONTROL: \"TARGET RANGED.\" BARRAGE NEXT TURN! Guard to halve it. A PERFECT guard from {target} calls it off!"
+        "windup": "BARRAGE NEXT TURN! Guard to halve it. {target}'s PERFECT guard stops it!"
       }
     },
     "phases": [
@@ -1453,7 +1453,7 @@
           "Ranging Shot",
           "Map Pin"
         ],
-        "banner": "FIRE CONTROL: \"FIRE MISSION: CONTINUOUS.\" A fresh gun pod rattles up the rail!"
+        "banner": "\"FIRE MISSION: CONTINUOUS.\" A fresh gun pod rattles up the rail!"
       }
     ],
     "blurb": "A bunker computer with a plotting table for a face. It still shells no-man's land on schedule. It can't see that the war is over."
@@ -1461,8 +1461,8 @@
   "widow": {
     "name": "WIDOW",
     "art": "widow",
-    "integrity": 96,
-    "power": 12,
+    "integrity": 160,
+    "power": 15,
     "plating": 2,
     "speed": 14,
     "xp": 90,
@@ -1474,7 +1474,7 @@
     "chip_on_defeat": true,
     "actions": 2,
     "drops": [],
-    "retreat_line": "WIDOW: \"...Enough. You'll do.\" She folds her legs, and she's gone up the east road.",
+    "retreat_line": "WIDOW: \"...Enough. You'll do.\" And she's gone, up the east road.",
     "moves": [
       {
         "name": "Needle",
@@ -1506,7 +1506,7 @@
         "weight": 2,
         "telegraph": true,
         "lock": true,
-        "windup": "WIDOW goes very still. Her red eye-slit settles on {target}. ({target}: guard!)"
+        "windup": "WIDOW goes still. Her red eye settles on {target}. ({target}: guard!)"
       }
     ],
     "phases": [
