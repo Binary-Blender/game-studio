@@ -360,7 +360,7 @@ func _test_pick(t) -> void:
 	# Pinch Pinch: Pick's plain attack is two hits.
 	var hp: int = cart.hp
 	await battle._do_attack(pick, cart)
-	var hits := battle.log_lines.filter(func(l): return str(l).begins_with("PICK hits")).size()
+	var hits: int = battle.log_lines.filter(func(l): return str(l).begins_with("PICK hits")).size()
 	t.check(hits == 2 and cart.hp < hp, "Pick's attack pinches twice (%d hits)" % hits)
 	# Snatch: lifts an item out of its pockets, once.
 	cart.hp = cart.max_hp
