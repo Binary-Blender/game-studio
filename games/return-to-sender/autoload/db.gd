@@ -12,6 +12,7 @@ var encounters := {}
 var items := {}
 var parts := {}
 var chips := {}
+var shops := {}     # data/shops.json (battle owns it)
 var config := {}
 var events := {}     # event id -> Array of commands
 var _areas := {}     # area id -> Dictionary
@@ -30,6 +31,7 @@ func reload() -> void:
 	items = _load("res://data/items.json")
 	parts = _load("res://data/parts.json")
 	chips = _load("res://data/chips.json")
+	shops = _load("res://data/shops.json")
 	config = _load("res://data/config.json")
 	events = {}
 	for path in _files("res://data/events"):
