@@ -1470,5 +1470,43 @@
   "ground_px": 17,
   "height": 1.868,
   "model_height": 1.589
+ },
+ "wire_crawler": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    21,
+    21
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/wire_crawler.png",
+  "fps": 12,
+  "frame_size": [
+   469,
+   240
+  ],
+  "frames": 22,
+  "ground_px": 61,
+  "height": 1.271,
+  "model_height": 0.943
  }
 }
