@@ -19,6 +19,14 @@ func run(t) -> void:
 	await _test_flee_request(t)
 	await _test_victory_hp(t)
 	_test_old_save_parts(t)
+	# Chapter 3: the Drowned Mall.
+	_test_ch3_data(t)
+	_test_prices(t)
+	await _test_pick(t)
+	await _test_mall_tricks(t)
+	await _test_offers(t)
+	await _test_mk2_fight(t)
+	await _test_customer_fight(t)
 	_fresh_game()
 
 
@@ -259,3 +267,310 @@ func _test_old_save_parts(t) -> void:
 	t.check(Rules.equip("stamp", "tool", "magnet_hand"), "equipping works on a save without parts")
 	Rules.unequip("stamp", "tool")
 	t.check(Game.count("magnet_hand") == 1, "and unequipping gives it back")
+
+
+# --- Chapter 3 -------------------------------------------------------------------------
+
+const CH3_ENCOUNTERS := ["carts_pair", "carts_herd", "mannequins_pair", "mannequin_ads", "ads_trio", "sump_pair",
+	"sump_mannequin", "kiosk_post", "reclaimer_mk2_boss", "customer_boss"]
+const CH3_ENEMIES := ["mannequin_guard", "cart_stray", "ad_drone", "sump_crawler", "security_kiosk",
+	"reclaimer_mk2", "valued_customer_boss"]
+
+
+## Chapter 3 at the level QA measured at the end of Chapter 2, with kit.
+func _ch3_game(level := 8, ids := ["stamp", "howie", "mercy"]) -> void:
+	_fresh_game()
+	Game.party = []
+	for id in ids:
+		Game.join_party(id)
+	Game.progress = {"level": level, "xp": 0, "charge_bonus": 4, "memory_bonus": 3}
+	Game.scrap = 50
+	Rules.heal_all()
+
+
+func _test_ch3_data(t) -> void:
+	for id in CH3_ENCOUNTERS:
+		var enc: Dictionary = DB.encounters.get(id, {})
+		t.check(not enc.is_empty(), "Ch3 encounter %s exists" % id)
+		t.check(str(enc.get("background", "")) in ["battle_mall", "battle_foodcourt", "battle_mall_boss"], "%s uses a contract mall background" % id)
+		for e in enc.get("enemies", []):
+			t.check(DB.enemies.has(e), "%s's enemy %s exists" % [id, e])
+	t.check(not DB.encounters.reclaimer_mk2_boss.can_flee and not DB.encounters.customer_boss.can_flee, "no fleeing Chapter 3's bosses")
+	for id in CH3_ENEMIES:
+		var e: Dictionary = DB.enemies.get(id, {})
+		t.check(not e.is_empty() and str(e.get("art", "")) == id, "Ch3 enemy %s exists with art %s" % [id, id])
+		t.check(DB.chips.has(str(e.get("chip", ""))), "%s carries a real chip" % id)
+		if e.has("part"):
+			t.check(DB.parts.has(str(e.part)), "%s's strippable part %s exists" % [id, e.part])
+	for id in ["mall_soda", "gift_card", "foam_patch"]:
+		t.check(DB.items.has(id), "item %s exists" % id)
+	for id in ["cart_wheel", "mannequin_arm"]:
+		t.check(DB.parts.has(id), "part %s exists" % id)
+	for id in ["chip_haggle", "chip_wade_guard"]:
+		t.check(DB.chips.has(id), "chip %s exists" % id)
+	for table in [DB.items, DB.parts, DB.chips]:
+		for id in table:
+			t.check(int(table[id].get("price", 0)) > 0, "%s has a price" % id)
+	var shops: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/shops.json"))
+	t.check(shops.has("customer_service"), "shops.json has customer_service")
+	for shop_id in shops:
+		var shop: Dictionary = shops[shop_id]
+		t.check(str(shop.get("name", "")) != "" and str(shop.get("greeting", "")) != "", "shop %s has a name and greeting" % shop_id)
+		for id in shop.get("stock", []):
+			t.check(Rules.buy_price(str(id)) > 0, "shop %s sells %s at a price" % [shop_id, id])
+	t.check(Rules.shop("customer_service").get("stock", []).size() > 0, "Rules.shop reads a shop")
+	# Field abilities: a string or an array.
+	t.check(DB.party.howie.field is Array and "smash" in DB.party.howie.field and "wade" in DB.party.howie.field, "Howie can smash and wade")
+	t.check(Rules.field_abilities("howie") == ["smash", "wade"] and Rules.field_abilities("stamp") == ["flatpack"], "field_abilities normalises string and array")
+	t.check(Rules.field_abilities("pick") == ["dig"], "Pick digs")
+	var kit: Array = DB.party.pick.skills
+	t.check(kit.size() >= 4 and kit.size() <= 6, "Pick has 4-6 skills")
+
+
+func _test_prices(t) -> void:
+	_fresh_game()
+	Game.scrap = 30
+	t.check(Rules.buy_price("oil_can") == 12 and Rules.sell_price("oil_can") == 6, "list and sell price")
+	t.check(Rules.sell_price("grease_tin") == 3 and Rules.sell_price("foam_patch") == 10, "sell is half, rounded down")
+	t.check(Rules.buy_price("no_such_thing") == 0 and not Rules.buy("no_such_thing"), "unknown ids aren't for sale")
+	t.check(Rules.buy("oil_can") and Game.scrap == 18 and Game.count("oil_can") == 1, "buy takes Scrap and gives the item")
+	t.check(not Rules.buy("mega_oil") and Game.scrap == 18, "can't buy what you can't afford")
+	t.check(Rules.sell("oil_can") and Game.scrap == 24 and Game.count("oil_can") == 0, "sell gives half back")
+	t.check(not Rules.sell("oil_can"), "can't sell what you don't have")
+	Game.give("gift_card")
+	t.check(Rules.sell("gift_card") and Game.scrap == 54, "a gift card sells for 30")
+	Game.give("chip_haggle")
+	t.check(Rules.install_chip("chip_haggle"), "install Haggle")
+	t.check(Rules.buy_price("oil_can") == 10 and Rules.buy_price("mega_oil") == 28, "Haggle: a fifth off")
+	t.check(Rules.sell_price("oil_can") == 6, "Haggle doesn't change what shops pay")
+	t.check(not Rules.sell("chip_haggle"), "an installed chip's only copy can't be sold")
+	Rules.uninstall_chip("chip_haggle")
+	t.check(Rules.sell("chip_haggle") and Game.count("chip_haggle") == 0, "an uninstalled chip can be sold")
+	Game.give("cart_wheel")
+	var before := Game.scrap
+	t.check(Rules.sell("cart_wheel") and Game.scrap == before + 30, "parts sell too")
+
+
+func _test_pick(t) -> void:
+	_ch3_game(9, ["pick", "howie", "stamp"])
+	var battle = await _held(t, "carts_pair")
+	var pick = battle.party[0]
+	t.check(pick.id == "pick" and pick.speed > battle.party[1].speed, "Pick is fast")
+	var cart = battle.enemies[0]
+	# Pinch Pinch: Pick's plain attack is two hits.
+	var hp: int = cart.hp
+	await battle._do_attack(pick, cart)
+	var hits := battle.log_lines.filter(func(l): return str(l).begins_with("PICK hits")).size()
+	t.check(hits == 2 and cart.hp < hp, "Pick's attack pinches twice (%d hits)" % hits)
+	# Snatch: lifts an item out of its pockets, once.
+	cart.hp = cart.max_hp
+	var bag := Game.items.duplicate()
+	await battle._skill_pocket(pick, DB.skills.snatch, cart)
+	t.check(cart.pocketed and battle._pocketed.size() == 1, "Snatch pockets something")
+	var got: String = battle._pocketed[0]
+	t.check(Game.count(got) == int(bag.get(got, 0)) + 1, "the pocketed %s is in the bag mid-fight" % got)
+	await battle._skill_pocket(pick, DB.skills.snatch, cart)
+	t.check(battle._pocketed.size() == 1, "an enemy only has one pocketful")
+	# Strip: the part comes off (kept on a Perfect), the cart weakens and is Exposed.
+	cart.hp = cart.max_hp
+	var power: int = cart.power()
+	var speed: int = cart.speed
+	await battle._skill_strip(pick, DB.skills.strip, cart)
+	t.check(cart.stripped_part and Game.count("cart_wheel") == 1, "Strip takes the cart's wheel")
+	t.check(cart.power() < power and cart.speed < speed and cart.statuses.has("exposed"), "a stripped cart is weaker and Exposed")
+	# Cheap Shot: double on an off-guard enemy.
+	var other = battle.enemies[1]
+	other.hp = 99
+	other.max_hp = 99
+	await battle._do_skill(pick, "cheap_shot", other)
+	var clean: int = 99 - other.hp
+	t.check(clean == Rules.damage(pick.power() + 1, other.plating(), "perfect"), "Cheap Shot hits normally on a wary enemy")
+	cart.hp = 99
+	cart.max_hp = 99
+	var doubled := Rules.damage(pick.power() + 1, cart.plating(), "perfect") * 2
+	await battle._do_skill(pick, "cheap_shot", cart)
+	t.check(99 - cart.hp == doubled, "Cheap Shot doubles on an Exposed enemy (%d, wanted %d)" % [99 - cart.hp, doubled])
+	# Strip a chip off a worn-down enemy: it keeps fighting.
+	other.max_hp = 16
+	other.hp = 5
+	await battle._skill_strip(pick, DB.skills.strip, other)
+	t.check(other.stripped_chip and "chip_herd_instinct" in battle._extracted and other.alive(), "Strip pries a chip off a worn-down enemy")
+	await battle._skill_extract(battle.party[1], DB.skills.sign_for_it, other)
+	t.check(battle._extracted.count("chip_herd_instinct") == 1, "and there's no second chip to sign for")
+	# Dust Up distracts every enemy; Scuttle dodges the next hit.
+	Game.charge = Rules.max_charge()
+	await battle._do_skill(pick, "dust_up", "all")
+	t.check(battle._alive(battle.enemies).all(func(e): return e.statuses.has("distracted")), "Dust Up distracts them all")
+	Rules.set_hp("pick", 20)
+	await battle._do_skill(pick, "scuttle", pick)
+	pick.hp = 20
+	await battle._enemy_hit(cart, pick, {"name": "Ram", "kind": "hit", "power": 3})
+	t.check(pick.hp == 20 and not pick.statuses.has("evade"), "Scuttle: the hit whiffs")
+	battle.queue_free()
+	await t.get_tree().process_frame
+	# A whole fight with Pick up front.
+	_ch3_game(9, ["pick", "howie", "stamp"])
+	seed(5)
+	var result: Dictionary = await _battle(t, "carts_herd", "good")
+	t.check(result.get("outcome") == "win", "Pick and Howie beat a cart herd (got %s)" % result.get("outcome"))
+
+
+func _test_mall_tricks(t) -> void:
+	# Mannequins: watched, they freeze; unwatched, they creep in and grab.
+	_ch3_game()
+	var battle = await _held(t, "mannequins_pair")
+	var a = battle.enemies[0]
+	var b = battle.enemies[1]
+	var x: float = b.home.x
+	battle.scripted = [{"type": "attack", "target": a}, {"type": "attack", "target": a}]
+	await battle._player_phase()
+	var hp_before := Rules.current_hp("stamp") + Rules.current_hp("howie")
+	battle.forced_sync = "miss"
+	battle.sync.forced = "miss"
+	await battle._enemy_phase()
+	t.check(a.creep == 0 and b.creep == 1 and b.home.x < x, "the watched mannequin froze; the other crept closer")
+	t.check(Rules.current_hp("stamp") + Rules.current_hp("howie") < hp_before, "an unwatched mannequin attacks")
+	t.check(b.in_reach(), "and it's in reach now")
+	battle.queue_free()
+	await t.get_tree().process_frame
+	# Cart herds are braver together; ad drones Distract.
+	_ch3_game()
+	battle = await _held(t, "carts_herd")
+	t.check(battle._enemy_power(battle.enemies[0]) == battle.enemies[0].power() + 2, "a cart in a herd hits harder")
+	for i in 3:
+		battle.enemies[i].hp = 0
+	t.check(battle._enemy_power(battle.enemies[3]) == battle.enemies[3].power(), "a lone cart doesn't")
+	battle.queue_free()
+	await t.get_tree().process_frame
+	_ch3_game()
+	battle = await _held(t, "ads_trio")
+	battle.sync.forced = "miss"
+	var stamp = battle.party[0]
+	await battle._enemy_hit(battle.enemies[0], stamp, {"name": "Pop-Up Ad", "kind": "hit", "power": 0, "status": "distracted", "chance": 1.0})
+	t.check(stamp.statuses.has("distracted"), "an ad Distracts")
+	var power: int = stamp.power()
+	stamp.statuses.erase("distracted")
+	t.check(stamp.power() == power + 1, "a Distracted robot hits softer")
+	Game.give("chip_ad_blocker")
+	Rules.install_chip("chip_ad_blocker")
+	await battle._enemy_hit(battle.enemies[0], stamp, {"name": "Pop-Up Ad", "kind": "hit", "power": 0, "status": "distracted", "chance": 1.0})
+	t.check(not stamp.statuses.has("distracted"), "Ad Blocker keeps ads out")
+	battle.queue_free()
+	await t.get_tree().process_frame
+	# Sump crawlers drink Charge to heal; a Perfect guard gives them nothing.
+	_ch3_game()
+	battle = await _held(t, "sump_pair")
+	var crawler = battle.enemies[0]
+	crawler.hp = 10
+	Game.charge = 10
+	battle.sync.forced = "miss"
+	await battle._enemy_hit(crawler, battle.party[0], {"name": "Siphon", "kind": "siphon", "power": 0, "drain": 3})
+	t.check(Game.charge == 7 and crawler.hp == 16, "Siphon drinks 3 Charge and heals 6 (charge %d, hp %d)" % [Game.charge, crawler.hp])
+	battle.sync.forced = "perfect"
+	await battle._enemy_hit(crawler, battle.party[0], {"name": "Siphon", "kind": "siphon", "power": 0, "drain": 3})
+	t.check(Game.charge == 7, "a Perfect guard keeps the battery shut")
+	battle.queue_free()
+	await t.get_tree().process_frame
+	# Every Chapter 3 encounter is won at level 8 with Good timing.
+	for id in CH3_ENCOUNTERS:
+		if DB.encounters[id].get("can_flee", true):
+			_ch3_game()
+			seed(hash(id))
+			var result: Dictionary = await _battle(t, id, "good")
+			t.check(result.get("outcome") == "win", "%s is won at level 8 with Good timing (got %s)" % [id, result.get("outcome")])
+
+
+func _test_offers(t) -> void:
+	_ch3_game(10)
+	var battle = await _held(t, "customer_boss")
+	var boss = battle.enemies[0]
+	battle.offer_policy = "accept"
+	Game.charge = 10
+	await battle._do_offer(boss, "membership")
+	t.check(Game.charge == 7 and battle.party.all(func(f): return f.statuses.has("member")), "accept Membership: pay 3 Charge, members take less")
+	Game.scrap = 50
+	await battle._do_offer(boss, "warranty")
+	t.check(Game.scrap == 35 and battle.party[0].statuses.has("warranty"), "accept the Warranty: pay 15 Scrap")
+	battle.sync.forced = "miss"
+	var hp: int = battle.party[0].hp
+	await battle._enemy_hit(boss, battle.party[0], {"name": "Upsell", "kind": "hit", "power": 0})
+	t.check(battle.party[0].hp == hp and not battle.party[0].statuses.has("warranty"), "the warranty covers one hit")
+	battle.offer_policy = "decline"
+	await battle._do_offer(boss, "warranty")
+	t.check(str(boss.pending_move.get("name", "")) == "No Refunds", "decline the Warranty: NO REFUNDS winds up")
+	Game.scrap = 0
+	battle.offer_policy = "accept"
+	await battle._do_offer(boss, "warranty")
+	t.check(battle.offers[-1] == ["warranty", "decline"], "no Scrap, no deal")
+	Game.scrap = 12
+	Game.charge = 0
+	await battle._do_offer(boss, "pay_later")
+	t.check(Game.charge == Rules.max_charge() and int(battle._debt.get("scrap", 0)) == 20, "Buy Now: a full battery and a debt")
+	for i in 3:
+		await battle._collect_debt()
+	t.check(Game.scrap == 0 and battle._debt.is_empty(), "Pay Later: it collects what you have")
+	battle.offer_policy = "decline"
+	await battle._do_offer(boss, "membership")
+	t.check(battle.party[0].statuses.has("distracted"), "decline Membership: the mailing list Distracts")
+	battle.queue_free()
+	await t.get_tree().process_frame
+
+
+func _test_mk2_fight(t) -> void:
+	_ch3_game(9)
+	Game.give("reinforced_chassis")
+	Rules.equip("howie", "chassis", "reinforced_chassis")
+	seed(21)
+	var battle = BattleScene.instantiate()
+	battle.setup("reclaimer_mk2_boss")
+	battle.fast = true
+	battle.auto = true
+	battle.forced_sync = "good"
+	var box := {"result": {}, "reclaimed": {}}
+	battle.finish_hook = func(r): box.result = r
+	t.add_child(battle)
+	for i in 12000:
+		await t.get_tree().process_frame
+		if box.reclaimed.is_empty() and not battle._reclaimed.is_empty():
+			box.reclaimed = battle._reclaimed.duplicate()
+		if not box.result.is_empty():
+			break
+	t.check(box.result.get("outcome") == "win", "Reclaimer Mk2 can be beaten at level 9 with Good timing (got %s)" % box.result.get("outcome"))
+	var boss = battle.enemies[0]
+	t.check(boss.reassembled and boss.phase == 2, "Mk2 reassembled")
+	t.check(box.reclaimed.get("robot") == "howie" and box.reclaimed.get("part") == "reinforced_chassis", "Mk2 reclaimed Howie's chassis (%s)" % [box.reclaimed])
+	t.check(Game.robots.howie.parts.get("chassis") == "reinforced_chassis" and Game.count("reinforced_chassis") == 0, "and Howie has it back on after the fight")
+	t.check("chip_salvage_rights" in box.result.get("rewards", {}).get("chips", []), "Mk2's chip on defeat")
+	battle.queue_free()
+	await t.get_tree().process_frame
+
+
+func _test_customer_fight(t) -> void:
+	for policy in ["", "decline"]:
+		_ch3_game(10)
+		seed(33)
+		var battle = BattleScene.instantiate()
+		battle.setup("customer_boss")
+		battle.fast = true
+		battle.auto = true
+		battle.forced_sync = "good"
+		battle.offer_policy = policy
+		var box := {"result": {}}
+		battle.finish_hook = func(r): box.result = r
+		t.add_child(battle)
+		for i in 15000:
+			await t.get_tree().process_frame
+			if not box.result.is_empty():
+				break
+		var label := "taking turns" if policy == "" else "refusing every deal"
+		t.check(box.result.get("outcome") == "win", "Valued Customer beaten at level 10, %s (got %s)" % [label, box.result.get("outcome")])
+		t.check(battle.enemies[0].phase == 3, "it went through all three phases (%d)" % battle.enemies[0].phase)
+		var made: Array = battle.offers.map(func(o): return o[0])
+		t.check("membership" in made and "warranty" in made and "pay_later" in made, "every phase made its offer (%s)" % [made])
+		if policy == "":
+			t.check(battle.offers.any(func(o): return o[1] == "accept") and battle.offers.any(func(o): return o[1] == "decline"), "offers both accepted and declined")
+		else:
+			t.check(battle.offers.all(func(o): return o[1] == "decline"), "every offer refused")
+		t.check("chip_loyalty_card" in box.result.get("rewards", {}).get("chips", []), "Loyalty Card on defeat")
+		battle.queue_free()
+		await t.get_tree().process_frame

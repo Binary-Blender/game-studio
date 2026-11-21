@@ -88,5 +88,45 @@
     "field": false,
     "battle": true,
     "price": 20
+  },
+  "mall_soda": {
+    "name": "Mall Soda",
+    "kind": "charge",
+    "amount": 8,
+    "target": "none",
+    "desc": "Restores 8 Charge. Flat, warm, and still somehow fizzing.",
+    "field": true,
+    "battle": true,
+    "price": 24
+  },
+  "gift_card": {
+    "name": "Gift Card",
+    "kind": "valuable",
+    "amount": 0,
+    "target": "none",
+    "desc": "Worth 60 Scrap to anyone who still believes in gift cards. Sell it.",
+    "field": false,
+    "battle": false,
+    "price": 60
+  },
+  "foam_patch": {
+    "name": "Foam Patch",
+    "kind": "revive",
+    "amount": 35,
+    "target": "ally_down",
+    "desc": "Expanding sealant foam. Brings a downed robot back with a third of its Integrity.",
+    "field": true,
+    "battle": true,
+    "price": 20
+  },
+  "sale_oil": {
+    "name": "Sale Oil",
+    "kind": "heal",
+    "amount": 16,
+    "target": "ally",
+    "desc": "Repairs 16 Integrity. Two for one, best before thirty-eight years ago.",
+    "field": true,
+    "battle": true,
+    "price": 20
   }
 }

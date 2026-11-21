@@ -493,5 +493,555 @@
       ]
     },
     "blurb": "Chairman of the Maple Lane Homeowners' Association. The rules are the rules."
+  },
+  "mannequin_guard": {
+    "name": "MANNEQUIN GUARD",
+    "art": "mannequin_guard",
+    "integrity": 26,
+    "power": 8,
+    "plating": 2,
+    "speed": 3,
+    "xp": 9,
+    "scrap": 10,
+    "chip": "chip_poker_face",
+    "part": "mannequin_arm",
+    "strip": {
+      "power": -2
+    },
+    "pockets": [
+      "sale_oil",
+      "gift_card"
+    ],
+    "creeps": 1,
+    "moves": [
+      {
+        "name": "Cold Hands",
+        "kind": "hit",
+        "power": 0,
+        "weight": 1,
+        "step": true
+      },
+      {
+        "name": "Display Grab",
+        "kind": "hit",
+        "power": 4,
+        "weight": 1,
+        "reach": true
+      }
+    ],
+    "height": 1.85,
+    "color": "#c9b8a6",
+    "drops": [
+      {
+        "id": "sale_oil",
+        "chance": 0.3
+      },
+      {
+        "id": "mannequin_arm",
+        "chance": 0.04
+      }
+    ],
+    "blurb": "Mall security. It only moves, and only attacks, when nobody is looking at it. Attack it and it freezes mid-step."
+  },
+  "cart_stray": {
+    "name": "CART STRAY",
+    "art": "cart_stray",
+    "integrity": 16,
+    "power": 5,
+    "plating": 1,
+    "speed": 7,
+    "xp": 6,
+    "scrap": 7,
+    "chip": "chip_herd_instinct",
+    "part": "cart_wheel",
+    "strip": {
+      "speed": -3,
+      "power": -1
+    },
+    "pockets": [
+      "grease_tin",
+      "mall_soda"
+    ],
+    "herd": 2,
+    "moves": [
+      {
+        "name": "Ram",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Rattle",
+        "kind": "hit",
+        "power": -1,
+        "weight": 2,
+        "hits": 2
+      },
+      {
+        "name": "Stampede",
+        "kind": "all",
+        "power": 1,
+        "weight": 1,
+        "telegraph": true,
+        "windup": "The carts rattle and line up... a STAMPEDE is coming! (guard!)"
+      }
+    ],
+    "height": 1.1,
+    "color": "#8c9aa3",
+    "drops": [
+      {
+        "id": "grease_tin",
+        "chance": 0.3
+      },
+      {
+        "id": "cart_wheel",
+        "chance": 0.04
+      }
+    ],
+    "blurb": "A feral shopping cart. Alone it's skittish. In a herd it's brave: every other cart makes it hit harder."
+  },
+  "ad_drone": {
+    "name": "AD DRONE",
+    "art": "ad_drone",
+    "integrity": 15,
+    "power": 6,
+    "plating": 0,
+    "speed": 8,
+    "xp": 7,
+    "scrap": 8,
+    "chip": "chip_ad_blocker",
+    "part": "ad_lens",
+    "strip": {
+      "power": -1
+    },
+    "pockets": [
+      "mall_soda",
+      "gift_card"
+    ],
+    "flying": true,
+    "moves": [
+      {
+        "name": "Pop-Up Ad",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3,
+        "ranged": true,
+        "status": "distracted",
+        "chance": 0.7,
+        "turns": 2
+      },
+      {
+        "name": "Jingle",
+        "kind": "all",
+        "power": -2,
+        "weight": 2,
+        "ranged": true,
+        "status": "distracted",
+        "chance": 0.4,
+        "turns": 2
+      },
+      {
+        "name": "Screen Burn",
+        "kind": "hit",
+        "power": 2,
+        "weight": 1,
+        "ranged": true
+      }
+    ],
+    "height": 1.0,
+    "color": "#d65a8a",
+    "drops": [
+      {
+        "id": "mall_soda",
+        "chance": 0.25
+      }
+    ],
+    "blurb": "A hovering advert screen. Its ads are DISTRACTING: a distracted robot hits softer, its timing is tighter, and it isn't watching the mannequins."
+  },
+  "sump_crawler": {
+    "name": "SUMP CRAWLER",
+    "art": "sump_crawler",
+    "integrity": 22,
+    "power": 7,
+    "plating": 2,
+    "speed": 4,
+    "xp": 8,
+    "scrap": 9,
+    "chip": "chip_siphon",
+    "part": "pump_heart",
+    "strip": {
+      "plating": -1
+    },
+    "pockets": [
+      "spare_cell",
+      "coolant"
+    ],
+    "moves": [
+      {
+        "name": "Siphon",
+        "kind": "siphon",
+        "power": 0,
+        "weight": 3,
+        "drain": 3
+      },
+      {
+        "name": "Lash",
+        "kind": "hit",
+        "power": 1,
+        "weight": 2
+      },
+      {
+        "name": "Submerge",
+        "kind": "submerge",
+        "power": 0,
+        "weight": 1,
+        "turns": 1
+      }
+    ],
+    "height": 0.8,
+    "color": "#4d6b5e",
+    "drops": [
+      {
+        "id": "spare_cell",
+        "chance": 0.3
+      }
+    ],
+    "blurb": "A pump-leech from the flooded basement. Drinks your Charge to heal itself. Guard the Siphon and it gets nothing."
+  },
+  "security_kiosk": {
+    "name": "SECURITY KIOSK",
+    "art": "security_kiosk",
+    "integrity": 34,
+    "power": 7,
+    "plating": 3,
+    "speed": 2,
+    "xp": 12,
+    "scrap": 15,
+    "chip": "chip_loss_prevention",
+    "part": "kiosk_plate",
+    "strip": {
+      "plating": -2
+    },
+    "pockets": [
+      "gift_card",
+      "patch_kit"
+    ],
+    "stationary": true,
+    "moves": [
+      {
+        "name": "Receipt Check",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3,
+        "ranged": true,
+        "status": "jammed",
+        "chance": 0.5,
+        "turns": 2
+      },
+      {
+        "name": "Call Security",
+        "kind": "summon",
+        "power": 0,
+        "weight": 1,
+        "summon": "mannequin_guard",
+        "needs": "few_allies"
+      },
+      {
+        "name": "Lockdown",
+        "kind": "all",
+        "power": 2,
+        "weight": 1,
+        "ranged": true,
+        "telegraph": true,
+        "windup": "SECURITY KIOSK: \"Please remain where you are.\" The shutters start to drop... (guard!)"
+      }
+    ],
+    "height": 1.7,
+    "color": "#5d6a80",
+    "drops": [
+      {
+        "id": "patch_kit",
+        "chance": 0.3
+      }
+    ],
+    "blurb": "Bolted to the floor. Checks receipts, calls security, never moves."
+  },
+  "reclaimer_mk2": {
+    "name": "RECLAIMER MK2",
+    "art": "reclaimer_mk2",
+    "integrity": 60,
+    "power": 8,
+    "plating": 2,
+    "speed": 6,
+    "xp": 70,
+    "scrap": 70,
+    "chip": "chip_salvage_rights",
+    "part": "shop_sign",
+    "strip": {
+      "plating": -1
+    },
+    "pockets": [
+      "mega_oil"
+    ],
+    "moves": [
+      {
+        "name": "Mannequin Arms",
+        "kind": "hit",
+        "power": -2,
+        "weight": 3,
+        "hits": 2
+      },
+      {
+        "name": "Cart Ram",
+        "kind": "hit",
+        "power": 1,
+        "weight": 2
+      },
+      {
+        "name": "Sign Swing",
+        "kind": "all",
+        "power": -1,
+        "weight": 2,
+        "ranged": true
+      },
+      {
+        "name": "Grinder",
+        "kind": "hit",
+        "power": 5,
+        "weight": 1,
+        "telegraph": true,
+        "windup": "RECLAIMER MK2's grinder spins up behind a shop sign... (guard it!)"
+      }
+    ],
+    "height": 2.6,
+    "color": "#5a5048",
+    "drops": [],
+    "boss": true,
+    "chip_on_defeat": true,
+    "reassemble": true,
+    "phase2": {
+      "integrity": 42,
+      "power": 1,
+      "plating": 0,
+      "reclaim_part": true,
+      "hunt": "howie",
+      "banner": "RECLAIMER MK2 drags itself back together, and RECLAIMS a part off one of you to do it!",
+      "moves": [
+        {
+          "name": "Claw",
+          "kind": "hit",
+          "power": 0,
+          "weight": 3
+        },
+        {
+          "name": "Scrap Storm",
+          "kind": "all",
+          "power": 0,
+          "weight": 2,
+          "ranged": true
+        },
+        {
+          "name": "Round Up the Carts",
+          "kind": "summon",
+          "power": 0,
+          "weight": 1,
+          "summon": "cart_stray",
+          "needs": "few_allies"
+        },
+        {
+          "name": "Reclamation Hook",
+          "kind": "hit",
+          "power": 5,
+          "weight": 2,
+          "telegraph": true,
+          "hunt": true,
+          "windup": "RECLAIMER MK2: \"DESERTER H-9. RECLAMATION IN PROGRESS.\" A hook swings for Howie... (guard!)"
+        }
+      ]
+    },
+    "blurb": "The Reclaimer, rebuilt from the mall: mannequin arms, a cart chassis, a shop sign for a shield. It reclaims what it needs."
+  },
+  "valued_customer_boss": {
+    "name": "VALUED CUSTOMER",
+    "art": "valued_customer_boss",
+    "integrity": 124,
+    "power": 10,
+    "plating": 2,
+    "speed": 5,
+    "xp": 110,
+    "scrap": 90,
+    "chip": "chip_loyalty_card",
+    "pockets": [
+      "gift_card"
+    ],
+    "opening": "membership",
+    "moves": [
+      {
+        "name": "Warm Welcome",
+        "kind": "all",
+        "power": -2,
+        "weight": 3,
+        "ranged": true
+      },
+      {
+        "name": "Upsell",
+        "kind": "hit",
+        "power": 0,
+        "weight": 3
+      },
+      {
+        "name": "Limited Time Offer",
+        "kind": "offer",
+        "offer": "membership",
+        "weight": 1
+      }
+    ],
+    "offers": {
+      "membership": {
+        "pitch": "BECOME A VALUED MEMBER! Just 3 CHARGE! Members take less damage. Limited time only!",
+        "cost": {
+          "charge": 3
+        },
+        "accept": {
+          "status": "member",
+          "turns": 4,
+          "say": "Welcome to the family! Your membership card is in the post."
+        },
+        "decline": {
+          "status": "distracted",
+          "turns": 2,
+          "say": "No? No problem! We've added you to our MAILING LIST!"
+        },
+        "decline_desc": "Your robots get Distracted by the mailing list."
+      },
+      "warranty": {
+        "pitch": "EXTENDED WARRANTY! Only 15 SCRAP! The next hit on each robot is COVERED!",
+        "cost": {
+          "scrap": 15
+        },
+        "accept": {
+          "status": "warranty",
+          "turns": 5,
+          "say": "Thank you for your purchase! Please keep your receipt."
+        },
+        "decline": {
+          "windup": "no_refunds",
+          "say": "Then we can't be held responsible for what happens next. NO REFUNDS!"
+        },
+        "decline_desc": "It winds up NO REFUNDS: a big hit on everyone next turn."
+      },
+      "pay_later": {
+        "pitch": "BUY NOW, PAY LATER! A FULL BATTERY today, and just 20 SCRAP in three easy turns!",
+        "cost": {
+          "scrap_later": 20
+        },
+        "accept": {
+          "charge": 99,
+          "debt": 20,
+          "debt_turns": 3,
+          "say": "Wonderful! We'll be in touch. Soon."
+        },
+        "decline": {
+          "status": "boosted",
+          "turns": 3,
+          "self": true,
+          "say": "PRICE HIKE! Everything is MORE now! Including this!"
+        },
+        "decline_desc": "PRICE HIKE: it hits harder for 3 turns."
+      }
+    },
+    "special_moves": {
+      "no_refunds": {
+        "name": "No Refunds",
+        "kind": "all",
+        "power": 4,
+        "telegraph": true,
+        "ranged": true,
+        "windup": "VALUED CUSTOMER's screens all flash NO REFUNDS... (guard!)"
+      }
+    },
+    "height": 3.2,
+    "color": "#c75a8f",
+    "drops": [],
+    "boss": true,
+    "chip_on_defeat": true,
+    "phases": [
+      {
+        "at": 0.66,
+        "power": 0,
+        "banner": "VALUED CUSTOMER: \"ATTENTION SHOPPERS! Our CLEARANCE EVENT starts NOW!\"",
+        "offer": "warranty",
+        "moves": [
+          {
+            "name": "Pop-Up Ads",
+            "kind": "summon",
+            "power": 0,
+            "weight": 2,
+            "summon": "ad_drone",
+            "needs": "few_allies"
+          },
+          {
+            "name": "Price Gun",
+            "kind": "hit",
+            "power": 0,
+            "weight": 3,
+            "ranged": true,
+            "status": "jammed",
+            "chance": 0.5,
+            "turns": 2
+          },
+          {
+            "name": "Escalator Treads",
+            "kind": "hit",
+            "power": -2,
+            "weight": 2,
+            "hits": 2
+          },
+          {
+            "name": "Limited Time Offer",
+            "kind": "offer",
+            "offer": "warranty",
+            "weight": 1
+          }
+        ]
+      },
+      {
+        "at": 0.33,
+        "power": 1,
+        "banner": "The lights go red. VALUED CUSTOMER: \"We're CLOSING. Please make your FINAL PURCHASES.\"",
+        "offer": "pay_later",
+        "moves": [
+          {
+            "name": "Final Sale",
+            "kind": "all",
+            "power": 0,
+            "weight": 3,
+            "ranged": true
+          },
+          {
+            "name": "Ring It Up",
+            "kind": "steal_scrap",
+            "power": 6,
+            "weight": 2,
+            "ranged": true
+          },
+          {
+            "name": "Shutter Slam",
+            "kind": "hit",
+            "power": 6,
+            "weight": 2,
+            "telegraph": true,
+            "windup": "VALUED CUSTOMER pulls down the shutters... (guard!)"
+          },
+          {
+            "name": "Limited Time Offer",
+            "kind": "offer",
+            "offer": "pay_later",
+            "weight": 1
+          }
+        ]
+      }
+    ],
+    "blurb": "The mall's host AI. It has greeted the flood water every morning for thirty-eight years. It would love to help you today."
   }
 }

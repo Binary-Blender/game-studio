@@ -13,7 +13,11 @@ const BASE_MEMORY := 3
 const SYNC_MULT := {"perfect": 1.5, "good": 1.0, "miss": 0.5}
 ## An overheated robot that vented hits this much harder on its next attack.
 const SUPERCHARGE_MULT := 1.5
-const NEGATIVE_STATUSES := ["jammed", "rusted", "shorted", "stunned"]
+const NEGATIVE_STATUSES := ["jammed", "rusted", "shorted", "stunned", "distracted"]
+## Statuses that leave an enemy open to Pick's Cheap Shot.
+const OFF_GUARD := ["jammed", "rusted", "shorted", "stunned", "distracted", "exposed"]
+## chip_haggle: shop prices are multiplied by this.
+const HAGGLE_MULT := 0.8
 
 
 static func level() -> int:
@@ -146,6 +150,74 @@ static func use_item_field(item_id: String, robot_id: String) -> bool:
 			return false
 	Game.take(item_id)
 	return true
+
+
+## A robot's field abilities. party.json's "field" is a string ("smash") or an
+## array (["smash", "wade"]); this always gives an array.
+static func field_abilities(robot_id: String) -> Array:
+	var field = DB.party.get(robot_id, {}).get("field", [])
+	if field is Array:
+		return field.map(func(a): return str(a))
+	return [] if str(field) == "" else [str(field)]
+
+
+# --- shops and prices --------------------------------------------------------------
+
+## The data entry for an item, part or chip id ({} if none).
+static func entry(id: String) -> Dictionary:
+	for table in [DB.items, DB.parts, DB.chips]:
+		if table.has(id):
+			return table[id]
+	return {}
+
+
+## What a shop charges, in Scrap (0 = not for sale). chip_haggle knocks a fifth off.
+static func buy_price(id: String) -> int:
+	var price := int(entry(id).get("price", 0))
+	if price <= 0:
+		return 0
+	if has_effect("haggle"):
+		price = maxi(1, roundi(price * HAGGLE_MULT))
+	return price
+
+
+## What a shop pays: half the list price, rounded down (0 = can't be sold).
+static func sell_price(id: String) -> int:
+	return int(entry(id).get("price", 0)) / 2
+
+
+## How many of `id` could be sold: owned, minus an installed chip's copy.
+static func sellable(id: String) -> int:
+	return maxi(0, Game.count(id) - (1 if id in Game.chips_installed else 0))
+
+
+## Buys one: pays Scrap and puts it in the inventory. False if it can't.
+static func buy(id: String) -> bool:
+	var price := buy_price(id)
+	if price <= 0 or Game.scrap < price:
+		return false
+	Game.add_scrap(-price)
+	Game.give(id)
+	return true
+
+
+## Sells one from the inventory for sell_price. False if there's none to sell.
+static func sell(id: String) -> bool:
+	var price := sell_price(id)
+	if price <= 0 or sellable(id) <= 0:
+		return false
+	Game.take(id)
+	Game.add_scrap(price)
+	return true
+
+
+## A shop from data/shops.json ({"name", "greeting", "stock": [ids]}), or {}.
+static func shop(id: String) -> Dictionary:
+	var shops = DB.get("shops")
+	if not shops is Dictionary or (shops as Dictionary).is_empty():
+		var file := FileAccess.open("res://data/shops.json", FileAccess.READ)
+		shops = JSON.parse_string(file.get_as_text()) if file else {}
+	return shops.get(id, {}) if shops is Dictionary else {}
 
 
 # --- XP and firmware -------------------------------------------------------------
