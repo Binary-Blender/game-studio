@@ -213,11 +213,7 @@ static func sell(id: String) -> bool:
 
 ## A shop from data/shops.json ({"name", "greeting", "stock": [ids]}), or {}.
 static func shop(id: String) -> Dictionary:
-	var shops = DB.get("shops")
-	if not shops is Dictionary or (shops as Dictionary).is_empty():
-		var file := FileAccess.open("res://data/shops.json", FileAccess.READ)
-		shops = JSON.parse_string(file.get_as_text()) if file else {}
-	return shops.get(id, {}) if shops is Dictionary else {}
+	return DB.shops.get(id, {})
 
 
 # --- XP and firmware -------------------------------------------------------------
