@@ -153,6 +153,45 @@
   "frames": 1,
   "height": 1.0
  },
+ "corporal_hatch": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    14,
+    17
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/corporal_hatch.png",
+  "fps": 8,
+  "frame_size": [
+   241,
+   418
+  ],
+  "frames": 18,
+  "ground_px": 35,
+  "height": 1.989,
+  "model_height": 1.766
+ },
+ "corporal_hatch_portrait": {
+  "file": "res://art/characters/corporal_hatch_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
  "grader": {
   "anim_fps": {
    "idle": 6,
