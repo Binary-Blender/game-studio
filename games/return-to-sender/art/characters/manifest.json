@@ -987,6 +987,44 @@
   "height": 2.031,
   "model_height": 1.941
  },
+ "scarecrow_sentry": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    6,
+    10
+   ],
+   "hurt": [
+    11,
+    12
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    13,
+    13
+   ],
+   "walk": [
+    0,
+    5
+   ]
+  },
+  "file": "res://art/characters/scarecrow_sentry.png",
+  "fps": 10,
+  "frame_size": [
+   350,
+   584
+  ],
+  "frames": 14,
+  "ground_px": 45,
+  "height": 2.783,
+  "model_height": 2.481
+ },
  "scrap_rat": {
   "anim_fps": {
    "idle": 6,
