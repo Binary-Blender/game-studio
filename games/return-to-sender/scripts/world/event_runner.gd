@@ -9,7 +9,7 @@ extends Node
 
 const COMMANDS := ["say", "choice", "flag", "unflag", "if", "join", "leave", "give", "take",
 	"scrap", "battle", "goto", "move", "face", "wait", "shake", "fade", "sfx", "music",
-	"title", "heal", "save", "show", "hide"]
+	"title", "heal", "save", "show", "hide", "shop"]
 
 var area   # the area node (area.gd)
 ## Tests: no waiting anywhere.
@@ -171,6 +171,9 @@ func _do(c: Dictionary) -> void:
 			area.set_actor_visible(str(c.show), true)
 		"hide":
 			area.set_actor_visible(str(c.hide), false)
+		"shop":
+			area.dialogue.close()
+			await area.open_shop(str(c.shop))
 		_:
 			push_warning("Event: unknown command, skipped: %s" % str(c))
 

@@ -95,7 +95,7 @@ func _ready() -> void:
 	add_child(_toast)
 
 	_help = _label(14, Color(PAPER, 0.7))
-	_help.text = "Move  WASD / stick      Interact  E / A      Ability  Q / X      Menu  Esc / Start"
+	_help.text = "Move  WASD / stick      Interact  E / A      Ability  Q / X      Leader  Tab / Y      Menu  Esc / Start"
 	_help.anchor_top = 1.0
 	_help.anchor_bottom = 1.0
 	_help.offset_left = 28
@@ -139,6 +139,9 @@ func refresh() -> void:
 	var names := PackedStringArray()
 	for id in Game.party:
 		names.append(str(DB.party.get(id, {}).get("name", str(id).to_upper())))
+	# The leader (who walks in front and uses the field) comes first, marked.
+	if names.size() > 1:
+		names[0] = "▸ " + names[0]
 	_party.text = "  ·  ".join(names)
 	_scrap.text = "SCRAP  %d" % Game.scrap
 

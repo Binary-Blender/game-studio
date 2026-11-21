@@ -6,20 +6,38 @@ extends Node3D
 ##   name), bounds [x_min, z_min, x_max, z_max], camera {x_min, x_max, height,
 ##   distance, look_y, fov}, entries {name: [x, z]}, pieces, actors, exits,
 ##   enemies, triggers, on_enter (event id or inline commands).
+##   water: zones [{"x": [from, to], "z": [from, to], "depth": "deep" |
+##   "shallow", "art": "water_surface", "draw": true}] (water.gd). Deep water
+##   stops the party unless the leader can wade (Howie); the others ride on
+##   his back. Shallow slows walking a little. Zones draw their own water;
+##   "draw": false if the area lays flat water pieces there itself.
 ## Piece keys: art, pos, height, y, mirror, block, shaded, if_flag, unless_flag.
 ##   A piece with "requires" or "event" behaves as an actor (it needs an "id").
+##   flat (true, or "flat" in the art's manifest entry): lies on the ground,
+##     centred on pos; size [w, d] (default: the art's own), tile (metres; the
+##     manifest's "tile" by default) repeats it. Water art gets the water look:
+##     a puddle (an uneven oval) unless "shape": "rect"; "depth" picks the tone.
 ## Actor keys: id, art ("" = invisible hotspot), pos, height, mirror, block,
 ##   verb ("Look"), radius (1.8), event, if_flag, unless_flag, shaded, anim,
-##   requires ("flatpack" | "smash" | "scan"): a party field ability opens it;
-##     flatpack carries Stamp across it, smash removes it for good
-##     (flag cleared.<area>.<id>), scan is how hidden actors are found.
+##   requires ("flatpack" | "smash" | "scan" | "wade" | "dig"): a party field
+##     ability opens it; flatpack carries Stamp across it, smash removes it for
+##     good (flag cleared.<area>.<id>), scan is how hidden actors are found,
+##     wade is deep water only a wading leader crosses (asking puts Howie in
+##     front), dig (Pick) digs it up for good (cleared.<area>.<id>) and hands
+##     over what's inside: gives ("item_id" or ["item_id", count]), scrap (n),
+##     reveals (actor ids, or one id, kept hidden until it's dug up).
 ##   hidden (true): only Mercy finds it: her Scan (ability button), or just
 ##     walking close with Mercy in the party (flag found.<area>.<id>).
 ##   on_use: event run after the ability works. sets_flag: flag set then too.
 ## Enemy keys: id, art, encounter, pos, patrol, speed, chase_speed, sight,
 ##   if_flag, unless_flag. Beaten ones stay gone (defeated.<area>.<id>).
+##   Enemies keep out of deep water unless they start in it.
 ## Exit keys: pos, radius (1.2), to, entry, requires_flag, locked_event, label,
-##   requires (an ability the party must have; flatpack exits fold Stamp flat).
+##   requires (an ability the party must have; flatpack exits fold Stamp flat;
+##   wade needs the leader to wade).
+## The leader (Game.party[0]) walks in front; Tab / Y (switch_leader) puts the
+##   next robot in front. Field abilities belong to the whole party, except
+##   wading, which the leader must do. party.json "field" is a string or a list.
 ## Conditions (if_flag, unless_flag, the "if" command) also take "item:<id>".
 ## Conditions are re-checked whenever a flag or the inventory changes.
 ## Trigger keys: id, pos, radius (1.5), event, once, if_flag, unless_flag.
@@ -35,12 +53,15 @@ const DialogueBox := preload("res://scripts/world/dialogue_box.gd")
 const Hud := preload("res://scripts/world/hud.gd")
 const Backdrops := preload("res://scripts/world/backdrops.gd")
 const InputSetup := preload("res://scripts/world/input_setup.gd")
+const Water := preload("res://scripts/world/water.gd")
 
 const PAUSE_MENU := "res://scenes/ui/pause_menu.tscn"
 const SAVE_MENU := "res://scenes/ui/save_menu.tscn"
-## Field abilities when party.json doesn't say ("field": "smash").
-const DEFAULT_ABILITY := {"stamp": "flatpack", "howie": "smash", "mercy": "scan"}
-const ABILITY_VERB := {"flatpack": "Flat-pack", "smash": "Smash", "scan": "Scan"}
+const SHOP_SCENE := "res://scenes/ui/shop.tscn"
+## Field abilities each robot has whatever party.json says (its "field", a
+## string or a list, adds to these).
+const DEFAULT_ABILITY := {"stamp": ["flatpack"], "howie": ["smash", "wade"], "mercy": ["scan"], "pick": ["dig"]}
+const ABILITY_VERB := {"flatpack": "Flat-pack", "smash": "Smash", "scan": "Scan", "wade": "Wade", "dig": "Dig"}
 const SCAN_RANGE := 7.0
 ## Camera defaults: low and a little back, aimed so the party stands in the
 ## middle band of the screen (feet near 70%, a tall robot's head near 35%).
@@ -61,6 +82,7 @@ var data := {}
 var area_id := ""
 var player: Player
 var camera: Camera3D
+var water: Node3D       # water.gd: zones, ripples, reflections
 var followers: Array = []
 var actors := {}       # id -> {"data", "node", "blocker", "active"}
 var enemies: Array = []
@@ -74,6 +96,10 @@ var is_loaded := false
 ## Tests: record battle/goto requests instead of changing scene.
 var test_mode := false
 var requested := {}
+## Shops the shop command opened (tests read it). shop_packed: a stand-in shop
+## scene for tests (otherwise SHOP_SCENE; in test mode without one, skipped).
+var shops_opened: Array = []
+var shop_packed: PackedScene = null
 
 var _bounds := [-10.0, -2.5, 10.0, 2.5]
 var _cam := {}
@@ -93,6 +119,8 @@ var _talking := false
 var _talk_focus: Node3D = null
 var _event_actor: Node3D = null
 var _look_y := CAM_LOOK_Y
+var _revealed_by := {}    # actor/piece id -> the dig actor that uncovers it
+var _water_hint := 0.0
 
 
 func _ready() -> void:
@@ -118,17 +146,32 @@ func _ready() -> void:
 func _build() -> void:
 	var b: Array = data.get("bounds", _bounds)
 	_bounds = [float(b[0]), float(b[1]), float(b[2]), float(b[3])]
-	_particles = Backdrops.build(self, str(data.get("backdrop", "rust_dusk")), str(data.get("ground", "ground_dirt")), _bounds)
+	var backdrop := str(data.get("backdrop", "rust_dusk"))
+	_particles = Backdrops.build(self, backdrop, str(data.get("ground", "ground_dirt")), _bounds)
 	Backdrops.add_lights(self, data.get("lights", []))
+	water = Water.new()
+	add_child(water)
+	water.setup(self, data.get("water", []), Backdrops.preset(backdrop))
+
+	for list in [data.get("pieces", []), data.get("actors", [])]:
+		for entry in list:
+			if str(entry.get("requires", "")) != "dig":
+				continue
+			var uncovers = entry.get("reveals", [])
+			for rid in (uncovers if uncovers is Array else [uncovers]):
+				_revealed_by[str(rid)] = str(entry.get("id", ""))
 
 	for piece in data.get("pieces", []):
 		if piece.has("requires") or piece.has("event"):
 			_add_actor(piece)
 			continue
+		if piece.get("flat", DB.art(str(piece.get("art", ""))).get("flat", false)):
+			_pieces.append({"data": piece, "node": water.add_flat(piece, _shown_here(piece)), "blocker": {}})
+			continue
 		var card := _card(str(piece.get("art", "")), float(piece.get("height", 0.0)), 2.0, piece.get("shaded", true))
 		card.position = _v(piece.pos, float(piece.get("y", 0.0)))
 		card.set_mirrored(piece.get("mirror", false))
-		card.visible = _shown(piece)
+		card.visible = _shown_here(piece)
 		add_child(card)
 		var blocker := {}
 		if float(piece.get("block", 0)) > 0.0:
@@ -147,9 +190,11 @@ func _build() -> void:
 		enemy.position = _v(entry.pos)
 		enemy.visible = _shown(entry)
 		enemy.blockers = blockers
+		enemy.water = water
 		enemy.bounds = Rect2(_bounds[0], _bounds[1], _bounds[2] - _bounds[0], _bounds[3] - _bounds[1])
 		add_child(enemy)
 		enemies.append(enemy)
+		water.track(enemy, "enemy")
 
 	for exit in data.get("exits", []):
 		var label := Label3D.new()
@@ -166,8 +211,11 @@ func _build() -> void:
 	player.setup(_card(_robot_art(lead), float(DB.party.get(lead, {}).get("height", 0.0)), 1.55))
 	player.bounds = Rect2(_bounds[0], _bounds[1], _bounds[2] - _bounds[0], _bounds[3] - _bounds[1])
 	player.blockers = blockers
+	player.water = water
 	player.position = _start_position()
 	add_child(player)
+	water.track(player, "player")
+	_update_wading()
 	if player.position.x > (_bounds[0] + _bounds[2]) / 2.0 and Game.pending_entry != "":
 		player.face(-1.0, true)
 	_seed_trail()
@@ -179,6 +227,21 @@ func _build() -> void:
 	camera.fov = float(_cam.get("fov", 40.0))
 	add_child(camera)
 	_follow(1.0)
+
+	# Standing pieces near the water are mirrored in it; actors move, so they
+	# are followed every frame like the party.
+	for piece in _pieces:
+		if piece.node is Card and piece.node.get_parent() == self:
+			water.add_reflector(piece.node)
+	for id in actors:
+		var node: Node3D = actors[id].node
+		if str(actors[id].data.get("requires", "")) == "wade":
+			water.wade_actors = true
+		if node is Card:
+			if actors[id].data.has("requires"):
+				water.add_reflector(node)
+			else:
+				water.track(node, "actor")
 
 	_prompt = Label3D.new()
 	_style_label(_prompt, 56)
@@ -204,7 +267,9 @@ func _add_actor(actor: Dictionary) -> void:
 	var id := str(actor.get("id", "actor%d" % actors.size()))
 	var node: Node3D = null
 	var art := str(actor.get("art", ""))
-	if art != "":
+	if str(actor.get("requires", "")) == "dig" and DB.art(art).is_empty():
+		node = _mound(float(actor.get("height", 0.0)), float(actor.get("block", 0.0)))
+	elif art != "":
 		node = _card(art, float(actor.get("height", 0.0)), 1.6, actor.get("shaded", true))
 		node.set_mirrored(actor.get("mirror", false))
 		if actor.has("anim"):
@@ -225,13 +290,14 @@ func _add_actor(actor: Dictionary) -> void:
 func _apply_actor_state(id: String) -> void:
 	var actor: Dictionary = actors[id]
 	var d: Dictionary = actor.data
-	var shown := _shown(d) and not Game.check("cleared.%s.%s" % [area_id, id])
+	var shown := _shown_here(d) and not Game.check("cleared.%s.%s" % [area_id, id])
 	actor.hidden = shown and d.get("hidden", false) and not Game.check("found.%s.%s" % [area_id, id])
 	var visible_now: bool = actor.get("override", shown and not actor.hidden)
 	actor.node.visible = visible_now
 	actor.active = visible_now
 	if not actor.blocker.is_empty():
-		actor.blocker.active = visible_now
+		# Deep water (requires wade) only stops those whose leader can't wade.
+		actor.blocker.active = visible_now and not (str(d.get("requires", "")) == "wade" and leader_has("wade"))
 
 
 ## Re-checks every condition in the area (flags or items changed).
@@ -239,7 +305,7 @@ func refresh_conditions() -> void:
 	for id in actors:
 		_apply_actor_state(id)
 	for piece in _pieces:
-		var shown := _shown(piece.data)
+		var shown := _shown_here(piece.data)
 		piece.node.visible = shown
 		if not piece.blocker.is_empty():
 			piece.blocker.active = shown
@@ -271,8 +337,10 @@ func _robot_art(id: String) -> String:
 
 
 ## Followers for everyone after the leader, standing behind them on the trail.
-func refresh_party() -> void:
+## flip: they turn over into place (the leader just changed).
+func refresh_party(flip := false) -> void:
 	for follower in followers:
+		water.untrack(follower)
 		follower.queue_free()
 	followers.clear()
 	var back := 0.0
@@ -290,6 +358,10 @@ func refresh_party() -> void:
 		follower.face(player.facing)
 		add_child(follower)
 		followers.append(follower)
+		water.track(follower, "follower")
+		if flip and not test_mode:
+			card.scale.x = 0.0
+			create_tween().tween_property(card, "scale:x", 1.0, 0.3).set_delay(0.06 * i).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _start_position() -> Vector3:
@@ -359,6 +431,10 @@ func _process(delta: float) -> void:
 	Game.player_pos = Vector2(player.position.x, player.position.z)
 	_record_trail()
 	_invulnerable = maxf(0.0, _invulnerable - delta)
+	_water_hint = maxf(0.0, _water_hint - delta)
+	if player.bumped_water:
+		player.bumped_water = false
+		_at_deep_edge()
 	if _dirty:
 		_dirty = false
 		refresh_conditions()
@@ -520,6 +596,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ability"):
 		get_viewport().set_input_as_handled()
 		use_ability()
+	elif event.is_action_pressed("switch_leader"):
+		get_viewport().set_input_as_handled()
+		switch_leader()
 
 
 ## Interact: hit a nearby enemy first (a first strike), else use the target.
@@ -541,11 +620,15 @@ func use_actor(actor: Dictionary) -> void:
 	var d: Dictionary = actor.data
 	var req := str(d.get("requires", ""))
 	if req != "" and party_has(req) and req != "scan":
-		await _ability_on(req, actor)
+		await _use_ability_on(req, actor)
 		return
 	if d.has("event"):
 		_event_actor = actor.node
 		await runner.run(d.event)
+	elif req == "dig":
+		hud.toast("Something's buried here. Someone who can dig could get it out.")
+	elif req == "wade":
+		hud.toast("Too deep to cross. Someone who can wade could get through.")
 	elif req != "":
 		hud.toast("Someone who can %s could get past this." % ABILITY_VERB.get(req, req).to_lower())
 
@@ -555,7 +638,7 @@ func use_ability() -> void:
 	if not _target.is_empty():
 		var req := str(_target.data.get("requires", ""))
 		if req != "" and req != "scan" and party_has(req):
-			await _ability_on(req, _target)
+			await _use_ability_on(req, _target)
 			return
 	if party_has("scan"):
 		await scan()
@@ -563,12 +646,135 @@ func use_ability() -> void:
 		hud.toast("Nothing here to use an ability on.")
 
 
+## Wading is the leader's job: asking for it puts the wader in front first.
+func _use_ability_on(req: String, actor: Dictionary) -> void:
+	if req == "wade" and not leader_has("wade"):
+		if not switch_leader(member_with("wade")):
+			return
+	await _ability_on(req, actor)
+
+
+## A robot's field abilities: DEFAULT_ABILITY plus party.json "field" (a
+## string or a list of strings).
+static func abilities_of(id: String) -> Array:
+	var list: Array = DEFAULT_ABILITY.get(id, []).duplicate()
+	var field = DB.party.get(id, {}).get("field", null)
+	for ability in (field if field is Array else [field]):
+		if ability is String and ability != "" and not ability in list:
+			list.append(ability)
+	return list
+
+
 func party_has(ability: String) -> bool:
+	return member_with(ability) != ""
+
+
+## The first party member (leader first) with this ability, or "".
+func member_with(ability: String) -> String:
 	for id in Game.party:
-		var field := str(DB.party.get(id, {}).get("field", DEFAULT_ABILITY.get(id, "")))
-		if field == ability:
-			return true
-	return false
+		if ability in abilities_of(str(id)):
+			return str(id)
+	return ""
+
+
+func leader_id() -> String:
+	return str(Game.party[0]) if not Game.party.is_empty() else "stamp"
+
+
+func leader_has(ability: String) -> bool:
+	return ability in abilities_of(leader_id())
+
+
+# --- the leader, and wading --------------------------------------------------------------
+
+## Puts another robot in front: `to`, or the next in line. The party order
+## turns round (the leader is Game.party[0]). Not while anyone's in deep water.
+func switch_leader(to := "") -> bool:
+	if Game.party.size() < 2 or (to != "" and (to == leader_id() or not to in Game.party)):
+		return to == leader_id()
+	if water_depth(player.position) == "deep" or followers.any(func(f): return f.riding):
+		hud.toast("Not in the middle of deep water!")
+		return false
+	var order: Array = Game.party.duplicate()
+	order.push_back(order.pop_front())
+	while to != "" and str(order[0]) != to:
+		order.push_back(order.pop_front())
+	Game.party = order
+	var lead := leader_id()
+	player.set_card(_card(_robot_art(lead), float(DB.party.get(lead, {}).get("height", 0.0)), 1.55), test_mode)
+	refresh_party(true)
+	_update_wading()
+	Game.party_changed.emit()
+	Audio.sfx("flatpack")
+	var verbs := PackedStringArray()
+	for ability in abilities_of(lead):
+		verbs.append(ABILITY_VERB.get(ability, ability.capitalize()))
+	hud.toast("%s leads%s" % [EventRunner.robot_name(lead).capitalize(), (": " + ", ".join(verbs)) if not verbs.is_empty() else ""])
+	return true
+
+
+## The leader decides whether deep water stops the party.
+func _update_wading() -> void:
+	if player != null:
+		player.can_wade = leader_has("wade")
+	for id in actors:
+		if str(actors[id].data.get("requires", "")) == "wade":
+			_apply_actor_state(id)
+
+
+## "deep", "shallow" or "" at a point: the water zones, plus deep-water
+## actors ("requires": "wade") that are showing.
+func water_depth(pos: Vector3) -> String:
+	var depth: String = water.depth_at(pos) if water != null else ""
+	if depth == "deep":
+		return depth
+	for id in actors:
+		var actor: Dictionary = actors[id]
+		if str(actor.data.get("requires", "")) == "wade" and actor.node.visible:
+			if _flat(pos - actor.node.position).length() < float(actor.data.get("block", 1.0)):
+				return "deep"
+	return depth
+
+
+## A follower rides on the leader's back while the leader wades, or while
+## its own bit of the trail is still under deep water. Waders wade instead.
+func should_ride(follower: Node3D) -> bool:
+	if not leader_has("wade") or "wade" in abilities_of(follower.robot_id):
+		return false
+	return water_depth(player.position) == "deep" or water_depth(trail_point(follower.distance)) == "deep"
+
+
+## Where a rider sits: on the leader's back, its lower third hidden behind him.
+func perch(follower: Node3D) -> Vector3:
+	var k := 0
+	for f in followers:
+		if f == follower:
+			break
+		if f.riding:
+			k += 1
+	var card = player.card
+	var quad := card.mesh.mesh as QuadMesh if card.mesh != null else null
+	var bottom: float = (quad.center_offset.y - quad.size.y / 2.0) if quad != null else 0.0
+	var top: float = bottom + card.height * 0.8 + card.mesh.position.y
+	var y: float = maxf(0.3, top - follower.card.height * 0.35)
+	return Vector3(player.position.x - player.facing * (0.25 + 0.6 * k), y + 0.12 * (k % 2), player.position.z - 0.08 - 0.04 * k)
+
+
+## Deep water stopped the leader: say who could take them across.
+func _at_deep_edge() -> void:
+	if _demo and party_has("wade") and not leader_has("wade"):
+		switch_leader(member_with("wade"))
+		return
+	if _water_hint > 0.0:
+		return
+	_water_hint = 3.5
+	water.ripple(player.position + Vector3(player.facing * 0.5, 0, 0), 1.0, 0.6)
+	Audio.sfx("splash")
+	var wader := member_with("wade")
+	if wader != "":
+		hud.toast("Too deep! Let %s lead to wade across (Tab / Y)." % EventRunner.robot_name(wader).capitalize())
+	else:
+		hud.toast("Too deep to cross.")
 
 
 func _ability_on(kind: String, actor: Dictionary) -> void:
@@ -602,11 +808,157 @@ func _ability_on(kind: String, actor: Dictionary) -> void:
 			await tween.finished
 			Game.set_flag("cleared.%s.%s" % [area_id, d.get("id", "")])
 			refresh_conditions()
+		"wade":
+			await _wade_across(node, float(d.get("block", 0.8)))
+		"dig":
+			await _dig(node, d)
 	if d.has("sets_flag"):
 		Game.set_flag(str(d.sets_flag))
 	set_busy(false)
-	if d.has("on_use"):
-		await runner.run(d.on_use)
+	var after: Array = _dig_contents(d) if kind == "dig" else []
+	after.append_array(EventRunner.resolve(d.get("on_use", [])))
+	if not after.is_empty():
+		await runner.run(after)
+
+
+## Howie walks the party through a deep-water actor to its far side.
+func _wade_across(node: Node3D, radius: float) -> void:
+	var side := signf(player.position.x - node.position.x)
+	if side == 0.0:
+		side = -player.facing
+	var to := Vector3(clampf(node.position.x - side * (radius + 0.6), _bounds[0], _bounds[2]), 0, player.position.z)
+	player.scripted = true
+	player.face(-side)
+	player.card.play("walk")
+	Audio.sfx("wade")
+	var tween := create_tween()
+	tween.tween_property(player, "position", to, 0.0 if test_mode else absf(to.x - player.position.x) / (Player.SPEED * Water.DEEP_SLOW))
+	await tween.finished
+	player.card.play("idle")
+	player.scripted = false
+
+
+## Whoever can dig goes to the mound and digs it out in three scoops.
+func _dig(mound: Node3D, d: Dictionary) -> void:
+	var digger: Node3D = player
+	if not leader_has("dig"):
+		for follower in followers:
+			if "dig" in abilities_of(follower.robot_id):
+				digger = follower
+	var quick := test_mode
+	var side := signf(digger.position.x - mound.position.x)
+	if side == 0.0:
+		side = -1.0
+	var spot := Vector3(mound.position.x + side * (float(d.get("block", 0.5)) + 0.55), 0, clampf(mound.position.z + 0.3, _bounds[1], _bounds[3]))
+	digger.scripted = true
+	digger.card.play("walk")
+	var walk := create_tween()
+	walk.tween_property(digger, "position", spot, 0.0 if quick else clampf(digger.position.distance_to(spot) / 4.0, 0.15, 0.8))
+	await walk.finished
+	digger.face(-side)
+	digger.card.play("skill" if digger.card.has_anim("skill") else "idle")
+	var base: Vector3 = mound.scale
+	for k in 3:
+		Audio.sfx("dig")
+		water.burst(mound.position + Vector3(0, 0.3, 0.15), "dirt")
+		shake(0.12)
+		var scoop := create_tween().set_trans(Tween.TRANS_SINE)
+		scoop.tween_property(digger.card, "rotation:z", 0.22 * side, 0.0 if quick else 0.1)
+		scoop.parallel().tween_property(mound, "scale", base * Vector3(1.0 + 0.1 * (k + 1), 1.0 - 0.26 * (k + 1), 1.0), 0.0 if quick else 0.16)
+		scoop.tween_property(digger.card, "rotation:z", 0.0, 0.0 if quick else 0.16)
+		await scoop.finished
+		if not quick:
+			await get_tree().create_timer(0.14).timeout
+	var gone := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	gone.tween_property(mound, "scale", base * Vector3(1.4, 0.02, 1.0), 0.0 if quick else 0.22)
+	await gone.finished
+	Game.set_flag("cleared.%s.%s" % [area_id, d.get("id", "")])
+	refresh_conditions()
+	mound.scale = base
+	for id in _revealed_by:
+		if _revealed_by[id] == str(d.get("id", "")):
+			_pop_in(id)
+	digger.card.play("idle")
+	digger.scripted = false
+	hud.flash(0.25)
+
+
+## What a dig hands over, as event commands (so the usual banners show).
+func _dig_contents(d: Dictionary) -> Array:
+	var cmds: Array = []
+	var gives = d.get("gives", null)
+	if gives is Array and not gives.is_empty():
+		cmds.append({"give": str(gives[0]), "count": int(gives[1]) if gives.size() > 1 else 1})
+	elif gives is String and gives != "":
+		cmds.append({"give": gives})
+	if int(d.get("scrap", 0)) != 0:
+		cmds.append({"scrap": int(d.scrap)})
+	if cmds.is_empty() and not d.has("on_use") and not d.has("reveals"):
+		hud.toast("Nothing down there but mud.")
+	return cmds
+
+
+## Something a dig uncovered pops up out of the ground.
+func _pop_in(id: String) -> void:
+	var node: Node3D = null
+	if actors.has(id):
+		node = actors[id].node
+	for piece in _pieces:
+		if str(piece.data.get("id", "")) == id:
+			node = piece.node
+	if node == null or not node.visible:
+		return
+	var full := node.scale
+	node.scale = Vector3(full.x, 0.01, full.z)
+	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(node, "scale", full, 0.01 if test_mode else 0.45)
+
+
+## A heap of dug earth and stones, for dig spots whose art isn't made yet;
+## as wide as its blocker (a collapse across a tunnel is a big one).
+func _mound(height: float, block: float) -> Node3D:
+	var root := Node3D.new()
+	var h := height if height > 0.0 else 0.55
+	var w := maxf(1.0, block / 0.85)
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.08
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color("2e241b"))
+	ramp.set_color(1, Color("6b5440"))
+	var texture := NoiseTexture2D.new()
+	texture.width = 128
+	texture.height = 128
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	var earth := StandardMaterial3D.new()
+	earth.albedo_texture = texture
+	earth.roughness = 1.0
+	var heap := MeshInstance3D.new()
+	var dome := SphereMesh.new()
+	dome.radius = 0.85
+	dome.height = 1.7
+	dome.is_hemisphere = true
+	dome.radial_segments = 18
+	dome.rings = 6
+	heap.mesh = dome
+	heap.material_override = earth
+	heap.scale = Vector3(w, h / 0.85, 0.75 * maxf(1.0, w * 0.6))
+	root.add_child(heap)
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color("77716a")
+	stone.roughness = 0.9
+	for spot in [[-0.55, 0.35, 0.12], [0.62, 0.2, 0.1], [0.15, 0.5, 0.08], [-0.2, -0.3, 0.09]]:
+		var pebble := MeshInstance3D.new()
+		var ball := SphereMesh.new()
+		ball.radius = spot[2]
+		ball.height = spot[2] * 1.4
+		ball.radial_segments = 8
+		ball.rings = 4
+		pebble.mesh = ball
+		pebble.material_override = stone
+		pebble.position = Vector3(spot[0] * w, spot[2] * 0.5, spot[1])
+		root.add_child(pebble)
+	return root
 
 
 ## Mercy's scan: a pulse that reveals hidden actors nearby.
@@ -654,11 +1006,15 @@ func _check_exits() -> void:
 			continue
 		_exits_armed = false
 		var need := str(exit.get("requires", ""))
-		if not EventRunner.cond(str(exit.get("requires_flag", ""))) or (need != "" and not party_has(need)):
+		var able := need == "" or (leader_has(need) if need == "wade" else party_has(need))
+		if not EventRunner.cond(str(exit.get("requires_flag", ""))) or not able:
 			var away := signf((_bounds[0] + _bounds[2]) / 2.0 - player.position.x)
 			player.position.x += away * 0.8
 			if exit.has("locked_event"):
 				runner.run(exit.locked_event)
+			elif need == "wade":
+				_water_hint = 0.0
+				_at_deep_edge()
 			elif need != "":
 				hud.toast("Someone who can %s could get through here." % ABILITY_VERB.get(need, need).to_lower())
 			return
@@ -839,6 +1195,39 @@ func open_save() -> void:
 		hud.toast("Saved.")
 
 
+## The shop screen (ui-audio's scenes/ui/shop.tscn, which emits `closed`) for
+## data/shops.json's `id`. The game pauses under it; the event goes on after.
+func open_shop(id: String) -> void:
+	shops_opened.append(id)
+	var scene: PackedScene = shop_packed
+	if scene == null:
+		if test_mode:
+			return
+		if not ResourceLoader.exists(SHOP_SCENE):
+			push_warning("Shop %s: %s isn't made yet, skipped" % [id, SHOP_SCENE])
+			return
+		scene = load(SHOP_SCENE)
+	dialogue.close()
+	hud.clear_toast()
+	var shop: Node = scene.instantiate()
+	if "shop_id" in shop:
+		shop.shop_id = id
+	shop.set_meta("shop_id", id)
+	if shop.has_method("setup"):
+		shop.setup(id)
+	shop.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(shop)
+	Audio.music("shop")
+	get_tree().paused = true
+	if shop.has_signal("closed"):
+		await shop.closed
+	get_tree().paused = false
+	if is_instance_valid(shop):
+		shop.queue_free()
+	Audio.music(str(data.get("music", "")))
+	hud.refresh()
+
+
 func open_pause() -> void:
 	if not ResourceLoader.exists(PAUSE_MENU):
 		return
@@ -898,6 +1287,14 @@ func _run_demo() -> void:
 
 
 # --- small helpers ------------------------------------------------------------------
+
+## _shown, and not still buried under a dig spot that hasn't been dug.
+func _shown_here(entry: Dictionary) -> bool:
+	var id := str(entry.get("id", ""))
+	if _revealed_by.has(id) and not Game.check("cleared.%s.%s" % [area_id, _revealed_by[id]]):
+		return false
+	return _shown(entry)
+
 
 func _shown(entry: Dictionary) -> bool:
 	var unless := str(entry.get("unless_flag", ""))

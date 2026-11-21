@@ -1,0 +1,26 @@
+{
+  "id": "dev_lot",
+  "name": "Dev Sandbox: Flooded Car Park",
+  "chapter": 3,
+  "music": "mall",
+  "backdrop": "mall_lot",
+  "ground": "ground_asphalt",
+  "bounds": [-14, -2.6, 26, 2.4],
+  "camera": {"x_min": -10, "x_max": 22},
+  "entries": {"start": [-12, 0.3]},
+  "water": [
+    {"x": [4, 13], "z": [-6.0, 4.0], "depth": "deep"},
+    {"x": [13, 16], "z": [-6.0, 4.0], "depth": "shallow"}
+  ],
+  "pieces": [
+    {"art": "mall_facade", "pos": [8, -9], "height": 7.0},
+    {"art": "lamp_post_lot", "pos": [-4, -2.8], "height": 4.0},
+    {"art": "lamp_post_lot", "pos": [18, -2.8], "height": 4.0},
+    {"art": "wrecked_car", "pos": [-8, -3.2], "height": 1.6},
+    {"art": "wrecked_car", "pos": [9, -3.6], "height": 1.6, "mirror": true},
+    {"art": "shopping_cart", "pos": [-1.5, -1.8], "height": 1.1},
+    {"art": "shopping_cart", "pos": [20, -1.5], "height": 1.1, "mirror": true},
+    {"art": "creek_water", "flat": true, "pos": [-6, 1.0], "size": [2.6, 1.4]},
+    {"art": "creek_water", "flat": true, "pos": [19.5, 0.8], "size": [3.0, 1.6]}
+  ]
+}
