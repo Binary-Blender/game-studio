@@ -274,3 +274,164 @@ The full, authoritative key list is the comment at the top of
   `cleared.<area>.<id>`.
 - **Shop scene interface:** the world sets `shop.shop_id = "<id>"` before
   `add_child`, pauses the tree, and awaits the scene's `closed` signal.
+
+## Chapter 4: No-Man's Orchard (contract addendum, round 4)
+
+The same rules as above. These names are the contract between the six workstreams.
+Lessons from round 3: commit after every milestone; wrap every Godot or Blender run in
+`flock /tmp/claude-1000/gpu.lock` and `timeout`; give variables assigned from untyped
+expressions an explicit type (`var x: Array = ...`, not `:=`), because a branch that
+parses on its own can fail to parse on main.
+
+**Story beats** (from the bible): the party climbs out of the service tunnels into the
+old front line. Apple trees grow in a minefield, tended by farm bots that step
+exactly between the mines. **The Line** and **the Other Line** are still dug in a
+hundred metres apart. Nobody has fired a rifle in years, but nobody remembers how to
+stop, because an automated fire-control computer in the middle still shells no-man's
+land on schedule for both sides. Stamp is a courier, so the chapter's heart is
+**deliveries**: carrying messages (and, at the end, a bushel of apples) between two
+trenches that won't talk to each other. Pick digs safe paths under the minefield and
+haggles with both Lines in turn. Howie walks an orchard he remembers without apples
+(he fought here). Beating **Fire Control** stops the shelling and a ceasefire follows,
+with a picnic. Then the "something fast" from the Foundry arrives: **Widow**, a hunter
+drone, tests them in a short fight, withdraws, and is clearly curious. The chapter
+ends with the road to the Foundry ("To be continued / Chapter Five: The Foundry").
+About an hour of play, 7 areas.
+
+Cast (story writes voices; art draws them):
+- **Bushel**: an old orchard bot on stilt legs, gentle, counts apples, and has never
+  stepped on a mine in 38 years. It sells apples from a cart.
+- **Corporal Hatch** (the Line): a squat mortar bot, gruff and bored, still saluting.
+- **Lieutenant Vane** (the Other Line): a tall, thin sniper bot, very formal, lonely.
+- **Fire Control**: the boss. A bunker computer with a plotting table for a face and
+  a battery of guns. It schedules the barrage and can't see that the war ended.
+- **Widow**: a sleek, fast, eight-legged Foundry hunter drone with one red eye-slit.
+  Quiet and exact. Ch4 only introduces her. She deserts in Ch5.
+
+**Areas (story writes, world builds), in order:** `orchard_edge` (the ladder comes up
+here; first trees; meet Bushel), `orchard_rows` (the minefield tutorial: scan, then
+walk around the marked mines; Bushel shows a safe line), `line_trench` (Corporal Hatch
+and the Line's quartermaster), `no_mans_land` (craters, wire, mines, shelling, and
+Pick's tunnels: dig actors that open short underground shortcuts), `other_trench`
+(Lieutenant Vane), `fire_control` (the bunker interior and the boss),
+`orchard_gate` (the ceasefire picnic, Widow, and the road east). The Ch3 ending
+(`ch3.json`, the ladder) must now take the party to `orchard_edge`. Do it the same
+way Ch2's ending leads into `mall_lot`.
+
+**New mechanics**
+- **Mines** (world): area key `"mines": [{"id": "m1", "pos": [x, z]}, ...]`. Mines
+  are hidden until **scanned**: Mercy's scan, while she is in the party, reveals
+  every mine within `SCAN_RANGE` and draws a `mine_marker` flag on it. A revealed
+  mine is a blocker the leader walks around. Stepping on an unrevealed mine (within
+  0.55) sets it off:
+  - sfx `mine_blast`, a camera shake and a paper-scrap burst
+  - every party robot loses 10% of its max Integrity, but never drops below 1
+  - the party is pushed back to the last safe position
+  - the mine is spent: flag `mine.<area>.<id>`
+  - no battle starts, and it never softlocks
+  Optional per-area `"mine_hint"`: the event to run the first time a mine goes off.
+- **Shelling** (world): area key `"shelling": [{"x": [a, b], "z": [c, d], "period": 7.0,
+  "until_flag": "fire_control_beaten"}]`. While the leader is inside a zone and the
+  flag isn't set:
+  - every `period` seconds, a `shell_whistle` plays and a shadow target grows on the
+    ground where the leader stands
+  - 1.6 s later, the shell lands: `mine_blast` and the same damage and push as a mine
+    if the leader is still within 1.4
+  - stepping away in time avoids it
+  - craters are cosmetic
+- **Deliveries** (story data, ui-audio log): `data/deliveries.json`. Story owns it:
+  `{"<id>": {"title": "...", "from": "Corporal Hatch", "to": "Lieutenant Vane",
+  "start_flag": "...", "done_flag": "...", "text": "one line about it"}}`. It's the
+  Courier's Log. Events give or take the matching key items; nothing else is needed
+  in the engine. Ch1–3 deliveries can be added in hindsight (the parcel itself is the
+  first entry: start flag `game_started` or whatever Ch1 sets first, done never).
+- **Battle: dug in** (battle). Trench enemies can start **dug in**: plating ×2 and
+  immune to Pick's Snatch. Howie's Smash, a Scrap Bomb or any "Perfect" hit flushes
+  them out for the rest of the fight. Show it with a sandbag badge.
+- **Battle: retreat** (battle). An encounter key `"retreat_at": 0.5` ends the fight as
+  a win when the named boss drops to that fraction of Integrity. It plays the boss's
+  `retreat_line` and gives full rewards. Widow uses it.
+- **Fire Control** (battle). It telegraphs **RANGING SHOT** (marks one robot), then
+  next turn a **BARRAGE** that hits the whole party. Guarding halves it. A Perfect
+  guard by the marked robot cancels it. Two **gun battery** adds can be destroyed to
+  weaken the barrage.
+- Backdrop presets (world): `orchard` (outdoor, low golden late-afternoon light,
+  long shadows, drifting pollen or dust, the Halo faint in the sky), `trenches`
+  (outdoor, overcast, smoke on the horizon, distant flashes until the ceasefire),
+  `bunker` (interior, low concrete ceiling, `ceiling_y` 4.0, green CRT glow, red
+  alert lamps).
+
+**Party:** no new robot. Field abilities stay the same. Mercy's scan now also finds
+mines.
+
+**Art: characters.** NPCs:
+- `bushel` (+ `bushel_portrait`)
+- `corporal_hatch` (+ portrait)
+- `lieutenant_vane` (+ portrait)
+- `line_soldier` (a generic trench bot NPC; tint it for either side)
+
+Enemies:
+- `crow_drone` (a scavenger scout drone with tattered black-paper wings)
+- `mortar_bot` (dug-in mortar; small)
+- `wire_crawler` (a barbed-wire-laying crawler)
+- `scarecrow_sentry` (an orchard scarecrow with an old rifle turret)
+- `mine_layer` (a tractor that seeds mines)
+- `gun_battery` (Fire Control's add: a gun pod)
+- `fire_control_boss` (+ portrait)
+- `widow` (+ portrait)
+
+Party robots need no new art.
+
+**Art: environments.**
+- Trees and props:
+  - `apple_tree_a`, `apple_tree_b` (gnarled, laden with red apples)
+  - `apple_crate`, `bushel_cart` (Bushel's apple cart)
+  - `mine_marker` (a little red flag on a wire stake)
+  - `mine` (a half-buried disc; small)
+- Trenches:
+  - `sandbags`, `barbed_wire`, `trench_wall` (a tileable sandbag and timber trench wall,
+    for the back of the trench areas)
+  - `burnt_tank`, `watchtower`
+  - `crater` (flat)
+- Fire Control: `fire_control_bunker` (the exterior: a concrete pillbox with gun slits)
+  and `bunker_back_wall` (interior wall, height matching `ceiling_y` 4.0)
+- Ground: `ground_orchard_tile` and `ground_mud_tile` (both tileable)
+- `picnic_blanket` (flat)
+- Battle backgrounds: `battle_orchard`, `battle_trench`, `battle_fire_control`
+
+**Encounters** (battle defines; story uses): `crows_trio`, `crows_scarecrow`,
+`mortar_pair`, `wire_pair`, `mortar_wire`, `minelayer_post`, `fire_control_boss`,
+`widow_skirmish` (Widow alone, `retreat_at` 0.5, `lose: "continue"` is NOT used; a
+normal fight).
+
+**Items, parts, chips** story can give (battle defines, with prices):
+- items: `apple` (small Integrity heal), `cider_cell` (Charge), `field_dressing` (revive),
+  and key items `sealed_orders` and `white_flag`, which can't be sold (`price` 0,
+  `"key": true`)
+- parts: `trench_plate` (plating), `pruning_hook` (power)
+- chips: `chip_sandbag` (start each fight guarding), `chip_steady_hands` (a wider
+  sync ring)
+
+**Shops** (battle, `data/shops.json`): `bushel_cart` (apples, cider) and
+`quartermaster` (the Line's trench gear).
+
+**Audio ids** (ui-audio):
+- music:
+  - `orchard` (melancholy, harmonica and plucked strings)
+  - `trenches` (tense, slow, a distant drum)
+  - `fire_control_boss` (mechanical, a march gone wrong)
+  - `widow` (sparse, fast, a ticking pulse)
+  - `ceasefire` (a warm, short version of the orchard theme)
+- sfx: `mine_blast`, `shell_whistle`, `apple` (a crunch), `radio` (a field-radio
+  click and hiss), `crow`, `whistle` (a ceasefire whistle)
+
+**UI** (ui-audio):
+- a **Log** tab in the pause menu (the Courier's Log), built from
+  `data/deliveries.json` and Game.flags: open deliveries first, then delivered ones
+  with a stamp
+- a mine-blast red flash on the HUD
+- the battle "dug in" badge and the "retreat" message, if battle asks for them
+
+**Ownership** is as in the table at the top: mines and shelling are world's;
+deliveries.json is story's; the Log tab is ui-audio's; dug in, retreat and Fire
+Control are battle's.
