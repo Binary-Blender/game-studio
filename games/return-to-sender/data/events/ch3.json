@@ -170,22 +170,41 @@
   ],
   "ch3.pick_tip_buy": [
     {
-      "scrap": -20
-    },
-    {
-      "sfx": "register"
-    },
-    {
-      "say": "PICK",
-      "text": "Sold! Here's the tip: the big one with the gun for a face can wade. Put him in front."
-    },
-    {
-      "say": "PICK",
-      "text": "And a soda, free, because you paid. Nobody ever pays."
-    },
-    {
-      "give": "mall_soda",
-      "count": 1
+      "if": "scrap:20",
+      "then": [
+        {
+          "scrap": -20
+        },
+        {
+          "sfx": "register"
+        },
+        {
+          "say": "PICK",
+          "text": "Sold! Here's the tip: the big one with the gun for a face can wade. Put him in front."
+        },
+        {
+          "say": "PICK",
+          "text": "And a soda, free, because you paid. Nobody ever pays."
+        },
+        {
+          "give": "mall_soda",
+          "count": 1
+        }
+      ],
+      "else": [
+        {
+          "say": "PICK",
+          "text": "You haven't GOT twenty. I can see your pockets. I see everybody's pockets."
+        },
+        {
+          "say": "PICK",
+          "text": "Ten? Five? Free? FREE. You drive a hard bargain, mailbox."
+        },
+        {
+          "say": "PICK",
+          "text": "Here's the tip: the big one with the gun for a face can wade. Put him in front."
+        }
+      ]
     }
   ],
   "ch3.pick_tip_no": [
@@ -890,6 +909,18 @@
               "text": "Sign's out. Floor's wet. Everything is exactly as it should be."
             }
           ]
+        },
+        {
+          "choice": [
+            [
+              "Browse Mop's closet.",
+              "ch3.mop_shop"
+            ],
+            [
+              "Let him mop.",
+              "ch3.shop_leave"
+            ]
+          ]
         }
       ],
       "else": [
@@ -1312,18 +1343,44 @@
   ],
   "ch3.sign_buy": [
     {
-      "scrap": -25
-    },
-    {
-      "sfx": "register"
-    },
-    {
-      "say": "PICK",
-      "text": "Sold! Have a soda. Real customers get a soda."
-    },
-    {
-      "give": "mall_soda",
-      "count": 1
+      "if": "scrap:25",
+      "then": [
+        {
+          "scrap": -25
+        },
+        {
+          "sfx": "register"
+        },
+        {
+          "say": "PICK",
+          "text": "Sold! Have a soda. Real customers get a soda."
+        },
+        {
+          "give": "mall_soda",
+          "count": 1
+        }
+      ],
+      "else": [
+        {
+          "say": "STAMP",
+          "text": "I have... fewer than twenty-five."
+        },
+        {
+          "say": "PICK",
+          "text": "Customers. Never have the money. Go on, then. Ask me properly."
+        },
+        {
+          "wait": 0.8
+        },
+        {
+          "say": "PICK",
+          "text": "...Nobody ever asks nicely. They just grab. Hm. Hm hm hm."
+        },
+        {
+          "say": "PICK",
+          "text": "Fine. Take it. It was getting heavy. Triangles are heavier than they look."
+        }
+      ]
     }
   ],
   "ch3.sign_ask": [
@@ -2052,6 +2109,18 @@
         {
           "say": "PICK",
           "text": "Home sweet hoard. I'll come back for it. Probably. Some of it. The good bits."
+        },
+        {
+          "choice": [
+            [
+              "Browse Pick's Pile.",
+              "ch3.pick_shop"
+            ],
+            [
+              "Keep moving.",
+              "ch3.shop_leave"
+            ]
+          ]
         }
       ],
       "else": [
@@ -2581,6 +2650,27 @@
     },
     {
       "fade": "in"
+    }
+  ],
+  "ch3.mop_shop": [
+    {
+      "shop": "mop_closet"
+    }
+  ],
+  "ch3.pick_shop": [
+    {
+      "shop": "pick_stall"
+    }
+  ],
+  "ch3.shop_leave": [
+    {
+      "wait": 0.1
+    }
+  ],
+  "ch3.stairs_blocked": [
+    {
+      "say": "STAMP",
+      "text": "The stairs are buried under fallen racks. Something has been dragging them here. Something big."
     }
   ]
 }

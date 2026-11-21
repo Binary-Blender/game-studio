@@ -196,7 +196,8 @@
       "to": "upper_gallery",
       "entry": "from_store",
       "label": "Stairs up",
-      "requires_flag": "reclaimer2_beaten"
+      "requires_flag": "reclaimer2_beaten",
+      "locked_event": "ch3.stairs_blocked"
     }
   ],
   "enemies": [
@@ -218,7 +219,9 @@
         21.5,
         1.6
       ],
-      "patrol": 0.0
+      "patrol": 0.0,
+      "chase_speed": 0.0,
+      "sight": 2.0
     },
     {
       "id": "store_mix",
@@ -238,7 +241,7 @@
         30.0,
         0
       ],
-      "radius": 2.6,
+      "radius": 3.0,
       "event": "ch3.reclaimer",
       "once": true,
       "unless_flag": "reclaimer2_beaten"

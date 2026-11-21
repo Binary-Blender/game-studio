@@ -97,6 +97,7 @@ var offers: Array = []
 var _looked := {}           # enemies the party kept an eye on this round (mannequins)
 var _actor = null           # the robot whose Sync it is on the party's turn
 var _pocketed: Array = []   # what Pick lifted this fight (already in the inventory)
+var _pocket_scrap := 0      # Scrap Pick's Snatch/Strip broke loose this fight (taken back on a flee)
 var _reclaimed := {}        # the Reclaimer Mk2's prize: {"robot", "slot", "part", "boss"}
 var _debt := {}             # Buy Now, Pay Later: {"scrap", "turns"}
 
@@ -714,6 +715,7 @@ func _skill_pocket(f, sk: Dictionary, target) -> void:
 		else:
 			var bits := 2 + randi() % 4
 			Game.add_scrap(bits)
+			_pocket_scrap += bits
 			_popup(f, "+%d SCRAP" % bits, GOLD)
 		await _wait(0.5)
 	await _go_home(f)
@@ -776,6 +778,7 @@ func _skill_strip(f, sk: Dictionary, target) -> void:
 		else:
 			var bits := maxi(2, int(DB.parts.get(part, {}).get("price", 10)) / 5)
 			Game.add_scrap(bits)
+			_pocket_scrap += bits
 			_say("Pick strips off its %s. It breaks: +%d Scrap." % [part_name, bits])
 		log_lines.append("strip part %s" % part)
 	else:
@@ -1460,7 +1463,10 @@ func _finish() -> void:
 			_show_results("SIGNAL LOST", ["Every robot is offline.", "The parcel waits in the dust."], 0.65)
 			await _wait(3.0)
 		"flee":
-			_say("Got away!")
+			# Loot only counts for a win: otherwise Snatch, flee, re-engage
+			# farms the same enemy forever.
+			var dropped := _drop_pocketed()
+			_say("Got away!" if dropped == "" else "Got away! %s dropped in the scramble." % dropped)
 			await _wait(1.0)
 	for id in Game.robots:
 		Game.robots[id]["heat"] = 0
@@ -1473,6 +1479,20 @@ func _finish() -> void:
 		get_tree().quit()
 		return
 	Game.end_battle(result)
+
+
+## Gives back what Pick lifted this fight; returns a name for the message.
+func _drop_pocketed() -> String:
+	var names := []
+	for id in _pocketed:
+		if Game.take(id):
+			names.append(str(Rules.entry(id).get("name", id)))
+	if _pocket_scrap > 0:
+		Game.add_scrap(-_pocket_scrap)
+		names.append("%d Scrap" % _pocket_scrap)
+	_pocketed.clear()
+	_pocket_scrap = 0
+	return "" if names.is_empty() else ", ".join(names)
 
 
 func _victory() -> void:
@@ -1494,6 +1514,12 @@ func _victory() -> void:
 	if Rules.has_effect("loyalty"):
 		scrap = int(scrap * 1.5)
 	Game.add_scrap(scrap)
+	# Buy Now, Pay Later still comes due when the fight ends first.
+	var debt_paid := 0
+	if not _debt.is_empty():
+		debt_paid = mini(Game.scrap, int(_debt.scrap))
+		Game.add_scrap(-debt_paid)
+		_debt = {}
 	for id in drops:
 		Game.give(id, drops[id])
 	for chip in _extracted:
@@ -1510,6 +1536,8 @@ func _victory() -> void:
 	for f in _alive(party):
 		f.hop()
 	var lines := ["+%d XP" % xp, "+%d SCRAP" % scrap]
+	if debt_paid > 0:
+		lines.append("PAY LATER: -%d SCRAP" % debt_paid)
 	for id in drops:
 		lines.append("%s x%d" % [DB.items.get(id, DB.parts.get(id, {})).get("name", id), drops[id]])
 	for chip in _extracted:

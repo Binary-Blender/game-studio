@@ -1218,6 +1218,8 @@ func open_shop(id: String) -> void:
 	if shop.has_method("setup"):
 		shop.setup(id)
 	shop.process_mode = Node.PROCESS_MODE_ALWAYS
+	# Whatever was playing (an event may have stopped the music) comes back after.
+	var music_before := Audio.current_music()
 	add_child(shop)
 	Audio.music("shop")
 	get_tree().paused = true
@@ -1226,7 +1228,7 @@ func open_shop(id: String) -> void:
 	get_tree().paused = false
 	if is_instance_valid(shop):
 		shop.queue_free()
-	Audio.music(str(data.get("music", "")))
+	Audio.music(music_before)
 	hud.refresh()
 
 

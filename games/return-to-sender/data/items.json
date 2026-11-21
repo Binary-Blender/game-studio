@@ -104,7 +104,7 @@
     "kind": "valuable",
     "amount": 0,
     "target": "none",
-    "desc": "Worth 60 Scrap to anyone who still believes in gift cards. Sell it.",
+    "desc": "Sells for 30 Scrap to anyone who still believes in gift cards. Sell it.",
     "field": false,
     "battle": false,
     "price": 60
