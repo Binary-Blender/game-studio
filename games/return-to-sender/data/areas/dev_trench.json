@@ -1,0 +1,27 @@
+{
+  "id": "dev_trench",
+  "name": "Dev Sandbox: Under the Guns",
+  "chapter": 4,
+  "music": "trenches",
+  "backdrop": "trenches",
+  "ground": "ground_mud_tile",
+  "bounds": [-14, -2.6, 30, 2.4],
+  "camera": {"x_min": -10, "x_max": 26},
+  "entries": {"start": [-12, 0.0]},
+  "pieces": [
+    {"art": "sandbags", "pos": [-10, -2.9], "height": 1.0},
+    {"art": "barbed_wire", "pos": [-3, -3.0], "height": 0.9},
+    {"art": "burnt_tank", "pos": [9, -5.0], "height": 2.4},
+    {"art": "crater", "flat": true, "pos": [3, -1.6], "size": [2.2, 1.6]},
+    {"art": "watchtower", "pos": [24, -4.4], "height": 4.6}
+  ],
+  "mines": [
+    {"id": "m1", "pos": [17, 0.5]}
+  ],
+  "shelling": [
+    {"x": [-2, 30], "z": [-3, 3], "period": 4.0, "first": 1.5, "until_flag": "dev_guns_quiet"}
+  ],
+  "shell_hint": [
+    {"say": "HOWIE", "text": "Incoming! When you hear the whistle, look for the shadow and get out from under it."}
+  ]
+}

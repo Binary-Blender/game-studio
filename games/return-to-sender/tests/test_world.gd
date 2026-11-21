@@ -166,6 +166,7 @@ func run(t) -> void:
 	t.check(Game.check("resumed_win"), "winning plays the rest of the event")
 
 	await _chapter_three(t)
+	await _chapter_four(t)
 
 	# Every backdrop preset builds.
 	for preset in Backdrops.PRESETS:
@@ -324,6 +325,185 @@ func _chapter_three(t) -> void:
 	t.check(tunnels.requested.get("goto", "") == "dev_lot", "wade exit lets Howie through")
 	tunnels.queue_free()
 	await t.get_tree().process_frame
+	Game.flags = {}
+
+
+## Chapter 4 world features: mines (a blast, its damage and floor, the push
+## back, the spent flag, the hint, scan marking and blocking, a blast with
+## another leader) and shelling (a hit, a dodge, until_flag).
+func _chapter_four(t) -> void:
+	var Rules = load("res://scripts/battle/rules.gd")
+	Game.flags = {}
+	Game.items = {}
+	Game.robots = {}
+	Game.party = []
+	for id in ["stamp", "howie", "mercy"]:
+		Game.join_party(id)
+	Rules.heal_all()
+
+	var orchard = await _load_area(t, "dev_orchard", "start")
+	var hz = orchard.hazards
+	t.check(orchard.is_loaded and hz.mines.size() == 10, "dev_orchard loads its mines")
+	var m1: Dictionary = hz.mine("m1")
+	t.check(hz.mine_state(m1) == "hidden" and m1.node == null and not m1.blocker.active, "a mine starts hidden, unmarked and not blocking")
+	var heard: Array = []
+	orchard.blasted.connect(func(at: Vector3, kind: String): heard.append(kind))
+
+	# Walking onto a hidden mine sets it off.
+	var before := {}
+	for id in Game.party:
+		before[id] = Rules.current_hp(str(id))
+	orchard.player.auto_input = Vector2(1, 0)
+	for i in 200:
+		await t.get_tree().physics_frame
+		if hz.blasts > 0:
+			break
+	orchard.player.auto_input = Vector2.ZERO
+	t.check(hz.blasts == 1 and heard == ["mine"], "walking onto a hidden mine sets it off (and the area says so)")
+	t.check(Game.check("mine.dev_orchard.m1") and hz.mine_state(m1) == "spent", "the mine is spent: flag mine.<area>.<id>")
+	var hurt_ok := true
+	for id in Game.party:
+		var top: int = Rules.max_integrity(str(id))
+		hurt_ok = hurt_ok and Rules.current_hp(str(id)) == int(before[id]) - maxi(1, ceili(top * 0.1))
+	t.check(hurt_ok, "every robot loses 10% of its max Integrity")
+	t.check(orchard.requested.is_empty(), "no battle starts")
+	for i in 30:
+		await t.get_tree().process_frame
+		if not orchard.busy:
+			break
+	t.check(not orchard.busy and Game.check("mine_hint.dev_orchard"), "the first blast runs the mine hint, then the party is free")
+	var m1_pos: Vector3 = m1.pos
+	t.check(Vector2(orchard.player.position.x - m1_pos.x, orchard.player.position.z - m1_pos.z).length() >= hz.MINE_SAFE - 0.01,
+		"the blast throws the leader back to a safe spot (x=%.2f)" % orchard.player.position.x)
+	for i in 40:
+		await t.get_tree().physics_frame
+	var behind := true
+	for f in orchard.followers:
+		behind = behind and f.position.x < orchard.player.position.x + 0.1
+	t.check(behind and orchard.followers.size() == 2, "the followers re-form behind the leader")
+
+	# A spent mine stays spent.
+	orchard.player.position = Vector3(m1_pos.x, 0, m1_pos.z)
+	for i in 4:
+		await t.get_tree().process_frame
+	t.check(hz.blasts == 1, "a spent mine doesn't go off again")
+
+	# The damage floor: never below 1, and a robot already down stays down.
+	Rules.set_hp("stamp", 1)
+	Rules.set_hp("howie", 2)
+	Rules.set_hp("mercy", 0)
+	hz.hurt_party()
+	t.check(Rules.current_hp("stamp") == 1 and Rules.current_hp("howie") == 1 and Rules.current_hp("mercy") == 0,
+		"a blast never takes a robot below 1 Integrity")
+	Rules.heal_all()
+
+	# Mercy's scan marks the mines within SCAN_RANGE, and marked mines block.
+	orchard.player.position = Vector3(-1, 0, 0)
+	await t.get_tree().process_frame
+	await orchard.scan()
+	var m2: Dictionary = hz.mine("m2")
+	var m4: Dictionary = hz.mine("m4")
+	var m5: Dictionary = hz.mine("m5")
+	t.check(hz.mine_state(m2) == "marked" and hz.mine_state(m4) == "marked" and Game.check("mine_seen.dev_orchard.m4"), "scan marks the mines in range")
+	t.check(hz.mine_state(m5) == "hidden", "scan leaves mines out of range hidden")
+	t.check(m4.node != null and m4.node.visible and m4.blocker.active, "a marked mine shows its marker and blocks")
+	orchard.player.position = Vector3(2.8, 0, -0.2)
+	orchard.player.auto_input = Vector2(1, 0)
+	for i in 40:
+		await t.get_tree().physics_frame
+	orchard.player.auto_input = Vector2.ZERO
+	t.check(orchard.player.position.x < 4.5 - 0.45 and hz.blasts == 1, "walking into a marked mine stops at it, no blast (x=%.2f)" % orchard.player.position.x)
+
+	# Another leader: Howie sets one off just the same, and the party holds together.
+	t.check(orchard.switch_leader("howie"), "Howie takes the lead in the minefield")
+	var m5_pos: Vector3 = m5.pos
+	orchard.player.position = Vector3(m5_pos.x - 1.6, 0, m5_pos.z)
+	for i in 3:
+		await t.get_tree().process_frame
+	orchard.player.auto_input = Vector2(1, 0)
+	for i in 60:
+		await t.get_tree().physics_frame
+		if hz.blasts > 1:
+			break
+	orchard.player.auto_input = Vector2.ZERO
+	for i in 30:
+		await t.get_tree().process_frame
+		if not orchard.busy:
+			break
+	t.check(hz.blasts == 2 and Game.party[0] == "howie" and orchard.followers.size() == 2 and not orchard.busy,
+		"a mine under Howie blasts too; he still leads and the party is free")
+	t.check(orchard.switch_leader("stamp"), "leader switching still works after a blast")
+
+	# if_flag / unless_flag: a cleared mine is gone.
+	Game.set_flag("dev_mines_cleared")
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	var gone: Dictionary = hz.mine("gone")
+	t.check(hz.mine_state(gone) == "off", "unless_flag clears a mine")
+	orchard.player.position = gone.pos
+	for i in 4:
+		await t.get_tree().process_frame
+	t.check(hz.blasts == 2, "a cleared mine never goes off")
+	orchard.queue_free()
+	await t.get_tree().process_frame
+
+	# Marks and spent mines survive leaving and coming back.
+	var again = await _load_area(t, "dev_orchard", "start")
+	var m2_again: Dictionary = again.hazards.mine("m2")
+	t.check(again.hazards.mine_state(m2_again) == "marked" and m2_again.blocker.active and m2_again.node.visible, "a marked mine is still marked next visit")
+	t.check(again.hazards.mine_state(again.hazards.mine("m1")) == "spent", "a spent mine is still spent next visit")
+	again.queue_free()
+	await t.get_tree().process_frame
+
+	# Shelling: standing still under the shadow gets the party hit.
+	Rules.heal_all()
+	var trench = await _load_area(t, "dev_trench", "start")
+	var guns = trench.hazards
+	var zone: Dictionary = guns.zones[0]
+	for i in 10:
+		await t.get_tree().process_frame
+	t.check(guns.shells.is_empty(), "no shells while the leader is outside the zone")
+	trench.player.position = Vector3(5, 0, 0)
+	zone.clock = zone.period - 0.001
+	for i in 3:
+		await t.get_tree().process_frame
+	t.check(guns.shells.size() == 1 and guns.shells[0].rig.visible, "a shell whistles in and its shadow shows")
+	var hp_before: int = Rules.current_hp("howie")
+	for i in 400:
+		await t.get_tree().process_frame
+		if guns.shells_landed > 0:
+			break
+	t.check(guns.shells_landed == 1 and guns.blasts == 1, "the shell lands on a leader who stayed put")
+	t.check(Rules.current_hp("howie") < hp_before, "a shell hit hurts like a mine")
+	for i in 30:
+		await t.get_tree().process_frame
+		if not trench.busy:
+			break
+	t.check(Vector2(trench.player.position.x - 5.0, trench.player.position.z).length() >= guns.SHELL_SAFE - 0.01 and not trench.busy,
+		"the hit throws the leader clear and frees the party")
+	t.check(Game.check("shell_hint.dev_trench"), "the first shell hit runs the shell hint")
+
+	# Dodging: step out from under the shadow in time.
+	trench.player.position = Vector3(5, 0, 0)
+	zone.clock = zone.period - 0.001
+	for i in 3:
+		await t.get_tree().process_frame
+	trench.player.position = Vector3(5 + guns.SHELL_RADIUS + 0.6, 0, 0)
+	for i in 400:
+		await t.get_tree().process_frame
+		if guns.shells_landed > 1:
+			break
+	t.check(guns.shells_landed == 2 and guns.blasts == 1, "stepping away from the shadow dodges the shell")
+
+	# until_flag: the guns fall silent for good.
+	Game.set_flag("dev_guns_quiet")
+	zone.clock = zone.period - 0.001
+	for i in 5:
+		await t.get_tree().process_frame
+	t.check(guns.shells.is_empty() and not guns.zone_live(zone), "until_flag stops the shelling")
+	trench.queue_free()
+	await t.get_tree().process_frame
+	Rules.heal_all()
 	Game.flags = {}
 
 

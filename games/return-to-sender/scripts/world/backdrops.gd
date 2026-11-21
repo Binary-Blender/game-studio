@@ -14,6 +14,14 @@ extends RefCounted
 ## the back wall), emergency (pulsing caged red lights).
 ## Water keys (water.gd): water_tint, water_sky (what the surface reflects),
 ## water_sky_energy, drips (rings from drips or rain on the water).
+## Drawn scenery (cheap: a few quads and one MultiMesh per row, no art needed):
+## hills ([z, height, colour, seed] ridgelines), tree_rows ([z, height,
+## spacing, kind ("apple" | "dead"), haze 0..1] silhouettes), sun_glow (a
+## colour: a soft glow round the sun and along the horizon), smoke ([x offset,
+## z] columns on the horizon), flashes ({"until_flag", "z", "color"}: distant
+## guns lighting up the horizon until the flag is set), ground_noise (true:
+## a missing *_tile ground is drawn as earth, not floor tiles), crt (wall
+## screens with a green glow, interiors), wall_style "bunker".
 
 const Card := preload("res://scripts/world/card.gd")
 
@@ -91,6 +99,44 @@ const PRESETS := {
 		"wall": "353b37", "wall_art": "tunnel_back_wall", "wall_style": "tunnel", "ceiling": "121513", "ceiling_y": 4.4,
 		"emergency": {"spacing": 7.5, "y": 3.15, "colors": ["ff4a2e", "ffb060"], "energy": 2.2, "range": 8.5},
 		"water_tint": "7c8c87", "water_sky": "7a2a1e", "water_sky_energy": 0.35, "drips": true,
+	},
+	# No-Man's Orchard: low golden late-afternoon sun, long shadows, rows of
+	# apple trees going back into the haze, pollen drifting in the light.
+	"orchard": {
+		"sky_top": "48698f", "horizon": "f4c47e", "ground_bottom": "4a3a26",
+		"ambient": "a59380", "ambient_energy": 0.5, "fog": "e9bd7f", "fog_density": 0.01,
+		"light": "ffc672", "light_energy": 1.55, "light_rot": [-17, 62], "shadow_blur": 1.1,
+		"particles": "motes", "halo": 0.12, "sun": [20, 3.5, -82, 14], "sun_glow": "ffc46e",
+		"layers": [["orchard_far", -34, 6.0, false]],
+		"hills": [[-78, 11.0, "c99c6c", 3], [-64, 7.0, "a97c52", 11]],
+		"tree_rows": [[-52, 3.6, 3.1, "apple", 0.62], [-37, 4.0, 3.6, "apple", 0.42], [-24, 4.4, 4.4, "apple", 0.22]],
+		"tufts": {"count": 800, "height": 0.3, "colors": ["d2b45a", "b4a44e", "e0bf6a", "a39a48"]},
+		"ground_tint": "85763f", "ground_noise": true,
+	},
+	# The trenches: overcast, smoke on the horizon, the far guns still flashing
+	# until Fire Control is beaten.
+	"trenches": {
+		"sky_top": "5d6266", "horizon": "a79c8c", "ground_bottom": "2e2924",
+		"ambient": "9a9a98", "ambient_energy": 0.6, "fog": "8f877c", "fog_density": 0.014,
+		"light": "e4ddd0", "light_energy": 0.75, "light_rot": [-52, 24], "shadow_blur": 3.0,
+		"particles": "ash", "halo": 0.15, "sun": [],
+		"hills": [[-74, 8.0, "7d766c", 5], [-58, 5.0, "605a52", 17]],
+		"tree_rows": [[-44, 3.2, 7.5, "dead", 0.55], [-27, 3.8, 9.5, "dead", 0.3]],
+		"smoke": [[-26, -60], [9, -66], [31, -57]],
+		"flashes": {"until_flag": "fire_control_beaten", "z": -70, "color": "ffc89a"},
+		"tufts": {"count": 300, "height": 0.26, "colors": ["8a8062", "776f55", "958b6a"]},
+		"ground_tint": "54473a", "ground_noise": true,
+	},
+	# Fire Control's bunker: a low concrete room, green CRT plots on the walls,
+	# red alert lamps pulsing.
+	"bunker": {
+		"interior": true, "background": "050605", "sky_top": "050605", "horizon": "0a0c0a", "ground_bottom": "050605",
+		"ambient": "56645a", "ambient_energy": 0.62, "fog": "0a0d0b", "fog_density": 0.024,
+		"light": "8fa898", "light_energy": 0.22, "light_rot": [-55, -25],
+		"particles": "dust", "halo": 0.0, "sun": [], "layers": [], "ground_tint": "4a4a44",
+		"wall": "55574f", "wall_art": "bunker_back_wall", "wall_style": "bunker", "ceiling": "1b1c19", "ceiling_y": 4.0,
+		"crt": {"spacing": 7.0, "y": 2.05, "color": "4dff86", "energy": 1.2, "range": 5.5},
+		"emergency": {"spacing": 9.5, "y": 3.45, "colors": ["ff2a14"], "energy": 3.6, "range": 9.0},
 	},
 	"suburb_dusk": {
 		"sky_top": "2c2a42", "horizon": "c8846a", "ground_bottom": "37302c",
@@ -176,8 +222,20 @@ static func build(root: Node3D, preset_name: String, ground_name: String, bounds
 		else:
 			sun.free()
 
-	for layer in p.layers:
+	if p.has("sun_glow"):
+		_sun_glow(root, p, mid)
+	for hill in p.get("hills", []):
+		_hills(root, p, hill, x_min - 90.0, x_max + 90.0)
+	for row in p.get("tree_rows", []):
+		_tree_row(root, p, row, x_min - 60.0, x_max + 60.0)
+	for layer in p.get("layers", []):
 		_tile_layer(root, layer[0], float(layer[1]), float(layer[2]), layer[3], x_min - 45.0, x_max + 45.0)
+	if p.has("smoke"):
+		_smoke(root, p, mid)
+	if p.has("flashes"):
+		var flashes := Flashes.new()
+		flashes.setup(p, mid, x_max - x_min, world, _soft_glow_texture())
+		root.add_child(flashes)
 
 	if p.get("interior", false):
 		_room(root, p, bounds)
@@ -195,6 +253,8 @@ static func build(root: Node3D, preset_name: String, ground_name: String, bounds
 			_dead_neon(root, p, bounds)
 		if p.has("emergency"):
 			_emergency_lights(root, p, bounds)
+		if p.has("crt"):
+			_crt_screens(root, p, bounds)
 		# The area's own floor art if it exists (or has a drawn stand-in);
 		# otherwise bare concrete.
 		var floor_art := ground_name
@@ -204,6 +264,8 @@ static func build(root: Node3D, preset_name: String, ground_name: String, bounds
 			Vector2(x_max - x_min + 6.0, float(bounds[3]) - float(bounds[1]) + 14.0), float(bounds[1]) + 5.0)
 	else:
 		_ground(root, ground_name, p, mid)
+		if p.has("tufts"):
+			_tufts(root, p.tufts, bounds)
 	return _particles(root, str(p.particles))
 
 
@@ -238,6 +300,27 @@ static func _room(root: Node3D, p: Dictionary, bounds: Array) -> void:
 				while x < x_max:
 					_slab(root, Vector3(x, height / 2.0, back_z + 0.04), Vector2(0.5, height), Vector3.ZERO, wall_color.lightened(0.12))
 					x += 6.5
+			"bunker":
+				# Poured concrete in lifts, a yellow and black hazard band low
+				# on the wall, and a cable tray under the ceiling.
+				for y in [1.3, 2.6]:
+					_slab(root, Vector3(cx, y, back_z + 0.02), Vector2(long, 0.04), Vector3.ZERO, wall_color.darkened(0.4))
+				var stripes := StandardMaterial3D.new()
+				stripes.albedo_texture = _hazard_texture()
+				stripes.uv1_scale = Vector3(long / 1.2, 1, 1)
+				stripes.roughness = 0.9
+				var band := MeshInstance3D.new()
+				var strip := QuadMesh.new()
+				strip.size = Vector2(long, 0.28)
+				band.mesh = strip
+				band.material_override = stripes
+				band.position = Vector3(cx, 0.86, back_z + 0.03)
+				root.add_child(band)
+				var x := x_min
+				while x < x_max:
+					_slab(root, Vector3(x, height / 2.0, back_z + 0.05), Vector2(0.45, height), Vector3.ZERO, wall_color.darkened(0.2))
+					x += 5.0
+				_pipe(root, Vector3(cx, height - 0.35, back_z + 0.35), long, Color("3d403b"))
 			"tunnel":
 				var x := x_min
 				while x < x_max:
@@ -693,13 +776,13 @@ static func _ground(root: Node3D, ground_name: String, p: Dictionary, mid: float
 		var tile_spec = info.get("tile", 4.0)
 		var tile := float(info.get("height", 4.0)) if tile_spec is bool else float(tile_spec)
 		material.uv1_scale = Vector3(size.x / tile, size.y / tile, 1)
-	elif ground_name.contains("tile"):
+	elif ground_name.contains("tile") and not p.get("ground_noise", false):
 		material.albedo_texture = _tile_texture(Color(p.get("ground_tint", "77736a")))
 		material.uv1_scale = Vector3(size.x / 2.4, size.y / 2.4, 1)
 		material.roughness = 0.5
 	else:
 		var tint := Color(p.get("ground_tint", "6a5a4c"))
-		if ground_name.contains("lawn"):
+		if ground_name.contains("lawn") and not p.get("ground_noise", false):
 			tint = Color("5d6b3c")
 		elif ground_name.contains("asphalt"):
 			tint = Color("4a4846")
@@ -775,6 +858,30 @@ static func _particles(root: Node3D, kind: String) -> Node3D:
 			emitter.gravity = Vector3(0.1, 0.03, 0)
 			emitter.initial_velocity_min = 0.1
 			emitter.initial_velocity_max = 0.35
+		"motes":
+			# Pollen and dust glinting in low sunlight: soft, warm, additive,
+			# drifting slowly near the ground.
+			emitter.amount = 80
+			flake.size = Vector2(0.07, 0.07)
+			material.albedo_texture = _mote_texture()
+			material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			material.albedo_color = Color(1.0, 0.82, 0.48, 0.7)
+			material.disable_fog = true
+			emitter.direction = Vector3(1, 0.15, 0)
+			emitter.spread = 40.0
+			emitter.gravity = Vector3(0.08, 0.015, 0)
+			emitter.initial_velocity_min = 0.08
+			emitter.initial_velocity_max = 0.3
+			emitter.scale_amount_min = 0.4
+			emitter.scale_amount_max = 1.3
+			emitter.lifetime = 12.0
+			emitter.preprocess = 12.0
+			emitter.emission_box_extents = Vector3(15, 1.9, 6)
+			var twinkle := Gradient.new()
+			twinkle.offsets = PackedFloat32Array([0.0, 0.2, 0.5, 0.8, 1.0])
+			twinkle.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0.35), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
+			emitter.color_ramp = twinkle
+			material.vertex_color_use_as_albedo = true
 		"dust":
 			emitter.amount = 45
 			flake.size = Vector2(0.02, 0.02)
@@ -829,5 +936,595 @@ static func _particles(root: Node3D, kind: String) -> Node3D:
 			emitter.initial_velocity_max = 0.6
 	flake.material = material
 	emitter.mesh = flake
+	if kind == "motes":
+		# The area keeps the returned node at y 4 over the camera; motes hang
+		# lower, in the sunlit air the party walks through.
+		var holder := Node3D.new()
+		emitter.position = Vector3(0, -1.9, 0)
+		holder.add_child(emitter)
+		root.add_child(holder)
+		return holder
 	root.add_child(emitter)
 	return emitter
+
+
+# --- drawn scenery: hills, tree rows, sun glow, smoke, far guns, CRTs ---------------------
+
+static var _haze: Shader
+static var _crt: Shader
+static var _textures := {}
+
+## Unshaded silhouettes blended toward the horizon colour with distance.
+static func _haze_shader() -> Shader:
+	if _haze == null:
+		_haze = Shader.new()
+		_haze.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec3 haze_color : source_color;
+uniform float haze = 0.0;
+uniform vec2 uv_scale = vec2(1.0, 1.0);
+void fragment() {
+	vec4 c = texture(tex, UV * uv_scale);
+	// The top rows would wrap round to the opaque bottom row: a hairline.
+	if (c.a < 0.5 || UV.y < 0.03) {
+		discard;
+	}
+	ALBEDO = mix(c.rgb, haze_color, haze);
+}
+"""
+	return _haze
+
+
+static func _haze_material(texture: Texture2D, p: Dictionary, haze: float, uv_scale := Vector2.ONE) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = _haze_shader()
+	material.set_shader_parameter("tex", texture)
+	material.set_shader_parameter("haze_color", Color(str(p.get("fog", p.horizon))).lerp(Color(str(p.horizon)), 0.5))
+	material.set_shader_parameter("haze", haze)
+	material.set_shader_parameter("uv_scale", uv_scale)
+	return material
+
+
+## A far ridgeline: one long quad with a seamless ridge texture.
+static func _hills(root: Node3D, p: Dictionary, spec: Array, from_x: float, to_x: float) -> void:
+	var z := float(spec[0])
+	var height := float(spec[1])
+	var seed := int(spec[3]) if spec.size() > 3 else 1
+	var texture := _ridge_texture(Color(str(spec[2])), seed)
+	var width := to_x - from_x
+	var quad := QuadMesh.new()
+	quad.size = Vector2(width, height)
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = quad
+	# Hills are far: tint them with the haze already painted into their colour.
+	mesh.material_override = _haze_material(texture, p, 0.0, Vector2(width / (height * 5.0), 1.0))
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.position = Vector3((from_x + to_x) / 2.0, height / 2.0 - 0.6, z)
+	root.add_child(mesh)
+
+
+## A row of tree silhouettes in one MultiMesh (one draw call per row).
+static func _tree_row(root: Node3D, p: Dictionary, spec: Array, from_x: float, to_x: float) -> void:
+	var z := float(spec[0])
+	var height := float(spec[1])
+	var spacing := float(spec[2])
+	var kind := str(spec[3]) if spec.size() > 3 else "apple"
+	var haze := float(spec[4]) if spec.size() > 4 else 0.3
+	var texture := _tree_texture(kind)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(height * 0.95, height)
+	quad.center_offset = Vector3(0, height / 2.0, 0)
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = quad
+	var count := int((to_x - from_x) / spacing)
+	multi.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(z) * 13.0) + kind.length()
+	for i in count:
+		var s := rng.randf_range(0.75, 1.15)
+		var flip := -1.0 if rng.randf() < 0.5 else 1.0
+		var x := from_x + (i + 0.5) * spacing + rng.randf_range(-0.3, 0.3) * spacing
+		var basis := Basis.from_scale(Vector3(s * flip, s * rng.randf_range(0.9, 1.1), 1.0))
+		multi.set_instance_transform(i, Transform3D(basis, Vector3(x, -0.05, z + rng.randf_range(-1.5, 1.5))))
+	var mesh := MultiMeshInstance3D.new()
+	mesh.multimesh = multi
+	mesh.material_override = _haze_material(texture, p, haze)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+
+
+## Grass tufts scattered over the ground in front of and behind the path:
+## one lit MultiMesh, each tuft a small paper cut-out with its own tint.
+static func _tufts(root: Node3D, spec: Dictionary, bounds: Array) -> void:
+	var count := int(spec.get("count", 600))
+	var height := float(spec.get("height", 0.4))
+	var colors: Array = spec.get("colors", ["a89a50"])
+	var quad := QuadMesh.new()
+	quad.size = Vector2(height * 1.6, height)
+	quad.center_offset = Vector3(0, height / 2.0, 0)
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = _tuft_texture()
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	material.alpha_scissor_threshold = 0.5
+	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 1.0
+	quad.material = material
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = quad
+	multi.instance_count = count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var x0 := float(bounds[0]) - 14.0
+	var x1 := float(bounds[2]) + 14.0
+	var z0 := float(bounds[1]) - 14.0
+	var z1 := float(bounds[3]) + 1.2
+	for i in count:
+		var z := lerpf(z0, z1, rng.randf())
+		# Further back they grow a little, so they still read as grass.
+		var s := rng.randf_range(0.6, 1.3) * (1.0 + maxf(0.0, -z - 4.0) * 0.05)
+		# No mirroring by negative scale: that turns a lit card's back to the sun.
+		var basis := Basis.from_scale(Vector3(s * rng.randf_range(0.8, 1.2), s, 1.0))
+		multi.set_instance_transform(i, Transform3D(basis, Vector3(rng.randf_range(x0, x1), 0, z)))
+		var c := Color(str(colors[rng.randi() % colors.size()]))
+		multi.set_instance_color(i, c.lightened(rng.randf_range(-0.12, 0.12)))
+	var mesh := MultiMeshInstance3D.new()
+	mesh.multimesh = multi
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mesh)
+
+
+## A fan of grass blades, pale paper edge on dark stems (tinted per tuft).
+static func _tuft_texture() -> Texture2D:
+	if _textures.has("tuft"):
+		return _textures.tuft
+	var w := 64
+	var h := 40
+	var image := Image.create(w, h, true, Image.FORMAT_RGBA8)
+	image.fill(Color(1, 1, 1, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for k in 11:
+		var base := Vector2(w / 2.0 + rng.randf_range(-9, 9), h - 1)
+		var lean := rng.randf_range(-1.0, 1.0)
+		var tip := Vector2(base.x + lean * 22.0, rng.randf_range(2, 16))
+		var shade := rng.randf_range(0.78, 1.0)
+		var steps := 40
+		for i in steps:
+			var t := float(i) / steps
+			var p := base.lerp(tip, t) + Vector2(lean * 6.0 * t * t, 0)
+			var r := 2.2 * (1.0 - t) + 0.4
+			for dx in range(-3, 4):
+				var x := int(p.x) + dx
+				if x < 0 or x >= w or absf(dx) > r:
+					continue
+				image.set_pixel(x, int(p.y), Color(shade * (0.75 + 0.25 * t), shade * (0.75 + 0.25 * t), shade * (0.7 + 0.3 * t), 1))
+	image.generate_mipmaps()
+	_textures["tuft"] = ImageTexture.create_from_image(image)
+	return _textures.tuft
+
+
+## A soft sun glow and a warm band of light along the horizon.
+static func _sun_glow(root: Node3D, p: Dictionary, mid: float) -> void:
+	var color := Color(str(p.sun_glow))
+	var sun_spec: Array = p.get("sun", [])
+	var glow_tex := _soft_glow_texture()
+	if not sun_spec.is_empty():
+		for k in 2:
+			var glow := MeshInstance3D.new()
+			var quad := QuadMesh.new()
+			var size := float(sun_spec[3]) * (2.6 if k == 0 else 1.2)
+			quad.size = Vector2(size, size)
+			glow.mesh = quad
+			var additive := StandardMaterial3D.new()
+			additive.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			additive.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			additive.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			additive.disable_fog = true
+			additive.albedo_texture = glow_tex
+			additive.albedo_color = Color(color, 0.38 if k == 0 else 0.55)
+			glow.material_override = additive
+			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			glow.position = Vector3(mid + float(sun_spec[0]), float(sun_spec[1]) + float(sun_spec[3]) * 0.5, float(sun_spec[2]) - 1.0 - k)
+			root.add_child(glow)
+	var band := MeshInstance3D.new()
+	var wide := QuadMesh.new()
+	wide.size = Vector2(320, 26)
+	band.mesh = wide
+	var haze := StandardMaterial3D.new()
+	haze.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	haze.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	haze.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	haze.disable_fog = true
+	haze.albedo_texture = _band_texture()
+	haze.texture_repeat = false
+	haze.albedo_color = Color(color, 0.42)
+	band.material_override = haze
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	band.position = Vector3(mid, 6.0, -88.0)
+	root.add_child(band)
+
+
+## Slow columns of smoke rising off the horizon.
+static func _smoke(root: Node3D, p: Dictionary, mid: float) -> void:
+	for spec in p.smoke:
+		var emitter := CPUParticles3D.new()
+		emitter.amount = 16
+		emitter.lifetime = 15.0
+		emitter.preprocess = 15.0
+		emitter.direction = Vector3(0.15, 1, 0)
+		emitter.spread = 6.0
+		emitter.initial_velocity_min = 0.8
+		emitter.initial_velocity_max = 1.0
+		emitter.gravity = Vector3(0.12, 0.02, 0)
+		emitter.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		emitter.emission_sphere_radius = 0.5
+		emitter.angle_min = 0.0
+		emitter.angle_max = 360.0
+		var grow := Curve.new()
+		grow.add_point(Vector2(0, 0.35))
+		grow.add_point(Vector2(1, 1.6))
+		emitter.scale_amount_curve = grow
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.04, 0.5, 1.0])
+		fade.colors = PackedColorArray([Color(0.28, 0.26, 0.24, 0.0), Color(0.3, 0.28, 0.26, 0.7), Color(0.42, 0.4, 0.37, 0.4), Color(0.55, 0.53, 0.5, 0.0)])
+		emitter.color_ramp = fade
+		var puff := QuadMesh.new()
+		puff.size = Vector2(4.5, 4.5)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.vertex_color_use_as_albedo = true
+		material.albedo_texture = _soft_glow_texture()
+		material.disable_fog = true
+		puff.material = material
+		emitter.mesh = puff
+		emitter.position = Vector3(mid + float(spec[0]), 0.5, float(spec[1]))
+		root.add_child(emitter)
+
+
+## The far guns: flashes low on the horizon, now and then, with a thud a
+## moment later, until `until_flag` is set (the ceasefire).
+class Flashes extends Node3D:
+	var until_flag := ""
+	var _world: WorldEnvironment
+	var _base := 0.5
+	var _clock := 1.0
+	var _glows: Array = []
+	var _life: Array = []
+	var _thuds: Array = []   # seconds until each thud
+	var _z := -70.0
+	var _span := 60.0
+	var _mid := 0.0
+
+	func setup(p: Dictionary, mid: float, span: float, world: WorldEnvironment, glow_texture: Texture2D) -> void:
+		var spec: Dictionary = p.flashes
+		until_flag = str(spec.get("until_flag", ""))
+		_z = float(spec.get("z", -70.0))
+		_mid = mid
+		_span = span + 60.0
+		_world = world
+		_base = float(p.ambient_energy)
+		var color := Color(str(spec.get("color", "ffc89a")))
+		for k in 3:
+			var glow := MeshInstance3D.new()
+			var quad := QuadMesh.new()
+			quad.size = Vector2(26, 15)
+			glow.mesh = quad
+			var additive := StandardMaterial3D.new()
+			additive.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			additive.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			additive.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			additive.disable_fog = true
+			additive.albedo_texture = glow_texture
+			additive.albedo_color = Color(color, 0.0)
+			glow.material_override = additive
+			glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			glow.visible = false
+			add_child(glow)
+			_glows.append(glow)
+			_life.append(1.0)
+
+	func silenced() -> bool:
+		return until_flag != "" and Game.check(until_flag)
+
+	func _process(delta: float) -> void:
+		var lit := 0.0
+		for k in _glows.size():
+			if _life[k] >= 1.0:
+				continue
+			_life[k] = minf(1.0, _life[k] + delta / 0.55)
+			var a: float = (1.0 - _life[k])
+			a = a * a
+			(_glows[k].material_override as StandardMaterial3D).albedo_color.a = a * 0.9
+			_glows[k].scale = Vector3.ONE * (0.7 + 0.5 * _life[k])
+			_glows[k].visible = _life[k] < 1.0
+			lit = maxf(lit, a)
+		if _world != null and _world.environment != null:
+			_world.environment.ambient_light_energy = _base * (1.0 + 0.35 * lit)
+		var k := 0
+		while k < _thuds.size():
+			_thuds[k] -= delta
+			if _thuds[k] <= 0.0:
+				_thuds.remove_at(k)
+				Audio.sfx("mine_blast", 0.15, -22.0)
+				continue
+			k += 1
+		if silenced():
+			return
+		_clock -= delta
+		if _clock > 0.0:
+			return
+		_clock = randf_range(1.6, 5.0)
+		fire()
+
+	## One flash (or a quick pair) somewhere along the horizon near the camera.
+	func fire() -> void:
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var cx: float = camera.global_position.x if camera != null else _mid
+		for n in (2 if randf() < 0.3 else 1):
+			for k in _glows.size():
+				if _life[k] < 1.0:
+					continue
+				_life[k] = 0.0 - n * 0.25
+				_glows[k].position = Vector3(cx + randf_range(-34, 34), randf_range(1.5, 3.5), _z)
+				_glows[k].visible = true
+				_thuds.append(randf_range(0.6, 1.4))
+				break
+
+
+## Wall-mounted CRT screens plotting green traces and radar sweeps, each with
+## a soft green light spilling onto the wall and floor.
+static func _crt_screens(root: Node3D, p: Dictionary, bounds: Array) -> void:
+	var spec: Dictionary = p.crt
+	var color := Color(str(spec.color))
+	var z := float(bounds[1]) - 1.6 + 0.12
+	var y := float(spec.y)
+	var spacing := float(spec.spacing)
+	var x := float(bounds[0]) + spacing * 0.65
+	var n := 0
+	var bezel := StandardMaterial3D.new()
+	bezel.albedo_color = Color("2b2d28")
+	bezel.roughness = 0.6
+	while x < float(bounds[2]) + 1.0:
+		var box := MeshInstance3D.new()
+		var shell := BoxMesh.new()
+		shell.size = Vector3(1.25, 0.95, 0.22)
+		box.mesh = shell
+		box.material_override = bezel
+		box.position = Vector3(x, y, z)
+		root.add_child(box)
+		var screen := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.02, 0.74)
+		screen.mesh = quad
+		var material := ShaderMaterial.new()
+		material.shader = _crt_shader()
+		material.set_shader_parameter("color", color)
+		material.set_shader_parameter("seed", float(n) * 2.3)
+		material.set_shader_parameter("radar", 1.0 if n % 2 == 1 else 0.0)
+		screen.material_override = material
+		screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		screen.position = Vector3(x, y, z + 0.115)
+		root.add_child(screen)
+		var light := OmniLight3D.new()
+		light.light_color = color
+		light.light_energy = float(spec.energy)
+		light.omni_range = float(spec.range)
+		light.omni_attenuation = 1.6
+		light.position = Vector3(x, y - 0.2, z + 0.9)
+		root.add_child(light)
+		x += spacing
+		n += 1
+
+
+static func _crt_shader() -> Shader:
+	if _crt == null:
+		_crt = Shader.new()
+		_crt.code = """
+shader_type spatial;
+render_mode unshaded;
+uniform vec3 color : source_color;
+uniform float seed = 0.0;
+uniform float radar = 0.0;
+void fragment() {
+	vec2 uv = UV;
+	vec2 c = uv - 0.5;
+	float v;
+	if (radar > 0.5) {
+		float r = length(c * vec2(1.4, 1.0)) * 2.0;
+		float a = atan(c.y, c.x) / 6.2832 + 0.5;
+		float sweep = pow(fract(a - TIME * 0.35 + seed), 8.0);
+		float rings = step(0.93, fract(r * 3.0)) * step(r, 1.0);
+		float blip = step(0.985, fract(sin(floor(a * 40.0) * 12.9 + floor(r * 9.0) * 7.3 + seed) * 4375.5));
+		v = (0.12 + 0.35 * rings + 0.9 * sweep * step(r, 1.0) + blip * sweep * 2.0);
+	} else {
+		float grid = step(0.95, fract(uv.x * 8.0)) + step(0.93, fract(uv.y * 6.0));
+		float y1 = 0.5 + 0.22 * sin(uv.x * 9.0 + TIME * 1.3 + seed) * sin(uv.x * 3.1 + seed);
+		float trace = 1.0 - smoothstep(0.0, 0.03, abs(uv.y - y1));
+		float arc = 1.0 - smoothstep(0.0, 0.02, abs(uv.y - (0.15 + 0.7 * uv.x * (1.0 - uv.x) * 3.2)));
+		float cursor = step(abs(uv.x - fract(TIME * 0.2 + seed)), 0.006);
+		v = 0.12 + 0.3 * grid + 0.95 * trace + 0.55 * arc * step(uv.x, fract(TIME * 0.2 + seed)) + 0.6 * cursor;
+	}
+	float scan = 0.78 + 0.22 * sin(uv.y * 160.0 - TIME * 8.0);
+	float flick = 0.94 + 0.06 * sin(TIME * 47.0 + seed * 9.0);
+	float vig = clamp(1.0 - dot(c, c) * 2.2, 0.0, 1.0);
+	ALBEDO = color * v * scan * flick * vig;
+}
+"""
+	return _crt
+
+
+# --- generated textures (made once, shared) ---------------------------------------------------
+
+## A seamless ridgeline: solid below a wavy horizon, a lighter lip on top.
+static func _ridge_texture(color: Color, seed: int) -> Texture2D:
+	var key := "ridge%s%d" % [color.to_html(), seed]
+	if _textures.has(key):
+		return _textures[key]
+	var w := 512
+	var h := 128
+	var image := Image.create(w, h, true, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var waves: Array = []
+	for k in [1, 2, 3, 5, 8, 13, 21]:
+		waves.append([k, rng.randf_range(0, TAU), 0.5 / float(k) ** 0.8])
+	for x in w:
+		var t := float(x) / w
+		var top := 0.0
+		for wave in waves:
+			top += float(wave[2]) * sin(TAU * float(wave[0]) * t + float(wave[1]))
+		var ridge := int(clampf(0.42 - top * 0.22, 0.05, 0.9) * h)
+		for y in h:
+			if y < ridge:
+				image.set_pixel(x, y, Color(0, 0, 0, 0))
+			else:
+				var depth := float(y - ridge) / h
+				var c := color.lightened(0.12) if y - ridge < 2 else color.darkened(depth * 0.35)
+				image.set_pixel(x, y, c)
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_textures[key] = texture
+	return texture
+
+
+## A paper-cut tree: "apple" (a round crown lit gold on the sun side, a few
+## red apples) or "dead" (a shell-blasted trunk with broken limbs).
+static func _tree_texture(kind: String) -> Texture2D:
+	var key := "tree_" + kind
+	if _textures.has(key):
+		return _textures[key]
+	var n := 128
+	var image := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var bark := Color("3b2a1f")
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.09
+	noise.seed = 4 if kind == "apple" else 9
+	if kind == "apple":
+		# Trunk with a fork.
+		_thick_line(image, Vector2(64, 127), Vector2(62, 78), 5.0, bark)
+		_thick_line(image, Vector2(62, 86), Vector2(46, 64), 3.0, bark)
+		_thick_line(image, Vector2(63, 82), Vector2(80, 62), 3.0, bark)
+		var blobs := [[64, 48, 30], [42, 58, 20], [86, 58, 20], [52, 34, 20], [78, 36, 19], [64, 68, 16]]
+		var leaf := Color("5d6b2a")
+		var sunlit := Color("b9b04a")
+		for y in n:
+			for x in n:
+				var inside := -1.0
+				for b in blobs:
+					var d := Vector2(x - float(b[0]), y - float(b[1])).length() / float(b[2])
+					inside = maxf(inside, 1.0 - d)
+				inside += noise.get_noise_2d(x, y) * 0.22
+				if inside <= 0.0:
+					continue
+				# Light from the upper right: gold there, deep olive below left.
+				var lit := clampf((float(x) - 40.0) / 70.0 - (float(y) - 40.0) / 70.0 + noise.get_noise_2d(x * 2, y * 2) * 0.3, 0.0, 1.0)
+				var c := leaf.darkened(0.35).lerp(sunlit, lit * 0.85)
+				if inside < 0.06:
+					c = c.darkened(0.3)
+				image.set_pixel(x, y, c)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 21
+		for k in 16:
+			var a := Vector2(rng.randf_range(32, 96), rng.randf_range(26, 72))
+			if image.get_pixel(int(a.x), int(a.y)).a < 0.5:
+				continue
+			for dy in range(-2, 3):
+				for dx in range(-2, 3):
+					if dx * dx + dy * dy <= 4:
+						image.set_pixel(int(a.x) + dx, int(a.y) + dy, Color("b8321f") if dx + dy < 1 else Color("e0603a"))
+	else:
+		_thick_line(image, Vector2(62, 127), Vector2(66, 30), 6.0, bark)
+		_thick_line(image, Vector2(65, 70), Vector2(40, 44), 3.0, bark)
+		_thick_line(image, Vector2(40, 44), Vector2(34, 46), 2.0, bark)
+		_thick_line(image, Vector2(66, 58), Vector2(90, 36), 3.0, bark)
+		_thick_line(image, Vector2(66, 34), Vector2(74, 20), 2.5, bark)
+		_thick_line(image, Vector2(64, 95), Vector2(48, 88), 2.0, bark)
+		# A splintered top.
+		for k in 4:
+			_thick_line(image, Vector2(66, 32), Vector2(60 + k * 4, 22 + (k % 2) * 5), 1.5, bark)
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_textures[key] = texture
+	return texture
+
+
+static func _thick_line(image: Image, a: Vector2, b: Vector2, width: float, color: Color) -> void:
+	var steps := int(a.distance_to(b)) + 1
+	for i in steps + 1:
+		var p := a.lerp(b, float(i) / steps)
+		var r := width * (1.0 - 0.4 * float(i) / steps)
+		for dy in range(int(-r) - 1, int(r) + 2):
+			for dx in range(int(-r) - 1, int(r) + 2):
+				var x := int(p.x) + dx
+				var y := int(p.y) + dy
+				if x >= 0 and y >= 0 and x < image.get_width() and y < image.get_height() and dx * dx + dy * dy <= r * r:
+					image.set_pixel(x, y, color)
+
+
+static func _soft_glow_texture() -> Texture2D:
+	if _textures.has("glow"):
+		return _textures.glow
+	var n := 64
+	var image := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			image.set_pixel(x, y, Color(1, 1, 1, a * a * a))
+	image.generate_mipmaps()
+	_textures["glow"] = ImageTexture.create_from_image(image)
+	return _textures.glow
+
+
+## A small bright mote with a soft halo.
+static func _mote_texture() -> Texture2D:
+	if _textures.has("mote"):
+		return _textures.mote
+	var n := 32
+	var image := Image.create(n, n, true, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0).length() / (n / 2.0)
+			var a := clampf(1.0 - d, 0.0, 1.0)
+			image.set_pixel(x, y, Color(1, 1, 1, clampf(a * a * 0.6 + pow(a, 8.0) * 1.5, 0.0, 1.0)))
+	image.generate_mipmaps()
+	_textures["mote"] = ImageTexture.create_from_image(image)
+	return _textures.mote
+
+
+## Bright along the bottom, fading up and out to the sides.
+static func _band_texture() -> Texture2D:
+	if _textures.has("band"):
+		return _textures.band
+	var image := Image.create(64, 64, true, Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var up := float(y) / 63.0
+			var side := 1.0 - absf(float(x) / 63.0 - 0.5) * 2.0
+			image.set_pixel(x, y, Color(1, 1, 1, up * up * up * smoothstep(0.0, 0.5, side)))
+	image.generate_mipmaps()
+	_textures["band"] = ImageTexture.create_from_image(image)
+	return _textures.band
+
+
+## Yellow and black diagonal hazard stripes (one repeat).
+static func _hazard_texture() -> Texture2D:
+	if _textures.has("hazard"):
+		return _textures.hazard
+	var image := Image.create(64, 16, true, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 64:
+			var on := int(floor((x + y) / 16.0)) % 2 == 0
+			image.set_pixel(x, y, Color("c49a2c").darkened(0.15) if on else Color("1d1c19"))
+	image.generate_mipmaps()
+	_textures["hazard"] = ImageTexture.create_from_image(image)
+	return _textures.hazard
