@@ -244,7 +244,7 @@
     },
     {
       "say": "",
-      "text": "Deep water stops the party unless Howie leads. Switch the leader to Howie and everyone holds on while he wades."
+      "text": "Deep water stops the party unless Howie leads. Switch the leader to Howie (Tab / Y) and everyone holds on while he wades."
     },
     {
       "flag": "wade_learned"
@@ -347,27 +347,16 @@
   ],
   "ch3.mound_look": [
     {
-      "if": "pick_joined",
-      "then": [
-        {
-          "say": "PICK",
-          "text": "Ooh. Soft ground. Give me a second."
-        }
-      ],
-      "else": [
-        {
-          "say": "STAMP",
-          "text": "A mound of silt and broken tiles. Something is buried under it."
-        },
-        {
-          "say": "HOWIE",
-          "text": "If I smash it, I smash whatever is inside."
-        },
-        {
-          "say": "STAMP",
-          "text": "We need someone who digs."
-        }
-      ]
+      "say": "STAMP",
+      "text": "A mound of silt and broken tiles. Something is buried under it."
+    },
+    {
+      "say": "HOWIE",
+      "text": "If I smash it, I smash whatever is inside."
+    },
+    {
+      "say": "STAMP",
+      "text": "We need someone who digs."
     }
   ],
   "ch3.lot_dig": [
@@ -722,7 +711,7 @@
         },
         {
           "say": "VALUED CUSTOMER",
-          "text": "It said zero for thirteen thousand, eight hundred and forty-four days. I stopped looking at it.",
+          "text": "It said zero for thirteen thousand, eight hundred and seventy-nine days. I stopped looking at it.",
           "portrait": "valued_customer_portrait"
         },
         {
@@ -2498,30 +2487,23 @@
   ],
   "ch3.collapse_look": [
     {
-      "if": "pick_joined",
-      "then": [
-        {
-          "say": "PICK",
-          "text": "That one's mine! Stand back. Or don't. Dirt's friendly."
-        }
-      ],
-      "else": [
-        {
-          "say": "STAMP",
-          "text": "The tunnel east has caved in. Silt and broken concrete, floor to ceiling."
-        },
-        {
-          "say": "HOWIE",
-          "text": "If I smash it, the roof comes down too."
-        },
-        {
-          "say": "STAMP",
-          "text": "We need someone who digs."
-        }
-      ]
+      "say": "STAMP",
+      "text": "The tunnel east has caved in. Silt and broken concrete, floor to ceiling."
+    },
+    {
+      "say": "HOWIE",
+      "text": "If I smash it, the roof comes down too."
+    },
+    {
+      "say": "STAMP",
+      "text": "We need someone who digs."
     }
   ],
   "ch3.collapse_dug": [
+    {
+      "say": "PICK",
+      "text": "That one's mine! Stand back. Or don't. Dirt's friendly."
+    },
     {
       "sfx": "dig"
     },

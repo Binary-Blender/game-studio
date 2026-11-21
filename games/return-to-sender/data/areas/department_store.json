@@ -247,5 +247,18 @@
       "unless_flag": "reclaimer2_beaten"
     }
   ],
-  "on_enter": "ch3.store_enter"
+  "on_enter": "ch3.store_enter",
+  "water": [
+    {
+      "x": [
+        -2.0,
+        2.5
+      ],
+      "z": [
+        -3.0,
+        3.0
+      ],
+      "depth": "shallow"
+    }
+  ]
 }

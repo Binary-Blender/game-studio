@@ -90,7 +90,7 @@
     "background": "battle_tower",
     "music": "boss",
     "can_flee": false,
-    "intro": "THE RECLAIMER: \"DESERTER H-9. RETURN FOR RECYCLING.\""
+    "intro": "THE RECLAIMER: \"DESERTER HW-1E. RETURN FOR RECYCLING.\""
   },
   "lawnbots_pair": {
     "enemies": [
@@ -238,7 +238,7 @@
     "music": "boss",
     "can_flee": false,
     "chapter": 3,
-    "intro": "RECLAIMER MK2: \"DESERTER H-9. RECLAMATION RESUMED.\""
+    "intro": "RECLAIMER MK2: \"DESERTER HW-1E. RECLAMATION RESUMED.\""
   },
   "customer_boss": {
     "enemies": [
