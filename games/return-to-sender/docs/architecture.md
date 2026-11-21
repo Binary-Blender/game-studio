@@ -253,3 +253,22 @@ painted in), `ground_mall_tile` (tileable), plus battle backgrounds `battle_mall
 **Ownership** is as in the table at the top. The shop screen (`scenes/ui/shop.tscn`,
 emits `closed`) belongs to ui-audio; the `shop` command, flat pieces, water zones,
 wade and dig belong to world; `data/shops.json` and prices belong to battle.
+
+### Chapter 3 engine details, as built (world)
+
+The full, authoritative key list is the comment at the top of
+`scripts/world/area.gd`. In short:
+- **Leader switching:** Tab / R / pad Y (`switch_leader`) rotates `Game.party`;
+  the HUD marks the leader with ▸. The first two in that order start battles,
+  so changing the leader changes who fights first. Switching is blocked while
+  wading.
+- **Water zones** also take `"art"` (default `water_surface`) and `"draw"`
+  (`false` when the area lays its own flat water pieces there). Riders hop onto
+  Howie's back to cross deep water.
+- **Flat pieces** take `size`, `tile`, `shape` (`"rect"`, or an uneven puddle by
+  default for water art) and `depth` (picks the water tone).
+- **Dig** actors take `gives` (`"item_id"` or `["item_id", count]`), `scrap` (n) and
+  `reveals` (actor ids kept hidden until dug up); dug mounds set
+  `cleared.<area>.<id>`.
+- **Shop scene interface:** the world sets `shop.shop_id = "<id>"` before
+  `add_child`, pauses the tree, and awaits the scene's `closed` signal.
