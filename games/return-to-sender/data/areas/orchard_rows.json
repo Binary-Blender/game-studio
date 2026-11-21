@@ -1,0 +1,438 @@
+{
+  "id": "orchard_rows",
+  "name": "No-Man's Orchard: The Rows",
+  "chapter": 4,
+  "music": "orchard",
+  "backdrop": "orchard",
+  "ground": "ground_orchard_tile",
+  "bounds": [
+    -2,
+    -2.6,
+    50,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 46
+  },
+  "entries": {
+    "from_edge": [
+      0.5,
+      0.0
+    ],
+    "from_line": [
+      48.0,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "fence",
+      "pos": [
+        1.0,
+        -3.3
+      ]
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        5.0,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        9.0,
+        -3.9
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        13.0,
+        -3.6
+      ],
+      "mirror": true
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        17.5,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        22.0,
+        -3.9
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        26.5,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        31.0,
+        -3.6
+      ],
+      "mirror": true
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        35.5,
+        -3.9
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        40.0,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        44.5,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_crate",
+      "pos": [
+        20.0,
+        -3.0
+      ]
+    },
+    {
+      "art": "watchtower",
+      "pos": [
+        47.0,
+        -5.0
+      ]
+    }
+  ],
+  "mines": [
+    {
+      "id": "r1_1",
+      "pos": [
+        10.0,
+        -2.4
+      ]
+    },
+    {
+      "id": "r1_2",
+      "pos": [
+        10.0,
+        -1.4
+      ]
+    },
+    {
+      "id": "r1_3",
+      "pos": [
+        10.0,
+        -0.4
+      ]
+    },
+    {
+      "id": "r2_1",
+      "pos": [
+        13.5,
+        2.2
+      ]
+    },
+    {
+      "id": "r2_2",
+      "pos": [
+        13.5,
+        1.2
+      ]
+    },
+    {
+      "id": "r2_3",
+      "pos": [
+        13.5,
+        0.2
+      ]
+    },
+    {
+      "id": "r3_1",
+      "pos": [
+        17.0,
+        -2.4
+      ]
+    },
+    {
+      "id": "r3_2",
+      "pos": [
+        17.0,
+        -1.4
+      ]
+    },
+    {
+      "id": "r3_3",
+      "pos": [
+        17.0,
+        1.4
+      ]
+    },
+    {
+      "id": "r3_4",
+      "pos": [
+        17.0,
+        2.3
+      ]
+    },
+    {
+      "id": "r4_1",
+      "pos": [
+        29.0,
+        2.2
+      ]
+    },
+    {
+      "id": "r4_2",
+      "pos": [
+        29.0,
+        1.2
+      ]
+    },
+    {
+      "id": "r4_3",
+      "pos": [
+        29.0,
+        0.2
+      ]
+    },
+    {
+      "id": "r5_1",
+      "pos": [
+        32.0,
+        -2.4
+      ]
+    },
+    {
+      "id": "r5_2",
+      "pos": [
+        32.0,
+        -1.4
+      ]
+    },
+    {
+      "id": "r5_3",
+      "pos": [
+        32.0,
+        -0.4
+      ]
+    },
+    {
+      "id": "r6_1",
+      "pos": [
+        35.0,
+        -2.4
+      ]
+    },
+    {
+      "id": "r6_2",
+      "pos": [
+        35.0,
+        -1.4
+      ]
+    },
+    {
+      "id": "r6_3",
+      "pos": [
+        35.0,
+        1.4
+      ]
+    },
+    {
+      "id": "r6_4",
+      "pos": [
+        35.0,
+        2.3
+      ]
+    },
+    {
+      "id": "r7_1",
+      "pos": [
+        38.0,
+        2.2
+      ]
+    },
+    {
+      "id": "r7_2",
+      "pos": [
+        38.0,
+        1.2
+      ]
+    },
+    {
+      "id": "r7_3",
+      "pos": [
+        38.0,
+        0.2
+      ]
+    }
+  ],
+  "mine_hint": "ch4.mine_hint",
+  "actors": [
+    {
+      "id": "bushel",
+      "pos": [
+        7.5,
+        -1.6
+      ],
+      "verb": "Talk",
+      "event": "ch4.bushel_rows",
+      "radius": 2.4,
+      "art": "bushel",
+      "block": 0.5,
+      "unless_flag": "rows_shown"
+    },
+    {
+      "id": "bushel_far",
+      "pos": [
+        20.5,
+        -1.8
+      ],
+      "verb": "Talk",
+      "event": "ch4.bushel_far",
+      "radius": 2.4,
+      "art": "bushel",
+      "block": 0.5,
+      "if_flag": "rows_shown",
+      "unless_flag": "fire_control_beaten"
+    },
+    {
+      "id": "mine_layer",
+      "pos": [
+        26.0,
+        0.8
+      ],
+      "verb": "Look",
+      "event": "ch4.mine_layer_look",
+      "radius": 2.2,
+      "art": "mine_layer",
+      "if_flag": "minelayer_here",
+      "unless_flag": "minelayer_beaten"
+    },
+    {
+      "id": "rows_kit",
+      "pos": [
+        23.0,
+        -2.3
+      ],
+      "verb": "Open",
+      "event": "ch4.rows_kit",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.rows_kit",
+      "art": "crate",
+      "block": 0.5,
+      "hidden": true
+    },
+    {
+      "id": "low_branch",
+      "pos": [
+        40.0,
+        -2.4
+      ],
+      "verb": "Pick",
+      "event": "ch4.low_branch",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.low_branch",
+      "prompt_height": 1.8
+    },
+    {
+      "id": "rows_dig",
+      "pos": [
+        45.0,
+        -2.0
+      ],
+      "verb": "Dig",
+      "event": "ch4.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.rows_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch4.rows_dig",
+      "sets_flag": "got.ch4.rows_dig"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "orchard_edge",
+      "entry": "from_rows",
+      "label": "Orchard edge"
+    },
+    {
+      "pos": [
+        49.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "line_trench",
+      "entry": "from_rows",
+      "label": "The Line"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "rows_scarecrow",
+      "art": "scarecrow_sentry",
+      "encounter": "crows_scarecrow",
+      "pos": [
+        43.0,
+        -0.6
+      ],
+      "patrol": 1.0
+    }
+  ],
+  "triggers": [
+    {
+      "id": "mines_stop",
+      "pos": [
+        6.0,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch4.bushel_rows",
+      "once": true,
+      "unless_flag": "rows_shown"
+    },
+    {
+      "id": "layer_comes",
+      "pos": [
+        24.0,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch4.mine_layer",
+      "once": true,
+      "unless_flag": "minelayer_beaten"
+    }
+  ],
+  "on_enter": "ch4.rows_enter"
+}

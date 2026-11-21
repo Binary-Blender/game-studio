@@ -1,0 +1,151 @@
+{
+  "ivys_parcel": {
+    "title": "The parcel",
+    "from": "Ivy Marsh, age 9",
+    "to": "Tomas Marsh, Halo-3, Ring Deck Four",
+    "start_flag": "opening_done",
+    "done_flag": "parcel_delivered",
+    "text": "Purple crayon, eleven stamps. Posted on the last day the post ran. Return address: Vault Twelve.",
+    "chapter": 1,
+    "main": true
+  },
+  "section_marker": {
+    "title": "End-of-section marker",
+    "from": "The Titan Field",
+    "to": "Grader",
+    "start_flag": "met_grader",
+    "done_flag": "grader_moving",
+    "text": "The marker that fell in the war. Grader can finish the mile now.",
+    "chapter": 1
+  },
+  "attendance_sheet": {
+    "title": "Attendance sheet",
+    "from": "Maple Hollow School office",
+    "to": "Lollipop",
+    "start_flag": "lollipop_ok",
+    "done_flag": "lollipop_rest",
+    "text": "Every child signed out: evacuated, safe. She can lower her sign.",
+    "chapter": 2
+  },
+  "mailbox_flag": {
+    "title": "One mailbox flag",
+    "from": "Pick",
+    "to": "Courier Unit 7",
+    "start_flag": "met_pick",
+    "done_flag": "pick_joined",
+    "text": "Snipped in the car park. Returned with a penlight and an eyebrow plate.",
+    "chapter": 3
+  },
+  "wet_floor_sign": {
+    "title": "WET FLOOR sign",
+    "from": "Pick (who is sorry)",
+    "to": "Mop",
+    "start_flag": "met_mop",
+    "done_flag": "mop_done",
+    "text": "Yellow. Triangle. Says WET FLOOR. Now nobody will slip.",
+    "chapter": 3
+  },
+  "last_coin": {
+    "title": "Coin four thousand one hundred and eighteen",
+    "from": "The food court's deep water",
+    "to": "Coin",
+    "start_flag": "met_coin",
+    "done_flag": "coin_done",
+    "text": "Thrown over a shoulder on Evacuation Day: 'Keep them safe down there.' The count balances.",
+    "chapter": 3
+  },
+  "sealed_orders": {
+    "title": "Sealed orders",
+    "from": "Corporal Hatch, the Line",
+    "to": "Lieutenant Vane, the Other Line",
+    "start_flag": "got_sealed_orders",
+    "done_flag": "orders_delivered",
+    "text": "Across no-man's-land. Mind the shells, the mines, the wire and everything.",
+    "chapter": 4,
+    "main": true
+  },
+  "return_to_sender": {
+    "title": "Return to sender",
+    "from": "Lieutenant Vane, the Other Line",
+    "to": "Corporal Hatch, the Line",
+    "start_flag": "orders_delivered",
+    "done_flag": "reply_delivered",
+    "text": "The same envelope, sent back. On the back: 'It is not us. It was never us.'",
+    "chapter": 4,
+    "main": true
+  },
+  "white_flag": {
+    "title": "White flag",
+    "from": "Lieutenant Vane and Corporal Hatch",
+    "to": "Fire Control",
+    "start_flag": "got_white_flag",
+    "done_flag": "fire_control_beaten",
+    "text": "One handkerchief, two signatures. Code: APPLE, then PIE.",
+    "chapter": 4,
+    "main": true
+  },
+  "bushel": {
+    "title": "A bushel of apples",
+    "from": "Bushel",
+    "to": "Both Lines, at the orchard gate",
+    "start_flag": "carrying_bushel",
+    "done_flag": "picnic_done",
+    "text": "One basket for both Lines. Share it.",
+    "chapter": 4,
+    "main": true
+  },
+  "field_post": {
+    "title": "Field post",
+    "from": "Class 4B, Maple Hollow School",
+    "to": "The soldiers of both Lines",
+    "start_flag": "got_field_post",
+    "done_flag": "field_post_other",
+    "text": "Letters to the troops, 38 years late. Half for the Line, half for the Other Line.",
+    "chapter": 4
+  },
+  "dot_letter": {
+    "title": "A note for the one who waves",
+    "from": "Private Dot, the Line",
+    "to": "The Other Line's lookout",
+    "start_flag": "dot_letter",
+    "done_flag": "dot_delivered",
+    "text": "It just says hello. Folded four times. Don't read it.",
+    "chapter": 4
+  },
+  "dash_reply": {
+    "title": "A note back",
+    "from": "Private Dash, the Other Line",
+    "to": "Private Dot, the Line",
+    "start_flag": "dash_reply",
+    "done_flag": "dash_delivered",
+    "text": "One word, in big careful letters.",
+    "chapter": 4
+  },
+  "bolts": {
+    "title": "A sack of bolts",
+    "from": "Quartermaster, the Line",
+    "to": "Supply Clerk, the Other Line",
+    "start_flag": "got_bolts",
+    "done_flag": "bolts_delivered",
+    "text": "Four thousand bolts and no nuts. Pick says: buy low, sell across.",
+    "chapter": 4
+  },
+  "nuts": {
+    "title": "A sack of nuts",
+    "from": "Supply Clerk, the Other Line",
+    "to": "Quartermaster, the Line",
+    "start_flag": "nuts_carried",
+    "done_flag": "nuts_delivered",
+    "text": "Six thousand nuts and no bolts. Now everything holds together.",
+    "chapter": 4
+  },
+  "vane_letters": {
+    "title": "Letters to the Corporal",
+    "from": "Lieutenant Vane",
+    "to": "Corporal Hatch",
+    "start_flag": "got_vane_letters",
+    "done_flag": "vane_letters_delivered",
+    "text": "One every Sunday for thirty-eight years. 'I hope this finds you well.'",
+    "chapter": 4
+  }
+}

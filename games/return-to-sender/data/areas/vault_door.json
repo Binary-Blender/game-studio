@@ -19,6 +19,10 @@
     "from_tunnels": [
       0.5,
       0.0
+    ],
+    "from_orchard": [
+      35.5,
+      0.0
     ]
   },
   "pieces": [
@@ -160,6 +164,18 @@
       "to": "service_tunnels",
       "entry": "from_vault",
       "label": "Tunnels"
+    },
+    {
+      "pos": [
+        39.3,
+        0
+      ],
+      "radius": 1.2,
+      "to": "orchard_edge",
+      "entry": "from_ladder",
+      "label": "Up the ladder",
+      "requires_flag": "ch3_done",
+      "locked_event": "ch3.to_be_continued"
     }
   ],
   "enemies": [

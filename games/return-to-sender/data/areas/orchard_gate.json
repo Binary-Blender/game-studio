@@ -1,0 +1,300 @@
+{
+  "id": "orchard_gate",
+  "name": "No-Man's Orchard: The Gate",
+  "chapter": 4,
+  "music": "orchard",
+  "backdrop": "orchard",
+  "ground": "ground_orchard_tile",
+  "bounds": [
+    -2,
+    -2.6,
+    44,
+    2.4
+  ],
+  "camera": {
+    "x_min": 2,
+    "x_max": 40
+  },
+  "entries": {
+    "from_other": [
+      0.5,
+      0.0
+    ]
+  },
+  "pieces": [
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        3.0,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        8.0,
+        -3.9
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        19.5,
+        -3.6
+      ],
+      "mirror": true
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        25.0,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_a",
+      "pos": [
+        30.5,
+        -3.9
+      ],
+      "mirror": false
+    },
+    {
+      "art": "apple_tree_b",
+      "pos": [
+        35.0,
+        -3.6
+      ],
+      "mirror": false
+    },
+    {
+      "art": "picnic_blanket",
+      "pos": [
+        14.5,
+        -0.6
+      ],
+      "flat": true,
+      "size": [
+        5.0,
+        2.4
+      ]
+    },
+    {
+      "art": "apple_crate",
+      "pos": [
+        10.0,
+        -3.0
+      ]
+    },
+    {
+      "art": "bushel_cart",
+      "pos": [
+        21.0,
+        -2.9
+      ],
+      "mirror": true
+    },
+    {
+      "art": "fence",
+      "pos": [
+        38.0,
+        -3.3
+      ]
+    },
+    {
+      "art": "fence",
+      "pos": [
+        43.0,
+        -3.3
+      ],
+      "mirror": true
+    }
+  ],
+  "actors": [
+    {
+      "id": "gate_box",
+      "pos": [
+        4.0,
+        -2.3
+      ],
+      "verb": "File report",
+      "event": "ch4.save",
+      "radius": 1.8,
+      "art": "mailbox",
+      "block": 0.4
+    },
+    {
+      "id": "dot_gate",
+      "pos": [
+        11.0,
+        -1.6
+      ],
+      "verb": "Talk",
+      "event": "ch4.dot_gate",
+      "radius": 1.6,
+      "art": "line_soldier",
+      "tint": "#b9a77c",
+      "if_flag": "ceasefire_met"
+    },
+    {
+      "id": "hatch_gate",
+      "pos": [
+        12.6,
+        -1.2
+      ],
+      "verb": "Talk",
+      "event": "ch4.hatch_gate",
+      "radius": 1.6,
+      "art": "corporal_hatch",
+      "if_flag": "ceasefire_met"
+    },
+    {
+      "id": "bushel_gate",
+      "pos": [
+        14.5,
+        -2.1
+      ],
+      "verb": "Talk",
+      "event": "ch4.bushel_gate",
+      "radius": 1.6,
+      "art": "bushel",
+      "if_flag": "ceasefire_met"
+    },
+    {
+      "id": "vane_gate",
+      "pos": [
+        16.4,
+        -1.2
+      ],
+      "verb": "Talk",
+      "event": "ch4.vane_gate",
+      "radius": 1.6,
+      "art": "lieutenant_vane",
+      "mirror": true,
+      "if_flag": "ceasefire_met"
+    },
+    {
+      "id": "dash_gate",
+      "pos": [
+        18.0,
+        -1.6
+      ],
+      "verb": "Talk",
+      "event": "ch4.dash_gate",
+      "radius": 1.6,
+      "art": "line_soldier",
+      "tint": "#8f9fb0",
+      "mirror": true,
+      "if_flag": "ceasefire_met"
+    },
+    {
+      "id": "gate_dig",
+      "pos": [
+        23.5,
+        -2.0
+      ],
+      "verb": "Dig",
+      "event": "ch4.mound_look",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.gate_dig",
+      "art": "dig_mound",
+      "block": 0.0,
+      "requires": "dig",
+      "on_use": "ch4.gate_dig",
+      "sets_flag": "got.ch4.gate_dig"
+    },
+    {
+      "id": "widow",
+      "pos": [
+        31.5,
+        -0.4
+      ],
+      "verb": "Look",
+      "event": "ch4.widow_look",
+      "radius": 2.2,
+      "art": "widow",
+      "mirror": true,
+      "if_flag": "widow_here",
+      "unless_flag": "widow_met"
+    },
+    {
+      "id": "gate_crate",
+      "pos": [
+        34.5,
+        -2.3
+      ],
+      "verb": "Open",
+      "event": "ch4.gate_crate",
+      "radius": 1.7,
+      "unless_flag": "got.ch4.gate_crate",
+      "art": "apple_crate",
+      "block": 0.5
+    },
+    {
+      "id": "road_east",
+      "pos": [
+        41.0,
+        -1.8
+      ],
+      "verb": "Read",
+      "event": "ch4.to_be_continued",
+      "radius": 2.0,
+      "art": "road_sign"
+    }
+  ],
+  "exits": [
+    {
+      "pos": [
+        -1.5,
+        0
+      ],
+      "radius": 1.2,
+      "to": "other_trench",
+      "entry": "from_gate",
+      "label": "The Other Line"
+    }
+  ],
+  "enemies": [
+    {
+      "id": "gate_scarecrow",
+      "art": "scarecrow_sentry",
+      "encounter": "crows_scarecrow",
+      "pos": [
+        37.0,
+        1.0
+      ],
+      "patrol": 1.0,
+      "if_flag": "widow_met"
+    }
+  ],
+  "triggers": [
+    {
+      "id": "picnic",
+      "pos": [
+        9.0,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch4.picnic",
+      "once": true,
+      "if_flag": "carrying_bushel",
+      "unless_flag": "picnic_done"
+    },
+    {
+      "id": "widow_drop",
+      "pos": [
+        27.0,
+        0
+      ],
+      "radius": 2.6,
+      "event": "ch4.widow",
+      "once": true,
+      "if_flag": "picnic_done",
+      "unless_flag": "widow_met"
+    }
+  ],
+  "on_enter": "ch4.gate_enter"
+}

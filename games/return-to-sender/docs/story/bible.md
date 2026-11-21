@@ -79,7 +79,7 @@ In the Vaults (Chapter 6) we learn that 47-year-old Ivy still stops, every day, 
 | **Mercy**, field-hospital orderly drone | Warm, brisk, triage-minded, gallows humour. Calls everyone "patient". | To be needed. She stayed with the people who couldn't be moved, and lost them. | Learns that care is also letting go. |
 | **Gridlock**, hacked traffic-control unit (Ch5) | Fast, sarcastic, talks in signal phases ("Red. Red. GREEN."). | Freedom from any network: the Foundry hacked it once. | Plugs back in, by choice, to open the Launch Ridge lift. |
 | **Pick**, salvage crab (Ch3) | Chirpy hoarder, values everything in scrap. Haggles. Pockets things mid-sentence. Was the mall's Lost Property unit, Level B. | Enough. Pick priced every lost thing so it would know their worth when the owners came back. Nobody came. | Gives away its whole hoard to rebuild the elevator. |
-| **Widow**, Foundry hunter drone, deserted (Ch5) | Quiet, exact, frightening, then unexpectedly funny. | To learn what a choice feels like. | Takes the Reclaimer's last hit for Howie. Survives, barely; Mercy's best patch job. |
+| **Widow**, Foundry hunter drone (met Ch4, deserts Ch5) | Quiet, exact, frightening, then unexpectedly funny. | To learn what a choice feels like. | Takes the Reclaimer's last hit for Howie. Survives, barely; Mercy's best patch job. |
 
 **The Reclaimer** is the Foundry's hunter. It's assembled from whatever it
 finds, and each time it's beaten it rebuilds from the wreckage, a little more
@@ -154,15 +154,51 @@ gives it what the Foundry never could, the order *you are relieved*.
    everything it took, then digs through the cave-in to the east. Signal calls
    in from Relay Nine: the road to Launch Ridge runs through No-Man's Orchard, and
    something new and fast has rolled out of the Foundry.
-4. **No-Man's Orchard.** The old front line, now apple trees in a minefield, tended
-   by farm bots who step precisely between mines. Both Lines' machines are still
-   dug in a hundred metres apart and haven't fired in years: nobody remembers how
-   to stop. Pick, already with the party, digs safe paths under the minefield and
-   haggles with both Lines in turn; the party brokers a ceasefire with a bushel
-   of apples. Howie walks the Orchard he remembers without apples.
+4. **No-Man's Orchard.** The ladder from the vault comes up in an orchard. Howie
+   stops: there were no trees here, only mud. **Bushel**, an old farm bot on stilt
+   legs, counts the apples every day (three thousand one hundred and eight) so it
+   can tell the family how the harvest went when they come home; they left in the
+   truck on Evacuation Day, and the little one waved. After the war burned the
+   trees, Bushel planted new ones from the pips, one at a time, between 1,406 mines,
+   and has never stepped on one. It sells apples from an honesty-box cart. In the
+   rows it shows the party the safe line and Mercy's scan learns to flag mines. A
+   mine-laying tractor that re-seeds the rows every spring ("a very slow argument")
+   is stopped. **The Line**: **Corporal Hatch**, a squat, bored, saluting mortar bot,
+   greets them with a mortar fight, then a mail call with no mail (the Line hasn't
+   had post in thirty-eight years). He sends **sealed orders** across no-man's-land
+   to the Other Line. No-man's-land is wire, craters, mine belts and shells every
+   seven seconds; Pick digs tunnels under the worst of it. In the middle stands
+   **Tree One**, which Titan Four once stepped around: "Somebody planted that."
+   **The Other Line** calls itself the Line. **Lieutenant Vane**, a tall, formal,
+   lonely sniper bot, lays out two cups every afternoon, one in case the enemy
+   calls. Hatch's orders say *stop shelling us*; but the Other Line ran out of
+   shells thirty-one years ago and thought it was the Line. Vane works it out: the
+   shelling is **Fire Control**, the bunker computer in the middle, plotting the
+   barrage for both sides because nobody told it to stop. She writes her reply on
+   the back, crosses out the address and writes *Return to sender* (Stamp goes
+   quiet again), and sends a signed white handkerchief. Back at the Line, Private
+   Dot admits the shells always came from the middle ("You said nobody likes a
+   know-it-all"); Hatch signs the white flag and gives his half of the bunker
+   code: APPLE. Vane's half is PIE. Fire Control refuses the delivery (no general
+   on file) and is beaten (boss); then it reads two signatures, one from each Line,
+   logs the ceasefire and schedules rest, daily, all day. In no-man's-land the two
+   officers meet in the middle for the first time and learn the war ended long
+   ago. Bushel asks Stamp to carry a bushel of apples to a picnic at the orchard
+   gate: Hatch and Vane hold apples and say thank you, which is all Bushel ever
+   wanted, and Howie reports morale: high. Signal calls in with a warning, and
+   **Widow**, a Foundry hunter drone, drops out of a tree to "assess" them, breaks
+   off at half strength and asks why a courier carries letters between armies.
+   "Somebody gave me the job a long time ago. I am still doing it." "...
+   Interesting." The road east is signposted THE FOUNDRY. NO VISITORS. Howie: "That
+   is where the Reclaimer was built. And me." Side deliveries: Class 4B's lost
+   field post (letters from Maple Hollow's children "to the troops") to both
+   Lines; Dot's note to "the one who waves" on the Other Line and Dash's one-word
+   reply; Pick's nuts-and-bolts trade ("buy low, sell across"); and Vane's unsent
+   letters to the Corporal, one every Sunday: "I hope this finds you well." "...
+   Today it does."
 5. **The Foundry.** The party goes in to stop the Reclaimer at its source. Gridlock,
-   hacked and leashed, breaks free with Stamp's help. Widow, a hunter sent after
-   them, deserts mid-fight. Revelation: the Reclaimer is built around Titan Four's
+   hacked and leashed, breaks free with Stamp's help. Widow, the hunter from the
+   Orchard, is sent after them again and deserts mid-fight. Revelation: the Reclaimer is built around Titan Four's
    core. Howie: "She is still following orders. So was I." The Foundry can't be
    shut down, only relieved, and only a human command code can do it. The road
    to the Halo is closed: the space elevator at Launch Ridge has no power.
@@ -199,7 +235,15 @@ gives it what the Foundry never could, the order *you are relieved*.
   carry it, carry it; 12 The Occupant is everybody; 13 keep the parcel dry (Ch3);
   14 undeliverable mail goes back to the sender (begun and abandoned at the vault
   door in Ch3, invoked in Ch5); 15 a lost thing is a delivery that has not
-  happened yet (Ch3, to Pick). Rule 2 is saved for the last line of the game.
+  happened yet (Ch3, to Pick); 16 go round, not through (Ch4, the minefield: "Is
+  that a real rule?" "It is now."); 17 there are two sides to every letter (Ch4,
+  Vane); 18 if they will not sign, knock again (Ch4, Fire Control); 19 read the
+  address, not the uniform (Ch4, taking Hatch's orders to the enemy). Rule 2 is
+  saved for the last line of the game.
+- **The Courier's Log** (`data/deliveries.json`, the pause menu's Log tab): every
+  delivery, open or done. Ivy's parcel is the first entry and stays open until
+  the end of the game (`parcel_delivered`). Stamp's mailbox flag goes up when it
+  is carrying mail ("Flag: up.").
 - **Post boxes are save points**: Stamp "files a route report". Saving heals.
 - **Four o'clock**: in-game clocks stop at 4:00 in places tied to Ivy.
 - **Signal's broadcasts**: between chapters, Signal's show recaps the story as
@@ -236,7 +280,7 @@ Areas, in story order: `hoa_clubhouse` road sign (`ch2.to_be_continued`, goto) >
 | service_tunnels | Howie leads across the deep water (x 26 to 31.5) | |
 | vault_door | look at `vault`: Pick joins | `pick_joined` |
 | vault_door | dig `collapse` (`requires: dig`, `on_use`) | `tunnel_dug` |
-| vault_door | use `ladder`: "To be continued" | `ch3_done` |
+| vault_door | use `ladder` (or walk into the exit past it): "Chapter Three complete", on to `orchard_edge` | `ch3_done` |
 
 Side quests: **Mop** (`met_mop`; get the sign from `pick` in the food court,
 `got_wet_sign`; back to Mop, `mop_done`, gives `chip_wade_guard`). **Coin**
@@ -246,3 +290,64 @@ atrium (`{"shop": "customer_service"}`), beside a save box and the staff door.
 Dig spots after Pick joins: `collapse` and `vault_dig` (vault door),
 `tunnel_dig` and `lot_dig` (backtrack). Mercy-scan secrets: `lot_handbag`,
 `soda_stash`, `fitting_room`, `lost_box`. Smash: `stock_rubble` in Fashions.
+
+## Chapter 4 route (for QA and world)
+
+Areas, in story order: `vault_door` ladder (`ch3.to_be_continued`, goto) >
+`orchard_edge` > `orchard_rows` > `line_trench` > `no_mans_land` > `other_trench` >
+`no_mans_land` > `line_trench` > `no_mans_land` > bunker door > `fire_control` >
+`no_mans_land` (ceasefire) > `other_trench` > `orchard_gate`.
+
+| Where | Do | Flag |
+|---|---|---|
+| orchard_edge | on_enter: chapter card | `ch4_started` |
+| orchard_edge | walk past x=10 (trigger `bushel_hail`; the exit east is locked until then) | `met_bushel` |
+| orchard_rows | walk past x=6 (trigger `mines_stop`): Bushel walks the safe line | `rows_shown` |
+| orchard_rows | walk past x=24 (trigger `layer_comes`): `minelayer_post` | `minelayer_beaten` |
+| line_trench | walk past x=6 (trigger `line_halt`): `mortar_pair` | `line_fight_done` |
+| line_trench | talk to `hatch`: gives `sealed_orders`; the exit "Over the top" opens | `met_hatch`, `got_sealed_orders` |
+| no_mans_land | cross the mines and shelling (or Pick's tunnels `tunnel_a`, `tunnel_b`) | `nml_seen` |
+| other_trench | talk to `vane`: takes the orders, gives them back marked Return to Sender, gives `white_flag` | `orders_delivered`, `got_white_flag` |
+| line_trench | talk to `hatch`: takes `sealed_orders`, signs the flag; codes APPLE + PIE | `reply_delivered` |
+| no_mans_land | walk into the bunker door (locked_event `ch4.bunker_door`) | `bunker_open` |
+| fire_control | walk past x=24.5 (trigger `plotting_room`): `fire_control_boss`; takes `white_flag` | `fire_control_beaten` |
+| no_mans_land | on_enter: the ceasefire; Bushel hands over the bushel | `carrying_bushel`, `ceasefire_met` |
+| other_trench | exit east (open once `fire_control_beaten`) | |
+| orchard_gate | walk past x=9 (trigger `picnic`) | `picnic_done` |
+| orchard_gate | walk past x=27 (trigger `widow_drop`): `widow_skirmish` | `widow_met` |
+| orchard_gate | use `road_east`: "To be continued / Chapter Five: The Foundry" | `ch4_done` |
+
+**Mines** (`"mines"` lists): `orchard_rows` (23) and `no_mans_land` (32), laid as
+walls across the walking strip, each with one gap (front, back or middle) that
+alternates, so the way through zigzags. The story test checks every entry can
+still reach every exit with every mine found (each a blocker, 1.0 m clearance).
+`"mine_hint": "ch4.mine_hint"` on both. **Shelling**: two zones in no-man's-land
+(x 6 to 23.5 and 38.5 to 56.5, period 7 s, until `fire_control_beaten`); the
+middle, by the bunker, the save box and Tree One, is never shelled. **Tunnels**:
+dig `tunnel_a` (x 4.5) or `tunnel_b` (x 37); each digs through and drops the party
+at the far end (a goto to the same area, entries `tunnel_*_east`); afterwards a
+crater at each end is a "Crawl" hotspot both ways.
+
+Side deliveries (all in the Courier's Log): **Field post** (`field_post`, hidden
+in orchard_edge: `got_field_post`; Hatch, `field_post_line`; Vane,
+`field_post_other`). **Dot and Dash** (`dot_letter`, `dot_delivered`,
+`dash_reply`, `dash_delivered`; Dot gives `trench_plate`). **Nuts and bolts** (the
+quartermaster, `got_bolts`; the clerk, `bolts_delivered`, `nuts_carried`; the
+quartermaster, `nuts_delivered`, 80 Scrap). **Vane's letters** (hidden
+`vane_letters` in other_trench, then ask Vane: `got_vane_letters`; Hatch,
+`vane_letters_delivered`). After the ceasefire Hatch, Vane, Dot and Dash are at
+the gate, and their gate events accept late deliveries.
+
+Rewards: `pruning_hook` (Bushel, after the mine layer), `chip_steady_hands`
+(Vane), `chip_sandbag` (Hatch), `trench_plate` (Dot). Shops: `bushel_cart` (the
+cart in orchard_edge; Bushel in the rows after the mine layer and at the gate
+after the picnic) and `quartermaster` (line_trench). Save boxes: orchard_edge,
+line_trench, no_mans_land (by the bunker), other_trench, fire_control,
+orchard_gate. Dig spots: `edge_dig`, `rows_dig`, `line_dig`, `tunnel_a`,
+`tunnel_b`, `nml_dig`, `other_dig`, `gate_dig` (Pick puts the treasure tin back).
+Mercy-scan secrets: `field_post`, `rows_kit`, `line_tin`, `nml_satchel`,
+`vane_letters`, `bunker_kit`. Field enemies: crows in orchard_edge, line_trench
+and no-man's-land; scarecrows in the rows and at the gate (after Widow); wire
+crawlers in no-man's-land and the Other Line; mortars in no-man's-land and the
+bunker corridor. Line soldiers carry an unofficial `"tint"` key (the Line khaki,
+the Other Line grey-blue) for world to use if it likes.
