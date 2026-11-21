@@ -15,7 +15,8 @@ extends Node3D
 ##   A piece with "requires" or "event" behaves as an actor (it needs an "id").
 ##   flat (true, or "flat" in the art's manifest entry): lies on the ground,
 ##     centred on pos; size [w, d] (default: the art's own), tile (metres; the
-##     manifest's "tile" by default) repeats it. Water art gets the water look.
+##     manifest's "tile" by default) repeats it. Water art gets the water look:
+##     a puddle (an uneven oval) unless "shape": "rect"; "depth" picks the tone.
 ## Actor keys: id, art ("" = invisible hotspot), pos, height, mirror, block,
 ##   verb ("Look"), radius (1.8), event, if_flag, unless_flag, shaded, anim,
 ##   requires ("flatpack" | "smash" | "scan" | "wade" | "dig"): a party field
@@ -267,7 +268,7 @@ func _add_actor(actor: Dictionary) -> void:
 	var node: Node3D = null
 	var art := str(actor.get("art", ""))
 	if str(actor.get("requires", "")) == "dig" and DB.art(art).is_empty():
-		node = _mound(float(actor.get("height", 0.0)))
+		node = _mound(float(actor.get("height", 0.0)), float(actor.get("block", 0.0)))
 	elif art != "":
 		node = _card(art, float(actor.get("height", 0.0)), 1.6, actor.get("shaded", true))
 		node.set_mirrored(actor.get("mirror", false))
@@ -912,10 +913,12 @@ func _pop_in(id: String) -> void:
 	create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(node, "scale", full, 0.01 if test_mode else 0.45)
 
 
-## A heap of dug earth and stones, for dig spots whose art isn't made yet.
-func _mound(height: float) -> Node3D:
+## A heap of dug earth and stones, for dig spots whose art isn't made yet;
+## as wide as its blocker (a collapse across a tunnel is a big one).
+func _mound(height: float, block: float) -> Node3D:
 	var root := Node3D.new()
 	var h := height if height > 0.0 else 0.55
+	var w := maxf(1.0, block / 0.85)
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.08
 	var ramp := Gradient.new()
@@ -939,7 +942,7 @@ func _mound(height: float) -> Node3D:
 	dome.rings = 6
 	heap.mesh = dome
 	heap.material_override = earth
-	heap.scale = Vector3(1.0, h / 0.85, 0.75)
+	heap.scale = Vector3(w, h / 0.85, 0.75 * maxf(1.0, w * 0.6))
 	root.add_child(heap)
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color("77716a")
@@ -953,7 +956,7 @@ func _mound(height: float) -> Node3D:
 		ball.rings = 4
 		pebble.mesh = ball
 		pebble.material_override = stone
-		pebble.position = Vector3(spot[0], spot[2] * 0.5, spot[1])
+		pebble.position = Vector3(spot[0] * w, spot[2] * 0.5, spot[1])
 		root.add_child(pebble)
 	return root
 

@@ -42,6 +42,7 @@ uniform vec3 sky : source_color = vec3(0.7, 0.75, 0.78);
 uniform float sky_energy = 0.5;
 uniform float opacity = 0.9;
 uniform float shore = 1.0;
+uniform float blob = 0.0;
 varying vec3 wpos;
 
 void vertex() {
@@ -60,6 +61,14 @@ void fragment() {
 	float glint = sin(p.x * 0.31 + p.y * 2.3 + t * 0.35) * sin(p.x * 0.09 - p.y * 0.4 - t * 0.12);
 	glint = smoothstep(0.45, 1.0, glint);
 	float d = min(min(p.x - rect.x, rect.z - p.x), min(p.y - rect.y, rect.w - p.y));
+	if (blob > 0.0) {
+		// A puddle: a wobbly oval inside the rect instead of its square edge.
+		vec2 half_size = (rect.zw - rect.xy) * 0.5;
+		vec2 q = (p - (rect.xy + half_size)) / half_size;
+		float a = atan(q.y, q.x);
+		float edge = 1.0 + 0.07 * sin(a * 3.0 + rect.x) + 0.05 * sin(a * 7.0 + rect.y * 2.0);
+		d = (edge * 0.9 - length(q)) * min(half_size.x, half_size.y);
+	}
 	float line = (1.0 - smoothstep(0.0, 0.06, abs(d - 0.05))) * shore;
 	float sheen = clamp(fres * 0.8 + glint * 0.35 + line * 0.6, 0.0, 1.0);
 	if (d >= 0.0) {
@@ -235,8 +244,9 @@ func _on_surface(pos: Vector3) -> bool:
 
 # --- the water itself ------------------------------------------------------------------------
 
-## A water plane over rect (x, z, w, d) at height y, with a soft shoreline.
-func _draw_surface(rect: Rect2, deep: bool, art: String, y: float, shore: bool) -> void:
+## A water plane over rect (x, z, w, d) at height y, with a soft shoreline;
+## blob: an irregular oval puddle inside the rect instead.
+func _draw_surface(rect: Rect2, deep: bool, art: String, y: float, shore: bool, blob := false) -> void:
 	var margin := 0.7 if shore else 0.0
 	var plane := PlaneMesh.new()
 	plane.size = rect.size + Vector2(margin, margin) * 2.0
@@ -255,10 +265,13 @@ func _draw_surface(rect: Rect2, deep: bool, art: String, y: float, shore: bool) 
 	material.set_shader_parameter("sky_energy", sky_energy if deep else sky_energy * 0.8)
 	material.set_shader_parameter("opacity", 0.93 if deep else 0.6)
 	material.set_shader_parameter("shore", 1.0 if shore else 0.0)
+	material.set_shader_parameter("blob", 1.0 if blob else 0.0)
 	material.render_priority = 1 if deep else 0
 	mesh.material_override = material
 	add_child(mesh)
-	surfaces.append({"rect": rect, "strength": 0.5 if deep else 0.3})
+	# Reflections clip to rects: for a puddle, the box inside its oval.
+	var mirror := rect.grow_individual(-rect.size.x * 0.17, -rect.size.y * 0.17, -rect.size.x * 0.17, -rect.size.y * 0.17) if blob else rect
+	surfaces.append({"rect": mirror, "strength": 0.5 if deep else 0.3})
 
 
 ## [texture, tile metres] for a water art name, with fallbacks.
@@ -302,7 +315,7 @@ func add_flat(piece: Dictionary, visible_now: bool) -> Node3D:
 		var sz: Array = piece.get("size", [4.0, 4.0])
 		var rect := Rect2(float(pos[0]) - float(sz[0]) / 2.0, float(pos[1]) - float(sz[1]) / 2.0, float(sz[0]), float(sz[1]))
 		var before := get_child_count()
-		_draw_surface(rect, str(piece.get("depth", "deep")) == "deep", art, y + 0.01, piece.get("shore", true))
+		_draw_surface(rect, str(piece.get("depth", "deep")) == "deep", art, y + 0.01, piece.get("shore", true), piece.get("shape", "puddle") != "rect")
 		var node: Node3D = get_child(before)
 		node.visible = visible_now
 		return node
