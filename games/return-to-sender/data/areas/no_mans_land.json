@@ -659,7 +659,7 @@
       "radius": 2.0,
       "art": "bushel",
       "if_flag": "fire_control_beaten",
-      "unless_flag": "ceasefire_met"
+      "unless_flag": "picnic_done"
     },
     {
       "id": "hatch_nml",
@@ -672,7 +672,7 @@
       "radius": 2.0,
       "art": "corporal_hatch",
       "if_flag": "fire_control_beaten",
-      "unless_flag": "ceasefire_met"
+      "unless_flag": "picnic_done"
     },
     {
       "id": "vane_nml",
@@ -686,7 +686,7 @@
       "art": "lieutenant_vane",
       "mirror": true,
       "if_flag": "fire_control_beaten",
-      "unless_flag": "ceasefire_met"
+      "unless_flag": "picnic_done"
     },
     {
       "id": "nml_dig",

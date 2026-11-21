@@ -60,7 +60,7 @@
   },
   "quartermaster": {
     "name": "Quartermaster",
-    "keeper": "corporal_hatch",
+    "keeper": "line_soldier",
     "greeting": "Stores are open. Sign here, here and here. Everything's regulation, nothing's refundable.",
     "farewell": "Dismissed.",
     "stock": [
