@@ -889,6 +889,356 @@ SFX_CH3 = {
 }
 
 
+# --- Chapter 4 (No-Man's Orchard) ----------------------------------------------------------------
+# Generated after everything above, so every earlier sound stays bit-for-bit the same.
+
+def harmonica(f, dur, vel=1.0, scoop=True):
+    """A free reed: a narrow pulse wave, a breathy edge, a scoop up into the note,
+    a hand tremolo and a vibrato that blooms on long notes."""
+    n = int((dur + 0.14) * SR)
+    t = np.arange(n) / SR
+    bend = 2 ** (-0.35 / 12 * np.exp(-t * 28)) if scoop else 1.0
+    vib = 1 + 0.0045 * np.sin(2 * np.pi * 5.1 * t) * np.clip((t - 0.3) / 0.4, 0, 1)
+    ph = 2 * np.pi * f * np.cumsum(bend * vib) / SR
+    y = np.zeros(n)
+    for k in range(1, 16):
+        if f * k > SR / 2.3:
+            break
+        y += np.sin(np.pi * k * 0.32) / k * np.sin(k * ph)
+    y += 0.05 * bandpass(noise(n), 1200, 4800)
+    y = spectral(y, lambda fr: (1 + 1.4 * np.exp(-((fr - 1400) / 700) ** 2)) / (1 + (fr / 3400) ** 4))
+    trem = 1 + 0.1 * np.sin(2 * np.pi * 4.6 * t) * np.clip((t - 0.35) / 0.5, 0, 1)
+    return vel * 0.45 * y * trem * env_adsr(n, 0.045, 0.2, 0.82, 0.12, dur)
+
+
+def nylon(f, vel=1.0, dur=2.6, pos=0.17):
+    """A fingerpicked nylon string: harmonics shaped by where it's plucked, the
+    high ones dying first, a soft nail click, and a wooden body."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    y = np.zeros(n)
+    for k in range(1, 18):
+        fk = f * k * (1 + 0.00012 * k * k)
+        if fk > SR / 2.3:
+            break
+        y += np.sin(np.pi * k * pos) / k ** 1.15 * np.sin(2 * np.pi * fk * t) * np.exp(-t * (1.1 + 0.75 * k ** 1.3))
+    y += 0.06 * highpass(noise(n), 2500) * np.exp(-t * 260)
+    y = spectral(y, lambda fr: (1 + 0.6 * np.exp(-((fr - 220) / 90) ** 2)) / (1 + (fr / 4200) ** 2))
+    return vel * y * np.clip(t / 0.003, 0, 1)
+
+
+def upright(f, vel=1.0, dur=1.6):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    y = sum(np.sin(2 * np.pi * f * k * t) / k ** 1.4 * np.exp(-t * (2.4 + 1.6 * k)) for k in range(1, 7))
+    y += 0.25 * lowpass(noise(n), 900) * np.exp(-t * 90)
+    return vel * y * np.clip(t / 0.006, 0, 1)
+
+
+def mandolin(f, beats_len, spb, vel=1.0):
+    """Tremolo mandolin: a paired-string pluck repeated in fast strokes."""
+    step = spb / 4
+    count = max(1, int(round(beats_len / 0.25)))
+    out = np.zeros(int((count * step + 0.8) * SR))
+    for i in range(count):
+        swell = np.sin(np.pi * (i + 0.5) / count) ** 0.6
+        s = nylon(f * (1.0015 if i % 2 else 0.9985), vel * (0.75 + 0.25 * (i % 2 == 0)) * swell, 0.7, 0.09)
+        st = int(i * step * SR)
+        out[st:st + len(s)] += s[: len(out) - st]
+    return out
+
+
+def wind(n, depth=0.5, seconds_per_gust=7.0):
+    """Lowpassed noise with whole gust cycles per loop, so it wraps cleanly."""
+    L = n / SR
+    k = max(1, round(L / seconds_per_gust))
+    tt = np.arange(n) / SR
+    g = 1 - depth + depth * (0.5 + 0.5 * np.sin(2 * np.pi * k / L * tt) * np.sin(2 * np.pi * (k + 1) / L * tt + 1.3))
+    return lowpass(noise(n), 700) * g
+
+
+D_MAJOR = [62, 64, 66, 67, 69, 71, 73]
+
+
+def third_below(m):
+    """The diatonic third under a note of D major (for a second harmonica)."""
+    pcs = [p % 12 for p in D_MAJOR]
+    i = pcs.index(m % 12)
+    below = D_MAJOR[(i - 2) % 7] % 12
+    return m - ((m % 12 - below) % 12)
+
+
+# The orchard tune, 3/4. (bar, beat, midi, beats). A, B, then A again with a
+# new last line that leans back into the first bar.
+ORCHARD_A = [(0, 0, 78, 2), (0, 2, 76, 1), (1, 0, 74, 2), (1, 2, 71, 1),
+             (2, 0, 74, 1.5), (2, 1.5, 76, 0.5), (2, 2, 74, 1), (3, 0, 69, 3),
+             (4, 0, 67, 1), (4, 1, 71, 1), (4, 2, 74, 1), (5, 0, 78, 2), (5, 2, 76, 1),
+             (6, 0, 76, 2), (6, 2, 74, 1), (7, 0, 73, 3)]
+ORCHARD_B = [(0, 0, 81, 2), (0, 2, 78, 1), (1, 0, 73, 2), (1, 2, 69, 1),
+             (2, 0, 71, 1), (2, 1, 74, 1), (2, 2, 79, 1), (3, 0, 78, 3),
+             (4, 0, 79, 1.5), (4, 1.5, 78, 0.5), (4, 2, 76, 1), (5, 0, 74, 1), (5, 1, 70, 2),
+             (6, 0, 78, 2), (6, 2, 76, 1), (7, 0, 73, 1), (7, 1, 76, 1), (7, 2, 79, 1)]
+ORCHARD_END = [(6, 0, 74, 1), (6, 1, 71, 1), (6, 2, 67, 1), (7, 0, 69, 2), (7, 2, 76, 1)]
+# (bass root, picked tones) per bar
+CH_D, CH_BM, CH_G, CH_DA = (38, [57, 62, 66]), (47, [54, 59, 62]), (43, [55, 59, 62]), (45, [57, 62, 66])
+CH_EM7, CH_GMAJ7, CH_ASUS, CH_A = (40, [55, 59, 62]), (43, [55, 59, 66]), (45, [57, 62, 64]), (45, [57, 61, 64])
+CH_FSM7, CH_DFS, CH_G6, CH_GM, CH_A7 = (42, [57, 61, 64]), (42, [57, 62, 66]), (43, [55, 59, 64]), (43, [55, 58, 62]), (45, [55, 61, 64])
+ORCHARD_CHORDS_A = [CH_D, CH_BM, CH_G, CH_DA, CH_EM7, CH_GMAJ7, CH_ASUS, CH_A]
+ORCHARD_CHORDS_B = [CH_BM, CH_FSM7, CH_G, CH_DFS, CH_G6, CH_GM, CH_DA, CH_A7]
+ORCHARD_CHORDS_END = ORCHARD_CHORDS_A[:6] + [CH_EM7, CH_A7]
+
+
+def tune(T, bus, notes, bar0, inst, r, swing=0.025):
+    for bar, beat, m, length in notes:
+        T.add(bus, (bar0 + bar) * 3 + beat + r.uniform(-swing, swing), inst(m, length))
+
+
+def fingerpick(T, chords, bar0, vel=1.0, bass_vel=0.27):
+    """Six quavers a bar: low tone, up, up, top, down, down; the bass on one and a soft fifth on three."""
+    for i, (root, tones) in enumerate(chords):
+        bar = bar0 + i
+        order = [tones[0], tones[1], tones[2], tones[2] + 12 if tones[2] + 12 < 76 else tones[1], tones[2], tones[1]]
+        for k, m in enumerate(order):
+            T.add("guitar", bar * 3 + k * 0.5, nylon(hz(m), vel * (0.17 if k == 0 else 0.11 + 0.02 * (k == 3))))
+        T.add("bass", bar * 3, upright(hz(root), bass_vel, 1.8))
+        T.add("bass", bar * 3 + 2, upright(hz(root + 7), bass_vel * 0.45, 1.0))
+
+
+def build_track_ch4(name):
+    if name == "orchard":
+        # Late gold light on trees nobody planted in rows: a harmonica over a
+        # fingerpicked guitar in D, a waltz that keeps turning to B minor and once
+        # to G minor (the war in it), and a second harmonica joining for the return.
+        T = Track(76, 24, beats=3)
+        r = np.random.default_rng(404)
+        fingerpick(T, ORCHARD_CHORDS_A, 0, 0.9)
+        fingerpick(T, ORCHARD_CHORDS_B, 8, 1.0)
+        fingerpick(T, ORCHARD_CHORDS_END, 16, 1.0)
+        harp = lambda m, d: harmonica(hz(m), T.sec(d) * 0.97, 0.3)
+        tune(T, "harp", ORCHARD_A, 0, harp, r)
+        tune(T, "harp", ORCHARD_B, 8, harp, r)
+        tune(T, "harp", ORCHARD_A[:12] + ORCHARD_END, 16, harp, r)
+        tune(T, "harp2", [(b, bt, third_below(m), d) for b, bt, m, d in ORCHARD_A[:12] + ORCHARD_END], 16,
+             lambda m, d: harmonica(hz(m), T.sec(d) * 0.95, 0.17, scoop=False), r)
+        # B: a tremolo mandolin shimmers above, and a low string pad warms the floor.
+        for i, (root, tones) in enumerate(ORCHARD_CHORDS_B):
+            T.add("mando", (8 + i) * 3, mandolin(hz(tones[-1] + 12), 3, T.spb, 0.08))
+        for i, (root, tones) in enumerate(ORCHARD_CHORDS_B + ORCHARD_CHORDS_END):
+            for m in tones:
+                T.add("pad", (8 + i) * 3, pad_voice(hz(m), T.sec(3) - 0.1, 0.045, bright=2.4, attack=1.0, release=1.4))
+        T.buses["air"] = wind(T.n, 0.6) * 0.018
+        T.buses["harp"] = echo(T.buses["harp"], T.sec(1.5), 0.22, 3, 2400)
+        return T.mix({"guitar": (1, .35), "bass": (.9, .15), "harp": (1, .55), "harp2": (1, .55), "mando": (1, .6),
+                      "pad": (1, .6), "air": (1, .2)}, master_lp=6500, wobble=0.0012, target_rms=0.105)
+    if name == "ceasefire":
+        # The orchard tune once more, warm and unhurried, for the picnic: the
+        # mandolin sings the first verse, then both harmonicas, and the minor turn
+        # is gone (G major where there was G minor). Brushes keep a soft waltz.
+        T = Track(72, 16, beats=3)
+        r = np.random.default_rng(405)
+        chords_a = ORCHARD_CHORDS_A
+        chords_b = ORCHARD_CHORDS_A[:6] + [CH_G, CH_A7]
+        fingerpick(T, chords_a, 0, 0.95)
+        fingerpick(T, chords_b, 8, 1.0)
+        tune(T, "mando", ORCHARD_A, 0, lambda m, d: mandolin(hz(m), d, T.spb, 0.3), r, 0.0)
+        last = ORCHARD_A[:12] + [(6, 0, 74, 1), (6, 1, 71, 1), (6, 2, 74, 1), (7, 0, 73, 2), (7, 2, 76, 1)]
+        harp = lambda m, d: harmonica(hz(m), T.sec(d) * 0.97, 0.3)
+        tune(T, "harp", last, 8, harp, r)
+        tune(T, "harp2", [(b, bt, third_below(m), d) for b, bt, m, d in last], 8,
+             lambda m, d: harmonica(hz(m), T.sec(d) * 0.95, 0.17, scoop=False), r)
+        for i, (root, tones) in enumerate(chords_a + chords_b):
+            for m in tones:
+                T.add("pad", i * 3, pad_voice(hz(m), T.sec(3) - 0.1, 0.05, bright=2.2, attack=0.8, release=1.2))
+            T.add("kit", i * 3 + 1, brush(0.07, 0.22))
+            T.add("kit", i * 3 + 2, brush(0.06, 0.22))
+            T.add("kit", i * 3, soft_kick(0.25, 400))
+        for i, m in enumerate((86, 85, 81, 78)):   # a music-box answer at the very end
+            T.add("box", 15 * 3 + i * 0.75, music_box(hz(m), 0.08, 2.0))
+        T.buses["air"] = wind(T.n, 0.5) * 0.012
+        return T.mix({"guitar": (1, .35), "bass": (.9, .15), "harp": (1, .5), "harp2": (1, .5), "mando": (1, .5),
+                      "pad": (1, .6), "kit": (.6, .3), "box": (1, .6), "air": (1, .2)},
+                     master_lp=6800, wobble=0.0011, target_rms=0.105)
+    if name == "trenches":
+        # B minor, the orchard's shadow. A drum far down the line, guns beyond the
+        # hill, a cold string pad, and the orchard tune played by someone a long
+        # way off, half lost in the wind.
+        T = Track(58, 12)
+        r = np.random.default_rng(406)
+        prog = [(47, [54, 59, 62, 66]), (43, [55, 59, 62, 66]), (40, [55, 59, 62, 67]), (42, [54, 58, 61, 64])]
+        for bar in range(T.bars):
+            root, tones = prog[(bar // 3) % 4]
+            if bar % 3 == 0:
+                for m in tones:
+                    T.add("pad", bar * 4, pad_voice(hz(m), T.sec(12) - 0.5, 0.08, bright=2.7, attack=2.5, release=2.5))
+                T.add("drone", bar * 4, pad_voice(hz(root - 12), T.sec(12) - 0.5, 0.28, bright=3.6, attack=2.0, release=2.5))
+            T.add("drum", bar * 4, soft_kick(0.6, 180))
+            T.add("drum", bar * 4 + 2, soft_kick(0.4, 160))
+            for b, v in [(0, .22), (0.03, .12), (1.5, .08), (1.75, .1), (2, .16), (3, .1), (3.5, .07)]:
+                T.add("drum", bar * 4 + b, lowpass(pad_zeros(snare(v), 0.2), 1800))
+            if bar % 3 == 1:   # the guns beyond the hill
+                at = bar * 4 + r.uniform(0.5, 3.0)
+                T.add("guns", at, soft_kick(0.9, 110))
+                T.add("guns", at + 0.02, lowpass(noise(int(1.8 * SR)), 160) * np.exp(-t_axis(1.8) * 2.2) * 0.6)
+            if bar % 6 == 5:   # tension: a high string on the dominant
+                T.add("high", bar * 4, pad_voice(hz(78), T.sec(4), 0.04, bright=1.6, attack=1.5, release=1.5))
+        far = lambda m, d: lowpass(harmonica(hz(m), T.sec(d) * 0.95, 0.2), 1800)
+        for bar, beat, m, d in ORCHARD_A[:8]:   # 3/4 bars stretched over 4/4: slow and far
+            T.add("far", 4 * 4 + (bar * 3 + beat) * 1.0, far(m, d))
+        T.buses["far"] = echo(T.buses["far"], T.sec(1.0), 0.4, 5, 1600)
+        T.buses["air"] = wind(T.n, 0.7, 9.0) * 0.04
+        return T.mix({"pad": (1, .7), "drone": (.9, .3), "drum": (.85, .6), "guns": (1, .7), "high": (1, .8),
+                      "far": (.75, .8), "air": (1, .3)}, master_lp=4500, hiss=0.008, target_rms=0.09)
+    if name == "fire_control_boss":
+        # A parade march played by a machine that has forgotten what for: tuba and
+        # snare in C minor, a bugle call that goes flat on itself, relays ticking,
+        # plotter chatter, and a stutter where the tape catches.
+        T = Track(132, 16)
+        r = np.random.default_rng(407)
+        prog = [(48, [60, 63, 67]), (48, [60, 63, 67]), (44, [60, 63, 68]), (43, [59, 62, 67]),
+                (48, [60, 63, 67]), (48, [60, 63, 67]), (49, [61, 65, 68]), (43, [59, 62, 65])]
+        for bar in range(T.bars):
+            root, tones = prog[bar % 8]
+            T.add("tuba", bar * 4, bass(hz(root - 12), T.sec(0.8), 0.45, 2.2))
+            T.add("tuba", bar * 4 + 2, bass(hz(root - 5), T.sec(0.8), 0.36, 2.2))
+            for b in (1, 3):
+                for m in tones:
+                    T.add("brass", bar * 4 + b, lead(hz(m), T.sec(0.35), 0.17))
+            T.add("kit", bar * 4, kick(0.6))
+            T.add("kit", bar * 4 + 2, kick(0.5))
+            for b, v in [(0, .5), (0.75, .2), (1, .35), (1.5, .2), (2, .45), (2.5, .2), (2.75, .2),
+                         (3, .35), (3.25, .22), (3.5, .28), (3.75, .3)]:
+                T.add("kit", bar * 4 + b, snare(v))
+            if bar % 4 == 0:
+                T.add("kit", bar * 4, 0.25 * metal([(3150, .5, 4), (4720, .4, 5), (6100, .3, 6), (5230, .3, 5)], 1.5)
+                      + 0.3 * highpass(noise(int(1.5 * SR)), 4000) * np.exp(-t_axis(1.5) * 3))   # cymbal
+            for i in range(16):
+                if r.random() < 0.85:
+                    T.add("tick", bar * 4 + i * 0.25, metal([(r.uniform(5000, 6500), .5, 260)], .02) * (1.4 if i % 4 == 0 else 0.8))
+            if bar % 2 == 0:
+                T.add("tick", bar * 4 + 0.02, metal([(190, .6, 30), (520, .3, 40)], .15))   # a relay clunk
+            for i in range(r.integers(2, 5)):
+                f = r.choice([880, 1175, 1320, 1760, 2093])
+                T.add("chatter", bar * 4 + r.integers(0, 16) * 0.25,
+                      sweep_tone(f, f, 0.06, "square") * env_ad(int(.06 * SR), 0.002, 40) * 0.12)
+        bugle = [(0, 67, .75), (0.75, 67, .25), (1, 72, 1), (2, 75, .75), (2.75, 72, .25), (3, 79, 1),
+                 (4, 80, 1.5), (5.5, 79, .5), (6, 75, 1), (7, 72, 1),
+                 (8, 74, .75), (8.75, 75, .25), (9, 74, 1), (10, 71, 1), (11, 67, 1),
+                 (12, 72, 2), (14, 67, .5), (14.5, 67, .5), (15, 73, 1)]
+        for start in (0, 32):
+            for b, m, d in bugle:
+                T.add("bugle", start + b, lead(hz(m), T.sec(d) * 0.9, 0.3))
+        for start in (16, 48):   # the call again, a quarter-tone flat against a straight copy: wrong
+            for b, m, d in bugle:
+                T.add("bugle", start + b, lead(hz(m + 12), T.sec(d) * 0.9, 0.2))
+                T.add("bugle", start + b, lead(hz(m + 11.5), T.sec(d) * 0.9, 0.14))
+        for bus in list(T.buses):   # the tape catches on the last beat of bars 4 and 12
+            buf = T.buses[bus]
+            for bar in (3, 11):
+                s = int(round((bar * 4 + 3) * T.spb * SR))
+                g = int(round(T.spb / 4 * SR))
+                seg = buf[s:s + g].copy()
+                for k in range(4):
+                    buf[s + k * g:s + (k + 1) * g] = seg * np.linspace(1, 0.85, g)
+        return T.mix({"tuba": (1, .08), "brass": (.9, .25), "kit": (.9, .15), "tick": (.7, .2), "chatter": (1, .3),
+                      "bugle": (1, .3)}, master_lp=8500, wobble=0.0005, target_rms=0.155)
+    if name == "widow":
+        # Something fast, and very quiet about it: a ticking pulse like a clock with
+        # eight legs, a low throb, one cold high note for the red eye, and sudden
+        # skittering runs.
+        T = Track(156, 16)
+        r = np.random.default_rng(408)
+        roots = [40, 40, 36, 35]
+        for bar in range(T.bars):
+            root = roots[(bar // 4) % 4]
+            for i in range(16):
+                accent = 1.0 if i % 4 == 0 else 0.55 if i % 2 == 0 else 0.35
+                T.add("tick", bar * 4 + i * 0.25, metal([(4800, .5, 260), (7200, .4, 300), (9400, .2, 380)], .03) * accent * 1.6)
+            for b in (0, 0.75, 1.5, 2.5, 3.25):
+                T.add("bass", bar * 4 + b, bass(hz(root - 12), T.sec(0.3), 0.38, 3.0))
+            T.add("kit", bar * 4, kick(0.6))
+            T.add("kit", bar * 4 + 1.5, kick(0.45))
+            T.add("kit", bar * 4 + 2.5, kick(0.35))
+            T.add("kit", bar * 4 + 3, 0.6 * snare(0.4) + 0.4 * pad_zeros(metal([(1650, .5, 60)], .1), 0.2)[: int(.3 * SR)])
+            if bar % 2 == 1:
+                for k, m in enumerate((88, 83, 77)):   # a glassy fall with a tritone in it
+                    T.add("glass", bar * 4 + 2 + k / 3, pluck(hz(m), 0.12, 0.5, 2.5))
+            if bar % 4 == 3:
+                for k in range(10):
+                    T.add("skitter", bar * 4 + 3 + k * 0.1 + r.uniform(0, .03),
+                          metal([(r.uniform(2500, 4500), .5, 120)], .02) + 0.3 * noise_burst(.02, 3000, 9000, 200))
+        for bar in (0, 8):
+            T.add("eye", bar * 4, pad_voice(hz(83), T.sec(14), 0.09, bright=2.8, attack=0.6, release=1.0))
+        for bar in range(0, T.bars, 4):
+            root = roots[(bar // 4) % 4]
+            for m in (root + 12, root + 13, root + 19):
+                T.add("pad", bar * 4, pad_voice(hz(m), T.sec(16) - 0.2, 0.04, bright=1.8, attack=0.3, release=0.6))
+        T.buses["glass"] = echo(T.buses["glass"], T.sec(0.75), 0.4, 4, 5000)
+        return T.mix({"tick": (1, .15), "bass": (1, .05), "kit": (.9, .12), "glass": (1, .4), "skitter": (.8, .3),
+                      "eye": (1, .5), "pad": (1, .4)}, master_lp=9000, wobble=0.0003, target_rms=0.145)
+    raise KeyError(name)
+
+
+def _mine_blast():
+    """A crack, a deep thump, a rumble rolling off, and dirt pattering back down."""
+    dur = 2.6
+    parts = [(0, 1.0 * highpass(noise(int(.06 * SR)), 1200) * np.exp(-t_axis(.06) * 60)),
+             (0, 1.5 * kick(1.0)), (0, 1.0 * lowpass(pad_zeros(kick(1.0), 0.3), 160)),
+             (0.01, lowpass(noise(int(2.4 * SR)), 1800) * np.exp(-t_axis(2.4) * 3.2) * 1.1),
+             (0.03, lowpass(noise(int(2.4 * SR)), 140) * np.exp(-t_axis(2.4) * 1.6) * 2.0)]
+    for _ in range(26):   # clods and grit falling back
+        at = 0.35 + rng.uniform(0, 1.6) ** 1.3 * 0.9
+        parts.append((at, noise_burst(.03, 400, 5000, 120) * rng.uniform(.08, .3) * np.exp(-(at - 0.35) * 0.8)))
+    return small_room(layer(dur, *parts), 0.3, 0.9)
+
+
+def _shell_whistle():
+    """An incoming shell: a thin whistle falling in pitch and growing louder (1.5 s)."""
+    dur = 1.5
+    t = t_axis(dur)
+    f = 1900 * (420 / 1900) ** (t / dur) ** 1.4
+    ph = 2 * np.pi * np.cumsum(f * (1 + 0.004 * np.sin(2 * np.pi * 9 * t))) / SR
+    tone = np.sin(ph) + 0.12 * np.sin(2 * ph)
+    air = bandpass(noise(len(t)), 900, 5000) * 0.25
+    swell = (0.08 + 0.92 * (t / dur) ** 2.2) * np.clip((dur - t) / 0.04, 0, 1)
+    return (tone + air) * swell
+
+
+def _crow():
+    """Two harsh caws and a short one: a nasal buzz that falls, with a rasp in it."""
+    parts = []
+    for at, length, f0 in [(0, .32, 720), (0.42, .36, 680), (0.9, .22, 760)]:
+        t = t_axis(length)
+        f = f0 * (1.08 - 0.25 * t / length)
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        buzz = sum(np.sin(k * ph) / k ** 0.7 for k in range(1, 12) if f0 * k < SR / 2.3)
+        rasp = 1 + 0.6 * np.sin(2 * np.pi * 63 * t) * np.sin(2 * np.pi * 41 * t)
+        x = spectral(buzz * rasp, lambda fr: np.exp(-((fr - 1500) / 900) ** 2) + 0.5 * np.exp(-((fr - 3100) / 700) ** 2))
+        x += 0.15 * bandpass(noise(len(t)), 1500, 4000)
+        parts.append((at, x * np.sin(np.pi * np.clip(t / length, 0, 1)) ** 0.6))
+    return small_room(layer(1.4, *parts), 0.35, 0.8)
+
+
+SFX_CH4 = {
+    "mine_blast": _mine_blast,
+    "shell_whistle": _shell_whistle,
+    "apple": lambda: small_room(layer(0.55, (0, 0.9 * noise_burst(.09, 1500, 9000, 35)),
+                                      *[(rng.uniform(0, .1), noise_burst(.008, 3000, 10000, 500) * rng.uniform(.6, 1.4)) for _ in range(18)],
+                                      (0.005, 0.5 * soft_kick(0.5, 700)),
+                                      (0.2, 0.35 * noise_burst(.15, 800, 5000, 25)),
+                                      *[(0.2 + rng.uniform(0, .12), noise_burst(.006, 2500, 9000, 600) * rng.uniform(.2, .6)) for _ in range(8)]), 0.12, 0.25),
+    "radio": lambda: layer(0.9, (0, metal([(2400, 1, 220), (900, .6, 150)], .03)), (0, 0.5 * noise_burst(.01, 1000, 8000, 400)),
+                           (0.02, bandpass(noise(int(.7 * SR)), 600, 3200) * 0.28 * (0.75 + 0.25 * np.sin(2 * np.pi * 11 * t_axis(.7)))
+                            * np.clip(t_axis(.7) / 0.01, 0, 1) * np.clip((0.7 - t_axis(.7)) / 0.03, 0, 1)),
+                           (0.02, 0.06 * np.sin(2 * np.pi * 1000 * t_axis(.12)) * np.exp(-t_axis(.12) * 20)),
+                           (0.74, 0.8 * metal([(2000, 1, 260), (700, .5, 160)], .03)), (0.74, 0.4 * noise_burst(.01, 1000, 8000, 400))),
+    "crow": _crow,
+    "whistle": lambda: small_room(layer(1.9, *[(at, (np.sin(2 * np.pi * np.cumsum(2900 * (1 + 0.035 * np.sin(2 * np.pi * 34 * t_axis(d)))) / SR)
+                                                     + 0.25 * bandpass(noise(int(d * SR)), 2000, 6000))
+                                                    * env_adsr(int(d * SR), 0.015, 0.05, 0.85, 0.03, d - 0.04))
+                                               for at, d in ((0, 0.22), (0.38, 1.1))]), 0.35, 1.2),
+}
+
+
 # --- output --------------------------------------------------------------------------------------
 
 def write_wav(path, x):
@@ -909,10 +1259,11 @@ def fade_edges(x, ms=4):
     return x
 
 
-QUIET = ("cursor", "talk_blip", "step", "beep", "alarm", "wade", "coin")
+QUIET = ("cursor", "talk_blip", "step", "beep", "alarm", "wade", "coin", "whistle")
 OLD_MUSIC = ("title", "depot", "road", "tower", "suburb", "battle", "boss", "victory",
              "depot_dark", "school", "clinic", "hoa")
 CH3_MUSIC = ("mall", "mall_tunnels", "customer_boss", "shop")
+CH4_MUSIC = ("orchard", "trenches", "fire_control_boss", "widow", "ceasefire")
 
 
 def make_sfx(name, make, manifest, stats):
@@ -928,8 +1279,8 @@ def make_sfx(name, make, manifest, stats):
     stats.append((name, len(x) / SR, np.max(np.abs(x)), np.sqrt(np.mean(x ** 2)), 0.0))
 
 
-def make_music(name, manifest, stats):
-    x = build_track(name)
+def make_music(name, manifest, stats, build=None):
+    x = (build or build_track)(name)
     write_wav(ROOT / "music" / f"{name}.wav", x)
     manifest["music"][name] = f"res://audio/music/{name}.wav"
     seam = abs(x[0] - x[-1]) / (np.mean(np.abs(np.diff(x))) + 1e-9)   # seam jump vs a typical step
@@ -948,9 +1299,13 @@ def main():
         make_sfx(name, make, manifest, stats)
     for name in CH3_MUSIC:
         make_music(name, manifest, stats)
+    for name, make in SFX_CH4.items():
+        make_sfx(name, make, manifest, stats)
+    for name in CH4_MUSIC:
+        make_music(name, manifest, stats, build_track_ch4)
     (ROOT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     for s in stats:
-        print("%-13s %6.2fs  peak %.2f  rms %.3f  seam %.2f" % s)
+        print("%-17s %6.2fs  peak %.2f  rms %.3f  seam %.2f" % s)
 
 
 if __name__ == "__main__":
