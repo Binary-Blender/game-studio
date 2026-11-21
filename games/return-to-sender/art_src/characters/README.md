@@ -21,14 +21,21 @@ nothing jitters when switching animations. Extra manifest keys:
   character's origin (the paper margin sits below it). Offset the card down by
   `ground_px / frame_h * height` metres to plant the feet exactly.
 
-Stationary characters (sentry_turret, signal, sprinkler_sentinel, security_kiosk) and
-the Chapter 3 boss (valued_customer_boss, which never leaves its arena) have no walk
-cycle; their `walk` points at `idle`. NPCs have `talk` instead of battle anims.
+Stationary characters (sentry_turret, signal, sprinkler_sentinel, security_kiosk,
+scarecrow_sentry, gun_battery) and the bosses that never leave their arenas
+(valued_customer_boss, fire_control_boss) have no walk cycle; their `walk` points at `idle`. NPCs have `talk` instead of battle anims.
 Pick also has `dig` (its field ability; `anim_fps.dig` is 10).
 
 Scripts that build two characters: `prim.py` (prim, prim_boss), `mowers.py`
 (lawnbot_npc, lawn_bot), `reclaimer.py` (reclaimer, reclaimer_mk2: `-- --mk1` or
 `-- --mk2` for one), `valued_customer.py` (valued_customer, valued_customer_boss:
-`-- --npc` or `-- --boss`). The Mk2 shares every line of the Reclaimer's upper body,
+`-- --npc` or `-- --boss`), `line_soldier.py` (line_soldier for the Line in olive,
+line_soldier_other for the Other Line in slate blue: `-- --line` or `-- --other`).
+`fire_control.py` builds `fire_control_boss`.
+
+Chapter 4 paint: the Line is olive with a cream disc mark, the Other Line slate blue
+with brick trim and a cream diamond. No-man's-land enemies are dun, mud and rust;
+Fire Control and its gun battery are bunker concrete and grey-green steel. Widow is
+black lacquer and blued steel with red only on the eye-slit, seam and hourglass. The Mk2 shares every line of the Reclaimer's upper body,
 so a change to the original carries over.
 Art faces right; mirror in-engine (and the stencilled text mirrors with it).
