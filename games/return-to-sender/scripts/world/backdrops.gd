@@ -135,8 +135,8 @@ const PRESETS := {
 		"light": "8fa898", "light_energy": 0.22, "light_rot": [-55, -25],
 		"particles": "dust", "halo": 0.0, "sun": [], "layers": [], "ground_tint": "4a4a44",
 		"wall": "55574f", "wall_art": "bunker_back_wall", "wall_style": "bunker", "ceiling": "1b1c19", "ceiling_y": 4.0,
-		"crt": {"spacing": 7.0, "y": 2.05, "color": "4dff86", "energy": 1.5, "range": 5.5},
-		"emergency": {"spacing": 9.5, "y": 3.45, "colors": ["ff2a14"], "energy": 2.4, "range": 8.0},
+		"crt": {"spacing": 7.0, "y": 2.05, "color": "4dff86", "energy": 1.2, "range": 5.5},
+		"emergency": {"spacing": 9.5, "y": 3.45, "colors": ["ff2a14"], "energy": 3.6, "range": 9.0},
 	},
 	"suburb_dusk": {
 		"sky_top": "2c2a42", "horizon": "c8846a", "ground_bottom": "37302c",
@@ -1068,8 +1068,8 @@ static func _tufts(root: Node3D, spec: Dictionary, bounds: Array) -> void:
 		var z := lerpf(z0, z1, rng.randf())
 		# Further back they grow a little, so they still read as grass.
 		var s := rng.randf_range(0.6, 1.3) * (1.0 + maxf(0.0, -z - 4.0) * 0.05)
-		var flip := -1.0 if rng.randf() < 0.5 else 1.0
-		var basis := Basis.from_scale(Vector3(s * flip, s, 1.0))
+		# No mirroring by negative scale: that turns a lit card's back to the sun.
+		var basis := Basis.from_scale(Vector3(s * rng.randf_range(0.8, 1.2), s, 1.0))
 		multi.set_instance_transform(i, Transform3D(basis, Vector3(rng.randf_range(x0, x1), 0, z)))
 		var c := Color(str(colors[rng.randi() % colors.size()]))
 		multi.set_instance_color(i, c.lightened(rng.randf_range(-0.12, 0.12)))
@@ -1142,6 +1142,7 @@ static func _sun_glow(root: Node3D, p: Dictionary, mid: float) -> void:
 	haze.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	haze.disable_fog = true
 	haze.albedo_texture = _band_texture()
+	haze.texture_repeat = false
 	haze.albedo_color = Color(color, 0.42)
 	band.material_override = haze
 	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
