@@ -13,7 +13,15 @@ var _count := 0
 var _file := ""
 
 
+## A test that awaits something that never comes must fail, not hang check.ps1.
+const WATCHDOG_SEC := 900.0
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().create_timer(WATCHDOG_SEC, true, false, true).timeout.connect(func():
+		printerr("FAIL [%s]: still running after %d s, giving up" % [_file, WATCHDOG_SEC])
+		get_tree().quit(2))
 	_run.call_deferred()
 
 
@@ -26,7 +34,13 @@ func _run() -> void:
 	for name in files:
 		_file = name
 		var before := _failures
-		var test = load("res://tests/" + name).new()
+		var script: GDScript = load("res://tests/" + name)
+		if script == null or not script.can_instantiate():
+			# A parse error must fail the run, not hang it (the run used to wait forever).
+			check(false, "%s loads (parse error?)" % name)
+			print("%s: FAILED" % name)
+			continue
+		var test = script.new()
 		await test.run(self)
 		print("%s: %s" % [name, "ok" if _failures == before else "FAILED"])
 	print("%d checks, %d failed" % [_count, _failures])
