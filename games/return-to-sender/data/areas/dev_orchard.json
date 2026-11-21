@@ -1,0 +1,36 @@
+{
+  "id": "dev_orchard",
+  "name": "Dev Sandbox: Orchard Minefield",
+  "chapter": 4,
+  "music": "orchard",
+  "backdrop": "orchard",
+  "ground": "ground_orchard_tile",
+  "bounds": [-14, -2.6, 30, 2.4],
+  "camera": {"x_min": -10, "x_max": 26},
+  "entries": {"start": [-12, 0.2]},
+  "pieces": [
+    {"art": "apple_tree_a", "pos": [-9, -3.6], "height": 4.2},
+    {"art": "apple_tree_b", "pos": [-2, -4.2], "height": 4.4, "mirror": true},
+    {"art": "apple_tree_a", "pos": [7, -3.8], "height": 4.0, "mirror": true},
+    {"art": "apple_tree_b", "pos": [15, -4.0], "height": 4.3},
+    {"art": "apple_tree_a", "pos": [23, -3.6], "height": 4.1},
+    {"art": "apple_crate", "pos": [-6, -2.4], "height": 0.6},
+    {"art": "bushel_cart", "pos": [26.5, -2.9], "height": 1.6}
+  ],
+  "mines": [
+    {"id": "m1", "pos": [-4, 0.2]},
+    {"id": "m2", "pos": [1, -0.8]},
+    {"id": "m3", "pos": [2.5, 1.2]},
+    {"id": "m4", "pos": [4.5, -0.2]},
+    {"id": "m5", "pos": [7, 0.9]},
+    {"id": "m6", "pos": [8.5, -1.3]},
+    {"id": "m7", "pos": [11, 0.3]},
+    {"id": "m8", "pos": [13.5, -1.0]},
+    {"id": "m9", "pos": [16, 1.4]},
+    {"id": "gone", "pos": [20, 0.0], "unless_flag": "dev_mines_cleared"}
+  ],
+  "mine_hint": [
+    {"say": "MERCY", "text": "Mines! Hold still. Let me scan before anyone else takes a step."},
+    {"say": "MERCY", "text": "Ability button (Q / X) and I'll flag every one I can see."}
+  ]
+}

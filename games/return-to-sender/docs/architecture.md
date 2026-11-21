@@ -435,3 +435,44 @@ normal fight).
 **Ownership** is as in the table at the top: mines and shelling are world's;
 deliveries.json is story's; the Log tab is ui-audio's; dug in, retreat and Fire
 Control are battle's.
+
+### Chapter 4 engine details, as built (world)
+
+The authoritative key list is still the header of `scripts/world/area.gd`; mines
+and shelling live in `scripts/world/hazards.gd`.
+- **Mines:** `"mines": [{"id", "pos", "if_flag", "unless_flag"}]`. Only the ability
+  button's Scan marks them (no walk-by auto-reveal, so the minefield is a choice);
+  a marked mine stays marked across visits (flag `mine_seen.<area>.<id>`) and is a
+  0.5 m blocker. The leader within 0.55 of an unmarked one sets it off and spends
+  it (`mine.<area>.<id>`). Followers and riders never trigger mines; whoever leads
+  does. `"mine_hint"` (event id or inline commands) runs after the first mine
+  that ever goes off in the area (flag `mine_hint.<area>`).
+- **Shelling:** `"shelling": [{"x", "z", "period" (7.0, at least 2.0), "first"
+  (seconds before the first shell, default half a period), "until_flag",
+  "if_flag", "unless_flag"}]`. The clock only runs while the leader is inside
+  and the party is free; the shadow grows over 1.6 s with a red target ring of
+  radius 1.4. A shell landing during an event, or after `until_flag` is set,
+  is harmless. Optional `"shell_hint"`, like `mine_hint` (flag `shell_hint.<area>`).
+- **A blast** (both): sfx `mine_blast`, shake, fireball, shockwave, paper scraps,
+  dirt, smoke, a scorch, then every party robot loses ceil(10% of max Integrity)
+  through `rules.gd` (never below 1; a robot already at 0 stays at 0). The
+  leader is thrown back along their own trail to the newest point that is clear
+  of the blast (1.2 m for mines, 2.0 m for shells), inside the bounds, out of
+  blockers, out of deep water unless the leader wades, and 1.2 m from every
+  hidden mine. If no point qualifies the leader stays put. No battle starts.
+- **HUD hook (for ui-audio):** `hud.blast_flash(strength)` is called on every
+  blast and emits the HUD signal `blast_flashed(strength: float)`. If
+  `res://scenes/ui/blast_flash.tscn` exists, the HUD adds it once and calls its
+  `play(strength: float)` instead of drawing its own red flash, so ui-audio can
+  own the look without touching world files. The area also emits
+  `blasted(at: Vector3, kind: String)` ("mine" or "shell") and is in the group
+  `"area"` (`get_tree().get_first_node_in_group("area")`).
+- **Craters:** a piece with `"art": "crater"` draws a scorch until the art exists.
+- **Backdrops:** `orchard` (low gold sun, long shadows, drawn hills and apple-tree
+  rows, grass tufts, pollen motes, sun glow, a faint Halo; it also tiles an
+  optional `orchard_far` layer), `trenches` (overcast, smoke columns, dead trees,
+  far gun flashes and thuds until `fire_control_beaten`), `bunker` (interior,
+  `ceiling_y` 4.0, `bunker_back_wall` art or drawn concrete with a hazard band,
+  green CRT screens, red alert lamps). Missing `ground_orchard_tile` and
+  `ground_mud_tile` fall back to drawn earth, not floor tiles.
+- Dev rooms: `dev_orchard` (mines, hint), `dev_trench` (shelling), `dev_bunker`.

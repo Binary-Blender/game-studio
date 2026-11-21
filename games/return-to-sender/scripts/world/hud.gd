@@ -2,6 +2,14 @@ extends CanvasLayer
 ## The field overlay: party tags and Scrap, the area name as you arrive, the
 ## "joined the party" / "got an item" banners, toasts, chapter title cards,
 ## fades and flashes. Set `fast` in tests to skip every wait.
+##
+## Blasts (mines, shells) call blast_flash(). If ui-audio has made
+## BLAST_FLASH_SCENE, the HUD adds it once and calls its play(strength)
+## instead of drawing its own red flash; either way `blast_flashed` fires.
+
+signal blast_flashed(strength: float)
+
+const BLAST_FLASH_SCENE := "res://scenes/ui/blast_flash.tscn"
 
 const PAPER := Color("ece2cb")
 const INK := Color("201a15")
@@ -24,6 +32,12 @@ var _subtitle: Label
 var _fade: ColorRect
 var _flash: ColorRect
 var _help: Label
+var _red: ColorRect
+var _vignette: TextureRect
+var _blast_overlay: Node = null
+var _blast_tween: Tween
+## Blast flashes shown (tests read it).
+var blast_count := 0
 
 
 func _ready() -> void:
@@ -118,6 +132,28 @@ func _ready() -> void:
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_box.add_child(_subtitle)
 	title_box.add_child(_title)
+
+	# The blast flash: a red wash and a darker red rim, both fading out.
+	_red = ColorRect.new()
+	_red.color = Color(0.78, 0.1, 0.05, 0.0)
+	_red.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_red.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_red)
+	_vignette = TextureRect.new()
+	var rim := GradientTexture2D.new()
+	rim.fill = GradientTexture2D.FILL_RADIAL
+	rim.fill_from = Vector2(0.5, 0.5)
+	rim.fill_to = Vector2(1.05, 1.05)
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.colors = PackedColorArray([Color(0.5, 0.02, 0.0, 0.0), Color(0.5, 0.02, 0.0, 0.15), Color(0.42, 0.0, 0.0, 0.95)])
+	rim.gradient = ramp
+	_vignette.texture = rim
+	_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.modulate.a = 0.0
+	add_child(_vignette)
 
 	_flash = ColorRect.new()
 	_flash.color = Color(1, 0.97, 0.9, 0.0)
@@ -248,6 +284,27 @@ func flash(strength := 0.8) -> void:
 		return
 	_flash.color.a = strength
 	create_tween().tween_property(_flash, "color:a", 0.0, 0.3)
+
+
+## A mine or shell hit the party: a red flash (or ui-audio's overlay).
+func blast_flash(strength := 1.0) -> void:
+	blast_count += 1
+	blast_flashed.emit(strength)
+	if _blast_overlay == null and ResourceLoader.exists(BLAST_FLASH_SCENE):
+		_blast_overlay = load(BLAST_FLASH_SCENE).instantiate()
+		add_child(_blast_overlay)
+	if _blast_overlay != null and _blast_overlay.has_method("play"):
+		_blast_overlay.play(strength)
+		return
+	if fast:
+		return
+	if _blast_tween:
+		_blast_tween.kill()
+	_red.color.a = 0.45 * strength
+	_vignette.modulate.a = strength
+	_blast_tween = create_tween().set_parallel(true)
+	_blast_tween.tween_property(_red, "color:a", 0.0, 0.45).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_blast_tween.tween_property(_vignette, "modulate:a", 0.0, 0.9).set_delay(0.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 
 func _label(size: int, color: Color, outline := true) -> Label:

@@ -11,6 +11,23 @@ extends Node3D
 ##   stops the party unless the leader can wade (Howie); the others ride on
 ##   his back. Shallow slows walking a little. Zones draw their own water;
 ##   "draw": false if the area lays flat water pieces there itself.
+##   mines: [{"id": "m1", "pos": [x, z], "if_flag", "unless_flag"}]
+##   (hazards.gd). Hidden until Mercy's Scan marks every mine within
+##   SCAN_RANGE (flag mine_seen.<area>.<id>); a marked mine shows mine_marker
+##   and blocks. The leader stepping within 0.55 of an unmarked one sets it
+##   off: a blast (below) and the mine is spent (flag mine.<area>.<id>).
+##   mine_hint: event id or commands, run after the first mine ever goes off
+##   here (flag mine_hint.<area>).
+##   shelling: zones [{"x": [a, b], "z": [c, d], "period": 7.0, "first": 3.5,
+##   "until_flag": "fire_control_beaten", "if_flag", "unless_flag"}]. While
+##   the leader is inside, every period seconds (the first after "first",
+##   default half a period) a shell whistles and a shadow grows where the
+##   leader stands; it lands 1.6 s later, a blast if the leader is still
+##   within 1.4. shell_hint: like mine_hint, for the first shell hit.
+##   A blast: sfx mine_blast, shake, paper scraps, hud.blast_flash(), the
+##   area's `blasted(at, kind)` signal, 10% of every robot's max Integrity
+##   (never below 1), and the leader thrown back along their trail to the
+##   last safe spot. No battle; nothing can strand the party.
 ## Piece keys: art, pos, height, y, mirror, block, shaded, if_flag, unless_flag.
 ##   A piece with "requires" or "event" behaves as an actor (it needs an "id").
 ##   flat (true, or "flat" in the art's manifest entry): lies on the ground,
@@ -54,6 +71,7 @@ const Hud := preload("res://scripts/world/hud.gd")
 const Backdrops := preload("res://scripts/world/backdrops.gd")
 const InputSetup := preload("res://scripts/world/input_setup.gd")
 const Water := preload("res://scripts/world/water.gd")
+const Hazards := preload("res://scripts/world/hazards.gd")
 
 const PAUSE_MENU := "res://scenes/ui/pause_menu.tscn"
 const SAVE_MENU := "res://scenes/ui/save_menu.tscn"
@@ -77,12 +95,16 @@ const PAPER := Color("ece2cb")
 const INK := Color("201a15")
 
 signal loaded
+## A mine went off under the party, or a shell landed on it ("mine" | "shell").
+## The HUD has already flashed (hud.blast_flash); listeners add to it.
+signal blasted(at: Vector3, kind: String)
 
 var data := {}
 var area_id := ""
 var player: Player
 var camera: Camera3D
 var water: Node3D       # water.gd: zones, ripples, reflections
+var hazards: Node3D     # hazards.gd: mines and shelling
 var followers: Array = []
 var actors := {}       # id -> {"data", "node", "blocker", "active"}
 var enemies: Array = []
@@ -125,6 +147,7 @@ var _water_hint := 0.0
 
 func _ready() -> void:
 	InputSetup.ensure()
+	add_to_group("area")
 	test_mode = Game.get_meta("world_test", false)
 	_demo = Game.get_meta("world_demo", false)
 	area_id = Game.area_id
@@ -152,6 +175,9 @@ func _build() -> void:
 	water = Water.new()
 	add_child(water)
 	water.setup(self, data.get("water", []), Backdrops.preset(backdrop))
+	hazards = Hazards.new()
+	add_child(hazards)
+	hazards.setup(self, data.get("mines", []), data.get("shelling", []))
 
 	for list in [data.get("pieces", []), data.get("actors", [])]:
 		for entry in list:
@@ -164,6 +190,11 @@ func _build() -> void:
 	for piece in data.get("pieces", []):
 		if piece.has("requires") or piece.has("event"):
 			_add_actor(piece)
+			continue
+		if str(piece.get("art", "")) == "crater" and DB.art("crater").is_empty():
+			var mark: Node3D = hazards.scorch_piece(piece)
+			mark.visible = _shown_here(piece)
+			_pieces.append({"data": piece, "node": mark, "blocker": {}})
 			continue
 		if piece.get("flat", DB.art(str(piece.get("art", ""))).get("flat", false)):
 			_pieces.append({"data": piece, "node": water.add_flat(piece, _shown_here(piece)), "blocker": {}})
@@ -311,6 +342,7 @@ func refresh_conditions() -> void:
 			piece.blocker.active = shown
 	for enemy in enemies:
 		enemy.visible = _shown(enemy.data)
+	hazards.refresh()
 
 
 func _on_conditions_changed(_what = null) -> void:
@@ -453,6 +485,8 @@ func _process(delta: float) -> void:
 	if busy or not is_loaded:
 		return
 	_auto_reveal()
+	if hazards.check(delta):
+		return
 	_check_exits()
 	_check_triggers()
 
@@ -972,7 +1006,11 @@ func scan() -> void:
 		if actors[id].hidden and _flat(player.position - actors[id].node.position).length() <= SCAN_RANGE:
 			_reveal(id)
 			found += 1
-	hud.toast("Scan: found something!" if found else "Scan: nothing hidden here.")
+	var marked: int = hazards.scan(player.position, SCAN_RANGE)
+	if marked > 0:
+		hud.toast("Scan: %d mine%s marked. Walk around the flags." % [marked, "" if marked == 1 else "s"])
+	else:
+		hud.toast("Scan: found something!" if found else "Scan: nothing hidden here.")
 
 
 ## With Mercy along, hidden things pop out as you pass close by.
@@ -1281,6 +1319,11 @@ func hide_actor_if_present(id: String) -> void:
 func _run_demo() -> void:
 	player.auto_input = Vector2.ZERO
 	if busy or not is_loaded:
+		return
+	# After the first blast, Mercy scans the rest of the minefield.
+	if hazards.blasts > 0 and not _demo_used.has("_scan") and party_has("scan"):
+		_demo_used["_scan"] = true
+		scan()
 		return
 	if not _target.is_empty() and not _demo_used.has(_target.data.get("id", "")):
 		_demo_used[_target.data.get("id", "")] = true
