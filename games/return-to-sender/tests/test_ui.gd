@@ -307,7 +307,13 @@ func _chapter4(t, tree: SceneTree) -> void:
 		var box: Rect2 = pause._content.get_global_rect().grow(4)
 		var detail: Control = page._detail
 		var first_row: Control = rows[0]
-		t.check(box.encloses(first_row.get_global_rect()) and box.encloses(detail.get_global_rect()) and screen.encloses(box.grow(-4)), "log fits inside the menu at 1280x720 (%s text): menu %s, row %s, waybill %s" % [size, box, first_row.get_global_rect(), detail.get_global_rect()])
+		# Headless windows aren't always 720 tall, so: the content area the menu would
+		# have at 720 must hold the page's minimum size, and nothing spills sideways.
+		var view: Vector2 = pause.get_viewport().get_visible_rect().size
+		var room_at_720: float = pause._content.size.y - (view.y - 720.0) - 2 * 26
+		var need: Vector2 = page.get_combined_minimum_size()
+		t.check(need.y <= room_at_720 and need.x <= pause._content.size.x - 2 * 26 and box.encloses(first_row.get_global_rect()) and box.encloses(detail.get_global_rect()) and box.end.x <= 1280,
+			"log fits inside the menu at 1280x720 (%s text): needs %s, room %.0f high" % [size, need, room_at_720])
 		var labels: Array = first_row.find_children("*", "Label", true, false)
 		t.check(labels.all(func(l): return l.get_global_rect().end.x <= first_row.get_global_rect().end.x + 1), "row text stays inside its row (%s text)" % size)
 		# Keyboard and pad: Enter/A on the tab drops into the list; focus walks down it.
