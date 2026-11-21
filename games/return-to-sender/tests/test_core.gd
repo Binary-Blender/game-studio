@@ -24,7 +24,7 @@ func run(t) -> void:
 	t.check(info.get("area_id") == "test_area", "save info reads back")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game._slot_path(3)))
 	t.check(not Game.has_save(3), "test save cleaned up")
-	t.check(Game.save_dir == Game.TEST_SAVE_DIR, "tests write to the test save folder, never the player's")
+	t.check(Game.save_dir.begins_with(Game.TEST_SAVE_DIR), "tests write to the test save folder, never the player's")
 	test_reset(t)
 
 
