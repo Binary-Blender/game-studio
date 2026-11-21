@@ -39,8 +39,13 @@ var _hold := 0.0
 var _blip := 0
 
 
+## Above the HUD (20), whose fade-to-black must never hide what is being said:
+## the opening plays its first lines over black. Below the pause menu (50).
+const LAYER := 30
+
+
 func _ready() -> void:
-	layer = 10
+	layer = LAYER
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Bahnschrift", "Segoe UI", "sans-serif"])
 	var bold: SystemFont = font.duplicate()
