@@ -205,7 +205,9 @@
         19.0,
         -0.6
       ],
-      "patrol": 0.0
+      "patrol": 0.0,
+      "chase_speed": 0.0,
+      "sight": 2.0
     },
     {
       "id": "gallery_mannequins",

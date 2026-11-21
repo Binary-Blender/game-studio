@@ -36,7 +36,7 @@ const ART := ["stamp", "howie", "mercy", "grader", "signal", "lollipop", "lawnbo
 	"battle_mall", "battle_foodcourt", "battle_mall_boss"]
 const ABILITIES := ["flatpack", "smash", "scan", "wade", "dig"]
 const PARTY := ["stamp", "howie", "mercy", "pick"]
-const SHOPS := ["customer_service"]
+const SHOPS := ["customer_service", "mop_closet", "pick_stall"]
 const CH3_BACKDROPS := ["mall_flooded", "mall_lot", "mall_tunnels"]
 
 var t

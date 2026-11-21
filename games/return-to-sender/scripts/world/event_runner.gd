@@ -192,6 +192,8 @@ static func cond(condition: String) -> bool:
 	var result: bool
 	if body.begins_with("item:"):
 		result = Game.count(body.substr(5)) > 0
+	elif body.begins_with("scrap:"):
+		result = Game.scrap >= int(body.substr(6))
 	else:
 		result = Game.check(body)
 	return result != negate if body != "" else true
