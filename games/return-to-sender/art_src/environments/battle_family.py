@@ -21,7 +21,8 @@ for part in os.listdir(K.PARTS):
         MANIFEST.update(json.load(f))
 
 
-def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0, shadow=False, opacity=1.0):
+def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0, shadow=False, opacity=1.0,
+                   method="BLENDED"):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -69,7 +70,8 @@ def _card_material(name, img, haze_color, haze_near, haze_far, haze_max, dim=1.0
     L(transparent.outputs[0], mix_shader.inputs[1])
     L(emit.outputs[0], mix_shader.inputs[2])
     L(mix_shader.outputs[0], out.inputs[0])
-    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+    # DITHERED draws in the opaque pass (it writes depth), so blended water lies over it.
+    for attr, val in (("surface_render_method", method), ("blend_method", "BLEND" if method == "BLENDED" else "HASHED")):
         try:
             setattr(mat, attr, val)
             break
@@ -114,7 +116,7 @@ class Stage:
                 for loop in ref.data.uv_layers.active.data:
                     loop.uv.x = loop.uv.x / entry["frames"]
             ref.data.materials.append(_card_material(name + "_ref", img, self.haze, self.near, self.far,
-                                                     self.haze_max if haze else 0.0, dim * 0.8))
+                                                     self.haze_max if haze else 0.0, dim * 0.8, method="DITHERED"))
             shadow = False     # a shadow on water would hide the reflection
         if shadow and z == 0.0:
             # The same silhouette laid flat behind the piece: a shaped cast shadow.
@@ -429,15 +431,15 @@ def _(s):
     s.water(dim=0.85)
     for x in (-24, -16, -8, 0, 8, 16, 24):
         s.card("mall_back_wall", x, 12.6, dim=0.78, shadow=False)
-    s.card("store_front_a", -10.0, 11.0, dim=0.85)
-    s.card("store_front_b", -1.0, 11.2, dim=0.85)
-    s.card("store_front_c", 8.5, 11.0, dim=0.85)
-    s.card("mannequin_display", -9.5, 5.5, dim=0.9)
-    s.card("planter", 4.6, 7.2, dim=0.88)
-    s.card("clothing_rack", -6.6, 3.0, dim=0.9)
-    s.card("kiosk", 9.6, 4.6, mirror=True, dim=0.9)
-    s.card("shopping_cart", 9.2, -0.2, mirror=True, dim=0.92)
-    s.card("planter", -12.5, 1.2, dim=0.9)
+    s.card("store_front_a", -11.5, 11.4, dim=0.84)
+    s.card("store_front_b", 0.0, 11.6, dim=0.84)
+    s.card("store_front_c", 11.0, 11.4, dim=0.84)
+    s.card("planter", -5.6, 10.0, dim=0.86)
+    s.card("planter", 5.4, 10.2, mirror=True, dim=0.86)
+    s.card("mannequin_display", -9.4, 5.0, dim=0.9)
+    s.card("clothing_rack", -6.9, 0.2, dim=0.9)
+    s.card("kiosk", 8.9, 4.4, mirror=True, dim=0.9)
+    s.card("shopping_cart", 6.8, -1.2, mirror=True, dim=0.92)
     for x in (-8.0, -1.5, 5.0, 11.0):
         s.beam(x, 9.0, 8.2, 2.0, 8.5, 14, color="#b6c2c6", alpha=0.09)
     s.render("battle_mall", cam=(0, -15, 2.6), look=(0, 10, 3.4))
@@ -454,8 +456,8 @@ def _(s):
     s.ground("ground_mall_tile", dim=0.8)
     for x in (-24, -16, -8, 0, 8, 16, 24):
         s.card("mall_back_wall", x, 12.6, dim=0.78, shadow=False)
-    for x in (-11.0, -5.2, 0.6, 6.4, 12.2):
-        s.card("food_counter", x, 10.6, dim=0.86)
+    for k, x in enumerate((-11.0, -5.2, 0.6, 6.4, 12.2)):
+        s.card("food_counter", x, 10.6, mirror=k % 2 == 1, dim=0.86)
     s.card("planter", -2.2, 7.0, dim=0.88)
     s.card("food_table", -8.0, 5.8, dim=0.9)
     s.card("food_table", 6.8, 6.4, mirror=True, dim=0.9)
@@ -483,8 +485,8 @@ def _(s):
     s.card("escalator", -9.5, 9.5, mirror=True, dim=0.82)
     s.card("escalator", 9.5, 9.5, dim=0.82)
     s.card("mall_fountain", 0.0, 7.6, dim=0.88)
-    s.card("mannequin_display", -11.6, 3.8, dim=0.88)
-    s.card("mannequin_display", 11.8, 4.2, mirror=True, dim=0.88)
+    s.card("mannequin_display", -10.2, 4.6, dim=0.88)
+    s.card("mannequin_display", 10.4, 4.8, mirror=True, dim=0.88)
     s.card("planter", -6.6, 5.6, dim=0.86)
     s.card("planter", 6.8, 5.8, mirror=True, dim=0.86)
     s.card("clothing_rack", 9.8, -0.4, mirror=True, dim=0.9)

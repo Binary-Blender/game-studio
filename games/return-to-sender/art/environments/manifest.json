@@ -8,8 +8,23 @@
   "height": 9.0,
   "background": true
  },
+ "battle_foodcourt": {
+  "file": "res://art/environments/battle_foodcourt.png",
+  "height": 9.0,
+  "background": true
+ },
  "battle_hoa": {
   "file": "res://art/environments/battle_hoa.png",
+  "height": 9.0,
+  "background": true
+ },
+ "battle_mall": {
+  "file": "res://art/environments/battle_mall.png",
+  "height": 9.0,
+  "background": true
+ },
+ "battle_mall_boss": {
+  "file": "res://art/environments/battle_mall_boss.png",
   "height": 9.0,
   "background": true
  },
