@@ -624,6 +624,44 @@
   "frames": 1,
   "height": 1.0
  },
+ "mine_layer": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    21,
+    21
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/mine_layer.png",
+  "fps": 12,
+  "frame_size": [
+   469,
+   528
+  ],
+  "frames": 22,
+  "ground_px": 84,
+  "height": 2.856,
+  "model_height": 2.148
+ },
  "mop": {
   "anim_fps": {
    "idle": 6,
