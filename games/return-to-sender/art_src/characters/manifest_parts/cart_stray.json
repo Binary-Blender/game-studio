@@ -1,0 +1,40 @@
+{
+ "cart_stray": {
+  "file": "res://art/characters/cart_stray.png",
+  "height": 1.374,
+  "frames": 22,
+  "fps": 14,
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "walk": [
+    6,
+    13
+   ],
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "ko": [
+    21,
+    21
+   ]
+  },
+  "frame_size": [
+   454,
+   289
+  ],
+  "ground_px": 21,
+  "model_height": 1.188,
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  }
+ }
+}

@@ -1,4 +1,42 @@
 {
+ "cart_stray": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    21,
+    21
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/cart_stray.png",
+  "fps": 14,
+  "frame_size": [
+   454,
+   289
+  ],
+  "frames": 22,
+  "ground_px": 21,
+  "height": 1.374,
+  "model_height": 1.188
+ },
  "grader": {
   "anim_fps": {
    "idle": 6,
@@ -204,6 +242,44 @@
   ],
   "frames": 1,
   "height": 1.0
+ },
+ "mannequin_guard": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    21,
+    21
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/mannequin_guard.png",
+  "fps": 12,
+  "frame_size": [
+   319,
+   429
+  ],
+  "frames": 22,
+  "ground_px": 26,
+  "height": 2.045,
+  "model_height": 1.908
  },
  "mercy": {
   "anim_fps": {
@@ -443,6 +519,57 @@
   "ground_px": 45,
   "height": 3.995,
   "model_height": 3.464
+ },
+ "reclaimer_mk2": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    14,
+    18
+   ],
+   "hurt": [
+    19,
+    20
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    25,
+    25
+   ],
+   "skill": [
+    21,
+    24
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/reclaimer_mk2.png",
+  "fps": 10,
+  "frame_size": [
+   411,
+   545
+  ],
+  "frames": 26,
+  "ground_px": 34,
+  "height": 3.897,
+  "model_height": 3.458
+ },
+ "reclaimer_mk2_portrait": {
+  "file": "res://art/characters/reclaimer_mk2_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
  },
  "reclaimer_portrait": {
   "file": "res://art/characters/reclaimer_portrait.png",
@@ -770,6 +897,96 @@
   "ground_px": 23,
   "height": 0.891,
   "model_height": 0.385
+ },
+ "valued_customer": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    6,
+    9
+   ],
+   "walk": [
+    0,
+    5
+   ]
+  },
+  "file": "res://art/characters/valued_customer.png",
+  "fps": 8,
+  "frame_size": [
+   199,
+   511
+  ],
+  "frames": 10,
+  "ground_px": 19,
+  "height": 2.435,
+  "model_height": 2.329
+ },
+ "valued_customer_boss": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "attack": [
+    6,
+    10
+   ],
+   "hurt": [
+    11,
+    12
+   ],
+   "idle": [
+    0,
+    5
+   ],
+   "ko": [
+    17,
+    17
+   ],
+   "skill": [
+    13,
+    16
+   ],
+   "walk": [
+    0,
+    5
+   ]
+  },
+  "file": "res://art/characters/valued_customer_boss.png",
+  "fps": 10,
+  "frame_size": [
+   536,
+   698
+  ],
+  "frames": 18,
+  "ground_px": 37,
+  "height": 4.008,
+  "model_height": 3.665
+ },
+ "valued_customer_boss_portrait": {
+  "file": "res://art/characters/valued_customer_boss_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
+ "valued_customer_portrait": {
+  "file": "res://art/characters/valued_customer_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
  },
  "watch_bot": {
   "anim_fps": {

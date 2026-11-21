@@ -21,6 +21,14 @@ nothing jitters when switching animations. Extra manifest keys:
   character's origin (the paper margin sits below it). Offset the card down by
   `ground_px / frame_h * height` metres to plant the feet exactly.
 
-Stationary characters (sentry_turret, signal, sprinkler_sentinel) have no walk
+Stationary characters (sentry_turret, signal, sprinkler_sentinel, security_kiosk) and
+the Chapter 3 boss (valued_customer_boss, which never leaves its arena) have no walk
 cycle; their `walk` points at `idle`. NPCs have `talk` instead of battle anims.
+Pick also has `dig` (its field ability; `anim_fps.dig` is 10).
+
+Scripts that build two characters: `prim.py` (prim, prim_boss), `mowers.py`
+(lawnbot_npc, lawn_bot), `reclaimer.py` (reclaimer, reclaimer_mk2: `-- --mk1` or
+`-- --mk2` for one), `valued_customer.py` (valued_customer, valued_customer_boss:
+`-- --npc` or `-- --boss`). The Mk2 shares every line of the Reclaimer's upper body,
+so a change to the original carries over.
 Art faces right; mirror in-engine (and the stencilled text mirrors with it).
