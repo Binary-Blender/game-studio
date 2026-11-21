@@ -28,7 +28,7 @@ const DEEP_SLOW := 0.72
 const SINK_DEEP := 0.5
 const SINK_SHALLOW := 0.1
 const RIPPLES := 24
-const MAX_STATIC_REFLECTIONS := 28
+const MAX_STATIC_REFLECTIONS := 22
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -369,7 +369,7 @@ func add_reflector(card: Node3D) -> void:
 	if surfaces.is_empty() or _statics.size() >= MAX_STATIC_REFLECTIONS or not "mesh" in card or card.mesh == null:
 		return
 	var reach := _reach(card.global_position.z if card.is_inside_tree() else card.position.z, card.height)
-	var box := Rect2(card.position.x - card.width / 2.0 - 3.0, card.position.z, card.width + 6.0, reach)
+	var box := Rect2(card.position.x - card.width / 2.0 - 2.0, card.position.z, card.width + 4.0, reach)
 	var hits := false
 	for s in surfaces:
 		if (s.rect as Rect2).intersects(box):
@@ -436,7 +436,7 @@ func _update_reflection(reflection: MeshInstance3D, card: Node3D, reach: float, 
 	material.set_shader_parameter("origin", origin)
 	material.set_shader_parameter("size", Vector2(maxf(width, 0.01), quad.size.y))
 	reflection.position = Vector3(origin.x, 0.04, origin.z + reach / 2.0)
-	reflection.scale = Vector3(width + 6.0, 1.0, reach)
+	reflection.scale = Vector3(width + 4.0, 1.0, reach)
 
 
 func _process(delta: float) -> void:
