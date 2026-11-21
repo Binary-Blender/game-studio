@@ -1012,7 +1012,7 @@ func _enemy_move(e, move: Dictionary) -> void:
 	if not e.has_anim(anim):
 		anim = "attack"
 	e.set_meta("move_anim", anim)
-	var stays_put := kind in ["barrage", "self_status", "summon", "detonate", "buff"]
+	var stays_put: bool = kind in ["barrage", "self_status", "summon", "detonate", "buff", "ranging"] or bool(move.get("ranged", false))
 	if stays_put and e.has_anim(anim):
 		e.play(anim, false)
 	await _wait(0.3)
@@ -1080,6 +1080,8 @@ func _summon(id: String) -> bool:
 	if _alive(enemies).size() >= MAX_ENEMIES or not DB.enemies.has(id):
 		return false
 	var spawn = _make_enemy(id, Vector3(12, 3, 0))
+	# Called-in adds carry no chip, or a summoner becomes a chip farm.
+	spawn.stripped_chip = true
 	enemies.append(spawn)
 	_add_enemy_bar(spawn)
 	_layout(false)
@@ -1288,7 +1290,8 @@ func _enemy_hit(e, t, move: Dictionary) -> void:
 		await _wait(0.5)
 		return
 	if kind == "steal_item":
-		var loot: Array = Game.items.keys().filter(func(id): return DB.items.has(id))
+		# Never key items: a crow with the Sealed Orders would end the chapter.
+		var loot: Array = Game.items.keys().filter(func(id): return DB.items.has(id) and not Rules.is_key(id))
 		if res == "miss" and not loot.is_empty():
 			var stolen: String = loot.pick_random()
 			Game.take(stolen)
