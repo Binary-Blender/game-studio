@@ -3,11 +3,15 @@ extends RefCounted
 ## Audio plays known ids and ignores unknown ones, the pause menu works with
 ## the real battle rules and data, game over and credits build. Chapter 3:
 ## the pause menu fits four robots and their field abilities, the shop buys
-## and sells, and the mall's sounds exist.
+## and sells, and the mall's sounds exist. Chapter 4: the orchard's sounds
+## exist, the Courier's Log lists deliveries (open first, delivered stamped) and
+## fits at both text sizes, key items can't be sold, and the HUD flashes red.
 
 const UI := preload("res://scripts/ui/theme.gd")
 const Settings := preload("res://scripts/ui/settings.gd")
 const Title := preload("res://scripts/ui/title.gd")
+const CourierLog := preload("res://scripts/ui/courier_log.gd")
+const Hud := preload("res://scripts/world/hud.gd")
 
 
 func run(t) -> void:
@@ -139,6 +143,15 @@ func run(t) -> void:
 	Game.party = keep[0]; Game.robots = keep[1]; Game.items = keep[2]; Game.chips_installed = keep[3]
 	Game.progress = keep[4]; Game.charge = keep[5]; Game.area_id = keep[6]; Game.scrap = keep[7]
 
+	# Chapter 4: sounds, the Courier's Log, key items in the shop, the damage flash.
+	keep = [Game.party, Game.robots, Game.items, Game.chips_installed, Game.progress, Game.charge, Game.area_id, Game.scrap, Game.flags]
+	party_data = DB.party.duplicate(true)
+	await _chapter4(t, tree)
+	CourierLog.fixture = null
+	DB.party = party_data
+	Game.party = keep[0]; Game.robots = keep[1]; Game.items = keep[2]; Game.chips_installed = keep[3]
+	Game.progress = keep[4]; Game.charge = keep[5]; Game.area_id = keep[6]; Game.scrap = keep[7]; Game.flags = keep[8]
+
 	# Game over and credits build (their buttons change scene, so they aren't pressed here).
 	var over: Control = load("res://scenes/ui/game_over.tscn").instantiate()
 	t.add_child(over)
@@ -233,3 +246,131 @@ func _chapter3(t, tree: SceneTree) -> void:
 		t.check(Audio._music_paths.has(id) and ResourceLoader.exists(Audio._music_paths[id]), "music %s exists" % id)
 	for id in ["chime", "splash", "wade", "dig", "register", "pa_static", "coin"]:
 		t.check(Audio._sfx_paths.has(id) and ResourceLoader.exists(Audio._sfx_paths[id]), "sfx %s exists" % id)
+
+
+func _chapter4(t, tree: SceneTree) -> void:
+	const Settings := preload("res://scripts/ui/settings.gd")
+	for id in ["orchard", "trenches", "fire_control_boss", "widow", "ceasefire"]:
+		t.check(Audio._music_paths.has(id) and ResourceLoader.exists(Audio._music_paths[id]), "music %s exists" % id)
+	for id in ["mine_blast", "shell_whistle", "apple", "radio", "crow", "whistle"]:
+		t.check(Audio._sfx_paths.has(id) and ResourceLoader.exists(Audio._sfx_paths[id]), "sfx %s exists" % id)
+	Audio.music("orchard", 0.0)
+	var deck: AudioStreamPlayer = Audio._decks[Audio._active]
+	t.check(Audio.current_music() == "orchard" and deck.stream is AudioStreamWAV and deck.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD, "the orchard theme plays and loops")
+	Audio.music("none", 0.0)
+
+	# The log's data: story's file if it's there (each entry has a title), else nothing.
+	CourierLog.fixture = null
+	if FileAccess.file_exists(CourierLog.PATH):
+		var real: Dictionary = CourierLog.data()
+		t.check(not real.is_empty() and real.values().all(func(e): return e is Dictionary and e.has("title")), "deliveries.json parses, every delivery has a title")
+	else:
+		t.check(CourierLog.data().is_empty() and CourierLog.listed().is_empty(), "no deliveries.json: an empty log, no errors")
+	CourierLog.fixture = {"_comment": "skipped", "broken": 5, "ok": {"title": "Fine", "start_flag": "", "done_flag": "never_set_flag"}}
+	t.check(CourierLog.data().keys() == ["ok"], "malformed log entries are skipped")
+	t.check(CourierLog.listed().size() == 1 and not CourierLog.listed()[0].done, "an entry with no start flag is open from the start")
+
+	# The stand-in log: open ones first, delivered after, unstarted hidden.
+	Title.seed_chapter3_demo()
+	Game.flags = {}
+	CourierLog.fixture = CourierLog.demo_data()
+	CourierLog.seed_demo_flags()
+	var order: Array = CourierLog.listed().map(func(e): return e.id)
+	t.check(order == ["the_parcel", "sealed_orders", "white_flag", "bushels_letter", "mops_note"], "log: open first, then delivered, unstarted hidden (%s)" % [order])
+	Game.flags.erase("demo_note_done")
+	order = CourierLog.listed().map(func(e): return e.id)
+	t.check(order.find("mops_note") < order.find("bushels_letter"), "clearing a done flag reopens a delivery")
+	CourierLog.seed_demo_flags()
+
+	# A key item in the satchel (made up here, so this works before battle adds them).
+	DB.items["test_key_letter"] = {"name": "Test Letter", "description": "Somebody's post.", "price": 0, "key": true}
+	Game.items["test_key_letter"] = 1
+	t.check(CourierLog.carried() == ["test_key_letter"] or "test_key_letter" in CourierLog.carried(), "the log knows what's in the satchel")
+
+	var text_size = Settings.value("text_size")
+	for size in ["normal", "large"]:
+		Settings.set_value("text_size", size)
+		var pause: CanvasLayer = load("res://scenes/ui/pause_menu.tscn").instantiate()
+		t.add_child(pause)
+		await tree.process_frame
+		var log_tab: int = pause.TABS.find("LOG")
+		t.check(log_tab >= 0, "the pause menu has a LOG tab")
+		pause.tab_buttons[log_tab].grab_focus()
+		await tree.process_frame
+		await tree.process_frame
+		var screen := Rect2(Vector2.ZERO, Vector2(1280, 720))
+		var last_tab: Button = pause.tab_buttons[pause.tab_buttons.size() - 1]
+		t.check(screen.encloses(last_tab.get_global_rect()), "all eight tabs fit across (%s text)" % size)
+		var page: Control = pause._content.get_child(pause._content.get_child_count() - 1)
+		var rows: Array = page.rows
+		t.check(rows.size() == 5, "log lists five deliveries (%s text)" % size)
+		var box: Rect2 = pause._content.get_global_rect().grow(4)
+		var detail: Control = page._detail
+		var first_row: Control = rows[0]
+		# Headless windows aren't always 720 tall, so: the content area the menu would
+		# have at 720 must hold the page's minimum size, and nothing spills sideways.
+		var view: Vector2 = pause.get_viewport().get_visible_rect().size
+		var room_at_720: float = pause._content.size.y - (view.y - 720.0) - 2 * 26
+		var need: Vector2 = page.get_combined_minimum_size()
+		t.check(need.y <= room_at_720 and need.x <= pause._content.size.x - 2 * 26 and box.encloses(first_row.get_global_rect()) and box.encloses(detail.get_global_rect()) and box.end.x <= 1280,
+			"log fits inside the menu at 1280x720 (%s text): needs %s, room %.0f high" % [size, need, room_at_720])
+		var labels: Array = first_row.find_children("*", "Label", true, false)
+		t.check(labels.all(func(l): return l.get_global_rect().end.x <= first_row.get_global_rect().end.x + 1), "row text stays inside its row (%s text)" % size)
+		# Keyboard and pad: Enter/A on the tab drops into the list; focus walks down it.
+		pause._focus_content()
+		t.check(pause.get_viewport().gui_get_focus_owner() == rows[0], "confirming the LOG tab focuses the first delivery")
+		var next_row: Control = rows[0].find_next_valid_focus()
+		t.check(next_row == rows[1], "focus moves down the list")
+		t.check(not page._stamp.visible, "an open delivery has no stamp")
+		var done_row: Button = rows[3]
+		done_row.grab_focus()
+		await tree.process_frame
+		var shown: Array = page._detail.find_children("*", "Label", true, false).map(func(l): return l.text)
+		t.check("BUSHEL'S APPLE COUNT" in shown and page._stamp.visible, "a delivered one shows its waybill, stamped DELIVERED (%s text)" % size)
+		t.check(box.encloses(detail.get_global_rect()), "the stamped waybill fits too (%s text)" % size)
+		var marks: Array = done_row.find_children("*", "Control", true, false).filter(func(c): return c.has_method("needed_size"))
+		t.check(marks.size() == 1, "delivered rows carry a small stamp")
+		var all_text: Array = page.find_children("*", "Label", true, false).map(func(l): return l.text)
+		t.check(all_text.any(func(s): return "Test Letter" in s), "the log shows what's in the satchel")
+		pause.close()
+		await tree.process_frame
+	Settings.set_value("text_size", text_size)
+
+	# An empty log still builds.
+	CourierLog.fixture = {}
+	var empty: Control = CourierLog.new()
+	t.add_child(empty)
+	t.check(empty.rows.is_empty() and not empty._detail.visible, "an empty log builds with no rows")
+	empty.queue_free()
+
+	# Key items stay out of the shop's sell list and can't be sold.
+	var shop: CanvasLayer = load("res://scenes/ui/shop.tscn").instantiate()
+	shop.shop_id = "test_counter"
+	shop.shop_data = {"name": "Test Counter", "greeting": "Apples?", "stock": ["oil_can"]}
+	t.add_child(shop)
+	await tree.process_frame
+	shop._rules = null
+	shop.set_mode("sell")
+	await tree.process_frame
+	t.check(not "test_key_letter" in shop.listed() and shop.list_buttons.size() == shop.listed().size(), "key items aren't on the sell list")
+	t.check(shop.sellable_count("test_key_letter") == 0 and shop.sell("test_key_letter") == 0 and Game.count("test_key_letter") == 1, "key items can't be sold")
+	shop.close()
+	await tree.process_frame
+	DB.items.erase("test_key_letter")
+	Game.items.erase("test_key_letter")
+
+	# The HUD's red damage flash (world calls hud.flash_damage() on a mine or shell).
+	var hud: CanvasLayer = Hud.new()
+	t.add_child(hud)
+	await tree.process_frame
+	t.check(hud.has_method("flash_damage"), "the HUD has flash_damage()")
+	hud.flash_damage()
+	hud.flash_damage(0.6)
+	var flashes: Array = hud.find_children("DamageFlash", "", false, false)
+	t.check(flashes.size() == 1 and flashes[0].is_showing(), "flash_damage shows one red overlay")
+	var overlay: Control = flashes[0]
+	t.check(overlay.get_index() < hud._fade.get_index(), "the red flash sits under the fade to black")
+	await tree.create_timer(1.0).timeout
+	t.check(not overlay.is_showing(), "the red flash fades away")
+	hud.queue_free()
+	await tree.process_frame
