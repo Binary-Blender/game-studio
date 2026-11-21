@@ -359,6 +359,45 @@
   "frames": 1,
   "height": 1.0
  },
+ "lieutenant_vane": {
+  "anim_fps": {
+   "idle": 6,
+   "talk": 8
+  },
+  "anims": {
+   "idle": [
+    0,
+    5
+   ],
+   "talk": [
+    14,
+    17
+   ],
+   "walk": [
+    6,
+    13
+   ]
+  },
+  "file": "res://art/characters/lieutenant_vane.png",
+  "fps": 8,
+  "frame_size": [
+   219,
+   584
+  ],
+  "frames": 18,
+  "ground_px": 19,
+  "height": 2.783,
+  "model_height": 2.641
+ },
+ "lieutenant_vane_portrait": {
+  "file": "res://art/characters/lieutenant_vane_portrait.png",
+  "frame_size": [
+   256,
+   256
+  ],
+  "frames": 1,
+  "height": 1.0
+ },
  "lollipop": {
   "anim_fps": {
    "idle": 6,
