@@ -810,7 +810,7 @@
         "power": 5,
         "weight": 1,
         "telegraph": true,
-        "windup": "RECLAIMER MK2's grinder spins up behind a shop sign... (guard it!)"
+        "windup": "RECLAIMER MK2's grinder spins up... (guard it!)"
       }
     ],
     "height": 2.6,
@@ -825,7 +825,7 @@
       "plating": 0,
       "reclaim_part": true,
       "hunt": "howie",
-      "banner": "RECLAIMER MK2 drags itself back together, and RECLAIMS a part off one of you to do it!",
+      "banner": "RECLAIMER MK2 rebuilds, and RECLAIMS one of your parts!",
       "moves": [
         {
           "name": "Claw",
@@ -855,7 +855,7 @@
           "weight": 2,
           "telegraph": true,
           "hunt": true,
-          "windup": "RECLAIMER MK2: \"DESERTER H-9. RECLAMATION IN PROGRESS.\" A hook swings for Howie... (guard!)"
+          "windup": "\"DESERTER H-9.\" A hook swings for Howie! (guard!)"
         }
       ]
     },
@@ -898,40 +898,40 @@
     ],
     "offers": {
       "membership": {
-        "pitch": "BECOME A VALUED MEMBER! Just 3 CHARGE! Members take less damage. Limited time only!",
+        "pitch": "MEMBERSHIP! Just 3 CHARGE! Members take less damage!",
         "cost": {
           "charge": 3
         },
         "accept": {
           "status": "member",
           "turns": 4,
-          "say": "Welcome to the family! Your membership card is in the post."
+          "say": "Welcome to the family! Your card is in the post."
         },
         "decline": {
           "status": "distracted",
           "turns": 2,
-          "say": "No? No problem! We've added you to our MAILING LIST!"
+          "say": "No? We've added you to our MAILING LIST!"
         },
         "decline_desc": "Your robots get Distracted by the mailing list."
       },
       "warranty": {
-        "pitch": "EXTENDED WARRANTY! Only 15 SCRAP! The next hit on each robot is COVERED!",
+        "pitch": "EXTENDED WARRANTY! 15 SCRAP covers your next hit!",
         "cost": {
           "scrap": 15
         },
         "accept": {
           "status": "warranty",
           "turns": 5,
-          "say": "Thank you for your purchase! Please keep your receipt."
+          "say": "Thank you! Please keep your receipt."
         },
         "decline": {
           "windup": "no_refunds",
-          "say": "Then we can't be held responsible for what happens next. NO REFUNDS!"
+          "say": "Then we can't be held responsible. NO REFUNDS!"
         },
         "decline_desc": "It winds up NO REFUNDS: a big hit on everyone next turn."
       },
       "pay_later": {
-        "pitch": "BUY NOW, PAY LATER! A FULL BATTERY today, and just 20 SCRAP in three easy turns!",
+        "pitch": "BUY NOW, PAY LATER! Full battery now, 20 SCRAP later!",
         "cost": {
           "scrap_later": 20
         },
@@ -945,7 +945,7 @@
           "status": "boosted",
           "turns": 3,
           "self": true,
-          "say": "PRICE HIKE! Everything is MORE now! Including this!"
+          "say": "PRICE HIKE! Everything costs MORE now. Including this!"
         },
         "decline_desc": "PRICE HIKE: it hits harder for 3 turns."
       }
@@ -957,7 +957,7 @@
         "power": 4,
         "telegraph": true,
         "ranged": true,
-        "windup": "VALUED CUSTOMER's screens all flash NO REFUNDS... (guard!)"
+        "windup": "Every screen flashes NO REFUNDS... (guard!)"
       }
     },
     "height": 3.2,
@@ -969,7 +969,7 @@
       {
         "at": 0.66,
         "power": 0,
-        "banner": "VALUED CUSTOMER: \"ATTENTION SHOPPERS! Our CLEARANCE EVENT starts NOW!\"",
+        "banner": "\"ATTENTION SHOPPERS! The CLEARANCE EVENT starts NOW!\"",
         "offer": "warranty",
         "moves": [
           {
@@ -1008,7 +1008,7 @@
       {
         "at": 0.33,
         "power": 1,
-        "banner": "The lights go red. VALUED CUSTOMER: \"We're CLOSING. Please make your FINAL PURCHASES.\"",
+        "banner": "Lights go red. \"We're CLOSING. FINAL PURCHASES, please.\"",
         "offer": "pay_later",
         "moves": [
           {
@@ -1031,7 +1031,7 @@
             "power": 6,
             "weight": 2,
             "telegraph": true,
-            "windup": "VALUED CUSTOMER pulls down the shutters... (guard!)"
+            "windup": "VALUED CUSTOMER pulls the shutters down... (guard!)"
           },
           {
             "name": "Limited Time Offer",

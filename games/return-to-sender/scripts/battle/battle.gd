@@ -175,6 +175,9 @@ func _demo_party() -> void:
 	if int(encounter.get("chapter", 1)) >= 3:
 		Game.progress["level"] = 10 if boss else 8
 		Game.scrap = 40
+		if "howie" in Game.party:
+			Game.give("reinforced_chassis")
+			Rules.equip("howie", "chassis", "reinforced_chassis")
 	else:
 		Game.progress["level"] = 5 if boss else 2
 	Game.give("oil_can", 3)
@@ -727,7 +730,8 @@ func _pocket_loot(e) -> String:
 
 ## Pick's Strip: a worn-down enemy gives up its chip (it keeps fighting, Exposed);
 ## otherwise its part comes off: the enemy loses that strength and is Exposed,
-## and on a Perfect Pick keeps the part (on a Good it breaks into Scrap).
+## and on a Perfect Pick keeps the part (on a Good, or a second of the same
+## part in one fight, it breaks into Scrap).
 ## On the Reclaimer Mk2 it takes back whatever the Mk2 reclaimed first.
 func _skill_strip(f, sk: Dictionary, target) -> void:
 	await _lunge(f, target, 0.8)
@@ -764,7 +768,8 @@ func _skill_strip(f, sk: Dictionary, target) -> void:
 		_popup(target, "STRIPPED!", GOLD)
 		Audio.sfx("scrap")
 		var part_name := str(DB.parts.get(part, {}).get("name", part))
-		if res == "perfect":
+		# One of each part a fight: the rest break off as Scrap.
+		if res == "perfect" and not part in _pocketed:
 			Game.give(part)
 			_pocketed.append(part)
 			_say("Pick strips off its %s, and keeps it!" % part_name)
@@ -2536,6 +2541,8 @@ func _mark(f) -> void:
 
 func _say(text: String) -> void:
 	_banner.text = text
+	# Under a boss bar there's room for one line: long lines get a smaller hand.
+	_banner.add_theme_font_size_override("font_size", 21 if _boss_panel.visible and text.length() > 58 else 26)
 	_banner.modulate.a = 1.0
 	if _banner_tween:
 		_banner_tween.kill()
