@@ -529,7 +529,7 @@
         "reach": true
       }
     ],
-    "height": 1.85,
+    "height": 1.6,
     "color": "#c9b8a6",
     "drops": [
       {
@@ -586,7 +586,7 @@
         "windup": "The carts rattle and line up... a STAMPEDE is coming! (guard!)"
       }
     ],
-    "height": 1.1,
+    "height": 1.0,
     "color": "#8c9aa3",
     "drops": [
       {
@@ -648,7 +648,7 @@
         "ranged": true
       }
     ],
-    "height": 1.0,
+    "height": 1.2,
     "color": "#d65a8a",
     "drops": [
       {
@@ -698,7 +698,7 @@
         "turns": 1
       }
     ],
-    "height": 0.8,
+    "height": 0.65,
     "color": "#4d6b5e",
     "drops": [
       {
@@ -756,7 +756,7 @@
         "windup": "SECURITY KIOSK: \"Please remain where you are.\" The shutters start to drop... (guard!)"
       }
     ],
-    "height": 1.7,
+    "height": 1.35,
     "color": "#5d6a80",
     "drops": [
       {
@@ -813,7 +813,7 @@
         "windup": "RECLAIMER MK2's grinder spins up... (guard it!)"
       }
     ],
-    "height": 2.6,
+    "height": 2.4,
     "color": "#5a5048",
     "drops": [],
     "boss": true,
@@ -960,7 +960,7 @@
         "windup": "Every screen flashes NO REFUNDS... (guard!)"
       }
     },
-    "height": 3.2,
+    "height": 3.0,
     "color": "#c75a8f",
     "drops": [],
     "boss": true,

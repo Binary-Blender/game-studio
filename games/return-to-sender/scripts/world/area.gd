@@ -856,7 +856,9 @@ func _dig(mound: Node3D, d: Dictionary) -> void:
 	walk.tween_property(digger, "position", spot, 0.0 if quick else clampf(digger.position.distance_to(spot) / 4.0, 0.15, 0.8))
 	await walk.finished
 	digger.face(-side)
-	digger.card.play("skill" if digger.card.has_anim("skill") else "idle")
+	# Pick's strip has its own dig (clods flying); others fall back to skill or idle.
+	var dig_anim := "dig" if digger.card.has_anim("dig") else ("skill" if digger.card.has_anim("skill") else "idle")
+	digger.card.play(dig_anim)
 	var base: Vector3 = mound.scale
 	for k in 3:
 		Audio.sfx("dig")

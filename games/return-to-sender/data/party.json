@@ -118,7 +118,7 @@
     "title": "Salvage Crab S-4",
     "class": "Rogue",
     "art": "pick",
-    "height": 1.0,
+    "height": 1.23,
     "color": "#b0662f",
     "blurb": "A salvage crab with deep pockets. Values everything in Scrap, and has never once had enough.",
     "base": {
