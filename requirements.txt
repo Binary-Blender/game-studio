@@ -1,4 +1,6 @@
-# Python packages for the scripts that run outside Blender (audio/src/make_audio.py).
+# Python packages for the scripts that run outside Blender (games/*/audio/src/make_audio.py).
 # Blender's art scripts use the Python bundled with the pinned Blender.
 # Install: python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+#   (the venv needs `sudo apt install python3.12-venv` once on Ubuntu; the system
+#   python3 works too if it already has exactly these versions: make_audio.py checks)
 numpy==2.1.3

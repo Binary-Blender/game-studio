@@ -51,7 +51,10 @@ Rules from experience:
 - **Music**: the owner's Suno tracks. Ask for what the game needs (the mood, tempo,
   length, and whether it loops), describing it by feel. Never name another work, artist
   or composer to imitate (originality, [00](00-principles.md)). Store tracks as
-  `audio/music/<id>.ogg`, set looping in the import, and match loudness across tracks.
+  `audio/music/<id>.mp3` (or `.ogg`), set `loop=true` in its `.import`, and match
+  loudness across tracks. Prefer Suno's MP3 to its WAV: a 2:44 track is 4 MB against
+  31 MB, permanently, in git and in the game; the WAV only wins for a track that must
+  loop seamlessly (MP3 pads a few ms at each end).
   Add each one to `docs/credits.md`: title, made by the owner with Suno (version),
   the date, and "paid plan".
 - **Sound effects**: synthesised by code. `audio/src/make_audio.py` (numpy,
