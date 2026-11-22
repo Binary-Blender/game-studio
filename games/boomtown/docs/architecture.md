@@ -16,13 +16,13 @@ So tests and the walkthrough bot play the real rules without a window.
 | `main.tscn` (`scripts/main.gd`) | Switches between the title and a level; the Esc/F11 shortcuts; demo arguments. |
 | `scripts/ui/title.gd` | Title and level select: the bot-built town behind, a card per level (stars, best, locked), Fullscreen, Quit. `cover_mode()` makes the Arcade cover. |
 | `scripts/game.gd` | One level: intro card, HUD, toolbar, hover info line, pause, results (records progress). |
-| `scripts/board.gd` | Isometric drawing (placeholder art: boxes, roofs, windows, smoke, flames), mouse input, drag painting, score popups, hover outline and radius tint, preview cache. |
+| `scripts/board.gd` | Isometric drawing (placeholder art: boxes, roofs, windows, smoke, flames), turning the view (`turns`, `to_view`/`from_view`: the city never changes, only how it's laid out), mouse input (fires are clicked by their flames), drag painting, score popups, hover outline and radius tint, preview cache. |
 | `scripts/city/city.gd` | Every rule: placing, bulldozing, roads reaching the highway, what each zone needs, growth on a fixed 0.25 s tick, coins, score, combo, fires, win/lose, stars, previews. |
 | `scripts/city/bot.gd` | The walkthrough bot: a simple street-grid plan built as coins allow, fires put out after 1.5 s. |
 | `scripts/db.gd` | Loads `data/*.json` once. |
 | `scripts/ui/style.gd` | Palette, fonts (Bahnschrift), theme, label/button/panel/star builders. |
 | `Settings` (`autoload/settings.gd`) | Window mode and volume, saved to `user://settings.cfg`. |
-| `Controls` (`autoload/controls.gd`) | The optional keyboard shortcuts (Esc, F11); each duplicates an on-screen button. |
+| `Controls` (`autoload/controls.gd`) | The optional keyboard shortcuts (Esc, F11, Q/E to turn); each duplicates an on-screen button. |
 | `Progress` (`autoload/progress.gd`) | Best score and stars per level, in `user://saves/progress.json` (safe write, `.bak`). |
 
 ## Data
@@ -59,6 +59,7 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 | `--demo-screen=game\|intro\|pause\|results` | Which screen to hold on (default: game) |
 | `--demo-tool=shop` | Selects a tool |
 | `--demo-hover=X,Y` | Hovers a cell: outline, radius tint and the info line |
+| `--demo-turns=N` | The map turned N quarter turns |
 | `--demo-screen=cover` (no level) | The logo over the town, for `cover.png` |
 
 ## Tests
@@ -67,7 +68,7 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 | `tests/test_rules.gd` | Each rule on small hand-built cities: placing, roads, homes, smoke, shops, factories, previews, combos, fires (seeded), the clock, stars. |
 | `tests/test_data.gd` | The data files fit together (tools exist, highways on the edge, stars ascend). |
 | `tests/test_walkthrough.gd` | The bot wins every level with time to spare, and scores below two stars (prints its scores for tuning). |
-| `tests/test_screens.gd` | Title cards and unlocking, building with real mouse events, drag painting, hover info, Esc pause, results saving. |
+| `tests/test_screens.gd` | Title cards and unlocking, building with real mouse events, drag painting (and across the HUD), clicking fires by their flames, turning the map (picking at all four turns, buttons, Q), hover info, Esc pause, results saving. |
 | `tests/test_progress.gd` | Saves round-trip, backups rescue a damaged file, values are clamped, levels unlock in order. |
 | `tests/test_settings.gd` | Settings save, load, clamp and fall back. |
 | `tests/test_controls.gd` | Every keyboard shortcut also has an on-screen button, and no key does two things. |

@@ -107,6 +107,30 @@ func run(t) -> void:
 	t.check(bt.fire == 0.0, "clicking a burning building's flames puts the fire out")
 	t.check(behind.type == "grass", "and builds nothing behind it")
 
+	# Turning the map: every cell still maps back to itself, and clicks land where they should.
+	for turn in 4:
+		var round_trip := true
+		for c: Vector2i in game.city.cells():
+			round_trip = round_trip and board.pos_to_cell(board.cell_to_pos(c)) == c
+		t.check(round_trip, "turn %d: every cell is picked back from where it's drawn" % board.turns)
+		board.rotate_view(1)
+	t.check(board.turns == 0, "four quarter turns come back round")
+	board.rotate_view(1)
+	game.select_tool("road")
+	_click(board, Vector2i(10, 10))
+	t.check(game.city.tile(Vector2i(10, 10)).type == "road", "after a turn, a click still builds on the clicked tile")
+	var q := InputEventAction.new()
+	q.action = "turn_left"
+	q.pressed = true
+	main._unhandled_input(q)
+	t.check(board.turns == 0, "Q turns the map back")
+	var turn_buttons := game.find_children("*", "Button", true, false).filter(func(b: Node) -> bool: return b.get_meta("shortcut", "") == "turn_right")
+	t.check(turn_buttons.size() == 1, "there's an on-screen turn button")
+	if turn_buttons.size() == 1:
+		turn_buttons[0].pressed.emit()
+		t.check(board.turns == 1, "clicking it turns the map")
+		board.rotate_view(-1)
+
 	board.hover = Vector2i(7, 5)
 	t.check(game.info_text().begins_with("Road: 10 coins"), "hovering shows what a click would cost (%s)" % game.info_text())
 	board.hover = Vector2i(1, 5)

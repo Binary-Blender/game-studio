@@ -1,6 +1,7 @@
 extends Node
 ## Boomtown's screens: the title (level select) and a level (scripts/game.gd), and the
-## keyboard shortcuts (Esc pauses a level or quits from the title; F11 is fullscreen).
+## keyboard shortcuts (Esc pauses a level or quits from the title; F11 is fullscreen;
+## Q and E turn the map). Each shortcut has an on-screen button too.
 ##
 ## Demo arguments put the game in a known state for recorded frames
 ## (stack/07-testing-and-qa.md), after the `--` on the command line. Demo runs save
@@ -11,6 +12,7 @@ extends Node
 ##                           without --demo-level, "cover" shows the logo for the Arcade cover
 ##   --demo-tool=shop        select a tool
 ##   --demo-hover=X,Y        hover a cell, so its outline and info line show
+##   --demo-turns=N          turn the map N quarter turns
 
 const Title := preload("res://scripts/ui/title.gd")
 const Game := preload("res://scripts/game.gd")
@@ -27,6 +29,7 @@ func _ready() -> void:
 		progress.load_progress()
 		var index := clampi(int(args.level) - 1, 0, DB.levels().size() - 1)
 		show_level(index, 7)
+		screen.board.rotate_view(int(args.get("turns", "0")))
 		screen.demo(float(args.get("play", "0")), str(args.get("screen", "game")), str(args.get("tool", "")), args.get("hover", Vector2i(-99, -99)))
 	else:
 		show_title()
@@ -37,6 +40,10 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen"):
 		get_tree().root.get_node("Settings").toggle_fullscreen()
+	elif screen is Game and event.is_action_pressed("turn_left"):
+		screen.board.rotate_view(-1)
+	elif screen is Game and event.is_action_pressed("turn_right"):
+		screen.board.rotate_view(1)
 	elif event.is_action_pressed("back"):
 		if screen is Game:
 			screen.toggle_pause()
@@ -81,7 +88,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"level", "play":
+			"level", "play", "turns":
 				if value.is_valid_float():
 					out[key] = value
 			"screen", "tool":

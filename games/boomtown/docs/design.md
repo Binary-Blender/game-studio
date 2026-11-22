@@ -61,6 +61,7 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Bulldoze | Right-click or right-drag (or the Bulldoze tool) | |
 | Put out a fire | Left-click it (with any tool) | |
 | See what something needs | Hover it | |
+| Turn the map (see behind tall buildings) | The two round buttons on the toolbar | Q, E |
 | Pause | The pause button | Esc |
 | Fullscreen | The title screen's button | F11 |
 

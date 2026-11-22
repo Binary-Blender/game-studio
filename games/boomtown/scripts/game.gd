@@ -191,7 +191,29 @@ func _build() -> void:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tools.add_child(_info)
+	for step in [-1, 1]:
+		tools.add_child(_turn_button(step))
 	select_tool("road")
+
+
+## A round button with a curved arrow that turns the map a quarter turn.
+func _turn_button(step: int) -> Button:
+	var b := Style.button("", Vector2(60, 60))
+	b.tooltip_text = "Turn the map (%s)" % ("Q" if step < 0 else "E")
+	b.set_meta("shortcut", "turn_left" if step < 0 else "turn_right")
+	b.pressed.connect(func() -> void: board.rotate_view(step))
+	b.draw.connect(func() -> void:
+		var c := b.size / 2.0
+		var r := 15.0
+		# A three-quarter circle with an arrowhead at the end it turns towards.
+		var a0 := -PI * 0.9 if step > 0 else -PI * 0.1
+		var a1 := a0 + PI * 1.4 * step
+		b.draw_arc(c, r, minf(a0, a1), maxf(a0, a1), 24, Style.TEXT, 4.0, true)
+		var tip := c + Vector2(cos(a1), sin(a1)) * r
+		var along := Vector2(-sin(a1), cos(a1)) * step
+		var out := Vector2(cos(a1), sin(a1))
+		b.draw_colored_polygon(PackedVector2Array([tip + along * 9.0, tip - out * 7.0, tip + out * 7.0]), Style.TEXT))
+	return b
 
 
 func _fit_board() -> void:

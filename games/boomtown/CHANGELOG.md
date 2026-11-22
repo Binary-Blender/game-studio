@@ -3,6 +3,13 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.0
+
+- **Turn the map**: the two round buttons at the right of the toolbar turn the town a
+  quarter turn either way (Q and E are shortcuts), so you can see and reach the tiles
+  hidden behind tall buildings. Owner's playtest request.
+- Unchanged gameplay; walkthrough bot results are the same as 0.1.0.
+
 ## 0.1.0
 
 The first playable prototype: is it catchy?

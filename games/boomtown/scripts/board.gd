@@ -30,7 +30,10 @@ var hover := NO_CELL
 var play_area := Rect2()
 ## Badges are kept below this screen y, so the HUD never hides one.
 var min_badge_y := 0.0
-## Half a tile's width and height on screen, and where cell (0, 0)'s centre is drawn.
+## Quarter turns the map is rotated (0-3), so the player can see behind tall buildings.
+## The city never changes; only how it's laid out on screen ("view" coordinates).
+var turns := 0
+## Half a tile's width and height on screen, and where view cell (0, 0)'s centre is drawn.
 var half := Vector2(32, 16)
 var origin := Vector2.ZERO
 var popups: Array = []
@@ -41,26 +44,77 @@ var _last_press := NO_CELL
 var _time := 0.0
 var _preview_key := ""
 var _preview := {}
+var _area := Rect2()
 
 
 ## Scales and centres the map in `area` (screen pixels).
 func fit(area: Rect2) -> void:
-	var n := float(city.width + city.height)
+	_area = area
+	var view := view_size()
+	var n := float(view.x + view.y)
 	var headroom := 64.0
 	var hx := minf(area.size.x / n, (area.size.y - headroom - 24.0) / (n * 0.5))
 	half = Vector2(hx, hx * 0.5)
 	var top := area.position.y + headroom + (area.size.y - headroom - 24.0 - n * half.y) / 2.0
-	origin = Vector2(area.position.x + area.size.x / 2.0 - (city.width - city.height) * half.x / 2.0, top + half.y)
+	origin = Vector2(area.position.x + area.size.x / 2.0 - (view.x - view.y) * half.x / 2.0, top + half.y)
+
+
+## Turns the map a quarter turn: +1 one way, -1 the other.
+func rotate_view(step: int) -> void:
+	turns = posmod(turns + step, 4)
+	hover = NO_CELL
+	_last_cell = NO_CELL
+	fit(_area)
+
+
+## The map's width and height as currently turned.
+func view_size() -> Vector2i:
+	return Vector2i(city.width, city.height) if turns % 2 == 0 else Vector2i(city.height, city.width)
+
+
+## Where a cell sits on the turned map.
+func to_view(c: Vector2) -> Vector2:
+	match turns:
+		1:
+			return Vector2(city.height - 1 - c.y, c.x)
+		2:
+			return Vector2(city.width - 1 - c.x, city.height - 1 - c.y)
+		3:
+			return Vector2(c.y, city.width - 1 - c.x)
+	return c
+
+
+## The cell at a position on the turned map (the inverse of to_view).
+func from_view(v: Vector2) -> Vector2:
+	match turns:
+		1:
+			return Vector2(v.y, city.height - 1 - v.x)
+		2:
+			return Vector2(city.width - 1 - v.x, city.height - 1 - v.y)
+		3:
+			return Vector2(city.width - 1 - v.y, v.x)
+	return v
+
+
+func view_to_pos(v: Vector2) -> Vector2:
+	return origin + Vector2((v.x - v.y) * half.x, (v.x + v.y) * half.y)
 
 
 func cell_to_pos(cell: Vector2) -> Vector2:
-	return origin + Vector2((cell.x - cell.y) * half.x, (cell.x + cell.y) * half.y)
+	return view_to_pos(to_view(cell))
 
 
 func pos_to_cell(p: Vector2) -> Vector2i:
 	var a := (p.x - origin.x) / half.x
 	var b := (p.y - origin.y) / half.y
-	return Vector2i(roundi((a + b) / 2.0), roundi((b - a) / 2.0))
+	var v := Vector2(roundi((a + b) / 2.0), roundi((b - a) / 2.0))
+	return Vector2i(from_view(v))
+
+
+## How far back a cell is drawn: higher is nearer the viewer.
+func depth(c: Vector2i) -> float:
+	var v := to_view(c)
+	return v.x + v.y
 
 
 ## What a click on the hovered cell would do (city.preview), cached until something changes.
@@ -85,7 +139,7 @@ func cell_at(p: Vector2) -> Vector2i:
 	var hit := NO_CELL
 	for c: Vector2i in city.cells():
 		var t := city.tile(c)
-		if t.fire <= 0.0 or (hit != NO_CELL and c.x + c.y < hit.x + hit.y):
+		if t.fire <= 0.0 or (hit != NO_CELL and depth(c) < depth(hit)):
 			continue
 		var base := cell_to_pos(c)
 		var top: float = base.y - HEIGHT[t.type][t.level] * s - 110.0 * s
@@ -209,9 +263,10 @@ func _draw() -> void:
 		_draw_ground(c)
 	_draw_hover_area()
 	# Back to front, so nearer buildings cover farther ones.
-	for s in city.width + city.height - 1:
-		for x in range(maxi(0, s - city.height + 1), mini(city.width, s + 1)):
-			_draw_building(Vector2i(x, s - x))
+	var view := view_size()
+	for s in view.x + view.y - 1:
+		for x in range(maxi(0, s - view.y + 1), mini(view.x, s + 1)):
+			_draw_building(Vector2i(from_view(Vector2(x, s - x))))
 	_draw_hover_outline()
 	if show_badges:
 		for c: Vector2i in city.cells():
@@ -227,9 +282,10 @@ func _diamond(c: Vector2, f := 1.0, lift := 0.0) -> PackedVector2Array:
 ## The diorama's soil edge under the map's two front sides.
 func _draw_slab() -> void:
 	var depth := half.y * 0.9
-	var left := cell_to_pos(Vector2(0, city.height - 1)) + Vector2(-half.x, 0)
-	var bottom := cell_to_pos(Vector2(city.width - 1, city.height - 1)) + Vector2(0, half.y)
-	var right := cell_to_pos(Vector2(city.width - 1, 0)) + Vector2(half.x, 0)
+	var view := view_size()
+	var left := view_to_pos(Vector2(0, view.y - 1)) + Vector2(-half.x, 0)
+	var bottom := view_to_pos(Vector2(view.x - 1, view.y - 1)) + Vector2(0, half.y)
+	var right := view_to_pos(Vector2(view.x - 1, 0)) + Vector2(half.x, 0)
 	var down := Vector2(0, depth)
 	draw_colored_polygon(PackedVector2Array([left, bottom, bottom + down, left + down]), Style.SOIL)
 	draw_colored_polygon(PackedVector2Array([bottom, right, right + down, bottom + down]), Style.SOIL_DARK)
@@ -254,7 +310,7 @@ func _draw_ground(cell: Vector2i) -> void:
 					draw_line(c, c + (cell_to_pos(n) - c) * 0.5, line, maxf(1.5, half.x * 0.06))
 					joined = true
 			if highway:
-				var outward := (c - cell_to_pos(Vector2(city.width, city.height) / 2.0)).normalized()
+				var outward := (c - cell_to_pos(Vector2(city.width - 1, city.height - 1) / 2.0)).normalized()
 				draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
 			elif not joined:
 				draw_circle(c, half.x * 0.08, line)
