@@ -96,7 +96,7 @@ func _ready() -> void:
 	corner.add_child(settings_button)
 	var quit := Style.button("Quit", Vector2(136, 48), 18)
 	quit.set_meta("shortcut", "back")
-	quit.pressed.connect(func() -> void: get_tree().quit())
+	quit.pressed.connect(func() -> void: get_tree().root.get_node("Audio").quit_game())
 	corner.add_child(quit)
 
 

@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.4.1
+
+- **Smooth on the reference laptop**: a busy town ran at 40-47 fps on the Iris Xe after
+  the new art; it now holds 60 fps. The board draws in cached layers (ground, hover,
+  buildings, badges, effects), and only the layers that changed redraw.
+  `--demo-bench` on the Iris Xe (i7-1185G7), windowed 1280x720:
+  - Hot Summer, busy town, frozen: 16.65 ms average, 0 dropped frames, board 1.2 ms (was 22.5 ms, board 14.3 ms)
+  - Hot Summer, bot building live: 16.65 ms average, 0 dropped in 1,200 frames, board 0.75 ms
+  - Factory Town, bot building live: 16.65 ms average, board 0.47 ms
+- Quitting (Quit, Esc on the title, closing the window) stops the music cleanly first,
+  so no errors at exit.
+
 ## 0.4.0
 
 - **Real buildings**: every zone and stage is now a Blender-rendered toy building, two

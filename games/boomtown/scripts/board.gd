@@ -56,6 +56,7 @@ var _area := Rect2()
 func _ready() -> void:
 	# The sprites are drawn at about 60% of their rendered size: mipmaps keep them smooth.
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_make_layers()
 
 
 ## Scales and centres the map in `area` (screen pixels).
@@ -242,7 +243,10 @@ func _process(delta: float) -> void:
 	for p: Dictionary in popups:
 		p.age += delta
 	popups = popups.filter(func(p: Dictionary) -> bool: return p.age < p.life)
-	queue_redraw()
+	draw_usec = _draw_accum
+	_draw_accum = 0
+	if city != null and not _layers.is_empty():
+		_refresh_layers()
 
 
 func _on_event(e: Dictionary) -> void:
@@ -268,23 +272,103 @@ func _popup(cell: Vector2i, text: String, color: Color, life := 1.1) -> void:
 
 # --- drawing ---------------------------------------------------------------------------
 
-func _draw() -> void:
+## The board draws in cached layers, bottom to top. Godot keeps what a layer drew until
+## it's told to redraw, so each layer redraws only when what it shows has changed:
+## ground (roads and lots) when a tile is built or cleared or the map turns; buildings
+## when something grows or the hovered tile changes (see-through); badges when
+## something grows; effects (smoke, flames, fire timers, the hover outline, popups)
+## every frame, and they're cheap. stack/05-performance.md: 60 fps on the Iris Xe.
+class Layer extends Node2D:
+	var paint: Callable
+
+	func _draw() -> void:
+		paint.call(self)
+
+
+## How long the board spent drawing in the last frame, in microseconds (for --bench).
+var draw_usec := 0
+var _draw_accum := 0
+var _cv: CanvasItem = self
+var _layers := {}
+var _keys := {}
+
+
+func _make_layers() -> void:
+	for name: String in ["ground", "hover", "buildings", "badges", "effects"]:
+		var layer := Layer.new()
+		layer.name = name
+		layer.paint = Callable(self, "_paint_" + name)
+		add_child(layer)
+		_layers[name] = layer
+
+
+## Redraws each layer whose inputs changed since it last drew.
+func _refresh_layers() -> void:
+	var placed := "%s|%s|%d" % [origin, half, turns]
+	var wanted := {
+		"ground": "%s|%d" % [placed, city.layout_version],
+		"hover": "%s|%s|%s|%s" % [placed, hover, tool, interactive],
+		"buildings": "%s|%d|%s" % [placed, city.version, hover],
+		"badges": "%s|%d|%s" % [placed, city.version, show_badges],
+	}
+	for name: String in wanted:
+		if _keys.get(name) != wanted[name]:
+			_keys[name] = wanted[name]
+			_layers[name].queue_redraw()
+	_layers.effects.queue_redraw()
+
+
+func _timed(cv: CanvasItem, pass_body: Callable) -> void:
 	if city == null:
 		return
-	_draw_slab()
-	for c: Vector2i in city.cells():
-		_draw_ground(c)
-	_draw_hover_area()
-	# Back to front, so nearer buildings cover farther ones.
+	var started := Time.get_ticks_usec()
+	_cv = cv
+	pass_body.call()
+	_cv = self
+	_draw_accum += Time.get_ticks_usec() - started
+
+
+func _paint_ground(cv: CanvasItem) -> void:
+	_timed(cv, func() -> void:
+		_draw_slab()
+		for c: Vector2i in city.cells():
+			_draw_ground(c))
+
+
+func _paint_hover(cv: CanvasItem) -> void:
+	_timed(cv, _draw_hover_area)
+
+
+func _paint_buildings(cv: CanvasItem) -> void:
+	_timed(cv, func() -> void:
+		# Back to front, so nearer buildings cover farther ones.
+		for c: Vector2i in _back_to_front():
+			_draw_building(c))
+
+
+func _paint_badges(cv: CanvasItem) -> void:
+	_timed(cv, func() -> void:
+		if show_badges:
+			for c: Vector2i in city.cells():
+				if city.tile(c).fire <= 0.0:
+					_draw_badge(c))
+
+
+func _paint_effects(cv: CanvasItem) -> void:
+	_timed(cv, func() -> void:
+		for c: Vector2i in _back_to_front():
+			_draw_effects(c)
+		_draw_hover_outline()
+		_draw_popups())
+
+
+func _back_to_front() -> Array:
+	var out := []
 	var view := view_size()
 	for s in view.x + view.y - 1:
 		for x in range(maxi(0, s - view.y + 1), mini(view.x, s + 1)):
-			_draw_building(Vector2i(from_view(Vector2(x, s - x))))
-	_draw_hover_outline()
-	if show_badges:
-		for c: Vector2i in city.cells():
-			_draw_badge(c)
-	_draw_popups()
+			out.append(Vector2i(from_view(Vector2(x, s - x))))
+	return out
 
 
 func _diamond(c: Vector2, f := 1.0, lift := 0.0) -> PackedVector2Array:
@@ -300,8 +384,8 @@ func _draw_slab() -> void:
 	var bottom := view_to_pos(Vector2(view.x - 1, view.y - 1)) + Vector2(0, half.y)
 	var right := view_to_pos(Vector2(view.x - 1, 0)) + Vector2(half.x, 0)
 	var down := Vector2(0, depth)
-	draw_colored_polygon(PackedVector2Array([left, bottom, bottom + down, left + down]), Style.SOIL)
-	draw_colored_polygon(PackedVector2Array([bottom, right, right + down, bottom + down]), Style.SOIL_DARK)
+	_cv.draw_colored_polygon(PackedVector2Array([left, bottom, bottom + down, left + down]), Style.SOIL)
+	_cv.draw_colored_polygon(PackedVector2Array([bottom, right, right + down, bottom + down]), Style.SOIL_DARK)
 
 
 func _draw_ground(cell: Vector2i) -> void:
@@ -314,27 +398,27 @@ func _draw_ground(cell: Vector2i) -> void:
 			var colour := Style.HIGHWAY if highway else Style.ROAD
 			if not highway and not city.road_connected(cell):
 				colour = colour.lerp(Style.BAD, 0.35)   # a road to nowhere, so it's obvious
-			draw_colored_polygon(_diamond(c), colour)
+			_cv.draw_colored_polygon(_diamond(c), colour)
 			var line := Style.HIGHWAY_LINE if highway else Style.ROAD_LINE
 			var joined := false
 			for d: Vector2i in City.NEIGHBOURS:
 				var n: Vector2i = cell + d
 				if city.in_bounds(n) and city.tile(n).type in ["road", "highway"]:
-					draw_line(c, c + (cell_to_pos(n) - c) * 0.5, line, maxf(1.5, half.x * 0.06))
+					_cv.draw_line(c, c + (cell_to_pos(n) - c) * 0.5, line, maxf(1.5, half.x * 0.06))
 					joined = true
 			if highway:
 				var outward := (c - cell_to_pos(Vector2(city.width - 1, city.height - 1) / 2.0)).normalized()
-				draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
+				_cv.draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
 			elif not joined:
-				draw_circle(c, half.x * 0.08, line)
+				_cv.draw_circle(c, half.x * 0.08, line)
 		"home", "shop", "factory":
-			draw_colored_polygon(_diamond(c), grass)
+			_cv.draw_colored_polygon(_diamond(c), grass)
 			var zone: Color = Style.ZONE[t.type]
-			draw_colored_polygon(_diamond(c, 0.86), Color(zone, 0.55 if t.level == 0 else 0.35))
-			draw_polyline(_closed(_diamond(c, 0.86)), zone.darkened(0.15), maxf(1.0, half.x * 0.05))
+			_cv.draw_colored_polygon(_diamond(c, 0.86), Color(zone, 0.45))
+			_cv.draw_polyline(_closed(_diamond(c, 0.86)), zone.darkened(0.15), maxf(1.0, half.x * 0.05))
 		_:
-			draw_colored_polygon(_diamond(c), grass)
-			draw_polyline(_closed(_diamond(c)), Color(0, 0, 0, 0.05), 1.0)
+			_cv.draw_colored_polygon(_diamond(c), grass)
+			_cv.draw_polyline(_closed(_diamond(c)), Color(0, 0, 0, 0.05), 1.0)
 
 
 func _closed(points: PackedVector2Array) -> PackedVector2Array:
@@ -366,12 +450,32 @@ func _draw_building(cell: Vector2i) -> void:
 		return
 	var k: float = half.x / art.half_tile_px
 	var see_through := city.in_bounds(hover) and occludes(cell, hover)
-	draw_texture_rect(art.texture, Rect2(c - art.anchor * k, art.canvas * k), false, Color(1, 1, 1, 0.3) if see_through else Color.WHITE)
+	_cv.draw_texture_rect(art.texture, Rect2(c - art.anchor * k, art.canvas * k), false, Color(1, 1, 1, 0.3) if see_through else Color.WHITE)
+
+
+## The moving parts over a building, redrawn every frame: flames and their timer, or
+## chimney smoke.
+func _draw_effects(cell: Vector2i) -> void:
+	var t := city.tile(cell)
+	if not City.ZONES.has(t.type) or t.level == 0:
+		return
+	var c := cell_to_pos(cell)
+	var s := half.x / 32.0
 	if t.fire > 0.0:
 		_flames(c, 0.7, building_height(cell) - half.y * 0.2, s)
-	else:
-		for point: Array in art.smoke:
-			_smoke(c + Vector2(point[0], point[1]) * k, s, cell)
+		_draw_badge(cell)
+		return
+	if t.type != "factory":
+		return
+	var art := Art.sprite(t.type, t.level, cell, turns)
+	if art.is_empty():
+		var f: float = FOOTPRINT[t.level]
+		var h: float = HEIGHT[t.type][t.level] * s
+		_smoke(c + Vector2(half.x * f * 0.45, -half.y * f * 0.2) + Vector2(0, -h - (18.0 + 8.0 * t.level) * s), s, cell)
+		return
+	var k: float = half.x / art.half_tile_px
+	for point: Array in art.smoke:
+		_smoke(c + Vector2(point[0], point[1]) * k, s, cell)
 
 
 ## True when the building on `cell` stands in front of `target` and covers its tile's
@@ -392,7 +496,7 @@ func occludes(cell: Vector2i, target: Vector2i) -> bool:
 func _smoke(top: Vector2, s: float, cell: Vector2i) -> void:
 	for i in 3:
 		var phase := fmod(_time * 0.6 + i / 3.0 + cell.x * 0.13 + top.x * 0.01, 1.0)
-		draw_circle(top + Vector2(phase * 10.0 * s, -phase * 26.0 * s), (3.0 + phase * 6.0) * s, Color(0.9, 0.9, 0.9, 0.6 * (1.0 - phase)))
+		_cv.draw_circle(top + Vector2(phase * 10.0 * s, -phase * 26.0 * s), (3.0 + phase * 6.0) * s, Color(0.9, 0.9, 0.9, 0.6 * (1.0 - phase)))
 
 
 ## The code-drawn blocks the game used before the Blender art; kept for any zone or stage
@@ -418,10 +522,6 @@ func _draw_placeholder(cell: Vector2i, t: Dictionary, c: Vector2, s: float) -> v
 		"factory":
 			var stack_pos := c + Vector2(half.x * f * 0.45, -half.y * f * 0.2)
 			_block(stack_pos, 0.16, h, (18.0 + 8.0 * t.level) * s, Color("9a9ea6"), Color("7c8088"), Color("5b5f66"), 0)
-			if t.fire <= 0.0:
-				_smoke(stack_pos + Vector2(0, -h - (18.0 + 8.0 * t.level) * s), s, cell)
-	if t.fire > 0.0:
-		_flames(c, f, h, s)
 
 
 ## A box standing on the tile: footprint `f` of the tile, from height `base` up `h`.
@@ -431,9 +531,9 @@ func _block(c: Vector2, f: float, base: float, h: float, left_wall: Color, right
 	var r := c + Vector2(half.x * f, -base)
 	var tp := c + Vector2(0, -half.y * f - base)
 	var up := Vector2(0, -h)
-	draw_colored_polygon(PackedVector2Array([l, b, b + up, l + up]), left_wall)
-	draw_colored_polygon(PackedVector2Array([b, r, r + up, b + up]), right_wall)
-	draw_colored_polygon(PackedVector2Array([tp + up, r + up, b + up, l + up]), top)
+	_cv.draw_colored_polygon(PackedVector2Array([l, b, b + up, l + up]), left_wall)
+	_cv.draw_colored_polygon(PackedVector2Array([b, r, r + up, b + up]), right_wall)
+	_cv.draw_colored_polygon(PackedVector2Array([tp + up, r + up, b + up, l + up]), top)
 	if floors > 0:
 		_windows(l, b, h, floors)
 		_windows(b, r, h, floors)
@@ -449,7 +549,7 @@ func _windows(a: Vector2, b: Vector2, h: float, floors: int) -> void:
 			var centre := a + along * ((j + 0.5) / cols) + Vector2(0, -h * (i + 0.55) / floors)
 			var w := along / cols * 0.32
 			var lit := (i + j + floors) % 3 == 0
-			draw_colored_polygon(PackedVector2Array([centre - w + Vector2(0, -win_h / 2), centre + w + Vector2(0, -win_h / 2), centre + w + Vector2(0, win_h / 2), centre - w + Vector2(0, win_h / 2)]), Style.WINDOW_LIT if lit else Style.WINDOW)
+			_cv.draw_colored_polygon(PackedVector2Array([centre - w + Vector2(0, -win_h / 2), centre + w + Vector2(0, -win_h / 2), centre + w + Vector2(0, win_h / 2), centre - w + Vector2(0, win_h / 2)]), Style.WINDOW_LIT if lit else Style.WINDOW)
 
 
 func _roof(c: Vector2, f: float, h: float, rise: float, colour: Color) -> void:
@@ -458,8 +558,8 @@ func _roof(c: Vector2, f: float, h: float, rise: float, colour: Color) -> void:
 	var b := c + Vector2(0, half.y * f) + up
 	var r := c + Vector2(half.x * f, 0) + up
 	var apex := c + up + Vector2(0, -rise)
-	draw_colored_polygon(PackedVector2Array([l, b, apex]), colour)
-	draw_colored_polygon(PackedVector2Array([b, r, apex]), colour.darkened(0.2))
+	_cv.draw_colored_polygon(PackedVector2Array([l, b, apex]), colour)
+	_cv.draw_colored_polygon(PackedVector2Array([b, r, apex]), colour.darkened(0.2))
 
 
 func _band(c: Vector2, f: float, from_h: float, to_h: float, a: Color, b: Color) -> void:
@@ -472,21 +572,21 @@ func _band(c: Vector2, f: float, from_h: float, to_h: float, a: Color, b: Color)
 			var q0 := p0.lerp(p1, float(i) / stripes)
 			var q1 := p0.lerp(p1, float(i + 1) / stripes)
 			var colour := (a if i % 2 == 0 else b).darkened(0.12 * side)
-			draw_colored_polygon(PackedVector2Array([q0 + Vector2(0, -to_h), q1 + Vector2(0, -to_h), q1 + Vector2(0, -from_h), q0 + Vector2(0, -from_h)]), colour)
+			_cv.draw_colored_polygon(PackedVector2Array([q0 + Vector2(0, -to_h), q1 + Vector2(0, -to_h), q1 + Vector2(0, -from_h), q0 + Vector2(0, -from_h)]), colour)
 
 
 func _flames(c: Vector2, f: float, h: float, s: float) -> void:
 	# Big and pulsing on purpose: a fire has to be seen across a busy town.
 	var glow := 0.35 + 0.2 * sin(_time * 8.0)
-	draw_colored_polygon(_diamond(c, 1.0), Color(Style.BAD, glow))
+	_cv.draw_colored_polygon(_diamond(c, 1.0), Color(Style.BAD, glow))
 	var top := c + Vector2(0, -h - half.y * f * 0.2)
 	for i in 4:
 		var flicker := sin(_time * 14.0 + i * 2.1) * 0.25 + 1.0
 		var x := (i - 1.5) * half.x * f * 0.38
 		var height := (30.0 + (i % 2) * 14.0) * s * flicker
 		var base := top + Vector2(x, 0)
-		draw_colored_polygon(PackedVector2Array([base + Vector2(-11 * s, 0), base + Vector2(11 * s, 0), base + Vector2(0, -height)]), Style.FIRE)
-		draw_colored_polygon(PackedVector2Array([base + Vector2(-5 * s, 0), base + Vector2(5 * s, 0), base + Vector2(0, -height * 0.55)]), Style.FIRE_HOT)
+		_cv.draw_colored_polygon(PackedVector2Array([base + Vector2(-11 * s, 0), base + Vector2(11 * s, 0), base + Vector2(0, -height)]), Style.FIRE)
+		_cv.draw_colored_polygon(PackedVector2Array([base + Vector2(-5 * s, 0), base + Vector2(5 * s, 0), base + Vector2(0, -height * 0.55)]), Style.FIRE_HOT)
 
 
 ## What a stuck lot needs (or how long a fire has left), above it.
@@ -500,8 +600,8 @@ func _draw_badge(cell: Vector2i) -> void:
 	if t.fire > 0.0:
 		var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 1.0
 		var at := c + Vector2(0, maxf(-top - 46.0 * s, min_badge_y + 14.0 * s - c.y))
-		draw_circle(at, 13.0 * s, Color.WHITE)
-		draw_arc(at, 10.0 * s, -PI / 2.0, -PI / 2.0 + TAU * clampf(t.fire / burn, 0.0, 1.0), 24, Style.BAD, 5.0 * s)
+		_cv.draw_circle(at, 13.0 * s, Color.WHITE)
+		_cv.draw_arc(at, 10.0 * s, -PI / 2.0, -PI / 2.0 + TAU * clampf(t.fire / burn, 0.0, 1.0), 24, Style.BAD, 5.0 * s)
 		return
 	var need := city.missing(cell)
 	if need == "" or not BADGE.has(need):
@@ -512,8 +612,8 @@ func _draw_badge(cell: Vector2i) -> void:
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0
 	var at := c + Vector2(-w / 2.0, maxf(-top - size, min_badge_y - c.y))
 	var colour := Style.BAD if need == "smoke" else Color("333a45")
-	draw_style_box(Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0), Rect2(at, Vector2(w, size + 6)))
-	draw_string(font, at + Vector2(5, size + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+	_cv.draw_style_box(Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0), Rect2(at, Vector2(w, size + 6)))
+	_cv.draw_string(font, at + Vector2(5, size + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 
 
 ## Tints the area a shop serves or a factory's smoke reaches, around the hovered cell.
@@ -531,7 +631,7 @@ func _draw_hover_area() -> void:
 	if radius == 0:
 		return
 	for c: Vector2i in city.around(hover, radius):
-		draw_colored_polygon(_diamond(cell_to_pos(c), 0.96), colour)
+		_cv.draw_colored_polygon(_diamond(cell_to_pos(c), 0.96), colour)
 
 
 func _draw_hover_outline() -> void:
@@ -542,7 +642,7 @@ func _draw_hover_outline() -> void:
 	var colour := Style.GOOD if fire or p.get("ok", false) else Style.BAD
 	if tool == "bulldoze" and p.get("ok", false):
 		colour = Style.BAD
-	draw_polyline(_closed(_diamond(cell_to_pos(hover))), colour, maxf(2.0, half.x * 0.09))
+	_cv.draw_polyline(_closed(_diamond(cell_to_pos(hover))), colour, maxf(2.0, half.x * 0.09))
 
 
 func _draw_popups() -> void:
@@ -555,5 +655,5 @@ func _draw_popups() -> void:
 		var at := cell_to_pos(p.cell) + Vector2(-w / 2.0, -half.y * 2.0 - 40.0 * s * k)
 		var colour: Color = p.color
 		colour.a = 1.0 - k * k
-		draw_string_outline(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0.1, 0.1, 0.12, colour.a))
-		draw_string(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+		_cv.draw_string_outline(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0.1, 0.1, 0.12, colour.a))
+		_cv.draw_string(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)

@@ -55,21 +55,27 @@ static func plan(city: City) -> Array:
 ## Plays for up to `seconds` of game time in steps of `dt`, or until the level ends.
 static func play(city: City, seconds: float, dt: float = 0.25, reaction: float = 1.5) -> void:
 	var todo := plan(city)
-	var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 0.0
 	var t := 0.0
 	while t < seconds and city.state == "playing":
-		for cell: Vector2i in city.cells():
-			var fire: float = city.tile(cell).fire
-			if fire > 0.0 and fire <= burn - reaction:
-				city.click(cell, "road")
-		while not todo.is_empty():
-			var next: Dictionary = todo[0]
-			var reason := city.click(next.cell, next.tool)
-			if reason == "Not enough coins":
-				break
-			todo.pop_front()
+		act(city, todo, reaction)
 		city.update(dt)
 		t += dt
+
+
+## One moment of play, without moving the clock: put out fires that have burned for
+## `reaction` seconds, then build as much of `todo` (from plan()) as coins allow.
+static func act(city: City, todo: Array, reaction: float = 1.5) -> void:
+	var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 0.0
+	for cell: Vector2i in city.cells():
+		var fire: float = city.tile(cell).fire
+		if fire > 0.0 and fire <= burn - reaction:
+			city.click(cell, "road")
+	while not todo.is_empty():
+		var next: Dictionary = todo[0]
+		var reason := city.click(next.cell, next.tool)
+		if reason == "Not enough coins":
+			break
+		todo.pop_front()
 
 
 static func _distance(a: Vector2i, b: Vector2i) -> int:

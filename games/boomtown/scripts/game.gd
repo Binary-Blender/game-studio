@@ -42,6 +42,9 @@ var _over_delay := 0.0
 var _audio: Node
 var _last_multiplier := 1
 var _last_tick := -1
+## --demo-screen=live: the bot keeps building in real time (for --demo-bench).
+var _live := false
+var _live_plan: Array = []
 
 
 func _ready() -> void:
@@ -77,6 +80,8 @@ func _process(delta: float) -> void:
 	if city == null:
 		return
 	if phase == "playing":
+		if _live:
+			preload("res://scripts/city/bot.gd").act(city, _live_plan)
 		city.update(delta)
 		_countdown()
 		if city.state != "playing":
@@ -421,6 +426,10 @@ func demo(seconds: float, screen: String, tool_id: String, hover: Vector2i) -> v
 		"pause":
 			phase = "playing"
 			toggle_pause()
+		"live":
+			_live_plan = preload("res://scripts/city/bot.gd").plan(city)
+			_live = true
+			begin()
 		"settings":
 			phase = "playing"
 			toggle_pause()

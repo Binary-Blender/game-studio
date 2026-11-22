@@ -54,6 +54,19 @@ So tests and the walkthrough bot play the real rules without a window.
   which buildings fade while a tile behind them is hovered. Missing art falls back to
   the code-drawn blocks.
 
+## Performance
+- The board draws in cached `Layer` children, bottom to top: `ground` (redrawn when
+  `city.layout_version` changes: building or bulldozing, or the map turns), `hover`
+  (the radius tint), `buildings` (when `city.version` or the hovered tile changes),
+  `badges` (when `city.version` changes), `effects` (smoke, flames, fire timers, the
+  hover outline, popups: every frame). Godot keeps a layer's drawing until it's
+  redrawn, so an unchanged layer costs nothing.
+- `--demo-bench=SECONDS` prints the average and 95th-percentile frame time, dropped
+  frames (over 20 ms with vsync on) and the board's draw time, then quits.
+  `--demo-screen=live` keeps the bot building in real time, for benchmarking play.
+- Quitting goes through `Audio.quit_game()`, which stops the music first (quitting
+  mid-song otherwise logs a leaked playback at exit).
+
 ## Sound
 - `audio/src/make_audio.py` (numpy, pinned) synthesises `audio/sfx/*.wav` from recipes
   with fixed seeds: a rerun is byte-identical. It prints each sound's peak and RMS.
@@ -88,6 +101,8 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 | `--demo-tool=shop` | Selects a tool |
 | `--demo-hover=X,Y` | Hovers a cell: outline, radius tint and the info line |
 | `--demo-turns=N` | The map turned N quarter turns |
+| `--demo-screen=live` | The bot keeps building in real time |
+| `--demo-bench=SECONDS` | Measures frame times, prints them, quits |
 | `--demo-screen=cover` (no level) | The logo over the town, for `cover.png` |
 
 ## Tests

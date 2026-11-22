@@ -47,6 +47,26 @@ func _ready() -> void:
 	music = AudioStreamPlayer.new()
 	music.bus = "Music"
 	add_child(music)
+	# Closing the window comes here too (_notification), so it quits the same careful way.
+	get_tree().auto_accept_quit = false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit_game()
+
+
+## Every way out of the game comes here. Quitting mid-song can leave the music's
+## playback alive in the audio thread (an error in the log at exit), so stop all sound,
+## give the audio thread a moment to let go, then quit.
+func quit_game() -> void:
+	music.stop()
+	music.stream = null
+	for player: AudioStreamPlayer in _players:
+		player.stop()
+		player.stream = null
+	await get_tree().create_timer(0.1).timeout
+	get_tree().quit()
 
 
 func has_sound(id: String) -> bool:

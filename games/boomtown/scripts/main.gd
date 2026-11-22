@@ -8,17 +8,25 @@ extends Node
 ## progress to their own folder, never the player's.
 ##   --demo-level=N          start level N (1-based) instead of the title
 ##   --demo-play=SECONDS     the walkthrough bot plays that long first, instantly
-##   --demo-screen=game|intro|pause|settings|results   what to show (default: game);
+##   --demo-screen=game|intro|pause|settings|results|live   what to show (default: game;
+##                           live: the bot keeps building in real time);
 ##                           without --demo-level, "cover" shows the logo for the Arcade cover
 ##   --demo-tool=shop        select a tool
 ##   --demo-hover=X,Y        hover a cell, so its outline and info line show
 ##   --demo-turns=N          turn the map N quarter turns
+##   --demo-bench=SECONDS    measure frame times for that long, print them, quit
 
 const Title := preload("res://scripts/ui/title.gd")
 const Game := preload("res://scripts/game.gd")
 const DB := preload("res://scripts/db.gd")
 
 var screen: Control
+## --bench: seconds left to measure, and what's been measured (stack/05-performance.md).
+var _bench_left := 0.0
+var _bench_warmup := 1.0
+var _frames: Array = []
+var _draws: Array = []
+var _last_usec := 0
 
 
 const MUSIC := "building_a_city"
@@ -35,10 +43,43 @@ func _ready() -> void:
 		show_level(index, 7)
 		screen.board.rotate_view(int(args.get("turns", "0")))
 		screen.demo(float(args.get("play", "0")), str(args.get("screen", "game")), str(args.get("tool", "")), args.get("hover", Vector2i(-99, -99)))
+		_bench_left = float(args.get("bench", "0"))
 	else:
 		show_title()
 		if args.get("screen", "") == "cover":
 			screen.cover_mode()
+
+
+func _process(delta: float) -> void:
+	if _bench_left <= 0.0:
+		return
+	var now := Time.get_ticks_usec()
+	if _bench_warmup > 0.0:
+		_bench_warmup -= delta
+	elif _last_usec > 0:
+		_frames.append((now - _last_usec) / 1000.0)
+		_draws.append(screen.board.draw_usec / 1000.0)
+		_bench_left -= delta
+		if _bench_left <= 0.0:
+			_report_bench()
+	_last_usec = now
+
+
+## Average and 95th-percentile frame time, and the board's share, then quit.
+func _report_bench() -> void:
+	_frames.sort()
+	var avg := 0.0
+	for f: float in _frames:
+		avg += f
+	avg /= _frames.size()
+	var draw := 0.0
+	for d: float in _draws:
+		draw += d
+	draw /= _draws.size()
+	# With vsync on, frames land on 16.7 ms ticks; a frame over 20 ms is a dropped one.
+	var dropped := _frames.filter(func(f: float) -> bool: return f > 20.0).size()
+	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw])
+	get_tree().root.get_node("Audio").quit_game()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -52,7 +93,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if screen is Game:
 			screen.toggle_pause()
 		else:
-			get_tree().quit()
+			get_tree().root.get_node("Audio").quit_game()
 
 
 func show_title() -> void:
@@ -92,7 +133,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"level", "play", "turns":
+			"level", "play", "turns", "bench":
 				if value.is_valid_float():
 					out[key] = value
 			"screen", "tool":

@@ -307,7 +307,7 @@ def main():
         designs[:] = [e for e in designs if e["name"] != name] + [entry]
         designs.sort(key=lambda e: e["name"])
         print(f"BUILT {name}: top {entry['top']}, smoke points {len(entry['smoke'][0])}")
-    with open(manifest_path, "w") as f:
+    with open(manifest_path, "w", newline="\n") as f:
         json.dump(manifest, f, indent=1)
         f.write("\n")
 

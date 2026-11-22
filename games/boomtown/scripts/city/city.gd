@@ -34,8 +34,11 @@ var time_bonus := 0
 ## Growths in a row with no gap longer than the combo window, and what they're worth.
 var chain := 0
 var multiplier := 1
-## Bumped by anything that changes the map, so the board can cache previews.
+## Bumped by anything that changes the map, so the board can cache previews and layers.
 var version := 0
+## Bumped only when a tile's type changes (building, bulldozing): all the ground drawing
+## depends on, so growth and fires never make the board redraw its ground.
+var layout_version := 0
 ## What happened since the board last looked: {"kind", "cell", "points", ...}.
 var events: Array = []
 var rng := RandomNumberGenerator.new()
@@ -124,6 +127,7 @@ func click(cell: Vector2i, tool_id: String) -> String:
 	t.progress = 0.0
 	t.fire = 0.0
 	version += 1
+	layout_version += 1
 	events.append({"kind": "placed", "cell": cell, "tool": tool_id})
 	return "placed"
 
