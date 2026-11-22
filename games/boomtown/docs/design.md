@@ -86,7 +86,10 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 - an endless mode
 - local high scores
 
-## Campaign so far (0.5)
+## Status
+**1.0 released 2026-11-22.** Everything below is in the game.
+
+## Campaign
 1. First Street: roads, homes, shops.
 2. Factory Town: factories, jobs, smoke.
 3. Hot Summer: fires.

@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.0.0
+
+Boomtown 1.0: the first finished Binary Blender game. The same game as 0.8.1, signed off
+by the owner after playing it from Arcade (2026-11-22), which completes the 1.0
+checklist below.
+- 15 levels and the Endless mode; homes, shops, factories, roads, power plants and
+  parks; water, bridges and hills; fires, blackouts and traffic jams; combos, stars
+  and dated top-five high scores; undo, two text sizes and calm effects; the owner's
+  theme, "Building a City", and 20 synthesised sounds; 18 Blender-rendered buildings
+  plus power plants and parks, each from four sides.
+- From here on, saves keep loading in every 1.x release (stack/10-release.md).
+
 ## 0.8.1
 
 - No changes to play. `--demo-bench` says "n/a" for memory in a release build (Godot
@@ -21,7 +33,7 @@ fullscreen:
   an 18 px floor, calm effects, never colour alone, pause anywhere.
 - [x] A save from the previous release loads (version 1 saves upgrade, tested).
 - [x] docs/credits.md is complete: the owner's theme; everything else made in this repo.
-- [ ] The owner plays it through from Arcade and says yes.
+- [x] The owner plays it through from Arcade and says yes (2026-11-22).
 
 ## 0.8.0
 
