@@ -1,0 +1,62 @@
+# 04 — Art and audio
+
+Everything is made by scripts in the repo, so it can be changed, re-rendered and
+reviewed like code. No AI image, music or voice services ([01](01-tech-stack.md)).
+Music the owner made, or assets the owner bought with a licence that covers it, are
+fine. Record each one in the game's `docs/credits.md`.
+
+## Art: Blender scripts
+
+- Blender `5.2.4` is portable in `tools/.blender/` (`tools\setup.ps1 -Blender`).
+- `tools/blender/cutout.py` is the shared helper for the house style used so far:
+  models built from primitives, rendered as toon-banded "painted card" sprites with a
+  cream cut edge and a drop shade, as horizontal strips of animation frames. Read
+  `tools/blender/README.md`. A new game may choose a different look. Its design doc
+  says which, and its helpers live in its own `art_src/`.
+- Each game keeps art scripts in `art_src/`, rendered PNGs in `art/`, and an
+  `art/<kind>/manifest.json` giving each sprite's frames, animations, frame rates,
+  frame `height` and drawn `model_height` (frames have headroom; scale by the model).
+- Run Blender from WSL with Windows paths:
+
+  ```sh
+  B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
+  $B -b --factory-startup -P 'C:\dev\game-studio\games\<id>\art_src\<script>.py' -- <args>
+  ```
+
+Rules from experience:
+
+- Renders wider than about **5000 px come back blank**. Split long strips.
+- **One Blender render or frame recording at a time** on the laptop; two at once can
+  freeze it. Agents share a lock: `flock /tmp/binary-blender-gpu.lock <command>`.
+- A thin part (a wire, a stem) loses its cut edge or turns into a white stick.
+- Faces read best in a 3/4 view (`yaw` about 20°); tall bosses may want 40°.
+- **Look at every render** at full size, and in the game beside the existing cast,
+  before calling it done.
+
+## Imports
+
+- Painted art imports as **lossy WebP at quality 0.85** (`compress/mode=1`): set in
+  each `project.godot`'s importer defaults and each `art/**/*.png.import`. It cut
+  Return to Sender's art from 113 MB to 32 MB with no visible change, and the check
+  enforces it. A pixel-art game needs lossless; that's a change to this page and
+  `scripts/check.mjs`, with the owner's yes, before the game starts.
+- Keep textures at the size they're shown (a 300 px sprite isn't rendered at 2000 px).
+- Commit the `.import` and `.uid` files. Never commit `.godot/`.
+
+## Audio
+
+- Default: synthesised by code. `audio/src/make_audio.py` (numpy, `requirements.txt`)
+  writes WAVs; Godot imports them (music as Ogg Vorbis, loops marked in the import).
+- `audio/manifest.json` maps ids (`"scrap_yard"`, `"coin"`) to files. Code plays sounds
+  by id (`Audio.music("scrap_yard")`); an unknown id is skipped with a warning.
+- Three buses: Master, Music, Effects. The settings screen controls each.
+- Match the loudness and peak of the existing tracks. Music loops must be seamless.
+  **Somebody listens**: measurements aren't ears.
+- Never change an existing sound by accident: regenerate, then check that git shows
+  only the files you meant to change.
+
+## Credits
+
+`games/<id>/docs/credits.md` lists every asset that wasn't made by this repo's
+scripts: what it is, who made it, the licence, and where the proof of licence is.
+Empty is fine and normal.

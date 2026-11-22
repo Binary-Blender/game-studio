@@ -1,0 +1,15 @@
+# Godot's import cache; rebuilt from the .import files on first open
+.godot/
+# Pinned tools; tools\setup.ps1 (Windows) and scripts/setup-linux.mjs (CI) install them
+tools/.engine
+tools/.blender
+# Exports, releases, recorded frames
+builds/
+# Never commit these
+export_credentials.cfg
+.env
+.env.*
+node_modules/
+.venv/
+__pycache__/
+*.log

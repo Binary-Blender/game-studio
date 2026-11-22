@@ -1,0 +1,11 @@
+{
+  "id": "__ID__",
+  "title": "__TITLE__",
+  "tagline": "__TAGLINE__",
+  "description": "",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "icon.svg",
+  "exe": "__EXE_NAME__.exe",
+  "accent": "#e0812f"
+}

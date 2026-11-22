@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+// Makes a versioned release of one game (stack/10-release.md), from WSL:
+//
+//   npm run release -- games/<id>              build, package, tag (locally)
+//   npm run release -- games/<id> --install    ...and install it into Arcade on this PC
+//
+// It refuses unless: the working tree is clean, HEAD is what's on origin/main, the
+// version in game.json has a CHANGELOG entry, no tag exists for it yet, and the full
+// `npm run check` passes. Then it exports with the pinned Windows Godot
+// (tools\export.ps1), runs the exported exe headless for 300 frames (no errors
+// allowed), writes build-info.json beside the exe, zips the build into
+// builds/releases/<id>-<version>-win64.zip with a .sha256, and tags <id>/v<version>.
+// Pushing the tag is a separate, deliberate step: git push origin <id>/v<version>.
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const project = args.find((a) => !a.startsWith("--"))?.replace(/\\/g, "/").replace(/\/$/, "");
+const install = args.includes("--install");
+const stop = (why) => {
+  console.error(`Not releasing: ${why}`);
+  process.exit(1);
+};
+const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim();
+const winPath = (p) => execFileSync("wslpath", ["-w", p], { encoding: "utf8" }).trim();
+
+if (!project || !/^games\/[a-z0-9-]+$/.test(project)) stop("say which game: npm run release -- games/<id> [--install]");
+if (process.platform === "win32") stop("run it from WSL (it uses git, python3 and wslpath)");
+const dir = join(ROOT, project);
+if (!existsSync(join(dir, "game.json"))) stop(`${project}/game.json doesn't exist`);
+const game = JSON.parse(readFileSync(join(dir, "game.json"), "utf8"));
+const { id, version, title } = game;
+const tag = `${id}/v${version}`;
+
+// --- Preflight --------------------------------------------------------------------------------
+if (git("status", "--porcelain")) stop("the working tree has changes; commit or stash them first");
+git("fetch", "--quiet", "origin", "main");
+if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) stop("HEAD isn't origin/main; push (or pull) first so the release matches what's shared");
+if (!readFileSync(join(dir, "CHANGELOG.md"), "utf8").includes(`\n## ${version}\n`)) stop(`${project}/CHANGELOG.md has no "## ${version}" entry`);
+if (git("tag", "--list", tag)) stop(`tag ${tag} already exists; bump the version in game.json (stack/10-release.md)`);
+if (git("ls-remote", "--tags", "origin", `refs/tags/${tag}`)) stop(`tag ${tag} already exists on origin`);
+const commit = git("rev-parse", "HEAD");
+
+console.log(`Releasing ${title} ${version} (${commit.slice(0, 7)})\n`);
+const check = spawnSync(process.execPath, [join(ROOT, "scripts", "check.mjs")], { cwd: ROOT, stdio: "inherit" });
+if (check.status !== 0) stop("npm run check failed");
+
+// --- Build -------------------------------------------------------------------------------------
+const exported = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", winPath(join(ROOT, "tools", "export.ps1")), winPath(dir)], { stdio: "inherit" });
+const out = join(ROOT, "builds", id);
+if (exported.status !== 0 || !existsSync(join(out, game.exe))) stop("the export failed (tools\\export.ps1)");
+
+// Smoke test the exported exe itself: a file left out of the export (a data JSON the
+// include_filter missed) only fails here, never in the source tests.
+const smoke = spawnSync(join(out, game.exe), ["--headless", "--quit-after", "300"], { encoding: "utf8", timeout: 5 * 60 * 1000 });
+const smokeOut = (smoke.stdout ?? "") + (smoke.stderr ?? "");
+if (smoke.status !== 0 || /SCRIPT ERROR|Parse Error|Failed to load|Cannot open file|ERROR:/.test(smokeOut)) {
+  console.error(smokeOut.slice(-3000));
+  stop("the exported exe logged errors in a 300-frame headless run");
+}
+console.log("Exported exe ran 300 frames headless with no errors.");
+
+const pins = JSON.parse(readFileSync(join(ROOT, "tools", "versions.json"), "utf8"));
+const info = { id, title, version, commit, godot: pins.godot.version, built_at: new Date().toISOString() };
+writeFileSync(join(out, "build-info.json"), JSON.stringify(info, null, 2) + "\n");
+
+// --- Package -----------------------------------------------------------------------------------
+const releases = join(ROOT, "builds", "releases");
+mkdirSync(releases, { recursive: true });
+const zip = join(releases, `${id}-${version}-win64.zip`);
+rmSync(zip, { force: true });
+const zipper = `import os, sys, zipfile
+src, dst, top = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
+    for name in sorted(os.listdir(src)):
+        z.write(os.path.join(src, name), f"{top}/{name}")`;
+execFileSync("python3", ["-I", "-c", zipper, out, zip, id], { stdio: "inherit" });
+const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
+writeFileSync(`${zip}.sha256`, `${sha}  ${id}-${version}-win64.zip\n`);
+
+// --- Tag (locally) and install -----------------------------------------------------------------
+git("tag", "-a", tag, "-m", `${title} ${version}`);
+if (install) {
+  const dest = `$env:LOCALAPPDATA\\BinaryBlender\\Library\\${id}`;
+  const copy = spawnSync("powershell.exe", ["-NoProfile", "-Command", `$d = "${dest}"; if (Test-Path $d) { Remove-Item $d -Recurse -Force }; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item '${winPath(out)}\\*' $d -Recurse -Force; Write-Host "Installed to $d"`], { stdio: "inherit" });
+  if (copy.status !== 0) stop("the build is packaged and tagged, but installing it failed");
+}
+
+console.log(`\nReleased ${title} ${version}`);
+console.log(`  ${zip.replace(ROOT + "/", "")}  (sha256 ${sha.slice(0, 16)}...)`);
+console.log(`  tag ${tag} (local). Share it with: git push origin ${tag}`);
