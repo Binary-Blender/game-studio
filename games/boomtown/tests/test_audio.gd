@@ -36,6 +36,10 @@ func run(t) -> void:
 	var settings: Node = t.get_tree().root.get_node("Settings")
 	var saved := [settings.path, settings.volume, settings.music, settings.effects]
 	settings.path = SETTINGS_PATH
+	# Start without the folder, as on a fresh PC or CI (it once existed only locally).
+	for file in DirAccess.get_files_at(ProjectSettings.globalize_path(SETTINGS_PATH.get_base_dir())):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH.get_base_dir()).path_join(file))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH.get_base_dir()))
 	settings.effects = 0.5
 	settings.apply()
 	var fx := AudioServer.get_bus_index("Effects")

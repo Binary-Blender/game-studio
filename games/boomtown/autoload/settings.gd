@@ -38,6 +38,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "volume", volume)
 	cfg.set_value("audio", "music", music)
 	cfg.set_value("audio", "effects", effects)
+	# ConfigFile.save() won't create folders, and a fresh PC (or CI) has none yet.
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	cfg.save(path)
 
 
