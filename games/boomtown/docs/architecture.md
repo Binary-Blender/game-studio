@@ -123,6 +123,16 @@ So tests and the walkthrough bot play the real rules without a window.
   `last_rank`, which the results card's table highlights. `unlocked()` opens Endless
   with a star on its `unlock_after` level.
 
+## Undo and accessibility
+- `city.begin_stroke()` (the board calls it on every press) starts a stroke; `click()`
+  records each tile's before and after; `undo()` restores the befores and refunds, but
+  only within `undo_seconds` and while each tile is as the stroke left it.
+- `City.setup()` deep-copies its level and rules, so nothing can change shared data.
+- `Settings.text_scale` (1.0 or 1.25) and `Settings.calm`. `Style.px()` puts an 18 px
+  floor and the text scale on every label, button, badge and popup. A text-size change
+  rebuilds the title (`main.show_title`) or the level's HUD (`game.rebuild_ui()`, which
+  keeps the city, tool, turn and card).
+
 ## Rules worth knowing
 - A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
   progress at half speed while it doesn't. Needs: see the table in `docs/design.md`.

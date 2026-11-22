@@ -56,6 +56,7 @@ func run(t) -> void:
 	_blackouts(t)
 	_jams(t)
 	_endless(t)
+	_undo(t)
 
 
 func _placing(t) -> void:
@@ -446,6 +447,79 @@ func _endless(t) -> void:
 	var short := _city({"endless": true, "milestone": 100000, "extra_time": 60, "escalate_seconds": 100, "min_gap_factor": 0.5, "time": 1})
 	short.update(2.0)
 	t.check(short.state == "ended" and short.stars() == 0, "when time runs out the run ends, with no stars")
+
+
+## Undo takes back the last stroke within undo_seconds, refunding it, but only while the
+## tiles are as the stroke left them; it never pays points.
+func _undo(t) -> void:
+	var city := _city({"coins": 1000})
+	city.begin_stroke()
+	for x in range(1, 5):
+		city.click(Vector2i(x, 5), "road")
+	t.check(city.can_undo() and is_equal_approx(city.coins, 1000.0 - 4 * int(DB.buildings().tools.road.cost)), "(set-up) a four-road drag, undoable")
+	t.check(city.undo(), "undo works")
+	t.check(is_equal_approx(city.coins, 1000.0) and city.tile(Vector2i(2, 5)).type == "grass", "the whole stroke is taken back and refunded")
+	t.check(not city.undo(), "and only once")
+	city.begin_stroke()
+	city.click(Vector2i(1, 5), "road")
+	city.begin_stroke()
+	city.click(Vector2i(2, 5), "road")
+	city.undo()
+	t.check(city.tile(Vector2i(1, 5)).type == "road" and city.tile(Vector2i(2, 5)).type == "grass", "undo takes back only the last stroke")
+	city.begin_stroke()
+	city.click(Vector2i(3, 5), "road")
+	city.update(float(DB.buildings().rules.undo_seconds) + 1.0)
+	t.check(not city.can_undo(), "not after undo_seconds")
+	var grown := _city({"coins": 1000})
+	_road(grown, 1, 4, 5)
+	grown.begin_stroke()
+	grown.click(Vector2i(2, 4), "home")
+	grown.rules["growth_seconds"] = 1.0   # this city's own copy: it grows inside the undo window
+	_grow_until(grown, Vector2i(2, 4), 1, 3.0)
+	t.check(grown.tile(Vector2i(2, 4)).level == 1 and not grown.can_undo(), "not once the lot has grown (no taking back what scored)")
+	var misclick := _city({"coins": 1000})
+	misclick.begin_stroke()
+	misclick.click(Vector2i(2, 5), "road")
+	misclick.begin_stroke()
+	misclick.click(Vector2i(2, 5), "home")   # "Already built": nothing changes
+	misclick.begin_stroke()
+	misclick.click(Vector2i(7, 7), "bulldoze")   # "Nothing to clear"
+	t.check(misclick.can_undo() and misclick.undo() and misclick.tile(Vector2i(2, 5)).type == "grass", "a click that changes nothing doesn't cost you the undo")
+	# A park that let a smoky home grow can't be refunded while the home keeps its stage.
+	var farm := _city({"coins": 1000})
+	_road(farm, 1, 8, 5)
+	var home := Vector2i(3, 4)
+	farm.click(home, "home")
+	farm.click(Vector2i(2, 4), "shop")
+	farm.click(Vector2i(4, 2), "power")
+	_grow_until(farm, home, 2, 25.0)
+	t.check(farm.missing(home) == "smoke", "(set-up) the home is held back by smoke")
+	farm.tile(home).progress = 0.95
+	farm.begin_stroke()
+	farm.click(Vector2i(3, 3), "park")
+	farm.update(0.5)
+	t.check(farm.tile(home).level == 2, "(set-up) the park let it grow")
+	t.check(not farm.can_undo(), "undo is refused: the park's refund can't be kept along with the growth it bought")
+	var unrelated := _city({"coins": 1000})
+	_road(unrelated, 1, 8, 5)
+	unrelated.click(Vector2i(2, 4), "home")
+	unrelated.tile(Vector2i(2, 4)).progress = 0.95
+	unrelated.begin_stroke()
+	unrelated.click(Vector2i(8, 8), "road")
+	unrelated.update(0.5)
+	t.check(unrelated.tile(Vector2i(2, 4)).level == 1 and unrelated.can_undo(), "growth the stroke had nothing to do with doesn't block undo")
+	var bot_city := _city({"coins": 1000})
+	for x in range(1, 9):
+		bot_city.click(Vector2i(x, 5), "road")
+	t.check(bot_city._stroke.is_empty(), "clicks outside a stroke (the bot's) aren't recorded")
+	var bulldozed := _city({"coins": 1000})
+	_road(bulldozed, 1, 4, 5)
+	bulldozed.click(Vector2i(2, 4), "home")
+	bulldozed.tile(Vector2i(2, 4)).level = 2
+	var score := bulldozed.score
+	bulldozed.begin_stroke()
+	bulldozed.click(Vector2i(2, 4), "bulldoze")
+	t.check(bulldozed.undo() and bulldozed.tile(Vector2i(2, 4)).level == 2 and bulldozed.score == score, "an accidental bulldoze comes back as it was, with no points")
 
 
 func _clock_and_stars(t) -> void:

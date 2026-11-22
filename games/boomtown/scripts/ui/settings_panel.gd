@@ -1,15 +1,21 @@
 extends ColorRect
-## The Settings card: Master, Music and Effects volume sliders, and fullscreen. Opened
-## from the title and from the pause menu; it dims what's behind it and closes with
-## Done. Changes are heard at once and saved on close.
+## The Settings card: Master, Music and Effects volume sliders, fullscreen, text size and
+## calm effects. Opened from the title and from the pause menu; it dims what's behind it
+## and closes with Done. Changes are heard at once and saved on close; a new text size
+## rebuilds the screen behind.
 
-signal closed
+## rebuild: the text size changed, so the screen behind should rebuild itself.
+signal closed(rebuild: bool)
 
 const Style := preload("res://scripts/ui/style.gd")
 const ROWS := [["volume", "Master volume"], ["music", "Music"], ["effects", "Sound effects"]]
 
 var sliders := {}
 var fullscreen_button: Button
+var text_button: Button
+var calm_button: Button
+## The text size when the panel opened: if it changed, the screen behind rebuilds on close.
+var text_scale_at_open := 1.0
 
 
 func _ready() -> void:
@@ -17,6 +23,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var settings: Node = get_tree().root.get_node("Settings")
+	text_scale_at_open = float(settings.text_scale)
 	var centre := CenterContainer.new()
 	centre.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(centre)
@@ -49,7 +56,18 @@ func _ready() -> void:
 		settings.toggle_fullscreen()
 		_label_fullscreen())
 	column.add_child(fullscreen_button)
+	text_button = Style.button("", Vector2(300, 52))
+	text_button.pressed.connect(func() -> void:
+		settings.text_scale = 1.0 if settings.text_scale > 1.1 else 1.25
+		_label_toggles())
+	column.add_child(text_button)
+	calm_button = Style.button("", Vector2(300, 52))
+	calm_button.pressed.connect(func() -> void:
+		settings.calm = not settings.calm
+		_label_toggles())
+	column.add_child(calm_button)
 	_label_fullscreen()
+	_label_toggles()
 	var done := Style.primary("Done")
 	done.pressed.connect(close)
 	column.add_child(done)
@@ -57,14 +75,26 @@ func _ready() -> void:
 
 func close() -> void:
 	get_tree().root.get_node("Settings").save_settings()
-	closed.emit()
+	var rebuild := text_changed()
 	queue_free()
+	closed.emit(rebuild)
 
 
 func _on_slider(value: float, setting: String) -> void:
 	var settings: Node = get_tree().root.get_node("Settings")
 	settings.set(setting, value)
 	settings.apply()
+
+
+func _label_toggles() -> void:
+	var settings: Node = get_tree().root.get_node("Settings")
+	text_button.text = "Text size: %s" % ("large" if settings.text_scale > 1.1 else "normal")
+	calm_button.text = "Calm effects: %s" % ("on" if settings.calm else "off")
+
+
+## True when the text size changed while the panel was open (the screen should rebuild).
+func text_changed() -> bool:
+	return not is_equal_approx(float(get_tree().root.get_node("Settings").text_scale), text_scale_at_open)
 
 
 func _label_fullscreen() -> void:

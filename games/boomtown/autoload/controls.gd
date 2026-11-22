@@ -11,6 +11,7 @@ const DEFAULTS := {
 	"toggle_fullscreen": [KEY_F11],
 	"turn_left": [KEY_Q],
 	"turn_right": [KEY_E],
+	"undo": [KEY_Z],
 }
 
 

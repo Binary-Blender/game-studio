@@ -15,6 +15,7 @@ extends Node
 ##   --demo-tool=shop        select a tool
 ##   --demo-hover=X,Y        hover a cell, so its outline and info line show
 ##   --demo-turns=N          turn the map N quarter turns
+##   --demo-text=large       large text for this run (not saved)
 ##   --demo-bench=SECONDS    measure frame times for that long, print them, quit
 
 const Title := preload("res://scripts/ui/title.gd")
@@ -28,6 +29,7 @@ var _bench_warmup := 1.0
 var _frames: Array = []
 var _draws: Array = []
 var _last_usec := 0
+var _startup_ms := -1
 
 
 const MUSIC := "building_a_city"
@@ -36,6 +38,8 @@ const MUSIC := "building_a_city"
 func _ready() -> void:
 	get_tree().root.get_node("Audio").play_music(MUSIC)
 	var args := parse_args(OS.get_cmdline_user_args())
+	if args.get("text", "") == "large":
+		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved
 	if args.has("level"):
 		var progress: Node = get_tree().root.get_node("Progress")
 		progress.path = "user://demo_saves/progress.json"
@@ -45,14 +49,16 @@ func _ready() -> void:
 		show_level(index, 7)
 		screen.board.rotate_view(int(args.get("turns", "0")))
 		screen.demo(float(args.get("play", "0")), str(args.get("screen", "game")), str(args.get("tool", "")), args.get("hover", Vector2i(-99, -99)))
-		_bench_left = float(args.get("bench", "0"))
 	else:
 		show_title()
 		if args.get("screen", "") == "cover":
 			screen.cover_mode()
+	_bench_left = float(args.get("bench", "0"))
 
 
 func _process(delta: float) -> void:
+	if _startup_ms < 0:
+		_startup_ms = Time.get_ticks_msec()   # the first frame of the first screen
 	if _bench_left <= 0.0:
 		return
 	var now := Time.get_ticks_usec()
@@ -60,7 +66,7 @@ func _process(delta: float) -> void:
 		_bench_warmup -= delta
 	elif _last_usec > 0:
 		_frames.append((now - _last_usec) / 1000.0)
-		_draws.append(screen.board.draw_usec / 1000.0)
+		_draws.append(screen.board.draw_usec / 1000.0 if screen is Game else 0.0)
 		_bench_left -= delta
 		if _bench_left <= 0.0:
 			_report_bench()
@@ -80,13 +86,15 @@ func _report_bench() -> void:
 	draw /= _draws.size()
 	# With vsync on, frames land on 16.7 ms ticks; a frame over 20 ms is a dropped one.
 	var dropped := _frames.filter(func(f: float) -> bool: return f > 20.0).size()
-	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw])
+	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms; first screen after %d ms; memory %.0f MB, video memory %.0f MB" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw, _startup_ms, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().root.get_node("Audio").quit_game()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_fullscreen"):
 		get_tree().root.get_node("Settings").toggle_fullscreen()
+	elif screen is Game and event.is_action_pressed("undo"):
+		screen.undo()
 	elif screen is Game and event.is_action_pressed("turn_left"):
 		screen.board.rotate_view(-1)
 	elif screen is Game and event.is_action_pressed("turn_right"):
@@ -101,6 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func show_title() -> void:
 	_swap(Title.new())
 	screen.level_chosen.connect(show_level)
+	screen.rebuild_requested.connect(show_title)
 
 
 func show_level(index: int, seed_value: int = 0) -> void:
@@ -138,7 +147,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			"level", "play", "turns", "bench":
 				if value.is_valid_float():
 					out[key] = value
-			"screen", "tool":
+			"screen", "tool", "text":
 				out[key] = value
 			"hover":
 				var xy := value.split(",")

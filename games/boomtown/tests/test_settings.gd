@@ -37,6 +37,20 @@ func run(t) -> void:
 	saved.load(PATH)
 	t.check(saved.get_value("display", "fullscreen", false) == true, "toggling saves straight away")
 
+	var real_text: float = settings.text_scale
+	var real_calm: bool = settings.calm
+	settings.text_scale = 1.25
+	settings.calm = true
+	settings.save_settings()
+	settings.text_scale = 1.0
+	settings.calm = false
+	settings.load_settings()
+	t.check(is_equal_approx(settings.text_scale, 1.25) and settings.calm, "text size and calm effects save and load")
+	var Style := preload("res://scripts/ui/style.gd")
+	t.check(Style.px(10.0) >= roundi(18.0 * 1.25), "no text is smaller than 18 px, scaled for large text")
+	settings.text_scale = real_text
+	settings.calm = real_calm
+
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	settings.path = real_path
 	settings.fullscreen = real_fullscreen

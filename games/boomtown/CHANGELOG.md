@@ -3,6 +3,24 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.8.0
+
+The accessibility pass, and the release candidate for 1.0.
+- **Undo** (the button on the toolbar, or Z): takes back your last click or drag
+  within 5 seconds, with every coin refunded. A misclick that changes nothing doesn't
+  cost you the undo. It's refused once something changes there (a lot grows or
+  catches fire) or once anything has grown thanks to it (a road that joined a lot, a
+  park that cleared its smoke), so it can't be used to farm. An accidental bulldoze
+  comes back exactly as it was, with no points.
+- **Text size** (Settings): normal or large. Nothing is ever smaller than 18 px, and
+  large makes everything a quarter bigger, including the badges and score pops on the
+  map.
+- **Calm effects** (Settings): no pulsing fire glow, warning badges or flickering sparks.
+- A road that doesn't reach the highway now shows an X as well as its red tint, so
+  colour isn't the only clue.
+- The title's Fullscreen, Settings and Quit buttons moved to the top right, clear of
+  the level grid.
+
 ## 0.7.0
 
 The whole 1.0 plan is now in the game.

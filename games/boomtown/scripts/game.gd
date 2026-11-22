@@ -47,6 +47,7 @@ var _last_tick := -1
 ## --demo-screen=live: the bot keeps building in real time (for --demo-bench).
 var _live := false
 var _live_plan: Array = []
+var _undo_button: Button
 
 
 func _ready() -> void:
@@ -117,6 +118,12 @@ func begin() -> void:
 	_close_overlay()
 	phase = "playing"
 	board.interactive = true
+
+
+## Takes back the last click or drag (Undo button, or Z), if it still can be.
+func undo() -> void:
+	if phase == "playing" and not city.undo():
+		_audio.play("error")
 
 
 func toggle_pause() -> void:
@@ -190,6 +197,7 @@ func _build() -> void:
 	var bottom := Style.panel(Style.PANEL, 0, 12)
 	bottom.set_anchors_preset(PRESET_BOTTOM_WIDE)
 	bottom.offset_top = -TOOL_BAR
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # if it ever must grow, upwards
 	add_child(bottom)
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 10)
@@ -210,8 +218,16 @@ func _build() -> void:
 	_info = Style.label("", 17, Style.TEXT)
 	_info.size_flags_horizontal = SIZE_EXPAND_FILL
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Two lines at most: a long hint mustn't push the toolbar off the screen.
+	_info.max_lines_visible = 2
+	_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	tools.add_child(_info)
+	_undo_button = Style.button("Undo", Vector2(88, 60), 16)
+	_undo_button.set_meta("shortcut", "undo")
+	_undo_button.tooltip_text = "Take back your last click or drag (Z), within %d seconds" % int(city.rules.undo_seconds)
+	_undo_button.pressed.connect(undo)
+	tools.add_child(_undo_button)
 	for step in [-1, 1]:
 		tools.add_child(_turn_button(step))
 	select_tool("road")
@@ -233,6 +249,8 @@ static func sound_for(e: Dictionary) -> Array:
 			return ["win", 1.0]
 		"milestone":
 			return ["combo_up", 1.2]
+		"undone":
+			return ["turn", 0.8]
 		"lost":
 			return ["lose", 1.0]
 		"fire", "fire_out", "burned", "combo_lost":
@@ -311,6 +329,7 @@ func _refresh_hud() -> void:
 	_coins.text = "%s coins  +%.1f/s" % [Style.thousands(int(city.coins)), city.income_per_second()]
 	_score.text = "Score %s" % Style.thousands(city.score)
 	_combo.text = "x%d" % city.multiplier if city.multiplier > 1 else ""
+	_undo_button.disabled = phase != "playing" or not city.can_undo()
 	_info.text = info_text()
 
 
@@ -466,7 +485,35 @@ func open_settings() -> Control:
 	const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 	var panel := SettingsPanel.new()
 	add_child(panel)
+	panel.closed.connect(func(rebuild: bool) -> void:
+		if rebuild:
+			rebuild_ui.call_deferred())
 	return panel
+
+
+## Rebuilds the HUD and board (after a text size change), keeping the city, the tool,
+## the map's turn and whatever card was showing.
+func rebuild_ui() -> void:
+	var was := phase
+	var tool_id := board.tool
+	var turned := board.turns
+	_overlay = null
+	for child in get_children():
+		child.queue_free()
+	_tool_buttons.clear()
+	theme = Style.theme()
+	_build()
+	select_tool(tool_id)
+	board.turns = turned   # set directly: rotate_view() would play the turn sound
+	_fit_board()
+	match was:
+		"paused":
+			_show_pause()
+		"intro":
+			_show_intro()
+		"over":
+			_show_results()
+	board.interactive = phase == "playing"
 
 
 ## A dimmed backdrop with a centred card; returns the card's column to fill.

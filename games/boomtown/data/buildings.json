@@ -1,5 +1,5 @@
 {
-  "_comment": "Every Boomtown number in one place: tools, what each zone pays and scores per stage, and the growth rules. Stage arrays are [empty lot, stage 1, stage 2, stage 3]. Radii are in tiles, in a square around the building. power_radius: how far a power plant reaches; park_radius: a park shields homes this close (1 = touching); bridge_cost: a road over water. hill_cost_factor / hill_points_factor: hills cost and pay this many times more; fix_points / jam_points: clicking a blackout or a traffic jam; jam_radius: lots this close to a jam stall.",
+  "_comment": "Every Boomtown number in one place: tools, what each zone pays and scores per stage, and the growth rules. Stage arrays are [empty lot, stage 1, stage 2, stage 3]. Radii are in tiles, in a square around the building. power_radius: how far a power plant reaches; park_radius: a park shields homes this close (1 = touching); bridge_cost: a road over water. hill_cost_factor / hill_points_factor: hills cost and pay this many times more; fix_points / jam_points: clicking a blackout or a traffic jam; jam_radius: lots this close to a jam stall. undo_seconds: how long the last click or drag can be taken back (full refund).",
   "tools": {
     "road": {"name": "Road", "kind": "road", "cost": 10, "hint": "Connects lots to the highway."},
     "home": {"name": "Homes", "kind": "zone", "cost": 40, "hint": "People live here. Wants shops, then jobs. Hates smoke."},
@@ -34,6 +34,7 @@
     "hill_points_factor": 2,
     "fix_points": 40,
     "jam_points": 30,
-    "jam_radius": 2
+    "jam_radius": 2,
+    "undo_seconds": 5
   }
 }

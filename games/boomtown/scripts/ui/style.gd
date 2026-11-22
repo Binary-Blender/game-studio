@@ -35,6 +35,29 @@ const BAD := Color("ff6b5b")
 const ACCENT := Color("ff8a3d")
 
 static var _fonts := {}
+## The smallest text anywhere, at 1280 x 720 (stack/11-player-trust.md).
+const MIN_TEXT := 18.0
+
+
+## A font size with the floor and the player's text size applied.
+static func px(size: float) -> int:
+	return roundi(maxf(size, MIN_TEXT) * text_scale())
+
+
+static func text_scale() -> float:
+	var settings := _settings()
+	return float(settings.text_scale) if settings != null else 1.0
+
+
+## True when the player asked for calm effects (no flickering or pulsing).
+static func calm() -> bool:
+	var settings := _settings()
+	return settings != null and bool(settings.calm)
+
+
+static func _settings() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Settings") if tree != null else null
 
 
 ## Bahnschrift ships with Windows 10/11 and reads well as a chunky arcade face.
@@ -62,7 +85,7 @@ static func box(color: Color, radius := 10, border := Color.TRANSPARENT, border_
 static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font()
-	t.default_font_size = 18
+	t.default_font_size = px(18)
 	t.set_color("font_color", "Label", TEXT)
 	t.set_stylebox("normal", "Button", box(PANEL_LIGHT, 10, Color.TRANSPARENT, 0, 12))
 	t.set_stylebox("hover", "Button", box(PANEL_LIGHT.lightened(0.15), 10, Color.TRANSPARENT, 0, 12))
@@ -80,7 +103,7 @@ static func theme() -> Theme:
 static func label(text: String, size := 18, color := TEXT, bold := false) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_font_size_override("font_size", px(size))
 	l.add_theme_color_override("font_color", color)
 	if bold:
 		l.add_theme_font_override("font", font(true))
@@ -92,7 +115,7 @@ static func button(text: String, min_size := Vector2(160, 52), size := 20) -> Bu
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", px(size))
 	b.focus_mode = Control.FOCUS_NONE   # mouse-driven: no keyboard focus rings
 	b.pressed.connect(click_sound)
 	return b

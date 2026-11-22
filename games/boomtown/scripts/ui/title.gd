@@ -3,6 +3,8 @@ extends Control
 ## card per level (stars, best score, locked or not), and Fullscreen and Quit buttons.
 
 signal level_chosen(index: int)
+## The text size changed: main shows a fresh title.
+signal rebuild_requested
 
 const DB := preload("res://scripts/db.gd")
 const City := preload("res://scripts/city/city.gd")
@@ -87,6 +89,11 @@ func _ready() -> void:
 
 	var corner := HBoxContainer.new()
 	corner.add_theme_constant_override("separation", 12)
+	# Top right, growing leftwards: the level grid fills the bottom, more so with large text.
+	corner.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.offset_right = -16
+	corner.offset_top = 16
 	_corner = corner
 	add_child(corner)
 	_fit()
@@ -108,6 +115,9 @@ func open_settings() -> Control:
 	const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 	var panel := SettingsPanel.new()
 	add_child(panel)
+	panel.closed.connect(func(rebuild: bool) -> void:
+		if rebuild:
+			rebuild_requested.emit())
 	return panel
 
 
@@ -128,8 +138,7 @@ func _fit() -> void:
 	size = view
 	if _board != null:
 		_board.fit(Rect2(Vector2(-80, 60), view + Vector2(160, 40)))
-	if _corner != null:
-		_corner.position = view - Vector2(448, 76)
+
 
 
 func _card(index: int, progress: Node) -> Button:

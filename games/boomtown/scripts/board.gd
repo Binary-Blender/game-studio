@@ -204,6 +204,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func press(cell: Vector2i, right := false) -> String:
 	_last_cell = cell
 	_last_press = cell
+	city.begin_stroke()
 	var was_water: bool = city.in_bounds(cell) and city.tile(cell).type == "water"
 	var result := city.click(cell, "bulldoze" if right else tool)
 	if result == "placed" and was_water:
@@ -388,10 +389,16 @@ func _paint_buildings(cv: CanvasItem) -> void:
 
 func _paint_badges(cv: CanvasItem) -> void:
 	_timed(cv, func() -> void:
-		if show_badges:
-			for c: Vector2i in city.cells():
-				if city.tile(c).fire <= 0.0:
-					_draw_badge(c))
+		if not show_badges:
+			return
+		# Nearest first, and a badge that would overlap one already drawn is left out: a
+		# pile of badges reads as none. Hovering a lot always says what it needs.
+		var taken: Array = []
+		var order := _back_to_front()
+		order.reverse()
+		for c: Vector2i in order:
+			if city.tile(c).fire <= 0.0:
+				_draw_badge(c, taken))
 
 
 func _paint_effects(cv: CanvasItem) -> void:
@@ -476,6 +483,11 @@ func _draw_ground_batched() -> void:
 					_segment(lines, line_colours, c, c + outward * half.x * 0.7, marking)
 				elif not joined:
 					dots.append([c, marking])
+				if not highway and not city.road_connected(cell):
+					# Not by colour alone: a road to nowhere also gets an X.
+					var k := half.x * 0.2
+					_segment(lines, line_colours, c + Vector2(-k, -k * 0.5), c + Vector2(k, k * 0.5), Style.BAD.darkened(0.2))
+					_segment(lines, line_colours, c + Vector2(-k, k * 0.5), c + Vector2(k, -k * 0.5), Style.BAD.darkened(0.2))
 			"home", "shop", "factory", "power", "park":
 				_tri_diamond(tris, tri_colours, c, 1.0, grass)
 				var zone: Color = Style.ZONE[t.type]
@@ -616,7 +628,7 @@ func occludes(cell: Vector2i, target: Vector2i) -> bool:
 ## A blackout: yellow sparks crackling over a broken power plant.
 func _sparks(c: Vector2, height: float, s: float) -> void:
 	for i in 4:
-		var phase := fmod(_time * 3.0 + i * 0.37, 1.0)
+		var phase := 0.5 if Style.calm() else fmod(_time * 3.0 + i * 0.37, 1.0)
 		var at := c + Vector2((i - 1.5) * 9.0 * s, -height * (0.4 + 0.5 * phase))
 		var zig := PackedVector2Array([at, at + Vector2(5, -6) * s, at + Vector2(1, -8) * s, at + Vector2(7, -15) * s])
 		_cv.draw_polyline(zig, Color(Style.GOLD, 1.0 - phase), maxf(1.5, 2.5 * s))
@@ -640,7 +652,7 @@ func _traffic(cell: Vector2i, c: Vector2, s: float) -> void:
 ## pulsing warning for trouble that waits for the player (a blackout).
 func _trouble_badge(c: Vector2, height: float, s: float, left: float, colour: Color) -> void:
 	var at := c + Vector2(0, maxf(-height - 30.0 * s, min_badge_y + 14.0 * s - c.y))
-	var r := 11.0 * s * (1.0 + (0.12 * sin(_time * 8.0) if left < 0.0 else 0.0))
+	var r := 11.0 * s * (1.0 + (0.12 * sin(_time * 8.0) if left < 0.0 and not Style.calm() else 0.0))
 	_cv.draw_circle(at, r, Color.WHITE)
 	if left >= 0.0:
 		_cv.draw_arc(at, r * 0.8, -PI / 2.0, -PI / 2.0 + TAU * clampf(left, 0.0, 1.0), 24, colour, 4.0 * s)
@@ -735,11 +747,11 @@ func _band(c: Vector2, f: float, from_h: float, to_h: float, a: Color, b: Color)
 
 func _flames(c: Vector2, f: float, h: float, s: float) -> void:
 	# Big and pulsing on purpose: a fire has to be seen across a busy town.
-	var glow := 0.35 + 0.2 * sin(_time * 8.0)
+	var glow := 0.35 if Style.calm() else 0.35 + 0.2 * sin(_time * 8.0)
 	_cv.draw_colored_polygon(_diamond(c, 1.0), Color(Style.BAD, glow))
 	var top := c + Vector2(0, -h - half.y * f * 0.2)
 	for i in 4:
-		var flicker := sin(_time * 14.0 + i * 2.1) * 0.25 + 1.0
+		var flicker := 1.0 if Style.calm() else sin(_time * 14.0 + i * 2.1) * 0.25 + 1.0
 		var x := (i - 1.5) * half.x * f * 0.38
 		var height := (30.0 + (i % 2) * 14.0) * s * flicker
 		var base := top + Vector2(x, 0)
@@ -748,7 +760,7 @@ func _flames(c: Vector2, f: float, h: float, s: float) -> void:
 
 
 ## What a stuck lot needs (or how long a fire has left), above it.
-func _draw_badge(cell: Vector2i) -> void:
+func _draw_badge(cell: Vector2i, taken: Array = []) -> void:
 	var t := city.tile(cell)
 	if not City.ZONES.has(t.type):
 		return
@@ -764,10 +776,15 @@ func _draw_badge(cell: Vector2i) -> void:
 	var need := city.missing(cell)
 	if need == "" or not BADGE.has(need):
 		return
-	var size := maxi(11, roundi(12.0 * s))
+	var size := Style.px(12.0 * s)
 	var line := _badge_text(BADGE[need], size)
 	var w := line.get_size().x + 10.0
 	var at := c + Vector2(-w / 2.0, maxf(-top - size, min_badge_y - c.y))
+	var rect := Rect2(at, Vector2(w, size + 6))
+	for other: Rect2 in taken:
+		if other.grow(2.0).intersects(rect):
+			return
+	taken.append(rect)
 	var colour := Style.BAD if need == "smoke" else Color("333a45")
 	if not _badge_boxes.has(colour):
 		_badge_boxes[colour] = Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0)
@@ -829,7 +846,7 @@ func _draw_popups() -> void:
 	var s := half.x / 32.0
 	for p: Dictionary in popups:
 		var k: float = p.age / p.life
-		var size := maxi(14, roundi(17.0 * s))
+		var size := Style.px(17.0 * s)
 		var w := font.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at := cell_to_pos(p.cell) + Vector2(-w / 2.0, -half.y * 2.0 - 40.0 * s * k)
 		var colour: Color = p.color

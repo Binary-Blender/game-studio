@@ -166,6 +166,17 @@ func run(t) -> void:
 	game.select_tool("home")
 	t.check(game.info_text() != "", "hovering a built tile explains it")
 
+	# A text size change rebuilds the screen but keeps the game: same city, tool and turn.
+	var kept_city: Object = game.city
+	game.select_tool("shop")
+	game.board.rotate_view(1)
+	game.rebuild_ui()
+	await t.get_tree().process_frame
+	t.check(is_same(game.city, kept_city) and game.board.tool == "shop" and game.board.turns == 1 and game.phase == "playing", "rebuilding for a new text size keeps the city, tool and turn")
+	game.board.rotate_view(-1)
+	game.select_tool("road")
+	board = game.board
+
 	var escape := InputEventAction.new()
 	escape.action = "back"
 	escape.pressed = true

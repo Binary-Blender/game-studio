@@ -58,6 +58,16 @@ var _next_fire := INF
 var _next_blackout := INF
 var _next_jam := INF
 var _next_milestone := INF
+## Undo: what the last stroke (one press, and any drag) changed, when it began, and what
+## has grown since. A stroke starts with its first change (a failed click doesn't wipe
+## the undo); clicks outside strokes (the bot's) aren't recorded at all.
+var _stroke: Array = []
+var _stroke_at := -INF
+var _stroke_pending := false
+var _recording := false
+var _grown_since_stroke: Array = []
+var _enabled_checked_at := -1
+var _enabled_answer := false
 var _connected := {}
 var _roads_dirty := true
 ## Per-version caches (stack/05: the finale's 16 x 16 town dropped frames without
@@ -73,10 +83,12 @@ var _jammed := {}
 
 
 func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -> void:
-	level = level_data
-	tools = buildings.tools
-	zones = buildings.zones
-	rules = buildings.rules
+	# Copies, so changing one city's numbers (a test, a mode) can never leak into the
+	# game's data or another city: a test once did, and every later level ran fast.
+	level = level_data.duplicate(true)
+	tools = buildings.tools.duplicate(true)
+	zones = buildings.zones.duplicate(true)
+	rules = buildings.rules.duplicate(true)
 	width = int(level.size[0])
 	height = int(level.size[1])
 	tiles = []
@@ -184,6 +196,15 @@ func click(cell: Vector2i, tool_id: String) -> String:
 	if reason != "":
 		return reason
 	var t := tile(cell)
+	if _stroke_pending:
+		_stroke = []
+		_stroke_at = elapsed
+		_grown_since_stroke = []
+		_enabled_checked_at = -1
+		_stroke_pending = false
+		_recording = true
+	if _recording:
+		_stroke.append({"cell": cell, "before": t.duplicate(), "refund": cost_of(cell, tool_id)})
 	if tool_id == "bulldoze":
 		if t.type == "road":
 			_roads_dirty = true
@@ -198,10 +219,89 @@ func click(cell: Vector2i, tool_id: String) -> String:
 	t.fire = 0.0
 	t.broken = 0.0
 	t.jam = 0.0
+	if _recording:
+		_stroke[-1].after = t.duplicate()
 	version += 1
 	layout_version += 1
 	events.append({"kind": "placed", "cell": cell, "tool": tool_id})
 	return "placed"
+
+
+## Starts a new stroke (a press, and any drag that follows): undo takes back a whole stroke.
+func begin_stroke() -> void:
+	_stroke_pending = true
+
+
+## True when the last stroke can still be undone: within undo_seconds, and every tile it
+## changed is just as it left it (nothing has grown, burned or been built over since).
+func can_undo() -> bool:
+	if state != "playing" or _stroke.is_empty() or elapsed - _stroke_at > float(rules.undo_seconds):
+		return false
+	for step: Dictionary in _stroke:
+		var t := tile(step.cell)
+		var after: Dictionary = step.after
+		# (A lot quietly making progress toward stage 1 is fine: progress pays nothing.)
+		if t.type != after.type or t.level != after.level or t.fire > 0.0 or t.broken > 0.0 or t.jam > 0.0:
+			return false
+	# The HUD asks every frame, and the check rebuilds caches: answer once per change.
+	if _enabled_checked_at != version:
+		_enabled_checked_at = version
+		_enabled_answer = _stroke_enabled_growth()
+	return not _enabled_answer
+
+
+## True when something that grew since the stroke couldn't have grown without it (a road
+## that joined it, a park that cleared its smoke, a plant that powered it). Undoing then
+## would refund the stroke while keeping what it bought, so it's refused. Checked by
+## putting the stroke's tiles back as they were and asking each grown lot again.
+func _stroke_enabled_growth() -> bool:
+	if _grown_since_stroke.is_empty():
+		return false
+	var now := {}
+	for step: Dictionary in _stroke:
+		var t := tile(step.cell)
+		now[step.cell] = t.duplicate()
+		for key: String in step.before:
+			t[key] = step.before[key]
+	_roads_dirty = true
+	_cache_version = -1
+	var enabled := false
+	for c: Vector2i in _grown_since_stroke:
+		var grown := tile(c)
+		if not is_zone(c) or grown.level <= 0:
+			continue
+		grown.level -= 1   # ask: could it have taken that last step without the stroke?
+		enabled = missing(c) != ""
+		grown.level += 1
+		if enabled:
+			break
+	for cell: Vector2i in now:
+		var t := tile(cell)
+		for key: String in now[cell]:
+			t[key] = now[cell][key]
+	_roads_dirty = true
+	_cache_version = -1
+	return enabled
+
+
+## Takes back the last stroke: every tile as it was, every coin refunded. Undoing never
+## pays points, and a stroke can only be undone untouched, so it can't be used to farm.
+func undo() -> bool:
+	if not can_undo():
+		return false
+	for i in range(_stroke.size() - 1, -1, -1):
+		var step: Dictionary = _stroke[i]
+		var t := tile(step.cell)
+		for key: String in step.before:
+			t[key] = step.before[key]
+		coins += float(step.refund)
+	_stroke = []
+	_recording = false   # the rest of a drag after an undo isn't part of anything
+	_roads_dirty = true
+	version += 1
+	layout_version += 1
+	events.append({"kind": "undone"})
+	return true
 
 
 ## "" when the tool can be used on the cell, else a short reason a player can read.
@@ -515,6 +615,8 @@ func _gap(every: Variant) -> float:
 func _grow(cell: Vector2i) -> void:
 	var t := tile(cell)
 	t.level += 1
+	if not _stroke.is_empty():
+		_grown_since_stroke.append(cell)
 	t.progress = 0.0
 	version += 1
 	if t.level <= int(t.scored):
