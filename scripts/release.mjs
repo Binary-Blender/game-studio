@@ -14,7 +14,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -85,12 +85,27 @@ writeFileSync(`${zip}.sha256`, `${sha}  ${id}-${version}-win64.zip\n`);
 
 // --- Tag (locally) and install -----------------------------------------------------------------
 git("tag", "-a", tag, "-m", `${title} ${version}`);
-if (install) {
-  const dest = `$env:LOCALAPPDATA\\BinaryBlender\\Library\\${id}`;
-  const copy = spawnSync("powershell.exe", ["-NoProfile", "-Command", `$d = "${dest}"; if (Test-Path $d) { Remove-Item $d -Recurse -Force }; New-Item -ItemType Directory -Force $d | Out-Null; Copy-Item '${winPath(out)}\\*' $d -Recurse -Force; Write-Host "Installed to $d"`], { stdio: "inherit" });
-  if (copy.status !== 0) stop("the build is packaged and tagged, but installing it failed");
-}
+if (install) installInto(game, out);
 
 console.log(`\nReleased ${title} ${version}`);
 console.log(`  ${zip.replace(ROOT + "/", "")}  (sha256 ${sha.slice(0, 16)}...)`);
 console.log(`  tag ${tag} (local). Share it with: git push origin ${tag}`);
+
+
+// Installs the build into Arcade's library on this PC, then proves it: every file in the
+// install folder must match the build byte for byte. A running copy of the game locks
+// its exe, and once let a half-finished install (old exe, no game.json) report success.
+function installInto(game, out) {
+  const running = spawnSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process -Name '${game.exe.replace(/\.exe$/, "")}' -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object Count`], { encoding: "utf8" });
+  if (parseInt((running.stdout || "0").trim(), 10) > 0) stop(`${game.exe} is running; close it (and anything playing it) and install again with tools\\export.ps1 or this script. The release is packaged and tagged.`);
+  const local = execFileSync("powershell.exe", ["-NoProfile", "-Command", "$env:LOCALAPPDATA"], { encoding: "utf8" }).trim();
+  const dest = execFileSync("wslpath", ["-u", `${local}\\BinaryBlender\\Library\\${game.id}`], { encoding: "utf8" }).trim();
+  rmSync(dest, { recursive: true, force: true });
+  mkdirSync(dest, { recursive: true });
+  for (const name of readdirSync(out)) copyFileSync(join(out, name), join(dest, name));
+  for (const name of readdirSync(out)) {
+    const same = existsSync(join(dest, name)) && createHash("sha256").update(readFileSync(join(dest, name))).digest("hex") === createHash("sha256").update(readFileSync(join(out, name))).digest("hex");
+    if (!same) stop(`installing failed: ${name} in ${dest} doesn't match the build (is the game still running?)`);
+  }
+  console.log(`Installed to ${dest} (${readdirSync(out).length} files, checked)`);
+}

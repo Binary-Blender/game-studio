@@ -37,6 +37,9 @@ accepts a new budget for that game in its design doc.
   Boomtown's version is the model: `--demo-bench=SECONDS` after a `--demo-level` (with
   `--demo-screen=live` to keep the bot playing) prints average and 95th-percentile frame
   time, dropped frames (over 20 ms with vsync), and the board's draw time.
+- **Memory** of an exported (release) exe: Godot's own monitor reads 0 there, so ask
+  Windows while it runs, e.g. `$p = Start-Process <exe> -PassThru; Start-Sleep 12;
+  $p.Refresh(); $p.WorkingSet64 / 1MB` (Boomtown 0.8: 353 MB busy, peak 431 MB).
 - **Quick look**: `--print-fps` on any run prints the frame rate every second.
 - **Inside Godot**: the editor's Debugger → Monitors (draw calls, objects, video
   memory), and the profiler for script time.

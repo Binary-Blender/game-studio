@@ -3,6 +3,26 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.8.1
+
+- No changes to play. `--demo-bench` says "n/a" for memory in a release build (Godot
+  only measures it in debug builds).
+
+**The 1.0 checklist** (stack/10), measured on the Iris Xe laptop with the installed exe,
+fullscreen:
+- [x] Everything in the design's scope exists: 15 levels, 4 map styles, 6 tools, 3
+  troubles, Endless, local high scores.
+- [x] The walkthrough plays every level start to finish (and Endless on five maps).
+- [x] Budgets: 60 fps with 0-1 dropped frames in 900 on the busiest maps; first screen
+  in 1.2-1.6 s (budget 5 s); RAM 353 MB, peak 431 MB (budget 1.5 GB); video memory
+  ~60 MB (budget 1 GB); install 110 MB (aim 500 MB).
+- [x] The trust and accessibility baseline (stack/11): offline, saves written safely
+  and backed up, mouse only with keyboard shortcuts as extras, undo, text size with
+  an 18 px floor, calm effects, never colour alone, pause anywhere.
+- [x] A save from the previous release loads (version 1 saves upgrade, tested).
+- [x] docs/credits.md is complete: the owner's theme; everything else made in this repo.
+- [ ] The owner plays it through from Arcade and says yes.
+
 ## 0.8.0
 
 The accessibility pass, and the release candidate for 1.0.

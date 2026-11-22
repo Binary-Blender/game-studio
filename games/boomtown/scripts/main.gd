@@ -86,7 +86,11 @@ func _report_bench() -> void:
 	draw /= _draws.size()
 	# With vsync on, frames land on 16.7 ms ticks; a frame over 20 ms is a dropped one.
 	var dropped := _frames.filter(func(f: float) -> bool: return f > 20.0).size()
-	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms; first screen after %d ms; memory %.0f MB, video memory %.0f MB" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw, _startup_ms, Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	# Godot reports memory only in debug builds; a release exe says 0, so say "n/a" and
+	# measure it from Windows instead (stack/05-performance.md).
+	var memory := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var memory_text := "%.0f MB" % memory if memory > 0.0 else "n/a in a release build"
+	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms; first screen after %d ms; memory %s, video memory %.0f MB" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw, _startup_ms, memory_text, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().root.get_node("Audio").quit_game()
 
 
