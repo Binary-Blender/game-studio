@@ -13,6 +13,8 @@ const ROAD_LINE := Color("efe6c4")
 const HIGHWAY := Color("464a51")
 const HIGHWAY_LINE := Color("f2c94c")
 const WATER := Color("4fa3d9")
+const HILL := Color("9bbf6a")
+const HILL_ALT := Color("93b862")
 const BRIDGE := Color("a07a52")
 
 const ZONE := {"home": Color("5fbf5a"), "shop": Color("4f8fd6"), "factory": Color("e0b13a"), "power": Color("9aa0a8"), "park": Color("3f9a3a")}

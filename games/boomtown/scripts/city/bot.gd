@@ -155,13 +155,20 @@ static func play(city: City, seconds: float, dt: float = 0.25, reaction: float =
 		t += dt
 
 
-## One moment of play, without moving the clock: put out fires that have burned for
-## `reaction` seconds, then build as much of `todo` (from plan()) as coins allow.
+## One moment of play, without moving the clock: fix trouble (fires, blackouts, jams)
+## that has lasted `reaction` seconds, then build as much of `todo` (from plan()) as
+## coins allow.
 static func act(city: City, todo: Array, reaction: float = 1.5) -> void:
 	var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 0.0
+	var jam_time := float(city.level.jams.last) if city.level.get("jams") is Dictionary else 0.0
 	for cell: Vector2i in city.cells():
-		var fire: float = city.tile(cell).fire
+		var t := city.tile(cell)
+		var fire: float = t.fire
 		if fire > 0.0 and fire <= burn - reaction:
+			city.click(cell, "road")
+		elif t.broken > 0.0 and t.broken >= reaction:
+			city.click(cell, "road")
+		elif t.jam > 0.0 and t.jam <= jam_time - reaction:
 			city.click(cell, "road")
 	while not todo.is_empty():
 		var next: Dictionary = todo[0]

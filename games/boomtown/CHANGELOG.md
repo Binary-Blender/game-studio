@@ -3,6 +3,27 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.6.0
+
+- **Four new levels**, so the campaign is twelve:
+  - **Hill Country**: hills. Everything costs double up there, and everything scores
+    double.
+  - **Brownout**: blackouts. A power plant breaks down and its lots stop growing until
+    you click it to repair it (+40).
+  - **Rush Hour**: traffic jams. Cars pile up on a road and every lot within 2 tiles
+    stalls until you click the jam (+30). Ignored jams clear on their own after 8
+    seconds, but you lose the growth time and maybe the combo.
+  - **Storm Season**: fires, blackouts and jams at once, on a river with hills on both
+    banks, in 4:00.
+- Hills are lighter green with a contour mark, and the preview says "double cost,
+  double points". A broken plant crackles with sparks under a pulsing "!" badge. A jam
+  is a queue of little cars under a countdown ring, with "Traffic!" on the lots it
+  stalls.
+- New sounds: a power-down whine, a ratchet-and-chime repair, two car horns for a
+  jam, and an engine revving away when you clear one.
+- Walkthrough bot: wins levels 9-12 with 71-85 s left; levels 1-8 unchanged. Storm
+  Season holds 60 fps on the Iris Xe with the bot building live (1 dropped frame in 900).
+
 ## 0.5.1
 
 - **No more hitches on the big map**: the 16 x 16 finale dropped 11-13 frames in 15

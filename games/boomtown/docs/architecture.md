@@ -98,6 +98,19 @@ So tests and the walkthrough bot play the real rules without a window.
   only toward land, sites plants to cover all lots while smoking the fewest homes
   (each placed just before the lots it serves), and parks beside smoky homes.
 
+## Hills and trouble
+- Terrain `^` sets `tile.hill`: `cost_of()` multiplies by `hill_cost_factor`, `_grow()`
+  multiplies points by `hill_points_factor`. Bulldozing keeps the hill.
+- Trouble is scheduled like fires from level data (`fires`, `blackouts`, `jams`), each
+  with its own `_next_*` time; a trouble that finds no target waits a second.
+  `tile.broken` (> 0: seconds a plant has been out) removes the plant from the power
+  map in `_refresh_cache()`. `tile.jam` (> 0: seconds left) marks cells within
+  `jam_radius` as `_jammed`, giving the "traffic" need. Every change bumps `version`.
+- `click()` checks trouble first (fire, broken plant, jam) whatever the tool. The bot's
+  `act()` fixes trouble after its reaction delay.
+- The board draws hills in the batched ground, and sparks, cars and `_trouble_badge()`
+  in the effects layer; `cell_at()` counts a broken plant's sparks as the plant.
+
 ## Rules worth knowing
 - A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
   progress at half speed while it doesn't. Needs: see the table in `docs/design.md`.

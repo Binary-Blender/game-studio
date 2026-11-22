@@ -6,7 +6,7 @@ extends RefCounted
 ## test settings file, never the player's.
 
 const Game := preload("res://scripts/game.gd")
-const USED := ["pop", "place", "road", "bulldoze", "error", "click", "combo_up", "combo_lost", "fire", "fire_out", "burned", "tick", "win", "lose", "star", "turn"]
+const USED := ["pop", "place", "road", "bulldoze", "error", "click", "combo_up", "combo_lost", "fire", "fire_out", "burned", "tick", "win", "lose", "star", "turn", "power_down", "fixed", "honk", "cleared"]
 const SETTINGS_PATH := "user://test_saves/audio_settings.cfg"
 
 
@@ -59,6 +59,9 @@ func run(t) -> void:
 	for kind: String in ["fire", "fire_out", "burned", "combo_lost"]:
 		t.check(Game.sound_for({"kind": kind})[0] == kind, "%s has its sound" % kind)
 	t.check(Game.sound_for({"kind": "won"})[0] == "win" and Game.sound_for({"kind": "lost"})[0] == "lose", "winning and losing have their sounds")
+	for pair: Array in [["blackout", "power_down"], ["repaired", "fixed"], ["jam", "honk"], ["unjammed", "cleared"]]:
+		t.check(Game.sound_for({"kind": pair[0]})[0] == pair[1], "%s sounds like %s" % pair)
+	t.check(Game.sound_for({"kind": "jam_cleared"}).is_empty(), "a jam clearing by itself is silent")
 
 	# A live level plays them.
 	var game: Control = Game.new()

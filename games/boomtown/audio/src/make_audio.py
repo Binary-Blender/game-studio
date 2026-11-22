@@ -243,6 +243,44 @@ def turn():
     return whoosh * env
 
 
+def power_down():
+    """A blackout: a buzzing whine falling away, with a crackle."""
+    length = 0.6
+    whine = tone(np.linspace(440, 90, int(length * RATE)), length, "saw") * decay(0.25, length, attack=0.005)
+    buzz = tone(np.linspace(120, 60, int(length * RATE)), length, "square") * decay(0.3, length)
+    crackle = highpass(noise(0.08, 8), 2500) * decay(0.02, 0.08)
+    return lowpass(whine * 0.7 + buzz * 0.4, 2500) + at(0.0, crackle, length)
+
+
+def fixed():
+    """A repair: three ratchet clicks, then a rising two-note chime."""
+    length = 0.55
+    out = np.zeros(int(length * RATE))
+    for i in range(3):
+        out += at(i * 0.06, highpass(noise(0.03, 9 + i), 1500) * decay(0.008, 0.03), length)
+    for i, n in enumerate(["C6", "G6"]):
+        out += 0.8 * at(0.2 + i * 0.1, tone(note(n), 0.25) * decay(0.08, 0.25), length)
+    return out
+
+
+def honk():
+    """A traffic jam: two cars honking, slightly out of tune with each other."""
+    length = 0.5
+    out = np.zeros(int(length * RATE))
+    for start, (f1, f2) in ((0.0, (392, 494)), (0.22, (370, 466))):
+        horn = (tone(f1, 0.16, "square") + tone(f2, 0.16, "square")) * decay(0.3, 0.16, attack=0.01)
+        out += at(start, horn, length)
+    return lowpass(out, 2200)
+
+
+def cleared():
+    """A jam cleared: an engine revving up and away."""
+    length = 0.45
+    rev = tone(np.linspace(70, 220, int(length * RATE)), length, "saw") * decay(0.22, length, attack=0.02)
+    whoosh = highpass(lowpass(noise(length, 10), np.linspace(800, 4000, int(length * RATE))), 400) * decay(0.15, length, attack=0.05)
+    return lowpass(rev, 1500) + 0.5 * whoosh
+
+
 # id -> (recipe, peak in dBFS). Quieter peaks for sounds that repeat a lot.
 SOUNDS = {
     "pop": (pop, -9),
@@ -261,6 +299,10 @@ SOUNDS = {
     "lose": (lose, -6),
     "star": (star, -8),
     "turn": (turn, -13),
+    "power_down": (power_down, -10),
+    "fixed": (fixed, -9),
+    "honk": (honk, -12),
+    "cleared": (cleared, -11),
 }
 
 

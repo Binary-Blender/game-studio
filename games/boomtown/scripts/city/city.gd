@@ -3,7 +3,10 @@ extends RefCounted
 ## growth, combos and fires. No drawing and no input here: the board (scripts/board.gd)
 ## draws it and calls click(); tests and the walkthrough bot drive it the same way.
 ##
-## Tiles are Dictionaries: {"type", "level", "progress", "fire", "scored", "water"}. type is
+## Tiles are Dictionaries: {"type", "level", "progress", "fire", "scored", "water", "hill",
+## "broken", "jam"}. hill: building there costs double and pays double points. broken > 0:
+## seconds a power plant has been out in a blackout (no power until it's clicked). jam > 0: seconds left on a
+## traffic jam on a road (lots near it stall until it's clicked or clears). type is
 ## "grass", "water", "road" (a bridge when on water), "highway" (pre-placed, can't be
 ## bulldozed), a zone ("home", "shop", "factory") or a structure ("power", "park").
 ## water says the tile is water underneath, so bulldozing a bridge leaves water.
@@ -52,6 +55,8 @@ var rng := RandomNumberGenerator.new()
 var _tick := 0.0
 var _since_growth := INF
 var _next_fire := INF
+var _next_blackout := INF
+var _next_jam := INF
 var _connected := {}
 var _roads_dirty := true
 ## Per-version caches (stack/05: the finale's 16 x 16 town dropped frames without
@@ -63,6 +68,7 @@ var _need := {}
 var _powered := {}
 var _smoky := {}
 var _parked := {}
+var _jammed := {}
 
 
 func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -> void:
@@ -74,8 +80,9 @@ func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -
 	height = int(level.size[1])
 	tiles = []
 	for i in width * height:
-		tiles.append({"type": "grass", "level": 0, "progress": 0.0, "fire": 0.0, "scored": 0, "water": false})
-	# Optional terrain: one string per row, "." grass, "~" water, "=" highway over water.
+		tiles.append({"type": "grass", "level": 0, "progress": 0.0, "fire": 0.0, "scored": 0, "water": false, "hill": false, "broken": 0.0, "jam": 0.0})
+	# Optional terrain: one string per row, "." grass, "~" water, "=" highway over water,
+	# "^" hill.
 	var rows: Array = level.get("terrain", [])
 	for y in rows.size():
 		var row: String = rows[y]
@@ -88,6 +95,8 @@ func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -
 				"=":
 					t.type = "highway"
 					t.water = true
+				"^":
+					t.hill = true
 	for entry: Array in level.entries:
 		tile(Vector2i(int(entry[0]), int(entry[1]))).type = "highway"
 	coins = float(level.coins)
@@ -95,6 +104,10 @@ func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -
 	rng.seed = seed_value
 	if level.get("fires") is Dictionary:
 		_next_fire = float(level.fires.first)
+	if level.get("blackouts") is Dictionary:
+		_next_blackout = float(level.blackouts.first)
+	if level.get("jams") is Dictionary:
+		_next_jam = float(level.jams.first)
 	_roads_dirty = true
 
 
@@ -126,11 +139,15 @@ func is_building(cell: Vector2i) -> bool:
 	return (ZONES.has(t.type) and t.level > 0) or STRUCTURES.has(t.type)
 
 
-## What a tool costs on this tile: a road over water is a bridge.
+## What a tool costs on this tile: a road over water is a bridge; anything on a hill
+## costs hill_cost_factor times as much.
 func cost_of(cell: Vector2i, tool_id: String) -> int:
 	if tool_id == "road" and in_bounds(cell) and tile(cell).water:
 		return int(rules.bridge_cost)
-	return int(tools.get(tool_id, {}).get("cost", 0))
+	var cost := int(tools.get(tool_id, {}).get("cost", 0))
+	if in_bounds(cell) and tile(cell).hill:
+		cost *= int(rules.hill_cost_factor)
+	return cost
 
 
 ## Cells within a square radius of `cell` (not including it).
@@ -145,12 +162,21 @@ func around(cell: Vector2i, radius: int) -> Array:
 
 # --- what the player does ------------------------------------------------------------
 
-## Everything a click does, in one place: a click on a fire puts it out (whatever the
-## tool), otherwise it uses the tool. Returns "fire", "placed" or why nothing happened.
+## Everything a click does, in one place: a click on trouble fixes it whatever the tool
+## (a fire, a broken power plant, a traffic jam), otherwise it uses the tool. Returns
+## "fire", "repaired", "unjammed", "placed" or why nothing happened.
 func click(cell: Vector2i, tool_id: String) -> String:
-	if state == "playing" and in_bounds(cell) and tile(cell).fire > 0.0:
-		_put_out(cell)
-		return "fire"
+	if state == "playing" and in_bounds(cell):
+		var trouble := tile(cell)
+		if trouble.fire > 0.0:
+			_put_out(cell)
+			return "fire"
+		if trouble.broken > 0.0:
+			_repair(cell)
+			return "repaired"
+		if trouble.jam > 0.0:
+			_unjam(cell, true)
+			return "unjammed"
 	var reason := can_place(cell, tool_id)
 	if reason != "":
 		return reason
@@ -167,6 +193,8 @@ func click(cell: Vector2i, tool_id: String) -> String:
 	t.level = 1 if STRUCTURES.has(t.type) else 0
 	t.progress = 0.0
 	t.fire = 0.0
+	t.broken = 0.0
+	t.jam = 0.0
 	version += 1
 	layout_version += 1
 	events.append({"kind": "placed", "cell": cell, "tool": tool_id})
@@ -258,6 +286,8 @@ func _work_out_need(cell: Vector2i) -> String:
 		return "road"
 	if level.get("power", false) and not powered(cell):
 		return "power"
+	if _jammed.has(cell):
+		return "traffic"
 	var next: int = t.level + 1
 	match t.type:
 		"home":
@@ -305,9 +335,13 @@ func _refresh_cache() -> void:
 	_powered = {}
 	_smoky = {}
 	_parked = {}
+	_jammed = {}
 	for c: Vector2i in cells():
 		var t := tile(c)
-		if t.type == "power" and has_road(c):
+		if t.jam > 0.0:
+			for other: Vector2i in around(c, int(rules.jam_radius)):
+				_jammed[other] = true
+		if t.type == "power" and t.broken <= 0.0 and has_road(c):
 			for other: Vector2i in around(c, int(rules.power_radius)):
 				_powered[other] = true
 		if (t.type == "factory" and t.level >= 1) or t.type == "power":
@@ -418,6 +452,15 @@ func update(delta: float) -> void:
 func _step(dt: float) -> void:
 	var growth := dt / float(rules.growth_seconds)
 	var grown := []
+	# Trouble timers first, so the growth pass below sees one picture of the town.
+	for c: Vector2i in cells():
+		var t := tile(c)
+		if t.jam > 0.0:
+			t.jam -= dt
+			if t.jam <= 0.0:
+				_unjam(c, false)
+		if t.broken > 0.0:
+			t.broken += dt
 	for c: Vector2i in cells():
 		var t := tile(c)
 		if not ZONES.has(t.type):
@@ -442,6 +485,10 @@ func _step(dt: float) -> void:
 	if elapsed >= _next_fire:
 		# A fire that finds nothing to burn waits a second for a building to grow.
 		_next_fire = elapsed + (float(level.fires.every) if _start_fire() else 1.0)
+	if elapsed >= _next_blackout:
+		_next_blackout = elapsed + (float(level.blackouts.every) if _start_blackout() else 1.0)
+	if elapsed >= _next_jam:
+		_next_jam = elapsed + (float(level.jams.every) if _start_jam() else 1.0)
 
 
 func _grow(cell: Vector2i) -> void:
@@ -458,6 +505,8 @@ func _grow(cell: Vector2i) -> void:
 	_since_growth = 0.0
 	multiplier = mini(int(rules.combo_max), 1 + floori((chain - 1) / float(rules.combo_step)))
 	var points: int = int(zones[t.type].points[t.level]) * multiplier
+	if t.hill:
+		points *= int(rules.hill_points_factor)
 	score += points
 	events.append({"kind": "grew", "cell": cell, "points": points, "multiplier": multiplier, "level": t.level})
 
@@ -472,6 +521,60 @@ func _start_fire() -> bool:
 	version += 1
 	events.append({"kind": "fire", "cell": cell})
 	return true
+
+
+## Breaks a random working power plant; false when there's none yet.
+func _start_blackout() -> bool:
+	var candidates := cells().filter(func(c: Vector2i) -> bool: return tile(c).type == "power" and tile(c).broken <= 0.0)
+	if candidates.is_empty():
+		return false
+	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+	tile(cell).broken = 0.001
+	version += 1
+	events.append({"kind": "blackout", "cell": cell})
+	return true
+
+
+func _repair(cell: Vector2i) -> void:
+	tile(cell).broken = 0.0
+	# A repair earns a full gap before the next blackout: without this, a plant left broken
+	# (blackouts retry every second while there's nothing to break) re-broke a second later.
+	if level.get("blackouts") is Dictionary:
+		_next_blackout = maxf(_next_blackout, elapsed + float(level.blackouts.every))
+	var points := int(rules.fix_points)
+	score += points
+	version += 1
+	events.append({"kind": "repaired", "cell": cell, "points": points})
+
+
+## Jams a random road beside a grown building (not the highway); false when there's none.
+func _start_jam() -> bool:
+	var candidates := cells().filter(func(c: Vector2i) -> bool:
+		if tile(c).type != "road" or tile(c).jam > 0.0:
+			return false
+		for d: Vector2i in NEIGHBOURS:
+			if is_zone(c + d) and tile(c + d).level >= 1:
+				return true
+		return false)
+	if candidates.is_empty():
+		return false
+	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+	tile(cell).jam = float(level.jams.last)
+	version += 1
+	events.append({"kind": "jam", "cell": cell})
+	return true
+
+
+## Clears a jam: by a click (it scores), or on its own when its time is up (it doesn't).
+func _unjam(cell: Vector2i, clicked: bool) -> void:
+	tile(cell).jam = 0.0
+	version += 1
+	if clicked:
+		var points := int(rules.jam_points)
+		score += points
+		events.append({"kind": "unjammed", "cell": cell, "points": points})
+	else:
+		events.append({"kind": "jam_cleared", "cell": cell})
 
 
 func _put_out(cell: Vector2i) -> void:

@@ -142,6 +142,23 @@ func run(t) -> void:
 	front.level = 0
 	t.check(not board.occludes(Vector2i(5, 9), Vector2i(4, 8)), "an empty tile hides nothing")
 
+	# Trouble: a click on a jam's ring hits the jam, fixing it isn't a refusal, and a drag
+	# along the road doesn't fix it.
+	var jam_cell := Vector2i(7, 5)
+	game.city.tile(jam_cell).jam = 5.0
+	game.city.level["jams"] = {"first": 999, "every": 999, "last": 8}
+	var ring: Vector2 = board.cell_to_pos(jam_cell) + Vector2(0, -board.half.y - 30.0 * board.half.x / 32.0)
+	t.check(board.cell_at(ring) == jam_cell, "a click on a jam's countdown ring hits the jam")
+	press.position = board.cell_to_pos(Vector2i(4, 5))
+	board._unhandled_input(press)
+	motion.position = board.cell_to_pos(Vector2i(9, 5))
+	board._input(motion)
+	board._input(lifted)
+	t.check(game.city.tile(jam_cell).jam > 0.0, "dragging along a jammed road doesn't clear the jam")
+	var popups_before: int = board.popups.size()
+	t.check(board.press(jam_cell) == "unjammed", "a click clears it")
+	t.check(board.popups.size() == popups_before, "clearing it isn't shown as a refusal")
+
 	board.hover = Vector2i(7, 5)
 	t.check(game.info_text().begins_with("Road: 10 coins"), "hovering shows what a click would cost (%s)" % game.info_text())
 	board.hover = Vector2i(1, 5)

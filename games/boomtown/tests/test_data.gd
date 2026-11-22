@@ -5,7 +5,7 @@ extends RefCounted
 
 const DB := preload("res://scripts/db.gd")
 
-const RULES := ["power_radius", "park_radius", "bridge_cost", "growth_seconds", "shop_radius", "jobs_radius", "smog_radius", "worker_radius", "shop_customers", "factory_workers", "combo_window", "combo_step", "combo_max", "fire_points", "time_bonus_per_second"]
+const RULES := ["hill_cost_factor", "hill_points_factor", "fix_points", "jam_points", "jam_radius", "power_radius", "park_radius", "bridge_cost", "growth_seconds", "shop_radius", "jobs_radius", "smog_radius", "worker_radius", "shop_customers", "factory_workers", "combo_window", "combo_step", "combo_max", "fire_points", "time_bonus_per_second"]
 
 
 func run(t) -> void:
@@ -46,7 +46,7 @@ func run(t) -> void:
 			var rows: Array = level.terrain
 			t.check(rows.size() == h, "%s: terrain has one row per tile row" % id)
 			for row: String in rows:
-				t.check(row.length() == w and row.replace(".", "").replace("~", "").replace("=", "") == "", "%s: terrain rows are %d of . ~ =" % [id, w])
+				t.check(row.length() == w and row.replace(".", "").replace("~", "").replace("=", "").replace("^", "") == "", "%s: terrain rows are %d of . ~ = ^" % [id, w])
 			for entry: Array in level.entries:
 				var ch: String = rows[int(entry[1])][int(entry[0])]
 				t.check(ch == "." or ch == "=", "%s: highway %s isn't on open water" % [id, entry])

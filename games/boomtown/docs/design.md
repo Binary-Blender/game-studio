@@ -92,10 +92,22 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 5. Lights On: power.
 6. Green Belt: parks.
 7. Island Town: a small island with fires, everything together.
-8. Boomtown: the finale (16 x 16, 3:30).
+8. Boomtown: the finale of the first act (16 x 16, 3:30).
+9. Hill Country: hills (double cost, double points).
+10. Brownout: blackouts.
+11. Rush Hour: traffic jams.
+12. Storm Season: every trouble at once (16 x 16, 4:00).
 
-Still to come for 1.0: hills, blackouts, traffic jams, seven more levels, the endless
-mode, local high scores.
+Still to come for 1.0: three more levels, the endless mode, local high scores.
+
+## Trouble
+All trouble is fixed by clicking it, with any tool, and pays a reward:
+- **Fire** (from Hot Summer): a grown building burns; ignored, it burns back to an
+  empty lot (it never pays for the same stage twice).
+- **Blackout** (from Brownout): a power plant breaks; its lots stop growing until it's
+  repaired. It never fixes itself.
+- **Traffic jam** (from Rush Hour): lots within 2 tiles of a jammed road stall; it
+  clears itself after a few seconds, but stalled growth can cost the combo.
 
 ## Prototype scope (0.1, the vertical slice's first step)
 It answers one question: "is it catchy?"

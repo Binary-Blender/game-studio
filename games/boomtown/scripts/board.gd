@@ -20,7 +20,7 @@ const NO_CELL := Vector2i(-99, -99)
 ## the map): used only when there's no Blender art (scripts/art.gd).
 const HEIGHT := {"home": [0, 13, 24, 46], "shop": [0, 15, 30, 54], "factory": [0, 18, 24, 30], "power": [0, 22], "park": [0, 3]}
 const FOOTPRINT := [0.0, 0.5, 0.66, 0.78]
-const BADGE := {"road": "Road?", "power": "Power?", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
+const BADGE := {"road": "Road?", "power": "Power?", "traffic": "Traffic!", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
 
 var city: City
 var tool := "road"
@@ -152,10 +152,13 @@ func cell_at(p: Vector2) -> Vector2i:
 	var hit := NO_CELL
 	for c: Vector2i in city.cells():
 		var t := city.tile(c)
-		if t.fire <= 0.0 or (hit != NO_CELL and depth(c) < depth(hit)):
+		# Burning buildings and broken power plants stand above their tiles: their flames,
+		# sparks and badges count as the building.
+		if (t.fire <= 0.0 and t.broken <= 0.0 and t.jam <= 0.0) or (hit != NO_CELL and depth(c) < depth(hit)):
 			continue
 		var base := cell_to_pos(c)
-		var top: float = base.y - building_height(c) - 80.0 * s
+		# A jam's countdown ring floats above the road; a building's trouble above its roof.
+		var top: float = base.y - (half.y + 45.0 * s if t.jam > 0.0 else building_height(c) + 80.0 * s)
 		if absf(p.x - base.x) <= half.x * 0.9 and p.y >= top and p.y <= base.y + half.y:
 			hit = c
 	return hit if hit != NO_CELL else pos_to_cell(p)
@@ -205,14 +208,15 @@ func press(cell: Vector2i, right := false) -> String:
 	var result := city.click(cell, "bulldoze" if right else tool)
 	if result == "placed" and was_water:
 		_popup(cell, "Bridge -%d" % int(city.rules.bridge_cost), Style.MUTED, 0.8)
-	if result != "placed" and result != "fire" and city.in_bounds(cell):
+	if not result in ["placed", "fire", "repaired", "unjammed"] and city.in_bounds(cell):
 		_popup(cell, result, Style.BAD, 0.55)
 		refused.emit(result)
 	return result
 
 
 ## Dragging: every cell between the last one and this, so fast drags leave no gaps.
-## Drags build and bulldoze but never put out fires; that takes a deliberate click.
+## Drags build and bulldoze but never fix trouble (fires, blackouts, jams); that takes a
+## deliberate click.
 func paint_to(cell: Vector2i) -> void:
 	if cell == _last_cell:
 		return
@@ -231,7 +235,10 @@ func paint_to(cell: Vector2i) -> void:
 
 func _paint_one(cell: Vector2i, tool_id: String) -> void:
 	if city.in_bounds(cell) and city.tile(cell).fire <= 0.0:
-		var was_water: bool = city.tile(cell).type == "water"
+		var t := city.tile(cell)
+		if t.broken > 0.0 or t.jam > 0.0:
+			return   # trouble takes a deliberate click, not a drag
+		var was_water: bool = t.type == "water"
 		# A bridge costs four roads: say so, even mid-drag.
 		if city.click(cell, tool_id) == "placed" and was_water:
 			_popup(cell, "Bridge -%d" % int(city.rules.bridge_cost), Style.MUTED, 0.8)
@@ -270,6 +277,14 @@ func _on_event(e: Dictionary) -> void:
 			_popup(e.cell, "Burned down", Style.BAD, 1.6)
 		"fire":
 			_popup(e.cell, "FIRE!", Style.FIRE, 1.2)
+		"blackout":
+			_popup(e.cell, "BLACKOUT!", Style.GOLD, 1.2)
+		"repaired":
+			_popup(e.cell, "Fixed! +%d" % e.points, Style.GOOD)
+		"jam":
+			_popup(e.cell, "JAM!", Style.BAD, 1.0)
+		"unjammed":
+			_popup(e.cell, "Moving! +%d" % e.points, Style.GOOD)
 
 
 func _popup(cell: Vector2i, text: String, color: Color, life := 1.1) -> void:
@@ -430,6 +445,8 @@ func _draw_ground_batched() -> void:
 		var c := cell_to_pos(cell)
 		var t := city.tile(cell)
 		var grass := Style.GRASS if (cell.x + cell.y) % 2 == 0 else Style.GRASS_ALT
+		if t.hill:
+			grass = Style.HILL if (cell.x + cell.y) % 2 == 0 else Style.HILL_ALT
 		match t.type:
 			"water":
 				_tri_diamond(tris, tri_colours, c, 1.0, Style.WATER)
@@ -466,6 +483,8 @@ func _draw_ground_batched() -> void:
 				_line_diamond(thin, thin_colours, c, 0.86, zone.darkened(0.15))
 			_:
 				_tri_diamond(tris, tri_colours, c, 1.0, grass)
+		if t.hill and t.type != "water":
+			_hill_mark(thin, thin_colours, c)
 	var indices := PackedInt32Array()
 	indices.resize(tris.size())
 	for i in tris.size():
@@ -477,6 +496,14 @@ func _draw_ground_batched() -> void:
 		_cv.draw_multiline_colors(thin, thin_colours, -1.0)
 	for dot: Array in dots:
 		_cv.draw_circle(dot[0], half.x * 0.08, dot[1])
+
+
+## A hill's contour: a little chevron in the tile's upper half.
+func _hill_mark(points: PackedVector2Array, colours: PackedColorArray, c: Vector2) -> void:
+	var colour := Style.HILL.darkened(0.25)
+	var peak := c + Vector2(0, -half.y * 0.45)
+	_segment(points, colours, peak + Vector2(-half.x * 0.3, half.y * 0.3), peak, colour)
+	_segment(points, colours, peak, peak + Vector2(half.x * 0.3, half.y * 0.3), colour)
 
 
 func _tri_diamond(points: PackedVector2Array, colours: PackedColorArray, c: Vector2, f: float, colour: Color) -> void:
@@ -544,13 +571,20 @@ func _draw_building(cell: Vector2i) -> void:
 ## chimney smoke.
 func _draw_effects(cell: Vector2i) -> void:
 	var t := city.tile(cell)
-	if not city.is_building(cell):
-		return
 	var c := cell_to_pos(cell)
 	var s := half.x / 32.0
+	if t.jam > 0.0:
+		_traffic(cell, c, s)
+		return
+	if not city.is_building(cell):
+		return
 	if t.fire > 0.0:
 		_flames(c, 0.7, building_height(cell) - half.y * 0.2, s)
 		_draw_badge(cell)
+		return
+	if t.broken > 0.0:
+		_sparks(c, building_height(cell), s)
+		_trouble_badge(c, building_height(cell), s, -1.0, Style.GOLD)
 		return
 	if not t.type in City.SMOKY:
 		return
@@ -577,6 +611,43 @@ func occludes(cell: Vector2i, target: Vector2i) -> bool:
 	var base := cell_to_pos(cell)
 	var point := cell_to_pos(target)
 	return absf(point.x - base.x) < half.x * 0.9 and point.y < base.y + half.y * 0.5 and point.y > base.y - height
+
+
+## A blackout: yellow sparks crackling over a broken power plant.
+func _sparks(c: Vector2, height: float, s: float) -> void:
+	for i in 4:
+		var phase := fmod(_time * 3.0 + i * 0.37, 1.0)
+		var at := c + Vector2((i - 1.5) * 9.0 * s, -height * (0.4 + 0.5 * phase))
+		var zig := PackedVector2Array([at, at + Vector2(5, -6) * s, at + Vector2(1, -8) * s, at + Vector2(7, -15) * s])
+		_cv.draw_polyline(zig, Color(Style.GOLD, 1.0 - phase), maxf(1.5, 2.5 * s))
+
+
+## A traffic jam: a queue of little cars on the road, and its countdown ring.
+func _traffic(cell: Vector2i, c: Vector2, s: float) -> void:
+	var colours := [Color("e8574a"), Color("4f8fd6"), Color("ffc93c"), Color("ffffff")]
+	var along := Vector2(half.x, half.y) * 0.32
+	for i in 4:
+		var wobble := sin(_time * 9.0 + i * 1.7) * 0.6 * s
+		var at := c + along * (i - 1.5) + Vector2(0, wobble)
+		var body := Rect2(at - Vector2(6, 4) * s, Vector2(12, 7) * s)
+		_cv.draw_rect(body, colours[(i + cell.x) % colours.size()])
+		_cv.draw_rect(Rect2(at - Vector2(3, 7) * s, Vector2(6, 3.5) * s), Color(0.15, 0.17, 0.2, 0.9))
+	var jam_time := float(city.level.jams.last) if city.level.get("jams") is Dictionary else 1.0
+	_trouble_badge(c, half.y, s, city.tile(cell).jam / jam_time, Style.BAD)
+
+
+## A round badge over trouble: a countdown ring when `left` is 0..1, or (left < 0) a
+## pulsing warning for trouble that waits for the player (a blackout).
+func _trouble_badge(c: Vector2, height: float, s: float, left: float, colour: Color) -> void:
+	var at := c + Vector2(0, maxf(-height - 30.0 * s, min_badge_y + 14.0 * s - c.y))
+	var r := 11.0 * s * (1.0 + (0.12 * sin(_time * 8.0) if left < 0.0 else 0.0))
+	_cv.draw_circle(at, r, Color.WHITE)
+	if left >= 0.0:
+		_cv.draw_arc(at, r * 0.8, -PI / 2.0, -PI / 2.0 + TAU * clampf(left, 0.0, 1.0), 24, colour, 4.0 * s)
+	else:
+		_cv.draw_circle(at, r * 0.7, colour)
+		_cv.draw_rect(Rect2(at + Vector2(-1.5, -6) * s, Vector2(3, 7) * s), Color("2a1a0e"))
+		_cv.draw_rect(Rect2(at + Vector2(-1.5, 2.5) * s, Vector2(3, 3) * s), Color("2a1a0e"))
 
 
 ## Puffs drifting up from a chimney top.
@@ -745,9 +816,10 @@ func _draw_hover_outline() -> void:
 	if not interactive or not city.in_bounds(hover):
 		return
 	var p := current_preview()
-	var fire: bool = city.tile(hover).fire > 0.0
-	var colour := Style.GOOD if fire or p.get("ok", false) else Style.BAD
-	if tool == "bulldoze" and p.get("ok", false):
+	var t := city.tile(hover)
+	var trouble: bool = t.fire > 0.0 or t.broken > 0.0 or t.jam > 0.0
+	var colour := Style.GOOD if trouble or p.get("ok", false) else Style.BAD
+	if tool == "bulldoze" and p.get("ok", false) and not trouble:
 		colour = Style.BAD
 	_cv.draw_polyline(_closed(_diamond(cell_to_pos(hover))), colour, maxf(2.0, half.x * 0.09))
 

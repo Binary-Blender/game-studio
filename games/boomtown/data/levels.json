@@ -1,5 +1,5 @@
 {
-  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player.",
+  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player. Terrain \"^\" is a hill. blackouts: seconds until the first and between them (a plant stays out until clicked). jams: first, every, and last (seconds a jam lasts if nobody clicks it).",
   "levels": [
     {
       "id": "first_street",
@@ -135,6 +135,83 @@
       "fires": {"first": 40, "every": 15, "burn": 8},
       "power": true,
       "grant": 3
+    },
+    {
+      "id": "hill_country",
+      "name": "Hill Country",
+      "blurb": "Hills cost double to build on, but everything up there scores double. Is the view worth it?",
+      "size": [14, 14],
+      "entries": [
+        [0, 7]
+      ],
+      "terrain": ["......^^^^^^^^", ".....^^^^^^^^^", ".....^^^^^^^^^", "......^^^^^^^.", ".......^^^^...", "..............", "..............", "..............", "..............", "........^^^...", ".......^^^^^..", "......^^^^^^^.", ".....^^^^^^^^^", "....^^^^^^^^^^"],
+      "time": 180,
+      "target": 1400,
+      "coins": 1100,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [26000, 32000],
+      "fires": null,
+      "power": true,
+      "grant": 3
+    },
+    {
+      "id": "brownout",
+      "name": "Brownout",
+      "blurb": "Power plants break down! Click a broken plant to repair it before the lights stay out and the town stops growing.",
+      "size": [14, 14],
+      "entries": [
+        [0, 7]
+      ],
+      "terrain": ["..............", "..............", "..............", "..~~~.........", "..~~~~........", "...~~.........", "..............", "..............", "..............", "..............", "..............", "..............", "..............", ".............."],
+      "time": 180,
+      "target": 1400,
+      "coins": 1100,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [22000, 27000],
+      "fires": null,
+      "power": true,
+      "grant": 3,
+      "blackouts": {"first": 25, "every": 14}
+    },
+    {
+      "id": "rush_hour",
+      "name": "Rush Hour",
+      "blurb": "Traffic jams stall every lot nearby. Click a jam to wave the cars through.",
+      "size": [14, 14],
+      "entries": [
+        [0, 7],
+        [13, 4]
+      ],
+      "time": 180,
+      "target": 1550,
+      "coins": 1100,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [23000, 28000],
+      "fires": null,
+      "power": true,
+      "grant": 3,
+      "jams": {"first": 20, "every": 10, "last": 8}
+    },
+    {
+      "id": "storm_season",
+      "name": "Storm Season",
+      "blurb": "Fires, blackouts and traffic all at once, on a river with hills on both banks. Keep your head.",
+      "size": [16, 16],
+      "entries": [
+        [0, 3],
+        [15, 12]
+      ],
+      "terrain": ["................", "..........^^^^^^", ".........^^^^^^^", "..........^^^^^.", "................", "~~~~~...........", "...~~~~~........", ".......~~~~.....", "..........~~~~~~", "................", "^^^.............", "^^^^............", "^^^^^...........", "^^^^............", "................", "................"],
+      "time": 240,
+      "target": 1800,
+      "coins": 1300,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [41000, 50000],
+      "fires": {"first": 35, "every": 16, "burn": 8},
+      "power": true,
+      "grant": 3,
+      "blackouts": {"first": 45, "every": 20},
+      "jams": {"first": 30, "every": 14, "last": 8}
     }
   ]
 }

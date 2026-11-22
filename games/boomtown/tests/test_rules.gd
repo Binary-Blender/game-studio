@@ -52,6 +52,9 @@ func run(t) -> void:
 	_water(t)
 	_power(t)
 	_parks(t)
+	_hills(t)
+	_blackouts(t)
+	_jams(t)
 
 
 func _placing(t) -> void:
@@ -329,6 +332,99 @@ func _parks(t) -> void:
 	city.click(Vector2i(6, 6), "park")
 	t.check(is_equal_approx(city.income_per_second(), income), "parks earn nothing")
 	t.check(city.click(Vector2i(6, 6), "bulldoze") == "placed" and city.tile(Vector2i(6, 6)).type == "grass", "a park can be bulldozed")
+
+
+## Hills cost hill_cost_factor times as much to build on and pay hill_points_factor
+## times the points; bulldozing leaves the hill.
+func _hills(t) -> void:
+	var rows := []
+	for y in 10:
+		rows.append("....^^^...")
+	var city := _city({"terrain": rows})
+	var rules: Dictionary = DB.buildings().rules
+	t.check(city.tile(Vector2i(4, 2)).hill, "terrain '^' is a hill")
+	t.check(city.cost_of(Vector2i(4, 2), "home") == int(DB.buildings().tools.home.cost) * int(rules.hill_cost_factor), "a lot on a hill costs more")
+	t.check(city.cost_of(Vector2i(4, 5), "road") == int(DB.buildings().tools.road.cost) * int(rules.hill_cost_factor), "so does a road")
+	t.check(city.cost_of(Vector2i(1, 2), "home") == int(DB.buildings().tools.home.cost), "flat land costs the usual")
+	_road(city, 1, 8, 5)
+	city.click(Vector2i(2, 4), "home")
+	city.click(Vector2i(5, 4), "home")
+	city.events.clear()
+	_grow_until(city, Vector2i(5, 4), 1)
+	_grow_until(city, Vector2i(2, 4), 1)
+	var paid := {}
+	for e: Dictionary in city.events:
+		if e.kind == "grew":
+			paid[e.cell] = int(e.points) / int(e.multiplier)
+	t.check(paid.get(Vector2i(5, 4), 0) == paid.get(Vector2i(2, 4), -1) * int(rules.hill_points_factor), "a building on a hill scores hill_points_factor times as much (%s)" % [paid])
+	city.click(Vector2i(5, 4), "bulldoze")
+	t.check(city.tile(Vector2i(5, 4)).hill and city.tile(Vector2i(5, 4)).type == "grass", "bulldozing leaves the hill")
+
+
+## A blackout breaks a power plant: its lots lose power until the plant is clicked
+## (any tool), which scores. Blackouts are seeded like fires.
+func _blackouts(t) -> void:
+	var city := _city({"power": true, "blackouts": {"first": 1, "every": 1000}})
+	_road(city, 1, 8, 5)
+	var home := Vector2i(3, 4)
+	city.click(home, "home")
+	var plant := Vector2i(4, 6)
+	city.click(plant, "power")
+	t.check(city.missing(home) == "", "(set-up) the home is powered")
+	city.update(1.5)
+	t.check(city.tile(plant).broken > 0.0, "a blackout breaks the power plant")
+	t.check(city.missing(home) == "power", "its lots lose power")
+	var score := city.score
+	t.check(city.click(plant, "bulldoze") == "repaired", "clicking the broken plant repairs it, whatever the tool")
+	t.check(city.tile(plant).type == "power" and city.tile(plant).broken == 0.0, "the plant is still there, working")
+	t.check(city.score == score + int(DB.buildings().rules.fix_points), "a repair scores")
+	t.check(city.missing(home) == "", "power is back")
+	# Left broken a long while, then repaired: the next blackout still waits a full gap.
+	var slow := _city({"power": true, "blackouts": {"first": 1, "every": 10}})
+	_road(slow, 1, 8, 5)
+	slow.click(plant, "power")
+	slow.update(1.5)
+	slow.update(15.0)
+	slow.click(plant, "road")
+	slow.update(2.0)
+	t.check(slow.tile(plant).broken == 0.0, "a plant repaired late doesn't break again a second later")
+	var none := _city({"power": true, "blackouts": {"first": 1, "every": 1}})
+	none.update(3.0)
+	t.check(none.events.all(func(e: Dictionary) -> bool: return e.kind != "blackout"), "with no plants, a blackout has nothing to break (it waits)")
+
+
+## A traffic jam stalls lots within jam_radius until clicked (scores) or until it
+## clears by itself after `last` seconds (doesn't score).
+func _jams(t) -> void:
+	var city := _city({"jams": {"first": 1, "every": 1000, "last": 4}})
+	_road(city, 1, 8, 5)
+	var home := Vector2i(3, 4)
+	city.click(home, "home")
+	_grow_until(city, home, 1)
+	var jammed := Vector2i(-1, -1)
+	for i in 20:
+		city.update(0.25)
+		for c: Vector2i in city.cells():
+			if city.tile(c).jam > 0.0:
+				jammed = c
+		if jammed != Vector2i(-1, -1):
+			break
+	t.check(jammed != Vector2i(-1, -1) and city.tile(jammed).type == "road", "a jam forms on a road beside a building")
+	t.check(city.missing(home) == "traffic", "lots near the jam stall")
+	var score := city.score
+	t.check(city.click(jammed, "home") == "unjammed", "clicking the jam clears it, whatever the tool")
+	t.check(city.score == score + int(DB.buildings().rules.jam_points) and city.tile(jammed).type == "road", "clearing it scores and leaves the road")
+	t.check(city.missing(home) != "traffic", "the lots get moving again")
+	var waits := _city({"jams": {"first": 1, "every": 1000, "last": 2}})
+	_road(waits, 1, 8, 5)
+	waits.click(home, "home")
+	_grow_until(waits, home, 1)
+	waits.update(5.0)
+	var any_jam := false
+	for c: Vector2i in waits.cells():
+		any_jam = any_jam or waits.tile(c).jam > 0.0
+	t.check(not any_jam and waits.events.any(func(e: Dictionary) -> bool: return e.kind == "jam_cleared"), "a jam nobody clicks clears by itself")
+	t.check(waits.events.all(func(e: Dictionary) -> bool: return e.kind != "unjammed"), "clearing by itself isn't a click, so it pays nothing")
 
 
 func _clock_and_stars(t) -> void:

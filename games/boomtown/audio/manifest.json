@@ -80,6 +80,26 @@
       "file": "sfx/turn.wav",
       "volume_db": 0,
       "min_gap_ms": 80
+    },
+    "power_down": {
+      "file": "sfx/power_down.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "fixed": {
+      "file": "sfx/fixed.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "honk": {
+      "file": "sfx/honk.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "cleared": {
+      "file": "sfx/cleared.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
     }
   },
   "music": {

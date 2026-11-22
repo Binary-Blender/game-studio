@@ -14,7 +14,8 @@ const TOP_BAR := 64.0
 const TOOL_BAR := 86.0
 const NEEDS := {
 	"road": "Needs a road that reaches the highway",
-	"power": "Needs power: a power plant nearby, joined to a road",
+	"power": "Needs power: a working power plant nearby, joined to a road",
+	"traffic": "Stuck in a traffic jam: click the jam to clear it",
 	"shop": "Needs a shop nearby to grow",
 	"smoke": "Smoke nearby stops it growing",
 	"jobs": "Needs jobs nearby: a factory or a big shop",
@@ -229,6 +230,14 @@ static func sound_for(e: Dictionary) -> Array:
 			return ["lose", 1.0]
 		"fire", "fire_out", "burned", "combo_lost":
 			return [e.kind, 1.0]
+		"blackout":
+			return ["power_down", 1.0]
+		"repaired":
+			return ["fixed", 1.0]
+		"jam":
+			return ["honk", 1.0]
+		"unjammed":
+			return ["cleared", 1.0]
 	return []
 
 
@@ -302,9 +311,17 @@ func info_text() -> String:
 	var t := city.tile(cell)
 	if t.fire > 0.0:
 		return "FIRE! Click it to put it out (+%d)" % int(city.rules.fire_points)
+	if t.broken > 0.0:
+		return "BLACKOUT! Click the power plant to repair it (+%d)" % int(city.rules.fix_points)
+	if t.jam > 0.0:
+		return "TRAFFIC JAM! Click it to clear it (+%d)" % int(city.rules.jam_points)
 	var p := board.current_preview()
 	if p.get("ok", false):
 		var parts := ["%s: %s" % [tool.name, "free" if p.cost == 0 else "%d coins" % p.cost]]
+		if t.hill and tool.kind == "zone":
+			parts.append("hill: double cost, double points")
+		elif t.hill and tool.kind != "bulldoze":
+			parts.append("hill: double cost")
 		if p.ready:
 			parts.append("starts growing")
 		if p.helps > 0:
