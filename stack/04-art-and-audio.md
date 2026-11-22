@@ -1,9 +1,12 @@
 # 04 — Art and audio
 
-Everything is made by scripts in the repo, so it can be changed, re-rendered and
-reviewed like code. No AI image, music or voice services ([01](01-tech-stack.md)).
-Music the owner made, or assets the owner bought with a licence that covers it, are
-fine. Record each one in the game's `docs/credits.md`.
+Art and sound effects are made by scripts in the repo, so they can be changed,
+re-rendered and reviewed like code. **Music comes from the owner**, who makes tracks
+in Suno on a paid plan that allows using them in our games (approved 2026-11-22). AI
+agents never generate images, music or voices themselves, and no other outside AI
+service is used without the owner's yes ([01](01-tech-stack.md)). Assets the owner
+bought with a licence that covers games are fine too. Record every outside asset in
+the game's `docs/credits.md`.
 
 ## Art: Blender scripts
 
@@ -45,8 +48,14 @@ Rules from experience:
 
 ## Audio
 
-- Default: synthesised by code. `audio/src/make_audio.py` (numpy, `requirements.txt`)
-  writes WAVs; Godot imports them (music as Ogg Vorbis, loops marked in the import).
+- **Music**: the owner's Suno tracks. Ask for what the game needs (the mood, tempo,
+  length, and whether it loops), describing it by feel. Never name another work, artist
+  or composer to imitate (originality, [00](00-principles.md)). Store tracks as
+  `audio/music/<id>.ogg`, set looping in the import, and match loudness across tracks.
+  Add each one to `docs/credits.md`: title, made by the owner with Suno (version),
+  the date, and "paid plan".
+- **Sound effects**: synthesised by code. `audio/src/make_audio.py` (numpy,
+  `requirements.txt`) writes WAVs, which Godot imports.
 - `audio/manifest.json` maps ids (`"scrap_yard"`, `"coin"`) to files. Code plays sounds
   by id (`Audio.music("scrap_yard")`); an unknown id is skipped with a warning.
 - Three buses: Master, Music, Effects. The settings screen controls each.

@@ -60,7 +60,8 @@ Windows drive: Windows Godot works badly with projects inside WSL's file system.
 - publishing or distributing anything beyond this PC's Arcade (stores, websites, uploads)
 - network features, telemetry, or running other programs from a game
 - a game that needs the keyboard (the mouse-first exception)
-- using any outside AI service for game content (images, music, voices)
+- using any outside AI service for game content (images, music, voices); the owner's
+  own Suno tracks are already approved for music ([stack/04](stack/04-art-and-audio.md))
 - adding a dependency, addon or new tool, or changing a pinned version
 - deleting a repo or branch others use, rewriting history, or force-pushing
 
