@@ -85,8 +85,7 @@ It answers one question: "is it catchy?"
 - score, combo, stars, best score saved
 
 The art is placeholder: isometric blocks drawn in code, toy-coloured and readable.
-There's no sound yet. Final art (Blender-rendered buildings) and sound come once the
-owner has played the prototype.
+Final art (Blender-rendered buildings) comes next; sound and music arrived in 0.3.
 
 ## Art direction
 A sunny toy-town diorama, isometric. Green, blue and yellow zone colours, cream walls,
@@ -95,8 +94,12 @@ score pops float up from the buildings. Nostalgic for classic city builders by m
 only: none of SimCity's names, its demand bars, advisors, monster disaster or look.
 
 ## Audio direction
-Bright, bouncy, synthesised: a growth "pop" that rises in pitch with the combo, a coin
-tick, a fire alarm, and a level-complete fanfare. To come after the prototype.
+Music: "Building a City", the owner's sunny toy-town theme (Suno), looping from the
+title through the levels. Effects: bright, bouncy and synthesised
+(`audio/src/make_audio.py`). A growth "pop" climbs in pitch with the combo and the
+stage, and there are toks, thuds and crunches for building, a fire alarm, a level-complete
+fanfare and a bell per star. Every sound is quieter than the music's peaks and
+rate-limited, so a booming town sounds busy, not noisy.
 
 ## Targets
 - Platform: Windows 10/11, launched from Arcade.

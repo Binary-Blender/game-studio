@@ -90,6 +90,7 @@ static func button(text: String, min_size := Vector2(160, 52), size := 20) -> Bu
 	b.custom_minimum_size = min_size
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE   # mouse-driven: no keyboard focus rings
+	b.pressed.connect(click_sound)
 	return b
 
 
@@ -130,6 +131,14 @@ static func stars(count: int, lit: int, size := 28.0) -> Control:
 			var centre := Vector2(size * 0.55 + i * size * 1.15, size * 0.5)
 			c.draw_colored_polygon(star_points(centre, size * 0.5), GOLD if i < lit else Color(1, 1, 1, 0.18)))
 	return c
+
+
+## The button click, from wherever a button lives (Style has no node of its own).
+static func click_sound() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var audio := tree.root.get_node_or_null("Audio") if tree != null else null
+	if audio != null:
+		audio.play("click")
 
 
 static func thousands(n: int) -> String:

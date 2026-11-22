@@ -8,7 +8,7 @@ extends Node
 ## progress to their own folder, never the player's.
 ##   --demo-level=N          start level N (1-based) instead of the title
 ##   --demo-play=SECONDS     the walkthrough bot plays that long first, instantly
-##   --demo-screen=game|intro|pause|results   what to show (default: game);
+##   --demo-screen=game|intro|pause|settings|results   what to show (default: game);
 ##                           without --demo-level, "cover" shows the logo for the Arcade cover
 ##   --demo-tool=shop        select a tool
 ##   --demo-hover=X,Y        hover a cell, so its outline and info line show
@@ -21,7 +21,11 @@ const DB := preload("res://scripts/db.gd")
 var screen: Control
 
 
+const MUSIC := "building_a_city"
+
+
 func _ready() -> void:
+	get_tree().root.get_node("Audio").play_music(MUSIC)
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.has("level"):
 		var progress: Node = get_tree().root.get_node("Progress")

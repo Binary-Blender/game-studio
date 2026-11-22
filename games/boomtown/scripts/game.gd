@@ -39,6 +39,9 @@ var _info: Label
 var _tool_buttons := {}
 var _overlay: Control
 var _over_delay := 0.0
+var _audio: Node
+var _last_multiplier := 1
+var _last_tick := -1
 
 
 func _ready() -> void:
@@ -48,6 +51,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_resize)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	theme = Style.theme()
+	_audio = get_tree().root.get_node("Audio")
 
 
 func _on_resize() -> void:
@@ -74,6 +78,7 @@ func _process(delta: float) -> void:
 		return
 	if phase == "playing":
 		city.update(delta)
+		_countdown()
 		if city.state != "playing":
 			phase = "over"
 			board.interactive = false
@@ -127,6 +132,9 @@ func _build() -> void:
 	board.interactive = false
 	_fit_board()
 	add_child(board)
+	board.happened.connect(_on_city_event)
+	board.refused.connect(func(_reason: String) -> void: _audio.play("error"))
+	board.turned.connect(func() -> void: _audio.play("turn"))
 
 	# Top bar: level, clock, population, coins, score, combo, pause.
 	var top := Style.panel(Style.PANEL, 0, 10)
@@ -194,6 +202,45 @@ func _build() -> void:
 	for step in [-1, 1]:
 		tools.add_child(_turn_button(step))
 	select_tool("road")
+
+
+# --- sound ---------------------------------------------------------------------------
+
+## The sound for a city event, as [id, pitch], or [] for none. Growth pops climb in pitch
+## with the combo and the stage, so a booming town sounds like it's going up.
+static func sound_for(e: Dictionary) -> Array:
+	match e.kind:
+		"placed":
+			return [{"road": "road", "bulldoze": "bulldoze"}.get(e.tool, "place"), 1.0]
+		"grew":
+			if e.points == 0:
+				return []
+			return ["pop", 1.0 + 0.06 * (e.multiplier - 1) + 0.04 * (e.level - 1)]
+		"won":
+			return ["win", 1.0]
+		"lost":
+			return ["lose", 1.0]
+		"fire", "fire_out", "burned", "combo_lost":
+			return [e.kind, 1.0]
+	return []
+
+
+func _on_city_event(e: Dictionary) -> void:
+	var sound := sound_for(e)
+	if not sound.is_empty():
+		_audio.play(sound[0], sound[1])
+	if e.kind == "grew" and e.points > 0 and e.multiplier > _last_multiplier:
+		_audio.play("combo_up", 1.0 + 0.05 * (e.multiplier - 2))
+	if e.kind in ["grew", "combo_lost"]:
+		_last_multiplier = 1 if e.kind == "combo_lost" else int(e.multiplier)
+
+
+## A tick each second through the last ten, a little higher for the last three.
+func _countdown() -> void:
+	var secs := int(ceil(city.time_left))
+	if secs <= 10 and secs > 0 and secs != _last_tick and city.state == "playing":
+		_last_tick = secs
+		_audio.play("tick", 1.25 if secs <= 3 else 1.0)
 
 
 ## A round button with a curved arrow that turns the map a quarter turn.
@@ -282,7 +329,7 @@ func _show_intro() -> void:
 
 func _show_pause() -> void:
 	var body := _open_overlay("Paused")
-	for item in [["Resume", toggle_pause], ["Restart", func() -> void: finished.emit("retry")], ["Levels", func() -> void: finished.emit("levels")]]:
+	for item in [["Resume", toggle_pause], ["Settings", open_settings], ["Restart", func() -> void: finished.emit("retry")], ["Levels", func() -> void: finished.emit("levels")]]:
 		var b: Button = Style.primary(item[0]) if item[0] == "Resume" else Style.button(item[0], Vector2(200, 52))
 		b.pressed.connect(item[1])
 		body.add_child(b)
@@ -293,6 +340,8 @@ func _show_results() -> void:
 	var stars := city.stars()
 	var body := _open_overlay("Boomtown!" if won else "Time's up")
 	body.add_child(Style.stars(3, stars, 54.0))
+	for i in stars:
+		get_tree().create_timer(0.3 + 0.3 * i).timeout.connect(_audio.play.bind("star", 1.0 + 0.12 * i))
 	body.add_child(Style.label("Score %s" % Style.thousands(city.score), 30, Style.TEXT, true))
 	if won:
 		body.add_child(Style.label("Time bonus +%s" % Style.thousands(city.time_bonus), 18, Style.GOOD))
@@ -311,6 +360,14 @@ func _show_results() -> void:
 		var b: Button = Style.primary(item[0]) if row.get_child_count() == 0 else Style.button(item[0], Vector2(160, 60))
 		b.pressed.connect(func() -> void: finished.emit(item[1]))
 		row.add_child(b)
+
+
+## The Settings card over the pause menu (or anything else); returns it for tests.
+func open_settings() -> Control:
+	const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+	var panel := SettingsPanel.new()
+	add_child(panel)
+	return panel
 
 
 ## A dimmed backdrop with a centred card; returns the card's column to fill.
@@ -364,6 +421,10 @@ func demo(seconds: float, screen: String, tool_id: String, hover: Vector2i) -> v
 		"pause":
 			phase = "playing"
 			toggle_pause()
+		"settings":
+			phase = "playing"
+			toggle_pause()
+			open_settings()
 		"results":
 			phase = "playing"
 			while city.state == "playing":

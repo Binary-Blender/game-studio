@@ -91,10 +91,20 @@ func _ready() -> void:
 	full.set_meta("shortcut", "toggle_fullscreen")
 	full.pressed.connect(func() -> void: get_tree().root.get_node("Settings").toggle_fullscreen())
 	corner.add_child(full)
+	var settings_button := Style.button("Settings", Vector2(136, 48), 18)
+	settings_button.pressed.connect(open_settings)
+	corner.add_child(settings_button)
 	var quit := Style.button("Quit", Vector2(136, 48), 18)
 	quit.set_meta("shortcut", "back")
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	corner.add_child(quit)
+
+
+func open_settings() -> Control:
+	const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+	var panel := SettingsPanel.new()
+	add_child(panel)
+	return panel
 
 
 ## A busy little town behind the menu, built the same way every time.
@@ -115,7 +125,7 @@ func _fit() -> void:
 	if _board != null:
 		_board.fit(Rect2(Vector2(-80, 60), view + Vector2(160, 40)))
 	if _corner != null:
-		_corner.position = view - Vector2(300, 76)
+		_corner.position = view - Vector2(448, 76)
 
 
 func _card(index: int, progress: Node) -> Button:
@@ -129,6 +139,7 @@ func _card(index: int, progress: Node) -> Button:
 	card.add_theme_stylebox_override("hover", Style.box(Style.PANEL_LIGHT, 14, Style.GOLD, 4, 16))
 	card.add_theme_stylebox_override("pressed", Style.box(Style.PANEL_LIGHT, 14, Style.GOLD, 4, 16))
 	card.add_theme_stylebox_override("disabled", Style.box(Color(Style.PANEL, 0.8), 14, Color.TRANSPARENT, 0, 16))
+	card.pressed.connect(Style.click_sound)
 	card.pressed.connect(func() -> void: level_chosen.emit(index))
 	var column := VBoxContainer.new()
 	column.set_anchors_preset(PRESET_FULL_RECT)

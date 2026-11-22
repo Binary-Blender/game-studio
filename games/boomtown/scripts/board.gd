@@ -7,6 +7,10 @@ extends Node2D
 ## Placeholder art: every building is boxes and roofs drawn here from scripts/ui/style.gd.
 
 signal happened(event: Dictionary)
+## A click that couldn't happen (the reason a player reads), and a turn of the map:
+## the level plays their sounds.
+signal refused(reason: String)
+signal turned
 
 const City := preload("res://scripts/city/city.gd")
 const Style := preload("res://scripts/ui/style.gd")
@@ -65,6 +69,7 @@ func rotate_view(step: int) -> void:
 	hover = NO_CELL
 	_last_cell = NO_CELL
 	fit(_area)
+	turned.emit()
 
 
 ## The map's width and height as currently turned.
@@ -191,6 +196,7 @@ func press(cell: Vector2i, right := false) -> String:
 	var result := city.click(cell, "bulldoze" if right else tool)
 	if result != "placed" and result != "fire" and city.in_bounds(cell):
 		_popup(cell, result, Style.BAD, 0.55)
+		refused.emit(result)
 	return result
 
 

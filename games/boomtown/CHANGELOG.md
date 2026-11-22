@@ -3,6 +3,20 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.3.0
+
+- **Music**: "Building a City", the owner's theme, plays from the title through every
+  level and loops.
+- **Sound effects** for everything: a pop for each building that grows (it climbs in
+  pitch as the combo builds), a sparkle when the multiplier goes up and a fall when
+  it's lost, toks and thuds for lots and roads, a crunch for the bulldozer, a fire
+  alarm, the hiss of a fire put out, a collapse when one burns down, a tick through
+  the last ten seconds, a fanfare for winning, a falling phrase for time's up, a bell
+  per star, a swoosh when the map turns, button clicks, and a dull blip when a click
+  can't happen.
+- **Settings** (title screen and pause menu): master, music and sound-effects volume,
+  and fullscreen.
+
 ## 0.2.0
 
 - **Turn the map**: the two round buttons at the right of the toolbar turn the town a

@@ -21,8 +21,10 @@ So tests and the walkthrough bot play the real rules without a window.
 | `scripts/city/bot.gd` | The walkthrough bot: a simple street-grid plan built as coins allow, fires put out after 1.5 s. |
 | `scripts/db.gd` | Loads `data/*.json` once. |
 | `scripts/ui/style.gd` | Palette, fonts (Bahnschrift), theme, label/button/panel/star builders. |
-| `Settings` (`autoload/settings.gd`) | Window mode and volume, saved to `user://settings.cfg`. |
+| `Settings` (`autoload/settings.gd`) | Window mode and the master, music and effects volumes (driving the buses in `default_bus_layout.tres`), saved to `user://settings.cfg`. |
 | `Controls` (`autoload/controls.gd`) | The optional keyboard shortcuts (Esc, F11, Q/E to turn); each duplicates an on-screen button. |
+| `Audio` (`autoload/audio.gd`) | Plays sounds by id from `audio/manifest.json` on the Effects bus (a pool of 12 players, a minimum gap per sound) and the music on the Music bus; music isn't started in headless runs. |
+| `scripts/ui/settings_panel.gd` | The Settings card (master/music/effects sliders, fullscreen), from the title and the pause menu. |
 | `Progress` (`autoload/progress.gd`) | Best score and stars per level, in `user://saves/progress.json` (safe write, `.bak`). |
 
 ## Data
@@ -34,6 +36,15 @@ So tests and the walkthrough bot play the real rules without a window.
   tiles on the edge; the bot builds from the first), time, target population, starting
   coins, tools, stars `[two, three]` score thresholds, fires (`first`, `every`, `burn`
   seconds, or null).
+
+## Sound
+- `audio/src/make_audio.py` (numpy, pinned) synthesises `audio/sfx/*.wav` from recipes
+  with fixed seeds: a rerun is byte-identical. It prints each sound's peak and RMS.
+- `audio/manifest.json`: `sounds` (id → file, `volume_db` trim, `min_gap_ms`) and
+  `music` (id → file). The theme's looping is set in its `.mp3.import`.
+- `Game.sound_for(event)` maps city events to `[id, pitch]`; growth pops climb with the
+  combo and stage. The level also plays combo-up, the countdown ticks, errors and turns.
+- Buses: Master, Music, Effects (`default_bus_layout.tres`).
 
 ## Rules worth knowing
 - A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
@@ -56,7 +67,7 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 |---|---|
 | `--demo-level=N` | Level N (1-based), on a fixed seed |
 | `--demo-play=SECONDS` | The bot plays that long first, instantly |
-| `--demo-screen=game\|intro\|pause\|results` | Which screen to hold on (default: game) |
+| `--demo-screen=game\|intro\|pause\|settings\|results` | Which screen to hold on (default: game) |
 | `--demo-tool=shop` | Selects a tool |
 | `--demo-hover=X,Y` | Hovers a cell: outline, radius tint and the info line |
 | `--demo-turns=N` | The map turned N quarter turns |
@@ -70,5 +81,6 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 | `tests/test_walkthrough.gd` | The bot wins every level with time to spare, and scores below two stars (prints its scores for tuning). |
 | `tests/test_screens.gd` | Title cards and unlocking, building with real mouse events, drag painting (and across the HUD), clicking fires by their flames, turning the map (picking at all four turns, buttons, Q), hover info, Esc pause, results saving. |
 | `tests/test_progress.gd` | Saves round-trip, backups rescue a damaged file, values are clamped, levels unlock in order. |
+| `tests/test_audio.gd` | Every sound exists and is used, buses and volume settings, rate limiting, event-to-sound mapping, a live level's sounds, the theme loops, the Settings panel (on a test file). |
 | `tests/test_settings.gd` | Settings save, load, clamp and fall back. |
 | `tests/test_controls.gd` | Every keyboard shortcut also has an on-screen button, and no key does two things. |

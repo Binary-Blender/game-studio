@@ -1,0 +1,91 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up when many things happen at once (a burst of growth).  music: the owner's Suno tracks (stack/04), looping set in each .import, played on the Music bus.",
+  "sounds": {
+    "pop": {
+      "file": "sfx/pop.wav",
+      "volume_db": 0,
+      "min_gap_ms": 35
+    },
+    "place": {
+      "file": "sfx/place.wav",
+      "volume_db": 0,
+      "min_gap_ms": 40
+    },
+    "road": {
+      "file": "sfx/road.wav",
+      "volume_db": 0,
+      "min_gap_ms": 40
+    },
+    "bulldoze": {
+      "file": "sfx/bulldoze.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "error": {
+      "file": "sfx/error.wav",
+      "volume_db": 0,
+      "min_gap_ms": 120
+    },
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "combo_up": {
+      "file": "sfx/combo_up.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "combo_lost": {
+      "file": "sfx/combo_lost.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "fire": {
+      "file": "sfx/fire.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "fire_out": {
+      "file": "sfx/fire_out.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "burned": {
+      "file": "sfx/burned.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "tick": {
+      "file": "sfx/tick.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "win": {
+      "file": "sfx/win.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "lose": {
+      "file": "sfx/lose.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "star": {
+      "file": "sfx/star.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "turn": {
+      "file": "sfx/turn.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    }
+  },
+  "music": {
+    "building_a_city": {
+      "file": "music/building_a_city.mp3",
+      "volume_db": 0
+    }
+  }
+}

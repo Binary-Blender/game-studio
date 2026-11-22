@@ -1,0 +1,108 @@
+extends Node
+## Plays Boomtown's sounds by id (audio/manifest.json), on the Effects bus, from a small
+## pool of players so overlapping sounds don't cut each other off. A sound played again
+## within its min_gap_ms is skipped, so a burst of growth sounds like a lively town, not
+## a wall of noise. An unknown id is skipped with a warning (stack/04-art-and-audio.md).
+## Music (the owner's Suno tracks, "music" in the manifest) plays on the Music bus and
+## carries on across screens; each track's looping is set in its .import file.
+
+const MANIFEST := "res://audio/manifest.json"
+const VOICES := 12
+
+## The last sound actually played, for tests.
+var last_played := ""
+var music: AudioStreamPlayer
+
+var _sounds := {}   # id -> {"stream", "volume_db", "min_gap_ms"}
+var _tracks := {}   # id -> {"stream", "volume_db"}
+## The track playing (or last asked for), for tests.
+var current_track := ""
+var _last_at := {}  # id -> Time.get_ticks_msec() when last played
+var _players: Array = []
+var _next := 0
+var _warned := {}
+
+
+func _ready() -> void:
+	var json := JSON.new()
+	var manifest = json.data if json.parse(FileAccess.get_file_as_string(MANIFEST)) == OK else {}
+	var sounds = manifest.get("sounds", {}) if manifest is Dictionary else {}
+	for id: String in sounds:
+		var entry: Dictionary = sounds[id]
+		var stream: AudioStream = load("res://audio/" + str(entry.file))
+		if stream == null:
+			push_warning("Sound %s: can't load audio/%s" % [id, entry.file])
+			continue
+		_sounds[id] = {"stream": stream, "volume_db": float(entry.get("volume_db", 0)), "min_gap_ms": int(entry.get("min_gap_ms", 0))}
+	var tracks = manifest.get("music", {}) if manifest is Dictionary else {}
+	for id: String in tracks:
+		var stream: AudioStream = load("res://audio/" + str(tracks[id].file))
+		if stream != null:
+			_tracks[id] = {"stream": stream, "volume_db": float(tracks[id].get("volume_db", 0))}
+	for i in VOICES:
+		var player := AudioStreamPlayer.new()
+		player.bus = "Effects"
+		add_child(player)
+		_players.append(player)
+	music = AudioStreamPlayer.new()
+	music.bus = "Music"
+	add_child(music)
+
+
+func has_sound(id: String) -> bool:
+	return _sounds.has(id)
+
+
+## Plays a sound, optionally pitched (1.0 = as made). False if it's unknown or too soon.
+func play(id: String, pitch := 1.0) -> bool:
+	if not _sounds.has(id):
+		if not _warned.has(id):
+			_warned[id] = true
+			push_warning("No sound called %s in audio/manifest.json" % id)
+		return false
+	var sound: Dictionary = _sounds[id]
+	var now := Time.get_ticks_msec()
+	if _last_at.has(id) and now - int(_last_at[id]) < int(sound.min_gap_ms):
+		return false
+	_last_at[id] = now
+	var player := _free_player()
+	player.stream = sound.stream
+	player.volume_db = sound.volume_db
+	player.pitch_scale = pitch
+	player.play()
+	last_played = id
+	return true
+
+
+## Starts a music track, unless it's already the one playing (so moving between the
+## title and a level doesn't restart the song). False if there's no such track.
+func play_music(id: String) -> bool:
+	if not _tracks.has(id):
+		push_warning("No music called %s in audio/manifest.json" % id)
+		return false
+	if current_track == id and (music.playing or DisplayServer.get_name() == "headless"):
+		return true
+	current_track = id
+	music.stream = _tracks[id].stream
+	music.volume_db = _tracks[id].volume_db
+	# Headless runs (tests, CI, the release smoke test) can't be heard, and their dummy
+	# audio driver stops mixing before exit, so a playing MP3 is reported as leaked.
+	if DisplayServer.get_name() != "headless":
+		music.play()
+	return true
+
+
+func has_track(id: String) -> bool:
+	return _tracks.has(id)
+
+
+## An idle player, or (all busy) the one started longest ago.
+func _free_player() -> AudioStreamPlayer:
+	for i in VOICES:
+		var player: AudioStreamPlayer = _players[(_next + i) % VOICES]
+		if not player.playing:
+			_next = (_next + i + 1) % VOICES
+			return player
+	var oldest: AudioStreamPlayer = _players[_next]
+	_next = (_next + 1) % VOICES
+	return oldest
