@@ -84,11 +84,13 @@ It answers one question: "is it catchy?"
   Hot Summer (fires)
 - score, combo, stars, best score saved
 
-The art is placeholder: isometric blocks drawn in code, toy-coloured and readable.
-Final art (Blender-rendered buildings) comes next; sound and music arrived in 0.3.
+Sound and music arrived in 0.3. Blender-rendered buildings arrived in 0.4: two designs
+per zone and stage, from four sides.
 
 ## Art direction
-A sunny toy-town diorama, isometric. Green, blue and yellow zone colours, cream walls,
+A sunny toy-town diorama, isometric: chunky bevelled toy buildings rendered in Blender
+(`art_src/`), lit from the upper left, with soft contact shadows; the ground, roads and
+effects drawn in code. Green, blue and yellow zone colours, cream walls,
 red roofs, grey roads. Buildings visibly grow taller and fuller with each stage, and
 score pops float up from the buildings. Nostalgic for classic city builders by mood
 only: none of SimCity's names, its demand bars, advisors, monster disaster or look.

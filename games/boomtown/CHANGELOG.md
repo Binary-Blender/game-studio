@@ -3,6 +3,17 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.4.0
+
+- **Real buildings**: every zone and stage is now a Blender-rendered toy building, two
+  designs each, from cottages, corner shops and sawtooth workshops up to apartment
+  blocks, glass office towers and silo plants. Each is rendered from all four sides,
+  so turning the map shows the other faces. Factories puff smoke from their real
+  chimneys.
+- **See-through buildings**: a building standing in front of the tile under the mouse
+  fades out, so you can always see (and click) what you're pointing at.
+- A new cover for Arcade, made from the new town.
+
 ## 0.3.0
 
 - **Music**: "Building a City", the owner's theme, plays from the title through every

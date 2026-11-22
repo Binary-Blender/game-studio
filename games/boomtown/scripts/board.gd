@@ -14,8 +14,10 @@ signal turned
 
 const City := preload("res://scripts/city/city.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Art := preload("res://scripts/art.gd")
 const NO_CELL := Vector2i(-99, -99)
-## Building heights per stage, in units of a 32 px half-tile (scaled with the map).
+## Placeholder building heights per stage, in units of a 32 px half-tile (scaled with
+## the map): used only when there's no Blender art (scripts/art.gd).
 const HEIGHT := {"home": [0, 13, 24, 46], "shop": [0, 15, 30, 54], "factory": [0, 18, 24, 30]}
 const FOOTPRINT := [0.0, 0.5, 0.66, 0.78]
 const BADGE := {"road": "Road?", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
@@ -49,6 +51,11 @@ var _time := 0.0
 var _preview_key := ""
 var _preview := {}
 var _area := Rect2()
+
+
+func _ready() -> void:
+	# The sprites are drawn at about 60% of their rendered size: mipmaps keep them smooth.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 ## Scales and centres the map in `area` (screen pixels).
@@ -147,7 +154,7 @@ func cell_at(p: Vector2) -> Vector2i:
 		if t.fire <= 0.0 or (hit != NO_CELL and depth(c) < depth(hit)):
 			continue
 		var base := cell_to_pos(c)
-		var top: float = base.y - HEIGHT[t.type][t.level] * s - 110.0 * s
+		var top: float = base.y - building_height(c) - 80.0 * s
 		if absf(p.x - base.x) <= half.x * 0.9 and p.y >= top and p.y <= base.y + half.y:
 			hit = c
 	return hit if hit != NO_CELL else pos_to_cell(p)
@@ -336,12 +343,61 @@ func _closed(points: PackedVector2Array) -> PackedVector2Array:
 	return p
 
 
+## How far above its tile's centre a building reaches on screen (0 for an empty lot).
+func building_height(cell: Vector2i) -> float:
+	var t := city.tile(cell)
+	if not City.ZONES.has(t.type) or t.level == 0:
+		return 0.0
+	var art := Art.sprite(t.type, t.level, cell, turns)
+	if not art.is_empty():
+		return art.top * half.x / art.half_tile_px
+	return HEIGHT[t.type][t.level] * half.x / 32.0 + half.y
+
+
 func _draw_building(cell: Vector2i) -> void:
 	var t := city.tile(cell)
 	if not City.ZONES.has(t.type) or t.level == 0:
 		return
 	var c := cell_to_pos(cell)
 	var s := half.x / 32.0
+	var art := Art.sprite(t.type, t.level, cell, turns)
+	if art.is_empty():
+		_draw_placeholder(cell, t, c, s)
+		return
+	var k: float = half.x / art.half_tile_px
+	var see_through := city.in_bounds(hover) and occludes(cell, hover)
+	draw_texture_rect(art.texture, Rect2(c - art.anchor * k, art.canvas * k), false, Color(1, 1, 1, 0.3) if see_through else Color.WHITE)
+	if t.fire > 0.0:
+		_flames(c, 0.7, building_height(cell) - half.y * 0.2, s)
+	else:
+		for point: Array in art.smoke:
+			_smoke(c + Vector2(point[0], point[1]) * k, s, cell)
+
+
+## True when the building on `cell` stands in front of `target` and covers its tile's
+## centre on screen. Such buildings are drawn see-through while `target` is hovered, so
+## the player can always see what they're pointing at.
+func occludes(cell: Vector2i, target: Vector2i) -> bool:
+	if cell == target or depth(cell) <= depth(target):
+		return false
+	var height := building_height(cell)
+	if height <= 0.0:
+		return false
+	var base := cell_to_pos(cell)
+	var point := cell_to_pos(target)
+	return absf(point.x - base.x) < half.x * 0.9 and point.y < base.y + half.y * 0.5 and point.y > base.y - height
+
+
+## Puffs drifting up from a chimney top.
+func _smoke(top: Vector2, s: float, cell: Vector2i) -> void:
+	for i in 3:
+		var phase := fmod(_time * 0.6 + i / 3.0 + cell.x * 0.13 + top.x * 0.01, 1.0)
+		draw_circle(top + Vector2(phase * 10.0 * s, -phase * 26.0 * s), (3.0 + phase * 6.0) * s, Color(0.9, 0.9, 0.9, 0.6 * (1.0 - phase)))
+
+
+## The code-drawn blocks the game used before the Blender art; kept for any zone or stage
+## that has no sprite yet.
+func _draw_placeholder(cell: Vector2i, t: Dictionary, c: Vector2, s: float) -> void:
 	var f: float = FOOTPRINT[t.level]
 	var h: float = HEIGHT[t.type][t.level] * s
 	var wall: Color = Style.WALL[t.type]
@@ -363,10 +419,7 @@ func _draw_building(cell: Vector2i) -> void:
 			var stack_pos := c + Vector2(half.x * f * 0.45, -half.y * f * 0.2)
 			_block(stack_pos, 0.16, h, (18.0 + 8.0 * t.level) * s, Color("9a9ea6"), Color("7c8088"), Color("5b5f66"), 0)
 			if t.fire <= 0.0:
-				var top := stack_pos + Vector2(0, -h - (18.0 + 8.0 * t.level) * s)
-				for i in 3:
-					var phase := fmod(_time * 0.6 + i / 3.0 + cell.x * 0.13, 1.0)
-					draw_circle(top + Vector2(phase * 10.0 * s, -phase * 26.0 * s), (3.0 + phase * 6.0) * s, Color(0.85, 0.85, 0.85, 0.55 * (1.0 - phase)))
+				_smoke(stack_pos + Vector2(0, -h - (18.0 + 8.0 * t.level) * s), s, cell)
 	if t.fire > 0.0:
 		_flames(c, f, h, s)
 
@@ -443,10 +496,10 @@ func _draw_badge(cell: Vector2i) -> void:
 		return
 	var c := cell_to_pos(cell)
 	var s := half.x / 32.0
-	var top: float = HEIGHT[t.type][t.level] * s + half.y + 10.0 * s
+	var top: float = maxf(building_height(cell), half.y) + 6.0 * s
 	if t.fire > 0.0:
 		var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 1.0
-		var at := c + Vector2(0, maxf(-top - 52.0 * s, min_badge_y + 14.0 * s - c.y))
+		var at := c + Vector2(0, maxf(-top - 46.0 * s, min_badge_y + 14.0 * s - c.y))
 		draw_circle(at, 13.0 * s, Color.WHITE)
 		draw_arc(at, 10.0 * s, -PI / 2.0, -PI / 2.0 + TAU * clampf(t.fire / burn, 0.0, 1.0), 24, Style.BAD, 5.0 * s)
 		return

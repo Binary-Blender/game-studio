@@ -16,7 +16,8 @@ So tests and the walkthrough bot play the real rules without a window.
 | `main.tscn` (`scripts/main.gd`) | Switches between the title and a level; the Esc/F11 shortcuts; demo arguments. |
 | `scripts/ui/title.gd` | Title and level select: the bot-built town behind, a card per level (stars, best, locked), Fullscreen, Quit. `cover_mode()` makes the Arcade cover. |
 | `scripts/game.gd` | One level: intro card, HUD, toolbar, hover info line, pause, results (records progress). |
-| `scripts/board.gd` | Isometric drawing (placeholder art: boxes, roofs, windows, smoke, flames), turning the view (`turns`, `to_view`/`from_view`: the city never changes, only how it's laid out), mouse input (fires are clicked by their flames), drag painting, score popups, hover outline and radius tint, preview cache. |
+| `scripts/art.gd` | The building sprites from `art/buildings/manifest.json`: which design and side each lot shows. |
+| `scripts/board.gd` | Isometric drawing (building sprites, or code-drawn blocks without art; ground, roads, smoke, flames, see-through buildings in front of the hovered tile), turning the view (`turns`, `to_view`/`from_view`: the city never changes, only how it's laid out), mouse input (fires are clicked by their flames), drag painting, score popups, hover outline and radius tint, preview cache. |
 | `scripts/city/city.gd` | Every rule: placing, bulldozing, roads reaching the highway, what each zone needs, growth on a fixed 0.25 s tick, coins, score, combo, fires, win/lose, stars, previews. |
 | `scripts/city/bot.gd` | The walkthrough bot: a simple street-grid plan built as coins allow, fires put out after 1.5 s. |
 | `scripts/db.gd` | Loads `data/*.json` once. |
@@ -36,6 +37,22 @@ So tests and the walkthrough bot play the real rules without a window.
   tiles on the edge; the bot builds from the first), time, target population, starting
   coins, tools, stars `[two, three]` score thresholds, fires (`first`, `every`, `burn`
   seconds, or null).
+
+## Art
+- `art_src/toytown.py` is the Blender kit: a 2:1 isometric orthographic camera matched
+  to the board (one tile = a 128 x 64 px diamond centred on the anchor (112, 300) of a
+  224 x 336 canvas; board cell (x, y) is Blender (x, -y)), a screen-fixed sun, a shadow
+  catcher, and box/gable/cylinder/window helpers.
+- `art_src/buildings.py` models two designs per zone and stage and renders each from
+  four sides to `art/buildings/<zone>_<stage>_<design>_<side>.png`, plus `manifest.json`
+  (per side: the drawn top, in px above the anchor, and chimney points for smoke).
+  `-- names` re-renders just those. All 72 take about 6 minutes on the laptop; hold
+  the GPU lock.
+- `scripts/art.gd` picks a lot's design and facing from its cell (stable), and the side
+  from `(map turn + facing) % 4`. `board.building_height()` (the sprite's top, scaled)
+  places badges and flames and sizes the fire hit-box. `board.occludes()` decides
+  which buildings fade while a tile behind them is hovered. Missing art falls back to
+  the code-drawn blocks.
 
 ## Sound
 - `audio/src/make_audio.py` (numpy, pinned) synthesises `audio/sfx/*.wav` from recipes

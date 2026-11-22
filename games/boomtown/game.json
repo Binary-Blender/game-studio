@@ -4,7 +4,7 @@
   "tagline": "Build a city against the clock.",
   "description": "An arcade city builder. Paint homes, shops and factories, join them to the highway, and keep everyone happy until the town booms. Hit the population target before the clock runs out, chain growth into combos, put out fires, and earn three stars. Played entirely with the mouse.",
   "developer": "Binary Blender",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "cover": "cover.png",
   "exe": "Boomtown.exe",
   "accent": "#ff8a3d"

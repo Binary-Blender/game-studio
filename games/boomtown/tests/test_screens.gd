@@ -131,6 +131,17 @@ func run(t) -> void:
 		t.check(board.turns == 1, "clicking it turns the map")
 		board.rotate_view(-1)
 
+	# A tall building in front of a hovered tile turns see-through; one behind it doesn't.
+	var front: Dictionary = game.city.tile(Vector2i(5, 9))
+	front.type = "shop"
+	front.level = 3
+	t.check(board.occludes(Vector2i(5, 9), Vector2i(4, 8)), "a tower just in front of a tile covers it (and is drawn see-through)")
+	t.check(not board.occludes(Vector2i(5, 9), Vector2i(6, 10)), "a building behind a tile doesn't")
+	t.check(not board.occludes(Vector2i(5, 9), Vector2i(5, 9)), "a building doesn't hide itself")
+	front.type = "grass"
+	front.level = 0
+	t.check(not board.occludes(Vector2i(5, 9), Vector2i(4, 8)), "an empty tile hides nothing")
+
 	board.hover = Vector2i(7, 5)
 	t.check(game.info_text().begins_with("Road: 10 coins"), "hovering shows what a click would cost (%s)" % game.info_text())
 	board.hover = Vector2i(1, 5)
