@@ -30,8 +30,8 @@ Windows drive: Windows Godot works badly with projects inside WSL's file system.
 2. **Our own IP only.** Borrow genres, mechanics and moods; never another work's
    names, characters, designs, levels, music or look, even renamed.
 3. **Offline and respectful by default.** No network, telemetry, accounts or ads in
-   games; saves never get lost; keyboard and gamepad always work. Exceptions only
-   with the owner's yes recorded in `game.json`. ([stack/11](stack/11-player-trust.md))
+   games; saves never get lost. Exceptions only with the owner's yes recorded in
+   `game.json`. ([stack/11](stack/11-player-trust.md))
 4. **Pin every dependency exactly.** Tools in `tools/versions.json` with checksums,
    npm exact and locked, Python `==`, Actions `@vX.Y.Z`. Never `^`, `~`, ranges or
    `latest`. ([stack/01](stack/01-tech-stack.md))
@@ -39,16 +39,19 @@ Windows drive: Windows Godot works badly with projects inside WSL's file system.
    every merge. Never weaken or skip a test to get green.
 6. **See it, then play it.** Record real frames and look at them; play the change
    from Arcade. Headless tests can't see the screen. ([stack/07](stack/07-testing-and-qa.md))
-7. **Static types in GDScript.** Never `:=` on an untyped value. `preload` constants,
-   not `class_name`. Input through actions only. ([stack/03](stack/03-gdscript.md))
-8. **Low-end first.** Compatibility renderer; the budgets hold on an Iris Xe laptop.
+7. **Mouse first.** Every game is played 100% with the mouse; keyboard shortcuts
+   are optional extras that each duplicate an on-screen button. A game that needs
+   the keyboard is an owner-approved exception. ([stack/03](stack/03-gdscript.md))
+8. **Static types in GDScript.** Never `:=` on an untyped value. `preload` constants,
+   not `class_name`. ([stack/03](stack/03-gdscript.md))
+9. **Low-end first.** Compatibility renderer; the budgets hold on an Iris Xe laptop.
    ([stack/05](stack/05-performance.md))
-9. **Keep the launcher contract.** `game.json`, the exe and the save folder follow
+10. **Keep the launcher contract.** `game.json`, the exe and the save folder follow
    [stack/02](stack/02-launcher-contract.md); installed games keep working.
-10. **Write like the code around you.** Comments explain *why*. No speculative
+11. **Write like the code around you.** Comments explain *why*. No speculative
     abstractions, no new dependencies or addons without the owner's yes.
-11. **Secrets never enter the repo**, a commit, a log or a chat.
-12. **Report honestly.** What was checked, what wasn't, what failed, with the output.
+12. **Secrets never enter the repo**, a commit, a log or a chat.
+13. **Report honestly.** What was checked, what wasn't, what failed, with the output.
 
 ### Ask the owner first
 
@@ -56,6 +59,7 @@ Windows drive: Windows Godot works badly with projects inside WSL's file system.
 - spending money, or signing up for any service, store or account
 - publishing or distributing anything beyond this PC's Arcade (stores, websites, uploads)
 - network features, telemetry, or running other programs from a game
+- a game that needs the keyboard (the mouse-first exception)
 - using any outside AI service for game content (images, music, voices)
 - adding a dependency, addon or new tool, or changing a pinned version
 - deleting a repo or branch others use, rewriting history, or force-pushing

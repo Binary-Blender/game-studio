@@ -37,10 +37,12 @@ Binary Blender game keeps.
 
 Every game, from its vertical slice on:
 
-- **Keyboard or gamepad, fully.** Every action has both (the template's `Controls`
-  and its test). Mouse optional unless the genre needs it.
-- **Remappable controls** by 1.0, saved in settings.
-- **Pause anywhere** except during a cutscene's last frames; pausing stops the clock.
+- **Mouse, fully** ([03](03-gdscript.md), "Input: mouse first"). Every keyboard
+  shortcut duplicates a button, and the template's `test_controls.gd` proves it.
+- **Forgiving clicks**: big targets, hover previews, no double-clicks, and an undo or
+  a cancel for anything that costs the player something.
+- **Pause anywhere** with an on-screen button (Esc as its shortcut); pausing stops
+  the clock.
 - **Readable text**: at least 18 px at 1280×720, a text-size option, high contrast
   on dialogue.
 - **Never colour alone**: shape, icon or text as well.

@@ -18,7 +18,10 @@ Three at most. Every feature must serve one; a feature that serves none is cut.
 What the player does minute to minute, and what that earns them hour to hour.
 
 ## Player verbs and controls
-| Verb | Keyboard | Gamepad |
+Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first"). A game that
+needs the keyboard says so here, with the owner's approval and the date.
+
+| Verb | Mouse | Keyboard shortcut (optional) |
 |---|---|---|
 
 ## Progression and structure

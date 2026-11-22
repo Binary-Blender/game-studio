@@ -17,7 +17,7 @@ tools\new-game.ps1 -Id rust-belt -Title "Rust Belt" -Tagline "Salvage a city tha
 
 `games/rust-belt/` is a working Godot project made from `templates/godot-game/`:
 
-- a placeholder scene
+- a placeholder scene, played with the mouse
 - the `Settings` and `Controls` autoloads
 - demo arguments
 - tests

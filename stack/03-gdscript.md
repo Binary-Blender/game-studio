@@ -22,7 +22,7 @@
 | Nodes in scenes | `PascalCase` | `Hero`, `DialogueBox` |
 | Autoloads | `PascalCase` | `Settings`, `Controls`, `Game`, `DB` |
 | Data ids (areas, items, flags) | `snake_case` | `scrap_yard`, `oil_can`, `met_foreman` |
-| Input actions | `snake_case` verbs | `move_left`, `confirm`, `open_map` |
+| Shortcut actions | `snake_case` verbs | `back`, `toggle_fullscreen`, `pause` |
 | Private helpers | leading `_` | `func _layout()` |
 
 ## Comments
@@ -37,9 +37,7 @@ design doc or do it.
 - **Autoloads hold what outlives a scene**: settings, controls, game state, the data
   database, audio. Keep them few. Every template game starts with `Settings` and
   `Controls`.
-- **Input goes through actions only.** `Controls.DEFAULTS` defines every action with
-  keyboard and gamepad bindings; gameplay code never checks a key or button
-  directly. A test proves every action has both and none clash.
+- Input follows the mouse-first rules below.
 - **Rules live in one place** (for example `scripts/battle/rules.gd`, static
   functions), so screens, the AI opponent and the tests use the same maths.
 - **Scenes are built from data.** An area is a JSON file; the area scene reads it.
@@ -51,6 +49,30 @@ design doc or do it.
   Split when a file does two jobs, not before.
 - The screen is designed at 1280×720 and scales (`canvas_items` stretch, `expand`
   aspect). Check 1920×1080 and a 16:10 window.
+
+## Input: mouse first
+
+The owner's rule: **every game is 100% mouse-driven; the keyboard is the exception.**
+
+- **Everything works with the mouse alone**: left click, right click, drag and the
+  scroll wheel. Nothing in the game needs a key.
+- **Keyboard shortcuts are optional extras.** Each one is an action in
+  `Controls.DEFAULTS` and duplicates an on-screen button that carries
+  `set_meta("shortcut", "<action>")`. `tests/test_controls.gd` checks every shortcut
+  has its button, and that no key does two things. Esc (back or pause) and F11
+  (fullscreen) are the usual ones.
+- **A game that needs the keyboard** (typing, twitch movement) is an exception: its
+  `docs/design.md` says so under "Controls", with the owner's approval and the date,
+  before work starts.
+- **Right-click is a shortcut too.** Anything it does (cancel, bulldoze) also has a
+  left-click way, such as a toolbar tool, because nobody discovers right-click.
+- **Hover shows what a click will do**: highlight the target, preview the result,
+  change the cursor. A player should never click to find out.
+- **Generous targets**: at least 32 px at 1280×720, and 48 px for the main actions. No
+  double-clicks, no pixel hunting, and no drag that can't be done with clicks as well.
+- Handle clicks in one method per screen (`click_at(cell)`, `_on_tool_pressed()`), and
+  have `_unhandled_input` only translate mouse events into those calls, so tests can
+  drive the game the way a player does.
 
 ## Game data (`data/`)
 

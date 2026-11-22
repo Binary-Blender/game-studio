@@ -45,27 +45,32 @@ gaming PC isn't done ([05](05-performance.md)).
 ## 7. The player's PC is theirs
 
 Offline by default. No accounts, telemetry, ads or phoning home. Saves stay on the
-player's disk and never get lost. Every game works with a keyboard or a gamepad
-([11](11-player-trust.md)).
+player's disk and never get lost ([11](11-player-trust.md)).
 
-## 8. Always playable
+## 8. Mouse first
+
+Every game is played with the mouse alone: point, click, drag, scroll. Keyboard
+shortcuts are optional extras; a game that truly needs the keyboard is an exception
+the owner approves ([03](03-gdscript.md)).
+
+## 9. Always playable
 
 `main` always builds, passes the check and runs from Arcade. Work lands in small
 vertical slices that a player can try, not in layers that only work once they're
 all finished ([06](06-making-a-game.md)).
 
-## 9. Explicit over clever
+## 10. Explicit over clever
 
 Code is read by AI agents as much as by people. Short files, plain names, no magic.
 Hand-write 100 lines before adding a dependency. Comments say *why*.
 
-## 10. Done means checked, seen and played
+## 11. Done means checked, seen and played
 
 `npm run check` passes, someone has looked at real frames, and the change has been
 played the way a player meets it. "It should work" is not a status
 ([07](07-testing-and-qa.md)).
 
-## 11. Report honestly
+## 12. Report honestly
 
 Say what was checked, what wasn't, and what failed, with the output. When a rule
 blocks something, say so plainly and offer what *can* be done.
