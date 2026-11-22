@@ -41,7 +41,8 @@ Then it:
 3. writes `build-info.json` (id, version, commit, Godot version, time) beside the exe
 4. zips the build to `builds/releases/<id>-<version>-win64.zip` with a `.sha256`
 5. tags `<id>/v<version>` locally
-6. with `--install`, installs it into Arcade on this PC
+6. with `--install`, installs it into Arcade on this PC: it refuses while the game is
+   running, and checks every installed file against the build
 
 Then play it from Arcade (the ladder's step 3, [07](07-testing-and-qa.md)), and share
 the tag: `git push origin <id>/v<version>`.
