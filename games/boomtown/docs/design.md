@@ -40,9 +40,18 @@ more go.
 ## What each zone needs to grow
 | Zone | Stage 1 | Stage 2 | Stage 3 |
 |---|---|---|---|
-| **Homes** (green) | a road that reaches the highway | + a shop nearby, and no factory smoke nearby | + jobs nearby (a factory, or a stage-2 shop) |
+| **Homes** (green) | a road that reaches the highway | + a shop nearby, and no smoke nearby (factories and power plants smoke; a park touching the home clears it) | + jobs nearby (a factory, or a stage-2 shop) |
 | **Shops** (blue) | a road, and some people nearby | more people nearby | lots of people nearby |
 | **Factories** (yellow) | a road | workers (people) nearby | more workers nearby |
+
+In **power levels** (Lights On onwards) every lot also needs power, at every stage: a
+power plant within 5 tiles, joined to the highway by road. Those levels pay a small
+town grant (3 coins a second) so spending everything before building power can never
+trap a player.
+
+**Structures** are built whole and never grow, earn or score: the **power plant**
+(smoky) and the **park**. **Water** can't be built on; a road over it is a bridge and
+costs more. Bulldozing a bridge leaves water.
 
 "Nearby" and every number (costs, radii, thresholds, points, income) live in
 `data/buildings.json`, so tuning is a data change.
@@ -74,6 +83,19 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 - 3 kinds of trouble (fires, blackouts, traffic jams)
 - an endless mode
 - local high scores
+
+## Campaign so far (0.5)
+1. First Street: roads, homes, shops.
+2. Factory Town: factories, jobs, smoke.
+3. Hot Summer: fires.
+4. River Bend: water and bridges.
+5. Lights On: power.
+6. Green Belt: parks.
+7. Island Town: a small island with fires, everything together.
+8. Boomtown: the finale (16 x 16, 3:30).
+
+Still to come for 1.0: hills, blackouts, traffic jams, seven more levels, the endless
+mode, local high scores.
 
 ## Prototype scope (0.1, the vertical slice's first step)
 It answers one question: "is it catchy?"

@@ -14,8 +14,9 @@ const TOP_BAR := 64.0
 const TOOL_BAR := 86.0
 const NEEDS := {
 	"road": "Needs a road that reaches the highway",
+	"power": "Needs power: a power plant nearby, joined to a road",
 	"shop": "Needs a shop nearby to grow",
-	"smoke": "Factory smoke nearby stops it growing",
+	"smoke": "Smoke nearby stops it growing",
 	"jobs": "Needs jobs nearby: a factory or a big shop",
 	"people": "Needs more people living nearby",
 	"workers": "Needs more workers (people) nearby",
@@ -190,7 +191,8 @@ func _build() -> void:
 	var all_tools: Dictionary = DB.buildings().tools
 	for tool_id: String in level.tools:
 		var tool: Dictionary = all_tools[tool_id]
-		var b := Style.button("%s\n%s" % [tool.name, "free" if int(tool.cost) == 0 else "%d coins" % int(tool.cost)], Vector2(124, 60), 16)
+		var many: bool = level.tools.size() > 5
+		var b := Style.button("%s\n%s" % [tool.name, "free" if int(tool.cost) == 0 else "%d coins" % int(tool.cost)], Vector2(104 if many else 124, 60), 15 if many else 16)
 		b.toggle_mode = true
 		var colour: Color = Style.ZONE.get(tool_id, Style.ROAD if tool_id == "road" else Style.BAD)
 		b.add_theme_stylebox_override("pressed", Style.box(colour.darkened(0.15), 10, Style.GOLD, 3, 8))
@@ -310,10 +312,15 @@ func info_text() -> String:
 		if p.hurts > 0:
 			parts.append("blocks %d nearby" % p.hurts)
 		return "   ·   ".join(parts)
+	if City.STRUCTURES.has(t.type):
+		var structure: Dictionary = DB.buildings().tools[t.type]
+		return "%s: %s" % [structure.name, structure.hint]
 	if City.ZONES.has(t.type):
 		var name: String = DB.buildings().tools[t.type].name
 		var need := city.missing(cell)
 		var status: String = "fully grown" if t.level >= City.MAX_LEVEL else (NEEDS[need] if need != "" else "growing")
+		if need == "smoke" and level.tools.has("park"):
+			status += ": put a park next to it"
 		return "%s, stage %d of 3: %s" % [name, t.level, status]
 	return p.get("reason", "")
 

@@ -3,15 +3,21 @@ extends RefCounted
 ## growth, combos and fires. No drawing and no input here: the board (scripts/board.gd)
 ## draws it and calls click(); tests and the walkthrough bot drive it the same way.
 ##
-## Tiles are Dictionaries: {"type", "level", "progress", "fire", "scored"}. type is "grass",
-## "road", "highway" (pre-placed at the map edge, can't be bulldozed) or a zone
-## ("home", "shop", "factory"). level is the zone's stage, 0 (empty lot) to 3.
+## Tiles are Dictionaries: {"type", "level", "progress", "fire", "scored", "water"}. type is
+## "grass", "water", "road" (a bridge when on water), "highway" (pre-placed, can't be
+## bulldozed), a zone ("home", "shop", "factory") or a structure ("power", "park").
+## water says the tile is water underneath, so bulldozing a bridge leaves water.
+## level is a zone's stage, 0 (empty lot) to 3; structures are always 1 (built whole).
 ## progress (0..1) is how far it is to the next stage; fire > 0 is seconds left
 ## before a burning building is lost. scored is the highest stage this tile has ever
 ## been paid for: it survives bulldozing and burning, so regrowth never pays twice
 ## (otherwise letting buildings burn, or bulldozing and rebuilding, farms points).
 
 const ZONES := ["home", "shop", "factory"]
+## Built whole and never grow, earn or score: power plants and parks.
+const STRUCTURES := ["power", "park"]
+## What blows smoke that stops homes growing past stage 1.
+const SMOKY := ["factory", "power"]
 const MAX_LEVEL := 3
 ## Rules are evaluated on this fixed step, so results don't depend on frame rate.
 const TICK := 0.25
@@ -59,7 +65,20 @@ func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -
 	height = int(level.size[1])
 	tiles = []
 	for i in width * height:
-		tiles.append({"type": "grass", "level": 0, "progress": 0.0, "fire": 0.0, "scored": 0})
+		tiles.append({"type": "grass", "level": 0, "progress": 0.0, "fire": 0.0, "scored": 0, "water": false})
+	# Optional terrain: one string per row, "." grass, "~" water, "=" highway over water.
+	var rows: Array = level.get("terrain", [])
+	for y in rows.size():
+		var row: String = rows[y]
+		for x in mini(row.length(), width):
+			var t := tile(Vector2i(x, y))
+			match row[x]:
+				"~":
+					t.type = "water"
+					t.water = true
+				"=":
+					t.type = "highway"
+					t.water = true
 	for entry: Array in level.entries:
 		tile(Vector2i(int(entry[0]), int(entry[1]))).type = "highway"
 	coins = float(level.coins)
@@ -92,6 +111,19 @@ func is_zone(cell: Vector2i) -> bool:
 	return in_bounds(cell) and ZONES.has(tile(cell).type)
 
 
+## Anything standing on the tile that the board draws as a building: a grown zone or a structure.
+func is_building(cell: Vector2i) -> bool:
+	var t := tile(cell)
+	return (ZONES.has(t.type) and t.level > 0) or STRUCTURES.has(t.type)
+
+
+## What a tool costs on this tile: a road over water is a bridge.
+func cost_of(cell: Vector2i, tool_id: String) -> int:
+	if tool_id == "road" and in_bounds(cell) and tile(cell).water:
+		return int(rules.bridge_cost)
+	return int(tools.get(tool_id, {}).get("cost", 0))
+
+
 ## Cells within a square radius of `cell` (not including it).
 func around(cell: Vector2i, radius: int) -> Array:
 	var out := []
@@ -117,13 +149,13 @@ func click(cell: Vector2i, tool_id: String) -> String:
 	if tool_id == "bulldoze":
 		if t.type == "road":
 			_roads_dirty = true
-		t.type = "grass"
+		t.type = "water" if t.water else "grass"
 	else:
-		coins -= float(tools[tool_id].cost)
+		coins -= float(cost_of(cell, tool_id))
 		t.type = tool_id
 		if tool_id == "road":
 			_roads_dirty = true
-	t.level = 0
+	t.level = 1 if STRUCTURES.has(t.type) else 0
 	t.progress = 0.0
 	t.fire = 0.0
 	version += 1
@@ -144,10 +176,12 @@ func can_place(cell: Vector2i, tool_id: String) -> String:
 	if tool_id == "bulldoze":
 		if type == "highway":
 			return "The highway stays"
-		return "Nothing to clear" if type == "grass" else ""
-	if type != "grass":
+		return "Nothing to clear" if type in ["grass", "water"] else ""
+	if type == "water" and tool_id != "road":
+		return "Can't build on water"
+	if type != "grass" and type != "water":
 		return "Already built"
-	if coins < float(tools[tool_id].cost):
+	if coins < float(cost_of(cell, tool_id)):
 		return "Not enough coins"
 	return ""
 
@@ -159,19 +193,20 @@ func can_place(cell: Vector2i, tool_id: String) -> String:
 ## A road or bulldoze can change which lots reach the highway anywhere, so it checks
 ## the whole map.
 func preview(cell: Vector2i, tool_id: String) -> Dictionary:
-	var result := {"ok": false, "reason": can_place(cell, tool_id), "cost": int(tools.get(tool_id, {}).get("cost", 0)), "helps": 0, "hurts": 0, "ready": false}
+	var result := {"ok": false, "reason": can_place(cell, tool_id), "cost": cost_of(cell, tool_id), "helps": 0, "hurts": 0, "ready": false}
 	if result.reason != "":
 		return result
 	result.ok = true
 	var zone := ZONES.has(tool_id)
-	var affected: Array = (around(cell, int(rules.worker_radius)) if zone else cells()).filter(func(c: Vector2i) -> bool: return c != cell and is_zone(c))
+	var reach := maxi(int(rules.worker_radius), int(rules.power_radius))
+	var affected: Array = (around(cell, reach) if zone or STRUCTURES.has(tool_id) else cells()).filter(func(c: Vector2i) -> bool: return c != cell and is_zone(c))
 	var before := {}
 	for c: Vector2i in affected:
 		before[c] = missing(c)
 	var t := tile(cell)
 	var saved: Dictionary = t.duplicate()
-	t.type = "grass" if tool_id == "bulldoze" else tool_id
-	t.level = 0
+	t.type = ("water" if t.water else "grass") if tool_id == "bulldoze" else tool_id
+	t.level = 1 if STRUCTURES.has(tool_id) else 0
 	_roads_dirty = true
 	if zone:
 		result.ready = missing(cell) == ""
@@ -183,7 +218,9 @@ func preview(cell: Vector2i, tool_id: String) -> Dictionary:
 		elif (before[c] == "" and now != "") or (now == "smoke" and before[c] != "smoke"):
 			# Smoke reaching a home blocks it, whatever it was waiting for before.
 			result.hurts += 1
-	tiles[cell.y * width + cell.x] = saved
+	# Restore the same Dictionary (not a copy), so anyone holding tile(cell) sees it unchanged.
+	for key: String in saved:
+		t[key] = saved[key]
 	_roads_dirty = true
 	return result
 
@@ -200,10 +237,12 @@ func missing(cell: Vector2i) -> String:
 		return ""
 	if not has_road(cell):
 		return "road"
+	if level.get("power", false) and not powered(cell):
+		return "power"
 	var next: int = t.level + 1
 	match t.type:
 		"home":
-			if next >= 2 and _has_near(cell, int(rules.smog_radius), "factory", 1):
+			if next >= 2 and smoky_near(cell) and not by_park(cell):
 				return "smoke"
 			if next >= 2 and not _has_near(cell, int(rules.shop_radius), "shop", 1):
 				return "shop"
@@ -216,6 +255,31 @@ func missing(cell: Vector2i) -> String:
 			if people_near(cell, int(rules.worker_radius)) < int(rules.factory_workers[next]):
 				return "workers"
 	return ""
+
+
+## True when a power plant joined to the highway by road is within power_radius.
+func powered(cell: Vector2i) -> bool:
+	for c: Vector2i in around(cell, int(rules.power_radius)):
+		if tile(c).type == "power" and has_road(c):
+			return true
+	return false
+
+
+## True when a working factory or a power plant is within smog_radius.
+func smoky_near(cell: Vector2i) -> bool:
+	for c: Vector2i in around(cell, int(rules.smog_radius)):
+		var t := tile(c)
+		if (t.type == "factory" and t.level >= 1) or t.type == "power":
+			return true
+	return false
+
+
+## True when a park touches the cell (sides or corners): its trees clear the smoke.
+func by_park(cell: Vector2i) -> bool:
+	for c: Vector2i in around(cell, int(rules.park_radius)):
+		if tile(c).type == "park":
+			return true
+	return false
 
 
 ## True when a road next to the cell connects (through roads) to a highway tile.
@@ -252,9 +316,11 @@ func population() -> int:
 	return total
 
 
-## Coins per second from every standing, unburning building (fractions add up).
+## Coins per second from every standing, unburning building (fractions add up), plus the
+## level's grant: power levels give a few coins a second so a city that spent everything
+## before building power can always recover.
 func income_per_second() -> float:
-	var total := 0.0
+	var total := float(level.get("grant", 0))
 	for t: Dictionary in tiles:
 		if ZONES.has(t.type) and t.fire <= 0.0:
 			total += float(zones[t.type].income[t.level])

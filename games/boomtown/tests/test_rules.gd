@@ -10,7 +10,7 @@ const City := preload("res://scripts/city/city.gd")
 ## A 10x10 field, highway at (0, 5), every tool, plenty of coins, no fires.
 func _city(extra: Dictionary = {}) -> City:
 	var level := {"id": "test", "size": [10, 10], "entries": [[0, 5]], "time": 180, "target": 100000, "coins": 100000,
-		"tools": ["road", "home", "shop", "factory", "bulldoze"], "stars": [1000, 2000], "fires": null}
+		"tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"], "stars": [1000, 2000], "fires": null}
 	level.merge(extra, true)
 	var city := City.new()
 	city.setup(level, DB.buildings(), 3)
@@ -49,6 +49,9 @@ func run(t) -> void:
 	_clock_and_stars(t)
 	_no_farming(t)
 	_preview_zones(t)
+	_water(t)
+	_power(t)
+	_parks(t)
 
 
 func _placing(t) -> void:
@@ -148,9 +151,11 @@ func _preview(t) -> void:
 	t.check(not city.preview(Vector2i(8, 1), "home").ready, "a lot far from roads isn't")
 	t.check(not city.preview(Vector2i(0, 5), "road").ok, "a preview says no where a click would fail")
 	var version := city.version
-	var type: String = city.tile(Vector2i(3, 4)).type
+	var held: Dictionary = city.tile(Vector2i(3, 4))
+	var type: String = held.type
 	city.preview(Vector2i(3, 4), "factory")
 	t.check(city.tile(Vector2i(3, 4)).type == type and city.version == version, "a preview changes nothing")
+	t.check(held.type == type and is_same(held, city.tile(Vector2i(3, 4))), "a preview leaves the very same tile object, unchanged")
 
 
 func _combo(t) -> void:
@@ -247,6 +252,83 @@ func _preview_zones(t) -> void:
 	for x in range(4, 8):
 		far.click(Vector2i(x, 5), "road")
 	t.check(far.preview(Vector2i(8, 5), "road").helps == 1, "a road that joins a far-away lot to the highway counts, wherever the lot is")
+
+
+## Water can't be built on, roads over it are bridges that cost more, and bulldozing a
+## bridge leaves water. Highway over water ("=") counts as highway.
+func _water(t) -> void:
+	var rows := []
+	for y in 10:
+		rows.append("....~~...." if y != 5 else "....~~....")
+	var city := _city({"terrain": rows})
+	t.check(city.tile(Vector2i(4, 2)).type == "water", "terrain '~' is water")
+	t.check(city.click(Vector2i(4, 2), "home") == "Can't build on water", "lots can't go on water")
+	t.check(city.click(Vector2i(4, 2), "park") == "Can't build on water", "nor parks")
+	var coins := city.coins
+	t.check(city.click(Vector2i(4, 5), "road") == "placed", "a road can cross water")
+	t.check(is_equal_approx(coins - city.coins, float(DB.buildings().rules.bridge_cost)), "a bridge costs the bridge price, not a road's")
+	t.check(city.preview(Vector2i(5, 5), "road").cost == int(DB.buildings().rules.bridge_cost), "and the preview says so")
+	city.click(Vector2i(4, 5), "bulldoze")
+	t.check(city.tile(Vector2i(4, 5)).type == "water", "bulldozing a bridge leaves water")
+	t.check(city.click(Vector2i(4, 2), "bulldoze") == "Nothing to clear", "water can't be bulldozed")
+	_road(city, 1, 9, 5)
+	city.click(Vector2i(8, 4), "home")
+	_grow_until(city, Vector2i(8, 4), 1)
+	t.check(city.tile(Vector2i(8, 4)).level == 1, "a lot across a bridge reaches the highway and grows")
+	var island := _city({"terrain": ["~~~~~~~~~~", "~~~~~~~~~~", "~~~~~~~~~~", "~~~~~~~~~~", "~~~~~~~~~~", "===......~", "~~~~~~~~~~", "~~~~~~~~~~", "~~~~~~~~~~", "~~~~~~~~~~"]})
+	island.click(Vector2i(3, 4), "road")
+	t.check(island.road_connected(Vector2i(2, 5)) and island.tile(Vector2i(1, 5)).water, "'=' is highway over water")
+	island.click(Vector2i(4, 5), "road")
+	island.click(Vector2i(4, 4), "home")
+	t.check(island.missing(Vector2i(4, 4)) == "", "a lot on the island joined to the '=' highway can grow")
+
+
+## In power levels a lot needs a power plant within reach, joined to the highway by road.
+func _power(t) -> void:
+	var city := _city({"power": true})
+	_road(city, 1, 8, 5)
+	var home := Vector2i(2, 4)
+	city.click(home, "home")
+	t.check(city.missing(home) == "power", "with power on, a lot needs power to grow")
+	var reach := int(DB.buildings().rules.power_radius)
+	city.click(Vector2i(2 + reach + 1, 6), "power")
+	t.check(city.missing(home) == "power", "a plant out of reach doesn't help")
+	t.check(city.preview(Vector2i(2 + reach, 6), "power").helps >= 1, "previewing a plant in reach counts the lots it powers")
+	city.click(Vector2i(2 + reach, 7), "power")
+	t.check(city.missing(home) == "power", "a plant with no road doesn't help either")
+	city.click(Vector2i(2 + reach, 6), "power")
+	t.check(city.missing(home) == "", "a plant in reach beside the road powers the lot")
+	t.check(city.tile(Vector2i(2 + reach, 6)).level == 1, "a power plant is built whole")
+	var plant_score := city.score
+	city.update(10.0)
+	t.check(city.tile(Vector2i(2 + reach, 6)).level == 1, "a power plant doesn't grow")
+	t.check(city.score > plant_score and city.tile(home).level >= 1, "the powered home grows and scores")
+	var no_power := _city()
+	_road(no_power, 1, 8, 5)
+	no_power.click(home, "home")
+	t.check(no_power.missing(home) == "", "levels without power don't need it")
+	var granted := _city({"power": true, "grant": 3})
+	t.check(is_equal_approx(granted.income_per_second(), 3.0), "a power level's grant pays even an empty town")
+
+
+## A power plant is smoky like a factory; a park touching a home clears the smoke for it.
+func _parks(t) -> void:
+	var city := _city()
+	_road(city, 1, 8, 5)
+	var home := Vector2i(3, 4)
+	city.click(home, "home")
+	city.click(Vector2i(2, 4), "shop")
+	city.click(Vector2i(4, 2), "power")
+	_grow_until(city, home, 2, 25.0)
+	t.check(city.tile(home).level == 1 and city.missing(home) == "smoke", "a power plant's smoke stops a home at stage 1")
+	t.check(city.preview(Vector2i(3, 3), "park").helps == 1, "previewing a park beside it counts the home as helped")
+	city.click(Vector2i(3, 3), "park")
+	_grow_until(city, home, 2)
+	t.check(city.tile(home).level == 2, "with a park touching it, the home grows through the smoke")
+	var income := city.income_per_second()
+	city.click(Vector2i(6, 6), "park")
+	t.check(is_equal_approx(city.income_per_second(), income), "parks earn nothing")
+	t.check(city.click(Vector2i(6, 6), "bulldoze") == "placed" and city.tile(Vector2i(6, 6)).type == "grass", "a park can be bulldozed")
 
 
 func _clock_and_stars(t) -> void:

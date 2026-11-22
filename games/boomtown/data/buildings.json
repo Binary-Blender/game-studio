@@ -1,10 +1,12 @@
 {
-  "_comment": "Every Boomtown number in one place: tools, what each zone pays and scores per stage, and the growth rules. Stage arrays are [empty lot, stage 1, stage 2, stage 3]. Radii are in tiles, in a square around the building.",
+  "_comment": "Every Boomtown number in one place: tools, what each zone pays and scores per stage, and the growth rules. Stage arrays are [empty lot, stage 1, stage 2, stage 3]. Radii are in tiles, in a square around the building. power_radius: how far a power plant reaches; park_radius: a park shields homes this close (1 = touching); bridge_cost: a road over water.",
   "tools": {
     "road": {"name": "Road", "kind": "road", "cost": 10, "hint": "Connects lots to the highway."},
     "home": {"name": "Homes", "kind": "zone", "cost": 40, "hint": "People live here. Wants shops, then jobs. Hates smoke."},
     "shop": {"name": "Shops", "kind": "zone", "cost": 60, "hint": "Grows with people nearby. Big shops are jobs too."},
     "factory": {"name": "Factories", "kind": "zone", "cost": 80, "hint": "Jobs for homes nearby, but its smoke stops homes growing."},
+    "power": {"name": "Power", "kind": "structure", "cost": 120, "hint": "Powers lots nearby (in power levels they need it to grow). Smoky, like a factory."},
+    "park": {"name": "Park", "kind": "structure", "cost": 30, "hint": "Homes touching a park don't mind factory or power-plant smoke."},
     "bulldoze": {"name": "Bulldoze", "kind": "bulldoze", "cost": 0, "hint": "Clears a road or lot. Right-click does this too."}
   },
   "zones": {
@@ -24,6 +26,9 @@
     "combo_step": 4,
     "combo_max": 5,
     "fire_points": 50,
-    "time_bonus_per_second": 50
+    "time_bonus_per_second": 50,
+    "power_radius": 5,
+    "park_radius": 1,
+    "bridge_cost": 40
   }
 }

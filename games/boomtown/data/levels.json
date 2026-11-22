@@ -1,5 +1,5 @@
 {
-  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the first is where the bot builds from. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost.",
+  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player.",
   "levels": [
     {
       "id": "first_street",
@@ -46,6 +46,95 @@
       "tools": ["road", "home", "shop", "factory", "bulldoze"],
       "stars": [30000, 36500],
       "fires": {"first": 25, "every": 12, "burn": 8}
+    },
+    {
+      "id": "river_bend",
+      "name": "River Bend",
+      "blurb": "A river cuts the town in two. Roads can cross water as bridges: they cost more, but the best land is on the far bank.",
+      "size": [14, 14],
+      "entries": [
+        [0, 6]
+      ],
+      "terrain": ["........~~....", "........~~....", ".......~~.....", ".......~~.....", "......~~......", "......~~......", "......~~......", ".....~~.......", ".....~~.......", "......~~......", "......~~......", ".......~~.....", ".......~~.....", "........~~...."],
+      "time": 180,
+      "target": 1240,
+      "coins": 700,
+      "tools": ["road", "home", "shop", "factory", "bulldoze"],
+      "stars": [20500, 25000],
+      "fires": null,
+      "grant": 2
+    },
+    {
+      "id": "lights_on",
+      "name": "Lights On",
+      "blurb": "From now on, lots need power to grow. Build a power plant near them and join it to a road. Plants are smoky, so keep them away from homes.",
+      "size": [14, 14],
+      "entries": [
+        [0, 7]
+      ],
+      "time": 180,
+      "target": 1400,
+      "coins": 1100,
+      "tools": ["road", "home", "shop", "factory", "power", "bulldoze"],
+      "stars": [24000, 29500],
+      "fires": null,
+      "power": true,
+      "grant": 3
+    },
+    {
+      "id": "green_belt",
+      "name": "Green Belt",
+      "blurb": "Parks clear the air: a home touching a park doesn't mind smoke. Plant them between the factories and the houses.",
+      "size": [14, 14],
+      "entries": [
+        [0, 9]
+      ],
+      "terrain": ["..........~~~~", "..........~~~~", "...........~~~", "............~~", "..............", "..............", "..............", "..............", "..............", "..............", "..............", "..............", "..............", ".............."],
+      "time": 180,
+      "target": 1500,
+      "coins": 1100,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [31000, 38000],
+      "fires": null,
+      "power": true,
+      "grant": 3
+    },
+    {
+      "id": "island_town",
+      "name": "Island Town",
+      "blurb": "One bridge to a small island. Space is tight, the summer is hot, and every lot counts.",
+      "size": [14, 14],
+      "entries": [
+        [0, 7]
+      ],
+      "terrain": ["~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~", "~~~~.......~~~", "~~~.........~~", "~~~.........~~", "~~~.........~~", "~~~.........~~", "===.........~~", "~~~.........~~", "~~~.........~~", "~~~.........~~", "~~~~.......~~~", "~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~"],
+      "time": 150,
+      "target": 1080,
+      "coins": 1000,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [15000, 18500],
+      "fires": {"first": 30, "every": 14, "burn": 8},
+      "power": true,
+      "grant": 3
+    },
+    {
+      "id": "boomtown",
+      "name": "Boomtown",
+      "blurb": "The big one: a river, two highways, power, parks and fires, and four minutes to build a real city.",
+      "size": [16, 16],
+      "entries": [
+        [0, 4],
+        [15, 12]
+      ],
+      "terrain": ["................", "................", "................", "................", "..............~~", "............~~~~", "..........~~~~..", "........~~~~....", "......~~~~......", "....~~~~........", "~~~~~~..........", "~~~~............", "................", "................", "................", "................"],
+      "time": 210,
+      "target": 1950,
+      "coins": 1300,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [35000, 43000],
+      "fires": {"first": 40, "every": 15, "burn": 8},
+      "power": true,
+      "grant": 3
     }
   ]
 }

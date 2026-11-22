@@ -5,7 +5,7 @@ extends RefCounted
 
 const DB := preload("res://scripts/db.gd")
 
-const RULES := ["growth_seconds", "shop_radius", "jobs_radius", "smog_radius", "worker_radius", "shop_customers", "factory_workers", "combo_window", "combo_step", "combo_max", "fire_points", "time_bonus_per_second"]
+const RULES := ["power_radius", "park_radius", "bridge_cost", "growth_seconds", "shop_radius", "jobs_radius", "smog_radius", "worker_radius", "shop_customers", "factory_workers", "combo_window", "combo_step", "combo_max", "fire_points", "time_bonus_per_second"]
 
 
 func run(t) -> void:
@@ -20,7 +20,7 @@ func run(t) -> void:
 			t.check(b.zones[zone].get(field) is Array and b.zones[zone][field].size() == 4, "%s.%s has one value per stage (4)" % [zone, field])
 	for tool_id: String in b.tools:
 		var tool: Dictionary = b.tools[tool_id]
-		t.check(tool.get("name", "") != "" and tool.get("hint", "") != "" and tool.has("cost") and tool.get("kind", "") in ["road", "zone", "bulldoze"], "tool %s has a name, a hint, a cost and a kind" % tool_id)
+		t.check(tool.get("name", "") != "" and tool.get("hint", "") != "" and tool.has("cost") and tool.get("kind", "") in ["road", "zone", "structure", "bulldoze"], "tool %s has a name, a hint, a cost and a kind" % tool_id)
 
 	var ids := {}
 	var levels := DB.levels()
@@ -42,5 +42,16 @@ func run(t) -> void:
 			t.check(b.tools.has(tool_id), "%s: tool %s exists" % [id, tool_id])
 		t.check(level.tools.has("road") and level.tools.has("home") and level.tools.has("bulldoze"), "%s has roads, homes and bulldoze" % id)
 		t.check(int(level.stars[0]) < int(level.stars[1]), "%s: three stars need more than two" % id)
+		if level.has("terrain"):
+			var rows: Array = level.terrain
+			t.check(rows.size() == h, "%s: terrain has one row per tile row" % id)
+			for row: String in rows:
+				t.check(row.length() == w and row.replace(".", "").replace("~", "").replace("=", "") == "", "%s: terrain rows are %d of . ~ =" % [id, w])
+			for entry: Array in level.entries:
+				var ch: String = rows[int(entry[1])][int(entry[0])]
+				t.check(ch == "." or ch == "=", "%s: highway %s isn't on open water" % [id, entry])
+		if level.get("power", false):
+			t.check(level.tools.has("power"), "%s: a power level has the power tool" % id)
+			t.check(float(level.get("grant", 0)) > 0.0, "%s: a power level has a grant (no soft-lock)" % id)
 		if level.get("fires") != null:
 			t.check(level.fires.has("first") and level.fires.has("every") and level.fires.has("burn"), "%s: fires has first, every and burn" % id)

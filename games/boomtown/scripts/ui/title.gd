@@ -55,7 +55,7 @@ func _ready() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 14)
 	centre.add_child(column)
-	var logo := Style.label("BOOMTOWN", 96, Style.GOLD, true)
+	var logo := Style.label("BOOMTOWN", 84, Style.GOLD, true)
 	_logo = logo
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_theme_constant_override("outline_size", 16)
@@ -67,12 +67,15 @@ func _ready() -> void:
 	tagline.add_theme_color_override("font_outline_color", Color("1a1f28"))
 	column.add_child(tagline)
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 18)
+	gap.custom_minimum_size = Vector2(0, 6)
 	column.add_child(gap)
 
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
+	# Four cards to a row: room for the whole campaign.
+	var row := GridContainer.new()
+	row.columns = 4
+	row.add_theme_constant_override("h_separation", 14)
+	row.add_theme_constant_override("v_separation", 14)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(row)
 	_menu.append(row)
 	var progress: Node = get_tree().root.get_node("Progress")
@@ -132,7 +135,7 @@ func _card(index: int, progress: Node) -> Button:
 	var level := DB.level(index)
 	var open: bool = progress.unlocked(index)
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(250, 190)
+	card.custom_minimum_size = Vector2(236, 140)
 	card.focus_mode = FOCUS_NONE
 	card.disabled = not open
 	card.add_theme_stylebox_override("normal", Style.box(Style.PANEL, 14, Style.ACCENT, 3, 16))
@@ -151,8 +154,8 @@ func _card(index: int, progress: Node) -> Button:
 	column.mouse_filter = MOUSE_FILTER_IGNORE
 	card.add_child(column)
 	column.add_child(Style.label("Level %d" % (index + 1), 16, Style.MUTED))
-	column.add_child(Style.label(level.name, 26, Style.TEXT if open else Style.MUTED, true))
-	column.add_child(Style.stars(3, progress.stars(level.id), 30.0))
+	column.add_child(Style.label(level.name, 22, Style.TEXT if open else Style.MUTED, true))
+	column.add_child(Style.stars(3, progress.stars(level.id), 24.0))
 	var best: int = progress.best(level.id)
 	var note := "Locked: earn a star on level %d" % index if not open else ("Best %s" % Style.thousands(best) if best > 0 else "Not played yet")
 	var info := Style.label(note, 16, Style.GOLD if best > 0 else Style.MUTED)

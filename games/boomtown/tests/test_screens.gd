@@ -31,7 +31,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	var title: Control = main.screen
 	t.check(title.size == title.get_viewport_rect().size, "the title fills the window (screens must be sized, not just anchored)")
-	t.check(title.cards.size() == 3, "the title shows a card per level")
+	t.check(title.cards.size() == preload("res://scripts/db.gd").levels().size(), "the title shows a card per level")
 	t.check(not title.cards[0].disabled and title.cards[1].disabled and title.cards[2].disabled, "only level 1 is open on a fresh save")
 
 	title.cards[0].pressed.emit()

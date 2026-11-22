@@ -3,6 +3,32 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.5.0
+
+- **Five new levels**, each teaching one new idea:
+  - **River Bend**: water. Roads cross it as bridges (40 coins a tile).
+  - **Lights On**: power. From here on, lots need a power plant nearby, joined to a
+    road. Plants are smoky, like factories.
+  - **Green Belt**: parks. A home touching a park doesn't mind smoke.
+  - **Island Town**: one highway bridge to a small island, with fires and a 2:30 clock.
+  - **Boomtown**: the finale. A 16 x 16 map with a river, two highways, power, parks
+    and fires, in 3:30.
+- **New tools**: Power (120 coins, powers lots within 5 tiles) and Park (30 coins).
+- **The town grant**: power levels pay 3 coins a second whatever happens (River Bend,
+  where bridges are dear, pays 2), so a city that spent everything at the wrong moment
+  can always recover.
+- Bridges show their cost as you build them, even mid-drag, and a bridge that doesn't
+  reach the highway is tinted red like any road to nowhere. Hovering with Power shows
+  both what it powers and where its smoke reaches.
+- **Blender art** for the power plants (a brick station and cooling towers that steam)
+  and the parks (trees and paths, or a pond with a fountain). Water and bridges are
+  drawn on the board.
+- **Level select** is now a grid that holds the whole campaign.
+- Levels 1-3 play exactly as before.
+- Walkthrough bot (fast clicker, simple plan): wins every level with 74-84 s left.
+  New-level scores: 19,765 / 21,915 / 28,135 / 13,820 / 31,965. Two stars need about
+  10% more, three about 35% more.
+
 ## 0.4.1
 
 - **Smooth on the reference laptop**: a busy town ran at 40-47 fps on the Iris Xe after

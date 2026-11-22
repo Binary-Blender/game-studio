@@ -76,6 +76,20 @@ So tests and the walkthrough bot play the real rules without a window.
   combo and stage. The level also plays combo-up, the countdown ticks, errors and turns.
 - Buses: Master, Music, Effects (`default_bus_layout.tres`).
 
+## Terrain, structures and power
+- A level's optional `terrain` (rows of `.` grass, `~` water, `=` highway over water)
+  sets tile `type` and the persistent `water` flag. `cost_of()` prices a road on water
+  as `bridge_cost`; bulldozing it restores `"water"`.
+- `STRUCTURES` (`power`, `park`) are placed at level 1, never grow, earn or score, and
+  can't burn. `SMOKY` (factory at stage 1+, power) drives `smoky_near()`; `by_park()`
+  cancels smoke for a home a park touches.
+- With `"power": true`, `missing()` returns "power" (after "road") unless `powered()`:
+  a road-connected plant within `power_radius`. `grant` adds coins per second in
+  `income_per_second()`.
+- The bot builds a main street from every highway, cross streets (no water), bridges
+  only toward land, sites plants to cover all lots while smoking the fewest homes
+  (each placed just before the lots it serves), and parks beside smoky homes.
+
 ## Rules worth knowing
 - A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
   progress at half speed while it doesn't. Needs: see the table in `docs/design.md`.

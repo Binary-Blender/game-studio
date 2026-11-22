@@ -284,7 +284,66 @@ def factory_3_b():
     chimney(-0.38, 0.0, 0.0, 1.1, 0.055, stripes=["#e8574a", "#ffffff"])
 
 
-DESIGNS = {name: fn for name, fn in globals().items() if name.split("_")[0] in ("home", "shop", "factory") and callable(fn)}
+# --- structures (power plants and parks: one stage) ------------------------------------------
+
+def power_1_a():
+    box((0.52, 0.44, 0.38), (0.08, -0.04, 0), mat("#c96a4a"))
+    gable((0.56, 0.48, 0.12), (0.08, -0.04, 0.38), mat("#6b6f75", 0.5), along_x=True)
+    all_windows(0.52, 0.44, 0.08, 1, 0.24, 3, 2, g(), lit(), cx=0.08, cy=-0.04)
+    chimney(-0.3, 0.28, 0.0, 1.05, 0.065, stripes=["#e8574a", "#ffffff"])
+    for x in (0.28, 0.38):
+        box((0.07, 0.07, 0.1), (x, 0.32, 0), mat("#9aa0a8"))
+    for x in (-0.36, -0.2):   # a little pylon pair
+        box((0.02, 0.02, 0.32), (x, -0.36, 0), mat("#6b6f75"), bevel=0.0)
+        box((0.12, 0.015, 0.015), (x, -0.36, 0.3), mat("#6b6f75"), bevel=0.0)
+
+
+def _cooling_tower(x, y, h=0.62, base=0.16, waist=0.11):
+    rings = 8
+    for i in range(rings):
+        f = i / (rings - 1)
+        r = waist + (base - waist) * (2 * f - 1) ** 2 * (1.0 if f < 0.5 else 0.6)
+        cylinder(r, h / rings, (x, y, h / rings * i), mat("#e9e6df", 0.8), segments=24, name="tower")
+    marker("smoke", (x, y, h + 0.04))
+
+
+def power_1_b():
+    _cooling_tower(-0.2, 0.18)
+    _cooling_tower(0.2, 0.22, h=0.54, base=0.14, waist=0.1)
+    box((0.34, 0.24, 0.22), (0.1, -0.24, 0), mat("#cfd3d8"))
+    all_windows(0.34, 0.24, 0.05, 1, 0.14, 2, 1, g(), lit(), cx=0.1, cy=-0.24)
+    box((0.1, 0.1, 0.12), (-0.28, -0.28, 0), mat("#e0b13a"))
+
+
+def _plinth(colour="#6fbf5a"):
+    box((0.9, 0.9, 0.025), (0, 0, 0), mat(colour, 0.95), bevel=0.006)
+
+
+def park_1_a():
+    _plinth()
+    path = box((0.16, 0.92, 0.008), (0.05, 0, 0.025), mat("#e6d3a8", 0.9), bevel=0.0)
+    path.rotation_euler = (0, 0, 0.5)
+    tree(-0.25, -0.22, 0.12, 0.12)
+    tree(0.28, 0.2, 0.14, 0.11)
+    tree(-0.22, 0.28, 0.1, 0.09)
+    box((0.14, 0.04, 0.04), (0.25, -0.25, 0.025), mat("#8a5a36"), bevel=0.004)   # a bench
+    for (x, y, c) in ((-0.32, 0.02, "#e8574a"), (-0.28, 0.06, "#ffc93c"), (-0.35, 0.08, "#f2a0c8")):
+        sphere(0.03, (x, y, 0.05), mat(c, 0.8), name="flower")
+
+
+def park_1_b():
+    _plinth()
+    pond = cylinder(0.22, 0.012, (0.05, 0.02, 0.026), mat("#4fa3d9", 0.1), segments=28)
+    pond.scale = (1.25, 1.0, 1.0)
+    cylinder(0.035, 0.06, (0.05, 0.02, 0.026), mat("#ffffff"))
+    sphere(0.025, (0.05, 0.02, 0.1), mat("#bfe3f5", 0.1), name="spray")
+    tree(-0.3, -0.3, 0.12, 0.1)
+    tree(0.32, 0.3, 0.1, 0.09)
+    bush(-0.32, 0.3, 0.06)
+    bush(0.3, -0.32, 0.06)
+
+
+DESIGNS = {name: fn for name, fn in globals().items() if name.split("_")[0] in ("home", "shop", "factory", "power", "park") and callable(fn)}
 
 
 def main():

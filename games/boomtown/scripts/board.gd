@@ -18,9 +18,9 @@ const Art := preload("res://scripts/art.gd")
 const NO_CELL := Vector2i(-99, -99)
 ## Placeholder building heights per stage, in units of a 32 px half-tile (scaled with
 ## the map): used only when there's no Blender art (scripts/art.gd).
-const HEIGHT := {"home": [0, 13, 24, 46], "shop": [0, 15, 30, 54], "factory": [0, 18, 24, 30]}
+const HEIGHT := {"home": [0, 13, 24, 46], "shop": [0, 15, 30, 54], "factory": [0, 18, 24, 30], "power": [0, 22], "park": [0, 3]}
 const FOOTPRINT := [0.0, 0.5, 0.66, 0.78]
-const BADGE := {"road": "Road?", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
+const BADGE := {"road": "Road?", "power": "Power?", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
 
 var city: City
 var tool := "road"
@@ -201,7 +201,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func press(cell: Vector2i, right := false) -> String:
 	_last_cell = cell
 	_last_press = cell
+	var was_water: bool = city.in_bounds(cell) and city.tile(cell).type == "water"
 	var result := city.click(cell, "bulldoze" if right else tool)
+	if result == "placed" and was_water:
+		_popup(cell, "Bridge -%d" % int(city.rules.bridge_cost), Style.MUTED, 0.8)
 	if result != "placed" and result != "fire" and city.in_bounds(cell):
 		_popup(cell, result, Style.BAD, 0.55)
 		refused.emit(result)
@@ -228,7 +231,10 @@ func paint_to(cell: Vector2i) -> void:
 
 func _paint_one(cell: Vector2i, tool_id: String) -> void:
 	if city.in_bounds(cell) and city.tile(cell).fire <= 0.0:
-		city.click(cell, tool_id)
+		var was_water: bool = city.tile(cell).type == "water"
+		# A bridge costs four roads: say so, even mid-drag.
+		if city.click(cell, tool_id) == "placed" and was_water:
+			_popup(cell, "Bridge -%d" % int(city.rules.bridge_cost), Style.MUTED, 0.8)
 
 
 # --- events and popups ------------------------------------------------------------------
@@ -393,12 +399,20 @@ func _draw_ground(cell: Vector2i) -> void:
 	var t := city.tile(cell)
 	var grass := Style.GRASS if (cell.x + cell.y) % 2 == 0 else Style.GRASS_ALT
 	match t.type:
+		"water":
+			_draw_water(c)
 		"road", "highway":
 			var highway: bool = t.type == "highway"
 			var colour := Style.HIGHWAY if highway else Style.ROAD
 			if not highway and not city.road_connected(cell):
-				colour = colour.lerp(Style.BAD, 0.35)   # a road to nowhere, so it's obvious
-			_cv.draw_colored_polygon(_diamond(c), colour)
+				colour = colour.lerp(Style.BAD, 0.35)   # a road (or bridge) to nowhere, so it's obvious
+			if t.water:
+				_draw_water(c)   # a bridge: water under a narrower deck with railings
+				var deck := _diamond(c, 0.86)
+				_cv.draw_colored_polygon(deck, colour.lerp(Style.BRIDGE, 0.35))
+				_cv.draw_polyline(_closed(deck), Style.BRIDGE.darkened(0.3), maxf(1.5, half.x * 0.06))
+			if not t.water:
+				_cv.draw_colored_polygon(_diamond(c), colour)
 			var line := Style.HIGHWAY_LINE if highway else Style.ROAD_LINE
 			var joined := false
 			for d: Vector2i in City.NEIGHBOURS:
@@ -411,7 +425,7 @@ func _draw_ground(cell: Vector2i) -> void:
 				_cv.draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
 			elif not joined:
 				_cv.draw_circle(c, half.x * 0.08, line)
-		"home", "shop", "factory":
+		"home", "shop", "factory", "power", "park":
 			_cv.draw_colored_polygon(_diamond(c), grass)
 			var zone: Color = Style.ZONE[t.type]
 			_cv.draw_colored_polygon(_diamond(c, 0.86), Color(zone, 0.45))
@@ -419,6 +433,14 @@ func _draw_ground(cell: Vector2i) -> void:
 		_:
 			_cv.draw_colored_polygon(_diamond(c), grass)
 			_cv.draw_polyline(_closed(_diamond(c)), Color(0, 0, 0, 0.05), 1.0)
+
+
+## Water: a blue tile with a couple of wave strokes.
+func _draw_water(c: Vector2) -> void:
+	_cv.draw_colored_polygon(_diamond(c), Style.WATER)
+	for k in [-0.25, 0.2]:
+		var mid := c + Vector2(half.x * k, half.y * k * 0.6)
+		_cv.draw_line(mid - Vector2(half.x * 0.18, 0), mid + Vector2(half.x * 0.18, 0), Style.WATER.lightened(0.25), maxf(1.0, half.x * 0.05))
 
 
 func _closed(points: PackedVector2Array) -> PackedVector2Array:
@@ -430,7 +452,7 @@ func _closed(points: PackedVector2Array) -> PackedVector2Array:
 ## How far above its tile's centre a building reaches on screen (0 for an empty lot).
 func building_height(cell: Vector2i) -> float:
 	var t := city.tile(cell)
-	if not City.ZONES.has(t.type) or t.level == 0:
+	if not city.is_building(cell):
 		return 0.0
 	var art := Art.sprite(t.type, t.level, cell, turns)
 	if not art.is_empty():
@@ -440,7 +462,7 @@ func building_height(cell: Vector2i) -> float:
 
 func _draw_building(cell: Vector2i) -> void:
 	var t := city.tile(cell)
-	if not City.ZONES.has(t.type) or t.level == 0:
+	if not city.is_building(cell):
 		return
 	var c := cell_to_pos(cell)
 	var s := half.x / 32.0
@@ -457,7 +479,7 @@ func _draw_building(cell: Vector2i) -> void:
 ## chimney smoke.
 func _draw_effects(cell: Vector2i) -> void:
 	var t := city.tile(cell)
-	if not City.ZONES.has(t.type) or t.level == 0:
+	if not city.is_building(cell):
 		return
 	var c := cell_to_pos(cell)
 	var s := half.x / 32.0
@@ -465,7 +487,7 @@ func _draw_effects(cell: Vector2i) -> void:
 		_flames(c, 0.7, building_height(cell) - half.y * 0.2, s)
 		_draw_badge(cell)
 		return
-	if t.type != "factory":
+	if not t.type in City.SMOKY:
 		return
 	var art := Art.sprite(t.type, t.level, cell, turns)
 	if art.is_empty():
@@ -628,6 +650,15 @@ func _draw_hover_area() -> void:
 	elif tool == "factory":
 		radius = int(city.rules.smog_radius)
 		colour = Color(0.3, 0.3, 0.3, 0.25)
+	elif tool == "power":
+		# Where it powers (gold), and where its smoke reaches (grey, on top).
+		for c: Vector2i in city.around(hover, int(city.rules.power_radius)):
+			_cv.draw_colored_polygon(_diamond(cell_to_pos(c), 0.96), Color(Style.GOLD, 0.16))
+		radius = int(city.rules.smog_radius)
+		colour = Color(0.3, 0.3, 0.3, 0.22)
+	elif tool == "park":
+		radius = int(city.rules.park_radius)
+		colour = Color(Style.ZONE.park, 0.3)
 	if radius == 0:
 		return
 	for c: Vector2i in city.around(hover, radius):

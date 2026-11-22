@@ -3,39 +3,41 @@ extends RefCounted
 ## sets the bar the star thresholds are tuned against, and builds the cities shown by
 ## --demo-play and on the title screen.
 ##
-## Its plan: a main street from the first highway tile straight across the map, cross
-## streets every four tiles, and lots on every free tile beside a street (factories at the
-## far end when the level has them, a shop on every third lot, homes elsewhere). It builds
-## nearest-the-highway first, as coins allow, and puts out fires after a human-ish delay.
+## Its plan: a main street from each highway tile straight across the map, cross streets
+## every four tiles (skipping water), bridges only where there's land beyond, and lots on
+## every free land tile beside a street: factories at the far end when the level has
+## them, a shop on every third lot, homes elsewhere. With power, plants go in until every
+## lot is in reach; with parks, a park goes beside each home that would sit in smoke.
+## It builds nearest-the-highway first, as coins allow, and puts out fires after a
+## human-ish delay.
 
 const City := preload("res://scripts/city/city.gd")
 
 
 ## The ordered build list: [{"cell": Vector2i, "tool": String}, ...].
 static func plan(city: City) -> Array:
-	var entry := Vector2i(int(city.level.entries[0][0]), int(city.level.entries[0][1]))
-	# Work in (u, v): u runs away from the entry along the main street, v across it.
-	var along_x := entry.x == 0 or entry.x == city.width - 1
+	var first := Vector2i(int(city.level.entries[0][0]), int(city.level.entries[0][1]))
+	var roads := {}
+	for entry: Array in city.level.entries:
+		_main_street(city, Vector2i(int(entry[0]), int(entry[1])), roads)
+	# Cross streets run across the first highway's main street, every four tiles.
+	var along_x := first.x == 0 or first.x == city.width - 1
 	var length := city.width if along_x else city.height
 	var span := city.height if along_x else city.width
-	var flip := (entry.x == city.width - 1) if along_x else (entry.y == city.height - 1)
-	var v0 := entry.y if along_x else entry.x
-	var to_cell := func(u: int, v: int) -> Vector2i:
-		var uu := length - 1 - u if flip else u
-		return Vector2i(uu, v) if along_x else Vector2i(v, uu)
-
-	var roads := {}
-	for u in range(1, length):
-		roads[to_cell.call(u, v0)] = true
+	var flip := (first.x == city.width - 1) if along_x else (first.y == city.height - 1)
 	for u in range(3, length, 4):
 		for v in span:
-			roads[to_cell.call(u, v)] = true
+			var uu := length - 1 - u if flip else u
+			var cell := Vector2i(uu, v) if along_x else Vector2i(v, uu)
+			if city.tile(cell).type == "grass":
+				roads[cell] = true
 
 	var items := []
 	for cell: Vector2i in roads:
-		if city.tile(cell).type == "grass":
-			items.append({"cell": cell, "tool": "road", "order": _distance(cell, entry) * 2})
+		if city.tile(cell).type in ["grass", "water"]:
+			items.append({"cell": cell, "tool": "road", "order": _distance(cell, first) * 2})
 	var has_factory: bool = city.level.tools.has("factory")
+	var lots := {}
 	for cell: Vector2i in city.cells():
 		if roads.has(cell) or city.tile(cell).type != "grass" or not _beside(cell, roads):
 			continue
@@ -47,9 +49,100 @@ static func plan(city: City) -> Array:
 			tool_id = "factory"
 		elif (cell.x + cell.y) % 3 == 0:
 			tool_id = "shop"
-		items.append({"cell": cell, "tool": tool_id, "order": _distance(cell, entry) * 2 + 1})
+		lots[cell] = tool_id
+	if city.level.tools.has("power"):
+		_place_power(city, lots)
+	if city.level.tools.has("park"):
+		_place_parks(city, lots)
+	for cell: Vector2i in lots:
+		# A power plant goes in just before the lots around it, since they can't grow without it.
+		var order := _distance(cell, first) * 2 + 1
+		if lots[cell] == "power":
+			order = maxi(0, _distance(cell, first) - int(city.rules.power_radius)) * 2
+		items.append({"cell": cell, "tool": lots[cell], "order": order})
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.order < b.order)
 	return items
+
+
+## A street from a highway tile straight across the map. Water is bridged only where
+## there's land further on (no bridges to nowhere).
+static func _main_street(city: City, entry: Vector2i, roads: Dictionary) -> void:
+	var step := Vector2i(1, 0) if entry.x == 0 else Vector2i(-1, 0) if entry.x == city.width - 1 else Vector2i(0, 1) if entry.y == 0 else Vector2i(0, -1)
+	var line := []
+	var at := entry + step
+	while city.in_bounds(at):
+		line.append(at)
+		at += step
+	var last_land := -1
+	for i in line.size():
+		if city.tile(line[i]).type == "grass":
+			last_land = i
+	for i in last_land + 1:
+		if city.tile(line[i]).type in ["grass", "water"]:
+			roads[line[i]] = true
+
+
+## Turns planned lots into power plants until every lot is within reach of one, siting
+## each where it covers the most and smokes the fewest homes.
+static func _place_power(city: City, lots: Dictionary) -> void:
+	var reach := int(city.rules.power_radius)
+	var smog := int(city.rules.smog_radius)
+	var uncovered := {}
+	for cell: Vector2i in lots:
+		uncovered[cell] = true
+	while not uncovered.is_empty():
+		var best := Vector2i(-1, -1)
+		var best_count := 0
+		for cell: Vector2i in lots:
+			if lots[cell] == "power":
+				continue
+			var count := 0
+			for other: Vector2i in uncovered:
+				if absi(other.x - cell.x) <= reach and absi(other.y - cell.y) <= reach:
+					count += 1
+			if count == 0:
+				continue
+			var smoked := 0
+			for other: Vector2i in lots:
+				if lots[other] == "home" and absi(other.x - cell.x) <= smog and absi(other.y - cell.y) <= smog:
+					smoked += 1
+			var value := count * 2 - smoked * 3
+			if best == Vector2i(-1, -1) or value > best_count:
+				best = cell
+				best_count = value
+		if best == Vector2i(-1, -1):
+			return
+		lots[best] = "power"
+		for other: Vector2i in uncovered.keys():
+			if absi(other.x - best.x) <= reach and absi(other.y - best.y) <= reach:
+				uncovered.erase(other)
+
+
+## Puts a park beside each planned home that would sit in smoke (or makes it the park).
+static func _place_parks(city: City, lots: Dictionary) -> void:
+	var smog := int(city.rules.smog_radius)
+	var smoky := func(cell: Vector2i) -> bool:
+		for other: Vector2i in lots:
+			if lots[other] in City.SMOKY and absi(other.x - cell.x) <= smog and absi(other.y - cell.y) <= smog:
+				return true
+		return false
+	var cells: Array = lots.keys()
+	cells.sort()
+	for cell: Vector2i in cells:
+		if lots[cell] != "home" or not smoky.call(cell):
+			continue
+		var shielded := false
+		for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			if lots.get(cell + d, "") == "park":
+				shielded = true
+		if shielded:
+			continue
+		var spot := cell
+		for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			if lots.get(cell + d, "") == "home":
+				spot = cell + d
+				break
+		lots[spot] = "park"
 
 
 ## Plays for up to `seconds` of game time in steps of `dt`, or until the level ends.
