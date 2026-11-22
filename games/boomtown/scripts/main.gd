@@ -6,7 +6,8 @@ extends Node
 ## Demo arguments put the game in a known state for recorded frames
 ## (stack/07-testing-and-qa.md), after the `--` on the command line. Demo runs save
 ## progress to their own folder, never the player's.
-##   --demo-level=N          start level N (1-based) instead of the title
+##   --demo-level=N          start level N (1-based) instead of the title; one past the
+##                           last level is the endless mode
 ##   --demo-play=SECONDS     the walkthrough bot plays that long first, instantly
 ##   --demo-screen=game|intro|pause|settings|results|live   what to show (default: game;
 ##                           live: the bot keeps building in real time);
@@ -39,7 +40,8 @@ func _ready() -> void:
 		var progress: Node = get_tree().root.get_node("Progress")
 		progress.path = "user://demo_saves/progress.json"
 		progress.load_progress()
-		var index := clampi(int(args.level) - 1, 0, DB.levels().size() - 1)
+		# One past the last level is the endless mode.
+		var index := clampi(int(args.level) - 1, 0, DB.levels().size())
 		show_level(index, 7)
 		screen.board.rotate_view(int(args.get("turns", "0")))
 		screen.demo(float(args.get("play", "0")), str(args.get("screen", "game")), str(args.get("tool", "")), args.get("hover", Vector2i(-99, -99)))

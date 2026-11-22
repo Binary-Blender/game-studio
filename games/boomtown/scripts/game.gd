@@ -66,11 +66,14 @@ func _on_resize() -> void:
 
 
 ## Builds the level (0-based index into data/levels.json) and shows its intro card.
+## (index past the last level is the endless mode, on a map made from the seed.)
 func start(index: int, seed_value: int = 0) -> void:
+	const Mapgen := preload("res://scripts/city/mapgen.gd")
 	level_index = index
-	level = DB.level(index)
+	var seed_used := seed_value if seed_value != 0 else randi()
+	level = DB.level(index) if index < DB.levels().size() else Mapgen.endless_level(seed_used, DB.endless())
 	city = City.new()
-	city.setup(level, DB.buildings(), seed_value if seed_value != 0 else randi())
+	city.setup(level, DB.buildings(), seed_used)
 	for child in get_children():
 		child.queue_free()
 	_tool_buttons.clear()
@@ -90,8 +93,10 @@ func _process(delta: float) -> void:
 			phase = "over"
 			board.interactive = false
 			_over_delay = 1.0
-			# Saved the moment it's won, not when the results appear a second later.
-			if city.state == "won":
+			# Saved the moment it's won (or an endless run ends), not when the results
+			# appear a second later.
+			# (An endless run where nothing was built isn't a score worth keeping.)
+			if city.state == "won" or (city.state == "ended" and city.score > 0):
 				new_best = get_tree().root.get_node("Progress").record(str(level.id), city.stars(), city.score)
 	elif phase == "over" and _overlay == null:
 		_over_delay -= delta
@@ -151,7 +156,7 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	top.add_child(row)
-	row.add_child(Style.label("%d. %s" % [level_index + 1, level.name], 20, Style.TEXT, true))
+	row.add_child(Style.label(level.name if endless() else "%d. %s" % [level_index + 1, level.name], 20, Style.TEXT, true))
 	_timer = Style.label("3:00", 30, Style.TEXT, true)
 	row.add_child(_timer)
 	var pop := VBoxContainer.new()
@@ -224,8 +229,10 @@ static func sound_for(e: Dictionary) -> Array:
 			if e.points == 0:
 				return []
 			return ["pop", 1.0 + 0.06 * (e.multiplier - 1) + 0.04 * (e.level - 1)]
-		"won":
+		"won", "ended":
 			return ["win", 1.0]
+		"milestone":
+			return ["combo_up", 1.2]
 		"lost":
 			return ["lose", 1.0]
 		"fire", "fire_out", "burned", "combo_lost":
@@ -242,6 +249,8 @@ static func sound_for(e: Dictionary) -> Array:
 
 
 func _on_city_event(e: Dictionary) -> void:
+	if e.kind == "milestone":
+		_banner("+%d:%02d   ·   %s people!" % [int(e.extra) / 60, int(e.extra) % 60, Style.thousands(int(e.population))])
 	var sound := sound_for(e)
 	if not sound.is_empty():
 		_audio.play(sound[0], sound[1])
@@ -293,9 +302,12 @@ func _refresh_hud() -> void:
 	_timer.add_theme_color_override("font_color", Style.BAD if secs <= 30 and phase == "playing" else Style.TEXT)
 	var pop := city.population()
 	var target := int(level.target)
+	if endless():
+		# The bar fills toward the next bonus minute.
+		target = city.next_milestone()
 	_pop_bar.max_value = target
 	_pop_bar.value = mini(pop, target)
-	_pop_text.text = "Population %s / %s" % [Style.thousands(pop), Style.thousands(target)]
+	_pop_text.text = ("Population %s   ·   next minute at %s" if endless() else "Population %s / %s") % [Style.thousands(pop), Style.thousands(target)]
 	_coins.text = "%s coins  +%.1f/s" % [Style.thousands(int(city.coins)), city.income_per_second()]
 	_score.text = "Score %s" % Style.thousands(city.score)
 	_combo.text = "x%d" % city.multiplier if city.multiplier > 1 else ""
@@ -344,12 +356,15 @@ func info_text() -> String:
 
 func _show_intro() -> void:
 	phase = "intro"
-	var body := _open_overlay("Level %d: %s" % [level_index + 1, level.name])
+	var body := _open_overlay(str(level.name) if endless() else "Level %d: %s" % [level_index + 1, level.name])
 	var blurb := Style.label(level.blurb, 20, Style.TEXT)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(560, 0)
 	body.add_child(blurb)
-	body.add_child(Style.label("Reach %s people in %d:%02d." % [Style.thousands(int(level.target)), int(level.time) / 60, int(level.time) % 60], 22, Style.GOLD, true))
+	if endless():
+		body.add_child(Style.label("Every %s people adds a minute. How big can it get?" % Style.thousands(int(level.milestone)), 22, Style.GOLD, true))
+	else:
+		body.add_child(Style.label("Reach %s people in %d:%02d." % [Style.thousands(int(level.target)), int(level.time) / 60, int(level.time) % 60], 22, Style.GOLD, true))
 	body.add_child(Style.label("Left-click or drag to build  ·  right-click to bulldoze  ·  hover to see what anything needs", 15, Style.MUTED))
 	var go := Style.primary("Start")
 	go.pressed.connect(begin)
@@ -366,29 +381,84 @@ func _show_pause() -> void:
 
 func _show_results() -> void:
 	var won := city.state == "won"
+	var ended := city.state == "ended"
 	var stars := city.stars()
-	var body := _open_overlay("Boomtown!" if won else "Time's up")
-	body.add_child(Style.stars(3, stars, 54.0))
+	var body := _open_overlay("Boomtown!" if won else ("What a town!" if ended else "Time's up"))
+	if not ended:
+		body.add_child(Style.stars(3, stars, 54.0))
 	for i in stars:
 		get_tree().create_timer(0.3 + 0.3 * i).timeout.connect(_audio.play.bind("star", 1.0 + 0.12 * i))
 	body.add_child(Style.label("Score %s" % Style.thousands(city.score), 30, Style.TEXT, true))
 	if won:
 		body.add_child(Style.label("Time bonus +%s" % Style.thousands(city.time_bonus), 18, Style.GOOD))
-		if new_best:
-			body.add_child(Style.label("New best!", 22, Style.GOLD, true))
+	if ended:
+		body.add_child(Style.label("Your town reached %s people" % Style.thousands(city.population()), 20, Style.GOOD))
+	if (won or ended) and new_best:
+		body.add_child(Style.label("New best!", 22, Style.GOLD, true))
+	if won:
 		body.add_child(Style.label("Two stars at %s, three at %s" % [Style.thousands(int(level.stars[0])), Style.thousands(int(level.stars[1]))], 15, Style.MUTED))
-	else:
+	elif not ended:
 		body.add_child(Style.label("Population %s of %s" % [Style.thousands(city.population()), Style.thousands(int(level.target))], 18, Style.MUTED))
+	body.add_child(top_scores_table())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(row)
-	var has_next := won and level_index + 1 < DB.levels().size()
-	var actions := [["Next level", "next"], ["Retry", "retry"], ["Levels", "levels"]] if has_next else [["Retry", "retry"], ["Levels", "levels"]]
+	# After the last level, "next" is the endless mode (once it's unlocked).
+	var progress: Node = get_tree().root.get_node("Progress")
+	var has_next: bool = won and level_index + 1 <= DB.levels().size() and progress.unlocked(level_index + 1)
+	var next_label := "Endless" if level_index + 1 >= DB.levels().size() else "Next level"
+	var actions := [[next_label, "next"], ["Retry", "retry"], ["Levels", "levels"]] if has_next else [["Play again" if ended else "Retry", "retry"], ["Levels", "levels"]]
 	for item in actions:
 		var b: Button = Style.primary(item[0]) if row.get_child_count() == 0 else Style.button(item[0], Vector2(160, 60))
 		b.pressed.connect(func() -> void: finished.emit(item[1]))
 		row.add_child(b)
+
+
+## The level's top scores (best first), with this run's entry highlighted if it landed.
+func top_scores_table() -> Control:
+	var progress: Node = get_tree().root.get_node("Progress")
+	var scores: Array = progress.top(str(level.id))
+	var table := VBoxContainer.new()
+	table.add_theme_constant_override("separation", 2)
+	if scores.is_empty():
+		return table
+	table.add_child(Style.label("Top scores", 16, Style.MUTED, true))
+	var mine := int(progress.last_rank) if city.state in ["won", "ended"] else 0
+	for i in scores.size():
+		var entry: Dictionary = scores[i]
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
+		var colour := Style.GOLD if i + 1 == mine else Style.TEXT
+		line.add_child(Style.label("%d." % (i + 1), 17, colour, i + 1 == mine))
+		var score := Style.label(Style.thousands(int(entry.score)), 17, colour, i + 1 == mine)
+		score.custom_minimum_size = Vector2(90, 0)
+		score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(score)
+		if not endless():
+			line.add_child(Style.stars(3, int(entry.stars), 16.0))
+		line.add_child(Style.label(str(entry.date), 15, Style.MUTED))
+		table.add_child(line)
+	return table
+
+
+## A big message that floats up from the top of the map and fades (endless milestones).
+func _banner(text: String) -> void:
+	var label := Style.label(text, 34, Style.GOLD, true)
+	label.add_theme_constant_override("outline_size", 10)
+	label.add_theme_color_override("font_outline_color", Color("2a1a0e"))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.size = Vector2(size.x, 50)
+	label.position = Vector2(0, TOP_BAR + 30)
+	add_child(label)
+	var tween := create_tween()
+	tween.tween_property(label, "position:y", TOP_BAR + 6.0, 1.6)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 1.6).set_delay(0.6)
+	tween.tween_callback(label.queue_free)
+
+
+func endless() -> bool:
+	return level.get("endless", false)
 
 
 ## The Settings card over the pause menu (or anything else); returns it for tests.

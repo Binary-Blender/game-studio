@@ -3,6 +3,26 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.7.0
+
+The whole 1.0 plan is now in the game.
+- **The last three levels**, so the campaign is fifteen: **Twin Rivers** (two rivers,
+  three banks, one highway), **Mountain Pass** (a valley between the hills) and
+  **Megalopolis** (three highways, a river, hills and every trouble).
+- **Endless mode** (unlocks with a star on Boomtown): a new map every run, made from a
+  seed, with a river, hills and a highway on each bank. Every 500 people adds a minute
+  to the clock, trouble comes faster the longer you last, and the run ends when the
+  clock runs out. The HUD shows how close the next bonus minute is.
+- **High scores**: every level (and Endless) keeps its top five, dated, on this PC. The
+  results card shows them with your new entry highlighted. Your existing bests carry
+  over.
+- The level select fits all sixteen on one screen. Winning Megalopolis offers a
+  button straight into Endless.
+- Saves: a save file that can't be read is set aside as `.damaged` instead of being
+  replaced, and a best score always agrees with the top-scores table.
+- Walkthrough bot: wins levels 13-15 with 80-90 s left; in Endless it earns three or
+  four bonus minutes on each of five test maps. Megalopolis and Endless hold 60 fps on the Iris Xe (1 dropped frame in 900).
+
 ## 0.6.0
 
 - **Four new levels**, so the campaign is twelve:

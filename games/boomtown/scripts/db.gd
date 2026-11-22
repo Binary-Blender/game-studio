@@ -13,6 +13,11 @@ static func levels() -> Array:
 	return _load("res://data/levels.json").get("levels", [])
 
 
+## The endless mode's settings (its map is made by scripts/city/mapgen.gd).
+static func endless() -> Dictionary:
+	return _load("res://data/levels.json").get("endless", {})
+
+
 ## The level at a 0-based index, or {} if there isn't one.
 static func level(index: int) -> Dictionary:
 	var all := levels()

@@ -37,7 +37,7 @@ var coins := 0.0
 var score := 0
 var time_left := 0.0
 var elapsed := 0.0
-## "playing", "won" or "lost"
+## "playing", "won", "lost", or (endless mode, which can't be won) "ended"
 var state := "playing"
 var time_bonus := 0
 ## Growths in a row with no gap longer than the combo window, and what they're worth.
@@ -57,6 +57,7 @@ var _since_growth := INF
 var _next_fire := INF
 var _next_blackout := INF
 var _next_jam := INF
+var _next_milestone := INF
 var _connected := {}
 var _roads_dirty := true
 ## Per-version caches (stack/05: the finale's 16 x 16 town dropped frames without
@@ -108,6 +109,8 @@ func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -
 		_next_blackout = float(level.blackouts.first)
 	if level.get("jams") is Dictionary:
 		_next_jam = float(level.jams.first)
+	if level.get("endless", false):
+		_next_milestone = float(level.milestone)
 	_roads_dirty = true
 
 
@@ -362,6 +365,11 @@ func has_road(cell: Vector2i) -> bool:
 	return false
 
 
+## Endless mode: the population that earns the next bonus minute.
+func next_milestone() -> int:
+	return int(_next_milestone) if _next_milestone < INF else 0
+
+
 ## True for a road or highway tile that's joined to a highway (the board tints the rest).
 func road_connected(cell: Vector2i) -> bool:
 	if _roads_dirty:
@@ -439,14 +447,19 @@ func update(delta: float) -> void:
 	while _tick >= TICK:
 		_tick -= TICK
 		_step(TICK)
-	if population() >= int(level.target):
+	# Endless: every milestone of people buys more time.
+	while population() >= _next_milestone and float(level.milestone) > 0.0:
+		time_left += float(level.extra_time)
+		events.append({"kind": "milestone", "population": int(_next_milestone), "extra": int(level.extra_time)})
+		_next_milestone += float(level.milestone)
+	if not level.get("endless", false) and population() >= int(level.target):
 		state = "won"
 		time_bonus = int(ceil(time_left)) * int(rules.time_bonus_per_second)
 		score += time_bonus
 		events.append({"kind": "won", "bonus": time_bonus})
 	elif time_left <= 0.0:
-		state = "lost"
-		events.append({"kind": "lost"})
+		state = "ended" if level.get("endless", false) else "lost"
+		events.append({"kind": state})
 
 
 func _step(dt: float) -> void:
@@ -484,11 +497,19 @@ func _step(dt: float) -> void:
 		_grow(c)
 	if elapsed >= _next_fire:
 		# A fire that finds nothing to burn waits a second for a building to grow.
-		_next_fire = elapsed + (float(level.fires.every) if _start_fire() else 1.0)
+		_next_fire = elapsed + (_gap(level.fires.every) if _start_fire() else 1.0)
 	if elapsed >= _next_blackout:
-		_next_blackout = elapsed + (float(level.blackouts.every) if _start_blackout() else 1.0)
+		_next_blackout = elapsed + (_gap(level.blackouts.every) if _start_blackout() else 1.0)
 	if elapsed >= _next_jam:
-		_next_jam = elapsed + (float(level.jams.every) if _start_jam() else 1.0)
+		_next_jam = elapsed + (_gap(level.jams.every) if _start_jam() else 1.0)
+
+
+## The wait until the next trouble: in endless mode it shrinks the longer the town lasts,
+## down to min_gap_factor of the start over escalate_seconds.
+func _gap(every: Variant) -> float:
+	if not level.get("endless", false):
+		return float(every)
+	return float(every) * clampf(1.0 - elapsed / float(level.escalate_seconds), float(level.min_gap_factor), 1.0)
 
 
 func _grow(cell: Vector2i) -> void:
@@ -540,7 +561,7 @@ func _repair(cell: Vector2i) -> void:
 	# A repair earns a full gap before the next blackout: without this, a plant left broken
 	# (blackouts retry every second while there's nothing to break) re-broke a second later.
 	if level.get("blackouts") is Dictionary:
-		_next_blackout = maxf(_next_blackout, elapsed + float(level.blackouts.every))
+		_next_blackout = maxf(_next_blackout, elapsed + _gap(level.blackouts.every))
 	var points := int(rules.fix_points)
 	score += points
 	version += 1

@@ -55,7 +55,7 @@ func _ready() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 14)
 	centre.add_child(column)
-	var logo := Style.label("BOOMTOWN", 84, Style.GOLD, true)
+	var logo := Style.label("BOOMTOWN", 72, Style.GOLD, true)
 	_logo = logo
 	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	logo.add_theme_constant_override("outline_size", 16)
@@ -79,7 +79,8 @@ func _ready() -> void:
 	column.add_child(row)
 	_menu.append(row)
 	var progress: Node = get_tree().root.get_node("Progress")
-	for i in DB.levels().size():
+	# Every level, then the endless mode.
+	for i in DB.levels().size() + 1:
 		var card := _card(i, progress)
 		row.add_child(card)
 		cards.append(card)
@@ -132,36 +133,54 @@ func _fit() -> void:
 
 
 func _card(index: int, progress: Node) -> Button:
-	var level := DB.level(index)
+	var endless := index >= DB.levels().size()
+	var level := DB.endless() if endless else DB.level(index)
+	var id: String = "endless" if endless else str(level.id)
 	var open: bool = progress.unlocked(index)
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(236, 140)
+	card.custom_minimum_size = Vector2(236, 92)
 	card.focus_mode = FOCUS_NONE
 	card.disabled = not open
-	card.add_theme_stylebox_override("normal", Style.box(Style.PANEL, 14, Style.ACCENT, 3, 16))
-	card.add_theme_stylebox_override("hover", Style.box(Style.PANEL_LIGHT, 14, Style.GOLD, 4, 16))
-	card.add_theme_stylebox_override("pressed", Style.box(Style.PANEL_LIGHT, 14, Style.GOLD, 4, 16))
-	card.add_theme_stylebox_override("disabled", Style.box(Color(Style.PANEL, 0.8), 14, Color.TRANSPARENT, 0, 16))
+	var edge := Style.GOLD if endless else Style.ACCENT
+	card.add_theme_stylebox_override("normal", Style.box(Style.PANEL, 12, edge, 3, 12))
+	card.add_theme_stylebox_override("hover", Style.box(Style.PANEL_LIGHT, 12, Style.GOLD, 4, 12))
+	card.add_theme_stylebox_override("pressed", Style.box(Style.PANEL_LIGHT, 12, Style.GOLD, 4, 12))
+	card.add_theme_stylebox_override("disabled", Style.box(Color(Style.PANEL, 0.8), 12, Color.TRANSPARENT, 0, 12))
 	card.pressed.connect(Style.click_sound)
 	card.pressed.connect(func() -> void: level_chosen.emit(index))
 	var column := VBoxContainer.new()
 	column.set_anchors_preset(PRESET_FULL_RECT)
-	column.offset_left = 18
-	column.offset_top = 14
-	column.offset_right = -18
-	column.offset_bottom = -14
-	column.add_theme_constant_override("separation", 6)
+	column.offset_left = 14
+	column.offset_top = 10
+	column.offset_right = -14
+	column.offset_bottom = -10
+	column.add_theme_constant_override("separation", 4)
 	column.mouse_filter = MOUSE_FILTER_IGNORE
 	card.add_child(column)
-	column.add_child(Style.label("Level %d" % (index + 1), 16, Style.MUTED))
-	column.add_child(Style.label(level.name, 22, Style.TEXT if open else Style.MUTED, true))
-	column.add_child(Style.stars(3, progress.stars(level.id), 24.0))
-	var best: int = progress.best(level.id)
-	var note := "Locked: earn a star on level %d" % index if not open else ("Best %s" % Style.thousands(best) if best > 0 else "Not played yet")
-	var info := Style.label(note, 16, Style.GOLD if best > 0 else Style.MUTED)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(info)
+	var title := str(level.name) if endless else "%d. %s" % [index + 1, level.name]
+	column.add_child(Style.label(title, 20, (Style.GOLD if endless else Style.TEXT) if open else Style.MUTED, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	column.add_child(row)
+	if not endless:
+		row.add_child(Style.stars(3, progress.stars(id), 20.0))
+	var best: int = progress.best(id)
+	var note := ""
+	if not open:
+		var after: String = str(DB.endless().get("unlock_after", "")) if endless else ""
+		note = "Star on %s" % _name_of(after) if endless else "Locked"
+	else:
+		note = ("Best %s" % Style.thousands(best)) if best > 0 else ("New map every time" if endless else "Not played")
+	row.add_child(Style.label(note, 15, Style.GOLD if best > 0 else Style.MUTED))
 	return card
+
+
+func _name_of(level_id: String) -> String:
+	for level: Dictionary in DB.levels():
+		if level.id == level_id:
+			return str(level.name)
+	return level_id
 
 
 ## Just the logo over the town, for the Arcade cover (--demo-screen=cover).

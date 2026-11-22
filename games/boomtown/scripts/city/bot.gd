@@ -4,7 +4,7 @@ extends RefCounted
 ## --demo-play and on the title screen.
 ##
 ## Its plan: a main street from each highway tile straight across the map, cross streets
-## every four tiles (skipping water), bridges only where there's land beyond, and lots on
+## every four tiles (bridging water only between land), no bridges to nowhere, and lots on
 ## every free land tile beside a street: factories at the far end when the level has
 ## them, a shop on every third lot, homes elsewhere. With power, plants go in until every
 ## lot is in reach; with parks, a park goes beside each home that would sit in smoke.
@@ -26,11 +26,20 @@ static func plan(city: City) -> Array:
 	var span := city.height if along_x else city.width
 	var flip := (first.x == city.width - 1) if along_x else (first.y == city.height - 1)
 	for u in range(3, length, 4):
+		var street := []
 		for v in span:
 			var uu := length - 1 - u if flip else u
-			var cell := Vector2i(uu, v) if along_x else Vector2i(v, uu)
-			if city.tile(cell).type == "grass":
-				roads[cell] = true
+			street.append(Vector2i(uu, v) if along_x else Vector2i(v, uu))
+		# Bridge water only between land on both sides (no bridges to nowhere).
+		var land := []
+		for i in street.size():
+			if city.tile(street[i]).type in ["grass", "road", "highway"]:
+				land.append(i)
+		if land.is_empty():
+			continue
+		for i in range(land.min(), land.max() + 1):
+			if city.tile(street[i]).type in ["grass", "water"]:
+				roads[street[i]] = true
 
 	var items := []
 	for cell: Vector2i in roads:
@@ -51,14 +60,21 @@ static func plan(city: City) -> Array:
 			tool_id = "shop"
 		lots[cell] = tool_id
 	if city.level.tools.has("power"):
-		_place_power(city, lots)
+		_place_power(city, lots, first)
 	if city.level.tools.has("park"):
 		_place_parks(city, lots)
 	for cell: Vector2i in lots:
-		# A power plant goes in just before the lots around it, since they can't grow without it.
 		var order := _distance(cell, first) * 2 + 1
 		if lots[cell] == "power":
+			# A plant goes in early (its lots can't grow without it), but never before the
+			# road that joins it to the highway: an unjoined plant powers nothing.
 			order = maxi(0, _distance(cell, first) - int(city.rules.power_radius)) * 2
+			var joining := 1 << 30
+			for d: Vector2i in City.NEIGHBOURS:
+				if roads.has(cell + d):
+					joining = mini(joining, _distance(cell + d, first) * 2)
+			if joining < (1 << 30):
+				order = maxi(order, joining + 1)
 		items.append({"cell": cell, "tool": lots[cell], "order": order})
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.order < b.order)
 	return items
@@ -84,12 +100,26 @@ static func _main_street(city: City, entry: Vector2i, roads: Dictionary) -> void
 
 ## Turns planned lots into power plants until every lot is within reach of one, siting
 ## each where it covers the most and smokes the fewest homes.
-static func _place_power(city: City, lots: Dictionary) -> void:
+static func _place_power(city: City, lots: Dictionary, first: Vector2i) -> void:
 	var reach := int(city.rules.power_radius)
 	var smog := int(city.rules.smog_radius)
 	var uncovered := {}
 	for cell: Vector2i in lots:
 		uncovered[cell] = true
+	# On endless maps the first plant goes near the highway, where building starts:
+	# generated maps can put the greedy first choice far away, so the first lots wait for
+	# power, earn nothing, and the town never gets going (seeds 10, 28, 54, 63 did). The
+	# campaign levels are tuned against the greedy choice, so they keep it.
+	var nearest := Vector2i(-1, -1)
+	for cell: Vector2i in (lots if city.level.get("endless", false) else {}):
+		var d := _distance(cell, first)
+		if d >= 2 and (nearest == Vector2i(-1, -1) or d < _distance(nearest, first)):
+			nearest = cell
+	if nearest != Vector2i(-1, -1):
+		lots[nearest] = "power"
+		for other: Vector2i in uncovered.keys():
+			if absi(other.x - nearest.x) <= reach and absi(other.y - nearest.y) <= reach:
+				uncovered.erase(other)
 	while not uncovered.is_empty():
 		var best := Vector2i(-1, -1)
 		var best_count := 0

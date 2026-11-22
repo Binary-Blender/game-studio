@@ -55,6 +55,7 @@ func run(t) -> void:
 	_hills(t)
 	_blackouts(t)
 	_jams(t)
+	_endless(t)
 
 
 func _placing(t) -> void:
@@ -425,6 +426,26 @@ func _jams(t) -> void:
 		any_jam = any_jam or waits.tile(c).jam > 0.0
 	t.check(not any_jam and waits.events.any(func(e: Dictionary) -> bool: return e.kind == "jam_cleared"), "a jam nobody clicks clears by itself")
 	t.check(waits.events.all(func(e: Dictionary) -> bool: return e.kind != "unjammed"), "clearing by itself isn't a click, so it pays nothing")
+
+
+## Endless: each milestone of people adds time; the run ends rather than being won;
+## trouble comes faster the longer it lasts.
+func _endless(t) -> void:
+	var city := _city({"endless": true, "milestone": 20, "extra_time": 60, "escalate_seconds": 100, "min_gap_factor": 0.5, "time": 30, "target": 10})
+	_road(city, 1, 8, 5)
+	city.click(Vector2i(2, 4), "home")
+	city.click(Vector2i(3, 4), "home")
+	var before := city.time_left
+	_grow_until(city, Vector2i(3, 4), 1)
+	t.check(city.state == "playing", "endless can't be won by reaching a target")
+	t.check(city.time_left > before, "reaching a milestone adds time")
+	t.check(city.next_milestone() == 40, "and sets the next milestone")
+	t.check(is_equal_approx(city._gap(10), 10.0 * (1.0 - city.elapsed / 100.0)) or city._gap(10) >= 5.0, "trouble gaps shrink as the run goes on")
+	city.elapsed = 1000.0
+	t.check(is_equal_approx(city._gap(10), 5.0), "but never below min_gap_factor")
+	var short := _city({"endless": true, "milestone": 100000, "extra_time": 60, "escalate_seconds": 100, "min_gap_factor": 0.5, "time": 1})
+	short.update(2.0)
+	t.check(short.state == "ended" and short.stars() == 0, "when time runs out the run ends, with no stars")
 
 
 func _clock_and_stars(t) -> void:

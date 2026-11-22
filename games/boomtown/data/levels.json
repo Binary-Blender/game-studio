@@ -1,5 +1,5 @@
 {
-  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player. Terrain \"^\" is a hill. blackouts: seconds until the first and between them (a plant stays out until clicked). jams: first, every, and last (seconds a jam lasts if nobody clicks it).",
+  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player. Terrain \"^\" is a hill. blackouts: seconds until the first and between them (a plant stays out until clicked). jams: first, every, and last (seconds a jam lasts if nobody clicks it). endless: the endless mode's settings (its map comes from scripts/city/mapgen.gd): every `milestone` people adds `extra_time` seconds; trouble gaps shrink over `escalate_seconds` to `min_gap_factor` of their start; it unlocks with a star on `unlock_after`.",
   "levels": [
     {
       "id": "first_street",
@@ -212,6 +212,86 @@
       "grant": 3,
       "blackouts": {"first": 45, "every": 20},
       "jams": {"first": 30, "every": 14, "last": 8}
+    },
+    {
+      "id": "twin_rivers",
+      "name": "Twin Rivers",
+      "blurb": "Two rivers, three banks, and highways on only two of them. Bridges are the price of a big town.",
+      "size": [16, 16],
+      "entries": [
+        [0, 8],
+        [15, 14]
+      ],
+      "terrain": ["................", "................", "................", "................", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "................", "................", "................", "................", "................", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "................", "................", "................"],
+      "time": 210,
+      "target": 1800,
+      "coins": 1300,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [30000, 37000],
+      "fires": {"first": 35, "every": 16, "burn": 8},
+      "power": true,
+      "grant": 3,
+      "jams": {"first": 30, "every": 14, "last": 8}
+    },
+    {
+      "id": "mountain_pass",
+      "name": "Mountain Pass",
+      "blurb": "A narrow valley between the mountains. Build in it cheaply, or climb the slopes for double points.",
+      "size": [16, 16],
+      "entries": [
+        [0, 7],
+        [15, 8]
+      ],
+      "terrain": ["^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^", "^^^^^.^^^^^^^^^^", "^^^.....^^^^^^^^", "^^........^^^^^^", "^.............^^", "................", "................", "................", "................", "^^.............^", "^^^^.........^^^", "^^^^^^.....^^^^^", "^^^^^^^^.^^^^^^^", "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^"],
+      "time": 210,
+      "target": 1600,
+      "coins": 1300,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [33000, 40500],
+      "fires": null,
+      "power": true,
+      "grant": 3,
+      "blackouts": {"first": 40, "every": 18},
+      "jams": {"first": 30, "every": 14, "last": 8}
+    },
+    {
+      "id": "megalopolis",
+      "name": "Megalopolis",
+      "blurb": "Three highways, a river, hills and every kind of trouble. Build the biggest city yet.",
+      "size": [16, 16],
+      "entries": [
+        [0, 6],
+        [15, 13],
+        [7, 0]
+      ],
+      "terrain": ["................", "...^^^..........", "..^^^^^.........", "...^^^.....~~~~~", "..........~~~~..", "........~~~~....", "......~~~~......", "....~~~~........", "..~~~~..........", "~~~~............", "..........^^^...", ".........^^^^^..", "..........^^^...", "................", "................", "................"],
+      "time": 210,
+      "target": 2050,
+      "coins": 1500,
+      "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+      "stars": [39000, 48000],
+      "fires": {"first": 35, "every": 15, "burn": 8},
+      "power": true,
+      "grant": 3,
+      "blackouts": {"first": 45, "every": 20},
+      "jams": {"first": 30, "every": 13, "last": 8}
     }
-  ]
+  ],
+  "endless": {
+    "name": "Endless",
+    "blurb": "A new town on a new map every time. Every 500 people buys another minute, and the trouble keeps coming faster. How big can it get?",
+    "unlock_after": "boomtown",
+    "time": 180,
+    "coins": 1300,
+    "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+    "power": true,
+    "grant": 3,
+    "milestone": 500,
+    "extra_time": 60,
+    "escalate_seconds": 900,
+    "min_gap_factor": 0.4,
+    "fires": {"first": 45, "every": 18, "burn": 8},
+    "blackouts": {"first": 60, "every": 24},
+    "jams": {"first": 40, "every": 16, "last": 8}
+  }
 }

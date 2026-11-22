@@ -97,8 +97,15 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 10. Brownout: blackouts.
 11. Rush Hour: traffic jams.
 12. Storm Season: every trouble at once (16 x 16, 4:00).
+13. Twin Rivers: two rivers, bridges to reach most of the land.
+14. Mountain Pass: a valley between hills.
+15. Megalopolis: three highways and everything (16 x 16, 3:30).
 
-Still to come for 1.0: three more levels, the endless mode, local high scores.
+**Endless** (unlocks with a star on Boomtown): a new seeded map each run; every 500
+people adds a minute; trouble speeds up; the run ends when the clock does.
+
+**High scores**: each level's top five (score, stars, date) are kept on this PC and
+shown on the results card.
 
 ## Trouble
 All trouble is fixed by clicking it, with any tool, and pays a reward:

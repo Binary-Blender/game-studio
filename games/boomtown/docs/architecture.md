@@ -111,6 +111,18 @@ So tests and the walkthrough bot play the real rules without a window.
 - The board draws hills in the batched ground, and sparks, cars and `_trouble_badge()`
   in the effects layer; `cell_at()` counts a broken plant's sparks as the plant.
 
+## Endless mode and high scores
+- The endless mode is the index one past the last level. `scripts/city/mapgen.gd`
+  builds its level from `levels.json` `endless` plus a seed: a river from the west
+  edge to the east, two or three hills, a highway on each bank (always on land).
+- `city.gd`: `endless: true` skips the target; each `milestone` of population adds
+  `extra_time` (the `milestone` event); `_gap()` shrinks trouble gaps to
+  `min_gap_factor` over `escalate_seconds`; time running out sets state `"ended"`.
+- `Progress` save version 2: each level has `top` (five `{score, stars, date}`, best
+  first); a version-1 save loads with its best as the only entry. `record()` sets
+  `last_rank`, which the results card's table highlights. `unlocked()` opens Endless
+  with a star on its `unlock_after` level.
+
 ## Rules worth knowing
 - A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
   progress at half speed while it doesn't. Needs: see the table in `docs/design.md`.

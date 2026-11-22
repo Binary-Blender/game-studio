@@ -22,6 +22,24 @@ func run(t) -> void:
 		var tool: Dictionary = b.tools[tool_id]
 		t.check(tool.get("name", "") != "" and tool.get("hint", "") != "" and tool.has("cost") and tool.get("kind", "") in ["road", "zone", "structure", "bulldoze"], "tool %s has a name, a hint, a cost and a kind" % tool_id)
 
+	# The endless mode's map maker: same seed, same map; highways on land at the edges.
+	const Mapgen := preload("res://scripts/city/mapgen.gd")
+	var e := DB.endless()
+	t.check(float(e.get("milestone", 0)) > 0.0 and float(e.get("extra_time", 0)) > 0.0, "endless milestones and bonus time are positive")
+	for key in ["name", "blurb", "unlock_after", "time", "coins", "tools", "milestone", "extra_time", "escalate_seconds", "min_gap_factor", "fires", "blackouts", "jams"]:
+		t.check(e.has(key), "endless has %s" % key)
+	for seed_value in [1, 2, 3, 99, 12345]:
+		var first_map := Mapgen.endless_level(seed_value, e)
+		var second_map := Mapgen.endless_level(seed_value, e)
+		t.check(first_map.terrain == second_map.terrain and first_map.entries == second_map.entries, "seed %d makes the same map twice" % seed_value)
+		var river := 0
+		for row: String in first_map.terrain:
+			river += row.count("~")
+		t.check(river >= 32, "seed %d has a river across the map" % seed_value)
+		for entry: Array in first_map.entries:
+			t.check(first_map.terrain[int(entry[1])][int(entry[0])] == "." and (int(entry[0]) == 0 or int(entry[0]) == 15), "seed %d: highway %s is on land at an edge" % [seed_value, entry])
+	t.check(Mapgen.endless_level(1, e).terrain != Mapgen.endless_level(2, e).terrain, "different seeds make different maps")
+
 	var ids := {}
 	var levels := DB.levels()
 	t.check(levels.size() >= 3, "there are at least three levels")
