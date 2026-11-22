@@ -1,0 +1,394 @@
+extends RefCounted
+## One level's city, and every rule of Boomtown: the grid, coins, score, the clock,
+## growth, combos and fires. No drawing and no input here: the board (scripts/board.gd)
+## draws it and calls click(); tests and the walkthrough bot drive it the same way.
+##
+## Tiles are Dictionaries: {"type", "level", "progress", "fire", "scored"}. type is "grass",
+## "road", "highway" (pre-placed at the map edge, can't be bulldozed) or a zone
+## ("home", "shop", "factory"). level is the zone's stage, 0 (empty lot) to 3.
+## progress (0..1) is how far it is to the next stage; fire > 0 is seconds left
+## before a burning building is lost. scored is the highest stage this tile has ever
+## been paid for: it survives bulldozing and burning, so regrowth never pays twice
+## (otherwise letting buildings burn, or bulldozing and rebuilding, farms points).
+
+const ZONES := ["home", "shop", "factory"]
+const MAX_LEVEL := 3
+## Rules are evaluated on this fixed step, so results don't depend on frame rate.
+const TICK := 0.25
+const NEIGHBOURS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+
+var level: Dictionary = {}
+var tools: Dictionary = {}
+var zones: Dictionary = {}
+var rules: Dictionary = {}
+var width := 0
+var height := 0
+var tiles: Array = []
+var coins := 0.0
+var score := 0
+var time_left := 0.0
+var elapsed := 0.0
+## "playing", "won" or "lost"
+var state := "playing"
+var time_bonus := 0
+## Growths in a row with no gap longer than the combo window, and what they're worth.
+var chain := 0
+var multiplier := 1
+## Bumped by anything that changes the map, so the board can cache previews.
+var version := 0
+## What happened since the board last looked: {"kind", "cell", "points", ...}.
+var events: Array = []
+var rng := RandomNumberGenerator.new()
+
+var _tick := 0.0
+var _since_growth := INF
+var _next_fire := INF
+var _connected := {}
+var _roads_dirty := true
+
+
+func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -> void:
+	level = level_data
+	tools = buildings.tools
+	zones = buildings.zones
+	rules = buildings.rules
+	width = int(level.size[0])
+	height = int(level.size[1])
+	tiles = []
+	for i in width * height:
+		tiles.append({"type": "grass", "level": 0, "progress": 0.0, "fire": 0.0, "scored": 0})
+	for entry: Array in level.entries:
+		tile(Vector2i(int(entry[0]), int(entry[1]))).type = "highway"
+	coins = float(level.coins)
+	time_left = float(level.time)
+	rng.seed = seed_value
+	if level.get("fires") is Dictionary:
+		_next_fire = float(level.fires.first)
+	_roads_dirty = true
+
+
+# --- the map -----------------------------------------------------------------------
+
+func in_bounds(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
+
+
+func tile(cell: Vector2i) -> Dictionary:
+	return tiles[cell.y * width + cell.x]
+
+
+func cells() -> Array:
+	var out := []
+	for y in height:
+		for x in width:
+			out.append(Vector2i(x, y))
+	return out
+
+
+func is_zone(cell: Vector2i) -> bool:
+	return in_bounds(cell) and ZONES.has(tile(cell).type)
+
+
+## Cells within a square radius of `cell` (not including it).
+func around(cell: Vector2i, radius: int) -> Array:
+	var out := []
+	for y in range(maxi(0, cell.y - radius), mini(height, cell.y + radius + 1)):
+		for x in range(maxi(0, cell.x - radius), mini(width, cell.x + radius + 1)):
+			if x != cell.x or y != cell.y:
+				out.append(Vector2i(x, y))
+	return out
+
+
+# --- what the player does ------------------------------------------------------------
+
+## Everything a click does, in one place: a click on a fire puts it out (whatever the
+## tool), otherwise it uses the tool. Returns "fire", "placed" or why nothing happened.
+func click(cell: Vector2i, tool_id: String) -> String:
+	if state == "playing" and in_bounds(cell) and tile(cell).fire > 0.0:
+		_put_out(cell)
+		return "fire"
+	var reason := can_place(cell, tool_id)
+	if reason != "":
+		return reason
+	var t := tile(cell)
+	if tool_id == "bulldoze":
+		if t.type == "road":
+			_roads_dirty = true
+		t.type = "grass"
+	else:
+		coins -= float(tools[tool_id].cost)
+		t.type = tool_id
+		if tool_id == "road":
+			_roads_dirty = true
+	t.level = 0
+	t.progress = 0.0
+	t.fire = 0.0
+	version += 1
+	events.append({"kind": "placed", "cell": cell, "tool": tool_id})
+	return "placed"
+
+
+## "" when the tool can be used on the cell, else a short reason a player can read.
+func can_place(cell: Vector2i, tool_id: String) -> String:
+	if state != "playing":
+		return "The level is over"
+	if not in_bounds(cell):
+		return "Off the map"
+	if not level.tools.has(tool_id) or not tools.has(tool_id):
+		return "Not in this level"
+	var type: String = tile(cell).type
+	if tool_id == "bulldoze":
+		if type == "highway":
+			return "The highway stays"
+		return "Nothing to clear" if type == "grass" else ""
+	if type != "grass":
+		return "Already built"
+	if coins < float(tools[tool_id].cost):
+		return "Not enough coins"
+	return ""
+
+
+## What a click would do, without doing it: {"ok", "reason", "cost", "helps", "hurts",
+## "ready"}. helps/hurts count lots whose next stage it unblocks or blocks. A new lot is
+## judged as it will be once it opens (stage 1), since that's when shops serve, smoke
+## spreads and people count; ready says whether it would start growing straight away.
+## A road or bulldoze can change which lots reach the highway anywhere, so it checks
+## the whole map.
+func preview(cell: Vector2i, tool_id: String) -> Dictionary:
+	var result := {"ok": false, "reason": can_place(cell, tool_id), "cost": int(tools.get(tool_id, {}).get("cost", 0)), "helps": 0, "hurts": 0, "ready": false}
+	if result.reason != "":
+		return result
+	result.ok = true
+	var zone := ZONES.has(tool_id)
+	var affected: Array = (around(cell, int(rules.worker_radius)) if zone else cells()).filter(func(c: Vector2i) -> bool: return c != cell and is_zone(c))
+	var before := {}
+	for c: Vector2i in affected:
+		before[c] = missing(c)
+	var t := tile(cell)
+	var saved: Dictionary = t.duplicate()
+	t.type = "grass" if tool_id == "bulldoze" else tool_id
+	t.level = 0
+	_roads_dirty = true
+	if zone:
+		result.ready = missing(cell) == ""
+		t.level = 1
+	for c: Vector2i in affected:
+		var now := missing(c)
+		if before[c] != "" and now == "":
+			result.helps += 1
+		elif (before[c] == "" and now != "") or (now == "smoke" and before[c] != "smoke"):
+			# Smoke reaching a home blocks it, whatever it was waiting for before.
+			result.hurts += 1
+	tiles[cell.y * width + cell.x] = saved
+	_roads_dirty = true
+	return result
+
+
+# --- growth rules --------------------------------------------------------------------
+
+## What stops a lot reaching its next stage: "" when nothing does (or it's fully grown),
+## else "road", "shop", "smoke", "jobs", "people" or "workers".
+func missing(cell: Vector2i) -> String:
+	if not is_zone(cell):
+		return ""
+	var t := tile(cell)
+	if t.level >= MAX_LEVEL:
+		return ""
+	if not has_road(cell):
+		return "road"
+	var next: int = t.level + 1
+	match t.type:
+		"home":
+			if next >= 2 and _has_near(cell, int(rules.smog_radius), "factory", 1):
+				return "smoke"
+			if next >= 2 and not _has_near(cell, int(rules.shop_radius), "shop", 1):
+				return "shop"
+			if next >= 3 and not (_has_near(cell, int(rules.jobs_radius), "factory", 1) or _has_near(cell, int(rules.jobs_radius), "shop", 2)):
+				return "jobs"
+		"shop":
+			if people_near(cell, int(rules.shop_radius)) < int(rules.shop_customers[next]):
+				return "people"
+		"factory":
+			if people_near(cell, int(rules.worker_radius)) < int(rules.factory_workers[next]):
+				return "workers"
+	return ""
+
+
+## True when a road next to the cell connects (through roads) to a highway tile.
+func has_road(cell: Vector2i) -> bool:
+	if _roads_dirty:
+		_find_connected_roads()
+	for d: Vector2i in NEIGHBOURS:
+		if _connected.has(cell + d):
+			return true
+	return false
+
+
+## True for a road or highway tile that's joined to a highway (the board tints the rest).
+func road_connected(cell: Vector2i) -> bool:
+	if _roads_dirty:
+		_find_connected_roads()
+	return _connected.has(cell)
+
+
+func people_near(cell: Vector2i, radius: int) -> int:
+	var total := 0
+	for c: Vector2i in around(cell, radius):
+		var t := tile(c)
+		if t.type == "home":
+			total += int(zones.home.population[t.level])
+	return total
+
+
+func population() -> int:
+	var total := 0
+	for t: Dictionary in tiles:
+		if t.type == "home":
+			total += int(zones.home.population[t.level])
+	return total
+
+
+## Coins per second from every standing, unburning building (fractions add up).
+func income_per_second() -> float:
+	var total := 0.0
+	for t: Dictionary in tiles:
+		if ZONES.has(t.type) and t.fire <= 0.0:
+			total += float(zones[t.type].income[t.level])
+	return total
+
+
+func _has_near(cell: Vector2i, radius: int, type: String, min_level: int) -> bool:
+	for c: Vector2i in around(cell, radius):
+		var t := tile(c)
+		if t.type == type and t.level >= min_level:
+			return true
+	return false
+
+
+func _find_connected_roads() -> void:
+	_connected = {}
+	var queue := []
+	for c: Vector2i in cells():
+		if tile(c).type == "highway":
+			_connected[c] = true
+			queue.append(c)
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		for d: Vector2i in NEIGHBOURS:
+			var n: Vector2i = c + d
+			if in_bounds(n) and not _connected.has(n) and tile(n).type == "road":
+				_connected[n] = true
+				queue.append(n)
+	_roads_dirty = false
+
+
+# --- the clock ------------------------------------------------------------------------
+
+func update(delta: float) -> void:
+	if state != "playing":
+		return
+	time_left = maxf(0.0, time_left - delta)
+	elapsed += delta
+	coins += income_per_second() * delta
+	_since_growth += delta
+	if _since_growth > float(rules.combo_window) and chain > 0:
+		chain = 0
+		multiplier = 1
+		events.append({"kind": "combo_lost"})
+	_tick += delta
+	while _tick >= TICK:
+		_tick -= TICK
+		_step(TICK)
+	if population() >= int(level.target):
+		state = "won"
+		time_bonus = int(ceil(time_left)) * int(rules.time_bonus_per_second)
+		score += time_bonus
+		events.append({"kind": "won", "bonus": time_bonus})
+	elif time_left <= 0.0:
+		state = "lost"
+		events.append({"kind": "lost"})
+
+
+func _step(dt: float) -> void:
+	var growth := dt / float(rules.growth_seconds)
+	for c: Vector2i in cells():
+		var t := tile(c)
+		if not ZONES.has(t.type):
+			continue
+		if t.fire > 0.0:
+			t.fire -= dt
+			if t.fire <= 0.0:
+				_burn_down(c)
+			continue
+		if t.level >= MAX_LEVEL:
+			continue
+		if missing(c) == "":
+			t.progress += growth
+			if t.progress >= 1.0:
+				_grow(c)
+		else:
+			t.progress = maxf(0.0, t.progress - growth * 0.5)
+	if elapsed >= _next_fire:
+		# A fire that finds nothing to burn waits a second for a building to grow.
+		_next_fire = elapsed + (float(level.fires.every) if _start_fire() else 1.0)
+
+
+func _grow(cell: Vector2i) -> void:
+	var t := tile(cell)
+	t.level += 1
+	t.progress = 0.0
+	version += 1
+	if t.level <= int(t.scored):
+		# Regrowth after a fire or a rebuild: the town is back, but it isn't new.
+		events.append({"kind": "grew", "cell": cell, "points": 0, "multiplier": multiplier, "level": t.level})
+		return
+	t.scored = t.level
+	chain = chain + 1 if _since_growth <= float(rules.combo_window) else 1
+	_since_growth = 0.0
+	multiplier = mini(int(rules.combo_max), 1 + floori((chain - 1) / float(rules.combo_step)))
+	var points: int = int(zones[t.type].points[t.level]) * multiplier
+	score += points
+	events.append({"kind": "grew", "cell": cell, "points": points, "multiplier": multiplier, "level": t.level})
+
+
+## Sets a random grown building alight; false when there's nothing to burn yet.
+func _start_fire() -> bool:
+	var candidates := cells().filter(func(c: Vector2i) -> bool: return is_zone(c) and tile(c).level >= 1 and tile(c).fire <= 0.0)
+	if candidates.is_empty():
+		return false
+	var cell: Vector2i = candidates[rng.randi_range(0, candidates.size() - 1)]
+	tile(cell).fire = float(level.fires.burn)
+	version += 1
+	events.append({"kind": "fire", "cell": cell})
+	return true
+
+
+func _put_out(cell: Vector2i) -> void:
+	tile(cell).fire = 0.0
+	var points := int(rules.fire_points)
+	score += points
+	version += 1
+	events.append({"kind": "fire_out", "cell": cell, "points": points})
+
+
+func _burn_down(cell: Vector2i) -> void:
+	var t := tile(cell)
+	t.fire = 0.0
+	t.level = 0
+	t.progress = 0.0
+	version += 1
+	events.append({"kind": "burned", "cell": cell})
+
+
+# --- results -------------------------------------------------------------------------
+
+## 0 until the level is won; then 1, 2 or 3 by the level's score thresholds.
+func stars() -> int:
+	if state != "won":
+		return 0
+	var thresholds: Array = level.stars
+	if score >= int(thresholds[1]):
+		return 3
+	if score >= int(thresholds[0]):
+		return 2
+	return 1

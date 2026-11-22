@@ -1,0 +1,73 @@
+# Boomtown: architecture
+
+How the game is built: read before changing code. Keep it short and true; update it
+in the same commit as the code it describes ([stack/03](../../../stack/03-gdscript.md)).
+
+## The split
+
+**Rules** (`scripts/city/city.gd`) know nothing about the screen. **The board**
+(`scripts/board.gd`) draws a city and turns the mouse into `city.click()`. **The
+screens** (`scripts/game.gd`, `scripts/ui/title.gd`) connect them and explain things.
+So tests and the walkthrough bot play the real rules without a window.
+
+## Scenes, scripts and autoloads
+| Name | What it owns |
+|---|---|
+| `main.tscn` (`scripts/main.gd`) | Switches between the title and a level; the Esc/F11 shortcuts; demo arguments. |
+| `scripts/ui/title.gd` | Title and level select: the bot-built town behind, a card per level (stars, best, locked), Fullscreen, Quit. `cover_mode()` makes the Arcade cover. |
+| `scripts/game.gd` | One level: intro card, HUD, toolbar, hover info line, pause, results (records progress). |
+| `scripts/board.gd` | Isometric drawing (placeholder art: boxes, roofs, windows, smoke, flames), mouse input, drag painting, score popups, hover outline and radius tint, preview cache. |
+| `scripts/city/city.gd` | Every rule: placing, bulldozing, roads reaching the highway, what each zone needs, growth on a fixed 0.25 s tick, coins, score, combo, fires, win/lose, stars, previews. |
+| `scripts/city/bot.gd` | The walkthrough bot: a simple street-grid plan built as coins allow, fires put out after 1.5 s. |
+| `scripts/db.gd` | Loads `data/*.json` once. |
+| `scripts/ui/style.gd` | Palette, fonts (Bahnschrift), theme, label/button/panel/star builders. |
+| `Settings` (`autoload/settings.gd`) | Window mode and volume, saved to `user://settings.cfg`. |
+| `Controls` (`autoload/controls.gd`) | The optional keyboard shortcuts (Esc, F11); each duplicates an on-screen button. |
+| `Progress` (`autoload/progress.gd`) | Best score and stars per level, in `user://saves/progress.json` (safe write, `.bak`). |
+
+## Data
+- `data/buildings.json`: `tools` (name, kind, cost, hint), `zones` (population, income
+  and points per stage, as 4-entry arrays from empty lot to stage 3), and `rules`
+  (growth time, radii, shop/factory thresholds, combo window/step/max, fire points,
+  time bonus). Every gameplay number lives here.
+- `data/levels.json`: `levels`, in order: id, name, blurb, size `[w, h]`, entries (highway
+  tiles on the edge; the bot builds from the first), time, target population, starting
+  coins, tools, stars `[two, three]` score thresholds, fires (`first`, `every`, `burn`
+  seconds, or null).
+
+## Rules worth knowing
+- A lot grows one stage every `growth_seconds` while `missing()` returns "", and loses
+  progress at half speed while it doesn't. Needs: see the table in `docs/design.md`.
+- "Nearby" is a square radius. Roads count only if they connect to a highway tile
+  (`road_connected`); unconnected roads are tinted red.
+- Combo: each growth within `combo_window` of the last extends the chain; the
+  multiplier is `1 + (chain - 1) / combo_step`, capped at `combo_max`.
+- Fires pick a random grown building (seeded RNG); a fire that finds nothing waits a
+  second. Clicking a fire with any tool puts it out.
+- Winning ends the level at once and adds `time_bonus_per_second` × seconds left.
+
+## Saves
+`user://saves/progress.json`: `{"version": 1, "levels": {id: {"stars", "best"}}}`.
+Written to `.tmp`, the old file kept as `.bak`, then renamed into place; a damaged file
+falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo_saves/`.
+
+## Demo arguments
+| Argument | What it shows |
+|---|---|
+| `--demo-level=N` | Level N (1-based), on a fixed seed |
+| `--demo-play=SECONDS` | The bot plays that long first, instantly |
+| `--demo-screen=game\|intro\|pause\|results` | Which screen to hold on (default: game) |
+| `--demo-tool=shop` | Selects a tool |
+| `--demo-hover=X,Y` | Hovers a cell: outline, radius tint and the info line |
+| `--demo-screen=cover` (no level) | The logo over the town, for `cover.png` |
+
+## Tests
+| File | What it proves |
+|---|---|
+| `tests/test_rules.gd` | Each rule on small hand-built cities: placing, roads, homes, smoke, shops, factories, previews, combos, fires (seeded), the clock, stars. |
+| `tests/test_data.gd` | The data files fit together (tools exist, highways on the edge, stars ascend). |
+| `tests/test_walkthrough.gd` | The bot wins every level with time to spare, and scores below two stars (prints its scores for tuning). |
+| `tests/test_screens.gd` | Title cards and unlocking, building with real mouse events, drag painting, hover info, Esc pause, results saving. |
+| `tests/test_progress.gd` | Saves round-trip, backups rescue a damaged file, values are clamped, levels unlock in order. |
+| `tests/test_settings.gd` | Settings save, load, clamp and fall back. |
+| `tests/test_controls.gd` | Every keyboard shortcut also has an on-screen button, and no key does two things. |

@@ -1,0 +1,51 @@
+{
+  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the first is where the bot builds from. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost.",
+  "levels": [
+    {
+      "id": "first_street",
+      "name": "First Street",
+      "blurb": "Lay roads from the highway, then paint homes along them. Homes grow bigger with a shop nearby.",
+      "size": [12, 12],
+      "entries": [
+        [0, 6]
+      ],
+      "time": 180,
+      "target": 1700,
+      "coins": 600,
+      "tools": ["road", "home", "shop", "bulldoze"],
+      "stars": [26000, 31500],
+      "fires": null
+    },
+    {
+      "id": "factory_town",
+      "name": "Factory Town",
+      "blurb": "Factories give homes jobs so they can grow tall, but nobody grows a family next to the smoke.",
+      "size": [14, 14],
+      "entries": [
+        [0, 7]
+      ],
+      "time": 180,
+      "target": 1850,
+      "coins": 700,
+      "tools": ["road", "home", "shop", "factory", "bulldoze"],
+      "stars": [27000, 33000],
+      "fires": null
+    },
+    {
+      "id": "hot_summer",
+      "name": "Hot Summer",
+      "blurb": "A heatwave! Fires break out. Click a fire to put it out before the building burns down.",
+      "size": [14, 14],
+      "entries": [
+        [0, 4],
+        [13, 10]
+      ],
+      "time": 180,
+      "target": 1900,
+      "coins": 700,
+      "tools": ["road", "home", "shop", "factory", "bulldoze"],
+      "stars": [30000, 36500],
+      "fires": {"first": 25, "every": 12, "burn": 8}
+    }
+  ]
+}

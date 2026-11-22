@@ -1,0 +1,20 @@
+# Boomtown: changelog
+
+What players get in each release, newest first. `npm run release` refuses a version
+that has no entry here ([stack/10](../../stack/10-release.md)).
+
+## 0.1.0
+
+The first playable prototype: is it catchy?
+
+- Three levels: **First Street** (roads, homes and shops), **Factory Town** (jobs and
+  smoke) and **Hot Summer** (fires). Each unlocks the next.
+- Paint homes, shops and factories with the mouse, join them to the highway with
+  roads, and watch them grow through three stages. Right-click bulldozes.
+- Every lot shows what it needs, and hovering tells you what a click would do.
+- Score, combos up to ×5, a time bonus, one to three stars, and your best score per
+  level, saved.
+- Placeholder art drawn in code, and no sound yet.
+- Walkthrough bot (fast clicker, simple plan): wins each level with 77–83 s left,
+  scoring 23,355 / 24,235 / 27,010. Two stars need about 10% more, three about 35% more.
+- `--bench` not measured yet (the placeholder art is a few hundred polygons).

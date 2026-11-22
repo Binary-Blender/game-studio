@@ -1,0 +1,29 @@
+{
+  "_comment": "Every Boomtown number in one place: tools, what each zone pays and scores per stage, and the growth rules. Stage arrays are [empty lot, stage 1, stage 2, stage 3]. Radii are in tiles, in a square around the building.",
+  "tools": {
+    "road": {"name": "Road", "kind": "road", "cost": 10, "hint": "Connects lots to the highway."},
+    "home": {"name": "Homes", "kind": "zone", "cost": 40, "hint": "People live here. Wants shops, then jobs. Hates smoke."},
+    "shop": {"name": "Shops", "kind": "zone", "cost": 60, "hint": "Grows with people nearby. Big shops are jobs too."},
+    "factory": {"name": "Factories", "kind": "zone", "cost": 80, "hint": "Jobs for homes nearby, but its smoke stops homes growing."},
+    "bulldoze": {"name": "Bulldoze", "kind": "bulldoze", "cost": 0, "hint": "Clears a road or lot. Right-click does this too."}
+  },
+  "zones": {
+    "home": {"population": [0, 10, 25, 50], "income": [0, 0.3, 0.7, 1.2], "points": [0, 10, 25, 50]},
+    "shop": {"population": [0, 0, 0, 0], "income": [0, 1, 2, 3], "points": [0, 15, 30, 60]},
+    "factory": {"population": [0, 0, 0, 0], "income": [0, 1.5, 2.5, 4], "points": [0, 15, 30, 60]}
+  },
+  "rules": {
+    "growth_seconds": 6.0,
+    "shop_radius": 3,
+    "jobs_radius": 4,
+    "smog_radius": 2,
+    "worker_radius": 5,
+    "shop_customers": [0, 10, 40, 90],
+    "factory_workers": [0, 0, 30, 80],
+    "combo_window": 2.5,
+    "combo_step": 4,
+    "combo_max": 5,
+    "fire_points": 50,
+    "time_bonus_per_second": 50
+  }
+}

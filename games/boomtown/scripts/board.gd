@@ -1,0 +1,444 @@
+extends Node2D
+## Draws a city (scripts/city/city.gd) as an isometric toy town, and turns the mouse
+## into city.click(): left-click or drag uses the current tool, right-click or drag
+## bulldozes, and a click on a fire puts it out. Hovering shows what a click would do
+## (outline, radius tint, the cached preview the HUD reads).
+##
+## Placeholder art: every building is boxes and roofs drawn here from scripts/ui/style.gd.
+
+signal happened(event: Dictionary)
+
+const City := preload("res://scripts/city/city.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const NO_CELL := Vector2i(-99, -99)
+## Building heights per stage, in units of a 32 px half-tile (scaled with the map).
+const HEIGHT := {"home": [0, 13, 24, 46], "shop": [0, 15, 30, 54], "factory": [0, 18, 24, 30]}
+const FOOTPRINT := [0.0, 0.5, 0.66, 0.78]
+const BADGE := {"road": "Road?", "shop": "Shop?", "smoke": "Smoke!", "jobs": "Jobs?", "people": "People?", "workers": "Workers?"}
+
+var city: City
+var tool := "road"
+## False while the level hasn't started, is paused or is over: no clicks reach the city.
+var interactive := true
+## False for a decorative town (the title screen): no "what it needs" badges.
+var show_badges := true
+## When true, the hover cell is set by code (demo frames), not by the mouse.
+var hover_locked := false
+var hover := NO_CELL
+## Where the map can be clicked (between the HUD bars); empty means everywhere. Over
+## the HUD there's no hover, and a drag pauses instead of painting a line on return.
+var play_area := Rect2()
+## Badges are kept below this screen y, so the HUD never hides one.
+var min_badge_y := 0.0
+## Half a tile's width and height on screen, and where cell (0, 0)'s centre is drawn.
+var half := Vector2(32, 16)
+var origin := Vector2.ZERO
+var popups: Array = []
+
+var _painting := 0   # 0 none, 1 left (the tool), 2 right (bulldoze)
+var _last_cell := NO_CELL
+var _last_press := NO_CELL
+var _time := 0.0
+var _preview_key := ""
+var _preview := {}
+
+
+## Scales and centres the map in `area` (screen pixels).
+func fit(area: Rect2) -> void:
+	var n := float(city.width + city.height)
+	var headroom := 64.0
+	var hx := minf(area.size.x / n, (area.size.y - headroom - 24.0) / (n * 0.5))
+	half = Vector2(hx, hx * 0.5)
+	var top := area.position.y + headroom + (area.size.y - headroom - 24.0 - n * half.y) / 2.0
+	origin = Vector2(area.position.x + area.size.x / 2.0 - (city.width - city.height) * half.x / 2.0, top + half.y)
+
+
+func cell_to_pos(cell: Vector2) -> Vector2:
+	return origin + Vector2((cell.x - cell.y) * half.x, (cell.x + cell.y) * half.y)
+
+
+func pos_to_cell(p: Vector2) -> Vector2i:
+	var a := (p.x - origin.x) / half.x
+	var b := (p.y - origin.y) / half.y
+	return Vector2i(roundi((a + b) / 2.0), roundi((b - a) / 2.0))
+
+
+## What a click on the hovered cell would do (city.preview), cached until something changes.
+func current_preview() -> Dictionary:
+	if city == null or not city.in_bounds(hover):
+		return {}
+	# can_place joins the key because coins change without a version bump.
+	var key := "%s|%s|%d|%s" % [hover, tool, city.version, city.can_place(hover, tool)]
+	if key != _preview_key:
+		_preview_key = key
+		_preview = city.preview(hover, tool)
+	return _preview
+
+
+# --- input --------------------------------------------------------------------------
+
+## The cell a click at `p` means: a burning building's flames and timer stand above its
+## tile, so a click anywhere on them (front-most first) is that building; otherwise the
+## ground tile under the point.
+func cell_at(p: Vector2) -> Vector2i:
+	var s := half.x / 32.0
+	var hit := NO_CELL
+	for c: Vector2i in city.cells():
+		var t := city.tile(c)
+		if t.fire <= 0.0 or (hit != NO_CELL and c.x + c.y < hit.x + hit.y):
+			continue
+		var base := cell_to_pos(c)
+		var top: float = base.y - HEIGHT[t.type][t.level] * s - 110.0 * s
+		if absf(p.x - base.x) <= half.x * 0.9 and p.y >= top and p.y <= base.y + half.y:
+			hit = c
+	return hit if hit != NO_CELL else pos_to_cell(p)
+
+
+func _inside(p: Vector2) -> bool:
+	return play_area.size == Vector2.ZERO or play_area.has_point(p)
+
+
+## Motion and releases are watched here, before the HUD can swallow them, so hover and
+## drags know when the mouse is over a panel.
+func _input(event: InputEvent) -> void:
+	if city == null:
+		return
+	if event is InputEventMouseMotion:
+		var inside := _inside(event.position)
+		if not hover_locked:
+			hover = cell_at(event.position) if inside else NO_CELL
+		if _painting != 0:
+			if not inside:
+				_last_cell = NO_CELL   # the stroke pauses over the HUD
+			elif interactive:
+				paint_to(pos_to_cell(event.position))
+	elif event is InputEventMouseButton and not event.pressed:
+		_painting = 0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if city == null or not interactive or not _inside(event.position if event is InputEventMouse else Vector2.ZERO):
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		get_viewport().set_input_as_handled()
+		var cell := cell_at(event.position)
+		# The second half of a double-click on the same tile isn't a new order.
+		if event.double_click and cell == _last_press:
+			return
+		_painting = 1 if event.button_index == MOUSE_BUTTON_LEFT else 2
+		press(cell, event.button_index == MOUSE_BUTTON_RIGHT)
+
+
+## A click on a cell: the tool (or bulldoze for a right-click), or putting out a fire.
+## Says why when it fails.
+func press(cell: Vector2i, right := false) -> String:
+	_last_cell = cell
+	_last_press = cell
+	var result := city.click(cell, "bulldoze" if right else tool)
+	if result != "placed" and result != "fire" and city.in_bounds(cell):
+		_popup(cell, result, Style.BAD, 0.55)
+	return result
+
+
+## Dragging: every cell between the last one and this, so fast drags leave no gaps.
+## Drags build and bulldoze but never put out fires; that takes a deliberate click.
+func paint_to(cell: Vector2i) -> void:
+	if cell == _last_cell:
+		return
+	var tool_id := "bulldoze" if _painting == 2 else tool
+	if _last_cell == NO_CELL:
+		_paint_one(cell, tool_id)   # back from over the HUD: start again here
+		_last_cell = cell
+		return
+	var at := _last_cell
+	while at != cell:
+		var d := cell - at
+		at += Vector2i(signi(d.x), 0) if absi(d.x) >= absi(d.y) else Vector2i(0, signi(d.y))
+		_paint_one(at, tool_id)
+	_last_cell = cell
+
+
+func _paint_one(cell: Vector2i, tool_id: String) -> void:
+	if city.in_bounds(cell) and city.tile(cell).fire <= 0.0:
+		city.click(cell, tool_id)
+
+
+# --- events and popups ------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_time += delta
+	if city != null:
+		for e: Dictionary in city.events:
+			_on_event(e)
+			happened.emit(e)
+		city.events.clear()
+	for p: Dictionary in popups:
+		p.age += delta
+	popups = popups.filter(func(p: Dictionary) -> bool: return p.age < p.life)
+	queue_redraw()
+
+
+func _on_event(e: Dictionary) -> void:
+	match e.kind:
+		"grew":
+			if e.points == 0:
+				return   # regrowth pays nothing, so it shows nothing
+			var text := "+%d" % e.points
+			if e.multiplier > 1:
+				text += "  x%d" % e.multiplier
+			_popup(e.cell, text, Style.GOLD)
+		"fire_out":
+			_popup(e.cell, "Saved! +%d" % e.points, Style.GOOD)
+		"burned":
+			_popup(e.cell, "Burned down", Style.BAD, 1.6)
+		"fire":
+			_popup(e.cell, "FIRE!", Style.FIRE, 1.2)
+
+
+func _popup(cell: Vector2i, text: String, color: Color, life := 1.1) -> void:
+	popups.append({"cell": cell, "text": text, "color": color, "age": 0.0, "life": life})
+
+
+# --- drawing ---------------------------------------------------------------------------
+
+func _draw() -> void:
+	if city == null:
+		return
+	_draw_slab()
+	for c: Vector2i in city.cells():
+		_draw_ground(c)
+	_draw_hover_area()
+	# Back to front, so nearer buildings cover farther ones.
+	for s in city.width + city.height - 1:
+		for x in range(maxi(0, s - city.height + 1), mini(city.width, s + 1)):
+			_draw_building(Vector2i(x, s - x))
+	_draw_hover_outline()
+	if show_badges:
+		for c: Vector2i in city.cells():
+			_draw_badge(c)
+	_draw_popups()
+
+
+func _diamond(c: Vector2, f := 1.0, lift := 0.0) -> PackedVector2Array:
+	var up := Vector2(0, -lift)
+	return PackedVector2Array([c + Vector2(0, -half.y * f) + up, c + Vector2(half.x * f, 0) + up, c + Vector2(0, half.y * f) + up, c + Vector2(-half.x * f, 0) + up])
+
+
+## The diorama's soil edge under the map's two front sides.
+func _draw_slab() -> void:
+	var depth := half.y * 0.9
+	var left := cell_to_pos(Vector2(0, city.height - 1)) + Vector2(-half.x, 0)
+	var bottom := cell_to_pos(Vector2(city.width - 1, city.height - 1)) + Vector2(0, half.y)
+	var right := cell_to_pos(Vector2(city.width - 1, 0)) + Vector2(half.x, 0)
+	var down := Vector2(0, depth)
+	draw_colored_polygon(PackedVector2Array([left, bottom, bottom + down, left + down]), Style.SOIL)
+	draw_colored_polygon(PackedVector2Array([bottom, right, right + down, bottom + down]), Style.SOIL_DARK)
+
+
+func _draw_ground(cell: Vector2i) -> void:
+	var c := cell_to_pos(cell)
+	var t := city.tile(cell)
+	var grass := Style.GRASS if (cell.x + cell.y) % 2 == 0 else Style.GRASS_ALT
+	match t.type:
+		"road", "highway":
+			var highway: bool = t.type == "highway"
+			var colour := Style.HIGHWAY if highway else Style.ROAD
+			if not highway and not city.road_connected(cell):
+				colour = colour.lerp(Style.BAD, 0.35)   # a road to nowhere, so it's obvious
+			draw_colored_polygon(_diamond(c), colour)
+			var line := Style.HIGHWAY_LINE if highway else Style.ROAD_LINE
+			var joined := false
+			for d: Vector2i in City.NEIGHBOURS:
+				var n: Vector2i = cell + d
+				if city.in_bounds(n) and city.tile(n).type in ["road", "highway"]:
+					draw_line(c, c + (cell_to_pos(n) - c) * 0.5, line, maxf(1.5, half.x * 0.06))
+					joined = true
+			if highway:
+				var outward := (c - cell_to_pos(Vector2(city.width, city.height) / 2.0)).normalized()
+				draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
+			elif not joined:
+				draw_circle(c, half.x * 0.08, line)
+		"home", "shop", "factory":
+			draw_colored_polygon(_diamond(c), grass)
+			var zone: Color = Style.ZONE[t.type]
+			draw_colored_polygon(_diamond(c, 0.86), Color(zone, 0.55 if t.level == 0 else 0.35))
+			draw_polyline(_closed(_diamond(c, 0.86)), zone.darkened(0.15), maxf(1.0, half.x * 0.05))
+		_:
+			draw_colored_polygon(_diamond(c), grass)
+			draw_polyline(_closed(_diamond(c)), Color(0, 0, 0, 0.05), 1.0)
+
+
+func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	var p := points.duplicate()
+	p.append(points[0])
+	return p
+
+
+func _draw_building(cell: Vector2i) -> void:
+	var t := city.tile(cell)
+	if not City.ZONES.has(t.type) or t.level == 0:
+		return
+	var c := cell_to_pos(cell)
+	var s := half.x / 32.0
+	var f: float = FOOTPRINT[t.level]
+	var h: float = HEIGHT[t.type][t.level] * s
+	var wall: Color = Style.WALL[t.type]
+	var roof: Color = Style.ROOF[t.type]
+	var floors: int = t.level if t.type != "factory" else 1
+	_block(c, f, 0.0, h, wall, wall.darkened(0.18), roof if t.type != "home" or t.level == 3 else wall.lightened(0.1), floors)
+	match t.type:
+		"home":
+			if t.level < 3:
+				_roof(c, f, h, h * 0.45 + 6.0 * s, roof)
+			else:
+				_block(c, f * 0.35, h, 5.0 * s, roof.darkened(0.2), roof.darkened(0.35), roof.darkened(0.1), 0)
+		"shop":
+			# A striped awning across both front faces.
+			_band(c, f, h * 0.22, h * 0.36, Color("ffffff"), Style.ZONE.shop)
+			if t.level == 3:
+				_block(c, f * 0.45, h, 8.0 * s, wall, wall.darkened(0.18), roof, 0)
+		"factory":
+			var stack_pos := c + Vector2(half.x * f * 0.45, -half.y * f * 0.2)
+			_block(stack_pos, 0.16, h, (18.0 + 8.0 * t.level) * s, Color("9a9ea6"), Color("7c8088"), Color("5b5f66"), 0)
+			if t.fire <= 0.0:
+				var top := stack_pos + Vector2(0, -h - (18.0 + 8.0 * t.level) * s)
+				for i in 3:
+					var phase := fmod(_time * 0.6 + i / 3.0 + cell.x * 0.13, 1.0)
+					draw_circle(top + Vector2(phase * 10.0 * s, -phase * 26.0 * s), (3.0 + phase * 6.0) * s, Color(0.85, 0.85, 0.85, 0.55 * (1.0 - phase)))
+	if t.fire > 0.0:
+		_flames(c, f, h, s)
+
+
+## A box standing on the tile: footprint `f` of the tile, from height `base` up `h`.
+func _block(c: Vector2, f: float, base: float, h: float, left_wall: Color, right_wall: Color, top: Color, floors: int) -> void:
+	var l := c + Vector2(-half.x * f, -base)
+	var b := c + Vector2(0, half.y * f - base)
+	var r := c + Vector2(half.x * f, -base)
+	var tp := c + Vector2(0, -half.y * f - base)
+	var up := Vector2(0, -h)
+	draw_colored_polygon(PackedVector2Array([l, b, b + up, l + up]), left_wall)
+	draw_colored_polygon(PackedVector2Array([b, r, r + up, b + up]), right_wall)
+	draw_colored_polygon(PackedVector2Array([tp + up, r + up, b + up, l + up]), top)
+	if floors > 0:
+		_windows(l, b, h, floors)
+		_windows(b, r, h, floors)
+
+
+## Rows of windows across one wall, from corner `a` to corner `b`.
+func _windows(a: Vector2, b: Vector2, h: float, floors: int) -> void:
+	var along := b - a
+	var cols := 2 if floors < 3 else 3
+	var win_h := h / floors * 0.38
+	for i in floors:
+		for j in cols:
+			var centre := a + along * ((j + 0.5) / cols) + Vector2(0, -h * (i + 0.55) / floors)
+			var w := along / cols * 0.32
+			var lit := (i + j + floors) % 3 == 0
+			draw_colored_polygon(PackedVector2Array([centre - w + Vector2(0, -win_h / 2), centre + w + Vector2(0, -win_h / 2), centre + w + Vector2(0, win_h / 2), centre - w + Vector2(0, win_h / 2)]), Style.WINDOW_LIT if lit else Style.WINDOW)
+
+
+func _roof(c: Vector2, f: float, h: float, rise: float, colour: Color) -> void:
+	var up := Vector2(0, -h)
+	var l := c + Vector2(-half.x * f, 0) + up
+	var b := c + Vector2(0, half.y * f) + up
+	var r := c + Vector2(half.x * f, 0) + up
+	var apex := c + up + Vector2(0, -rise)
+	draw_colored_polygon(PackedVector2Array([l, b, apex]), colour)
+	draw_colored_polygon(PackedVector2Array([b, r, apex]), colour.darkened(0.2))
+
+
+func _band(c: Vector2, f: float, from_h: float, to_h: float, a: Color, b: Color) -> void:
+	var corners := [c + Vector2(-half.x * f, 0), c + Vector2(0, half.y * f), c + Vector2(half.x * f, 0)]
+	for side in 2:
+		var p0: Vector2 = corners[side]
+		var p1: Vector2 = corners[side + 1]
+		var stripes := 4
+		for i in stripes:
+			var q0 := p0.lerp(p1, float(i) / stripes)
+			var q1 := p0.lerp(p1, float(i + 1) / stripes)
+			var colour := (a if i % 2 == 0 else b).darkened(0.12 * side)
+			draw_colored_polygon(PackedVector2Array([q0 + Vector2(0, -to_h), q1 + Vector2(0, -to_h), q1 + Vector2(0, -from_h), q0 + Vector2(0, -from_h)]), colour)
+
+
+func _flames(c: Vector2, f: float, h: float, s: float) -> void:
+	# Big and pulsing on purpose: a fire has to be seen across a busy town.
+	var glow := 0.35 + 0.2 * sin(_time * 8.0)
+	draw_colored_polygon(_diamond(c, 1.0), Color(Style.BAD, glow))
+	var top := c + Vector2(0, -h - half.y * f * 0.2)
+	for i in 4:
+		var flicker := sin(_time * 14.0 + i * 2.1) * 0.25 + 1.0
+		var x := (i - 1.5) * half.x * f * 0.38
+		var height := (30.0 + (i % 2) * 14.0) * s * flicker
+		var base := top + Vector2(x, 0)
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-11 * s, 0), base + Vector2(11 * s, 0), base + Vector2(0, -height)]), Style.FIRE)
+		draw_colored_polygon(PackedVector2Array([base + Vector2(-5 * s, 0), base + Vector2(5 * s, 0), base + Vector2(0, -height * 0.55)]), Style.FIRE_HOT)
+
+
+## What a stuck lot needs (or how long a fire has left), above it.
+func _draw_badge(cell: Vector2i) -> void:
+	var t := city.tile(cell)
+	if not City.ZONES.has(t.type):
+		return
+	var c := cell_to_pos(cell)
+	var s := half.x / 32.0
+	var top: float = HEIGHT[t.type][t.level] * s + half.y + 10.0 * s
+	if t.fire > 0.0:
+		var burn := float(city.level.fires.burn) if city.level.get("fires") is Dictionary else 1.0
+		var at := c + Vector2(0, maxf(-top - 52.0 * s, min_badge_y + 14.0 * s - c.y))
+		draw_circle(at, 13.0 * s, Color.WHITE)
+		draw_arc(at, 10.0 * s, -PI / 2.0, -PI / 2.0 + TAU * clampf(t.fire / burn, 0.0, 1.0), 24, Style.BAD, 5.0 * s)
+		return
+	var need := city.missing(cell)
+	if need == "" or not BADGE.has(need):
+		return
+	var size := maxi(11, roundi(12.0 * s))
+	var text: String = BADGE[need]
+	var font := Style.font(true)
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0
+	var at := c + Vector2(-w / 2.0, maxf(-top - size, min_badge_y - c.y))
+	var colour := Style.BAD if need == "smoke" else Color("333a45")
+	draw_style_box(Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0), Rect2(at, Vector2(w, size + 6)))
+	draw_string(font, at + Vector2(5, size + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+
+
+## Tints the area a shop serves or a factory's smoke reaches, around the hovered cell.
+func _draw_hover_area() -> void:
+	if not interactive or not city.in_bounds(hover):
+		return
+	var radius := 0
+	var colour := Color.TRANSPARENT
+	if tool == "shop":
+		radius = int(city.rules.shop_radius)
+		colour = Color(Style.ZONE.shop, 0.22)
+	elif tool == "factory":
+		radius = int(city.rules.smog_radius)
+		colour = Color(0.3, 0.3, 0.3, 0.25)
+	if radius == 0:
+		return
+	for c: Vector2i in city.around(hover, radius):
+		draw_colored_polygon(_diamond(cell_to_pos(c), 0.96), colour)
+
+
+func _draw_hover_outline() -> void:
+	if not interactive or not city.in_bounds(hover):
+		return
+	var p := current_preview()
+	var fire: bool = city.tile(hover).fire > 0.0
+	var colour := Style.GOOD if fire or p.get("ok", false) else Style.BAD
+	if tool == "bulldoze" and p.get("ok", false):
+		colour = Style.BAD
+	draw_polyline(_closed(_diamond(cell_to_pos(hover))), colour, maxf(2.0, half.x * 0.09))
+
+
+func _draw_popups() -> void:
+	var font := Style.font(true)
+	var s := half.x / 32.0
+	for p: Dictionary in popups:
+		var k: float = p.age / p.life
+		var size := maxi(14, roundi(17.0 * s))
+		var w := font.get_string_size(p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var at := cell_to_pos(p.cell) + Vector2(-w / 2.0, -half.y * 2.0 - 40.0 * s * k)
+		var colour: Color = p.color
+		colour.a = 1.0 - k * k
+		draw_string_outline(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0.1, 0.1, 0.12, colour.a))
+		draw_string(font, at, p.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)

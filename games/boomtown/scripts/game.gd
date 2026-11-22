@@ -1,0 +1,353 @@
+extends Control
+## One level, start to finish: the intro card, the HUD (clock, population bar, coins,
+## score, combo), the toolbar, pause, and the results with stars. The city's rules are
+## in scripts/city/city.gd and the map is drawn by scripts/board.gd; this screen only
+## connects them and tells the player what's going on.
+
+signal finished(action: String)   # "next", "retry" or "levels"
+
+const DB := preload("res://scripts/db.gd")
+const City := preload("res://scripts/city/city.gd")
+const Board := preload("res://scripts/board.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const TOP_BAR := 64.0
+const TOOL_BAR := 86.0
+const NEEDS := {
+	"road": "Needs a road that reaches the highway",
+	"shop": "Needs a shop nearby to grow",
+	"smoke": "Factory smoke nearby stops it growing",
+	"jobs": "Needs jobs nearby: a factory or a big shop",
+	"people": "Needs more people living nearby",
+	"workers": "Needs more workers (people) nearby",
+}
+
+var level_index := 0
+var level: Dictionary = {}
+var city: City
+var board: Board
+## "intro", "playing", "paused" or "over"
+var phase := "intro"
+var new_best := false
+
+var _timer: Label
+var _pop_bar: ProgressBar
+var _pop_text: Label
+var _coins: Label
+var _score: Label
+var _combo: Label
+var _info: Label
+var _tool_buttons := {}
+var _overlay: Control
+var _over_delay := 0.0
+
+
+func _ready() -> void:
+	# A screen's parent is a plain Node, so anchors would give it no size: set it,
+	# and again whenever the window changes shape (fullscreen on a 16:10 laptop).
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(_on_resize)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	theme = Style.theme()
+
+
+func _on_resize() -> void:
+	size = get_viewport_rect().size
+	if board != null:
+		_fit_board()
+
+
+## Builds the level (0-based index into data/levels.json) and shows its intro card.
+func start(index: int, seed_value: int = 0) -> void:
+	level_index = index
+	level = DB.level(index)
+	city = City.new()
+	city.setup(level, DB.buildings(), seed_value if seed_value != 0 else randi())
+	for child in get_children():
+		child.queue_free()
+	_tool_buttons.clear()
+	_build()
+	_show_intro()
+
+
+func _process(delta: float) -> void:
+	if city == null:
+		return
+	if phase == "playing":
+		city.update(delta)
+		if city.state != "playing":
+			phase = "over"
+			board.interactive = false
+			_over_delay = 1.0
+			# Saved the moment it's won, not when the results appear a second later.
+			if city.state == "won":
+				new_best = get_tree().root.get_node("Progress").record(str(level.id), city.stars(), city.score)
+	elif phase == "over" and _overlay == null:
+		_over_delay -= delta
+		if _over_delay <= 0.0:
+			_show_results()
+	_refresh_hud()
+
+
+# --- what the player does ----------------------------------------------------------------
+
+func select_tool(tool_id: String) -> void:
+	board.tool = tool_id
+	for id: String in _tool_buttons:
+		_tool_buttons[id].button_pressed = id == tool_id
+
+
+func begin() -> void:
+	_close_overlay()
+	phase = "playing"
+	board.interactive = true
+
+
+func toggle_pause() -> void:
+	if phase == "playing":
+		phase = "paused"
+		board.interactive = false
+		_show_pause()
+	elif phase == "paused":
+		_close_overlay()
+		phase = "playing"
+		board.interactive = true
+
+
+# --- the screen -----------------------------------------------------------------------
+
+func _build() -> void:
+	var sky := ColorRect.new()
+	sky.color = Style.SKY
+	sky.set_anchors_preset(PRESET_FULL_RECT)
+	sky.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(sky)
+
+	board = Board.new()
+	board.city = city
+	board.interactive = false
+	_fit_board()
+	add_child(board)
+
+	# Top bar: level, clock, population, coins, score, combo, pause.
+	var top := Style.panel(Style.PANEL, 0, 10)
+	top.set_anchors_preset(PRESET_TOP_WIDE)
+	top.custom_minimum_size = Vector2(0, TOP_BAR)
+	add_child(top)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	top.add_child(row)
+	row.add_child(Style.label("%d. %s" % [level_index + 1, level.name], 20, Style.TEXT, true))
+	_timer = Style.label("3:00", 30, Style.TEXT, true)
+	row.add_child(_timer)
+	var pop := VBoxContainer.new()
+	pop.add_theme_constant_override("separation", 2)
+	pop.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(pop)
+	_pop_text = Style.label("", 15, Style.MUTED)
+	pop.add_child(_pop_text)
+	_pop_bar = ProgressBar.new()
+	_pop_bar.show_percentage = false
+	_pop_bar.custom_minimum_size = Vector2(0, 14)
+	_pop_bar.add_theme_stylebox_override("background", Style.box(Style.PANEL_LIGHT, 7, Color.TRANSPARENT, 0, 0))
+	_pop_bar.add_theme_stylebox_override("fill", Style.box(Style.ZONE.home, 7, Color.TRANSPARENT, 0, 0))
+	_pop_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	pop.add_child(_pop_bar)
+	_coins = Style.label("", 22, Style.GOLD, true)
+	row.add_child(_coins)
+	_score = Style.label("", 22, Style.TEXT, true)
+	_score.custom_minimum_size = Vector2(190, 0)
+	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_score)
+	_combo = Style.label("", 24, Style.ACCENT, true)
+	_combo.custom_minimum_size = Vector2(70, 0)
+	row.add_child(_combo)
+	var pause := Style.button("Pause", Vector2(96, 44), 18)
+	pause.set_meta("shortcut", "back")
+	pause.pressed.connect(toggle_pause)
+	row.add_child(pause)
+
+	# Toolbar: one button per tool in this level, and the info line.
+	var bottom := Style.panel(Style.PANEL, 0, 12)
+	bottom.set_anchors_preset(PRESET_BOTTOM_WIDE)
+	bottom.offset_top = -TOOL_BAR
+	add_child(bottom)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 10)
+	bottom.add_child(tools)
+	var all_tools: Dictionary = DB.buildings().tools
+	for tool_id: String in level.tools:
+		var tool: Dictionary = all_tools[tool_id]
+		var b := Style.button("%s\n%s" % [tool.name, "free" if int(tool.cost) == 0 else "%d coins" % int(tool.cost)], Vector2(124, 60), 16)
+		b.toggle_mode = true
+		var colour: Color = Style.ZONE.get(tool_id, Style.ROAD if tool_id == "road" else Style.BAD)
+		b.add_theme_stylebox_override("pressed", Style.box(colour.darkened(0.15), 10, Style.GOLD, 3, 8))
+		b.add_theme_stylebox_override("hover_pressed", Style.box(colour.darkened(0.05), 10, Style.GOLD, 3, 8))
+		b.add_theme_stylebox_override("normal", Style.box(Style.PANEL_LIGHT, 10, colour, 2, 8))
+		b.pressed.connect(select_tool.bind(tool_id))
+		tools.add_child(b)
+		_tool_buttons[tool_id] = b
+	_info = Style.label("", 17, Style.TEXT)
+	_info.size_flags_horizontal = SIZE_EXPAND_FILL
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tools.add_child(_info)
+	select_tool("road")
+
+
+func _fit_board() -> void:
+	var view := get_viewport_rect().size
+	var area := Rect2(0, TOP_BAR, view.x, view.y - TOP_BAR - TOOL_BAR)
+	board.fit(area)
+	board.play_area = area
+	board.min_badge_y = TOP_BAR + 6.0
+
+
+func _refresh_hud() -> void:
+	var secs := int(ceil(city.time_left))
+	_timer.text = "%d:%02d" % [secs / 60, secs % 60]
+	_timer.add_theme_color_override("font_color", Style.BAD if secs <= 30 and phase == "playing" else Style.TEXT)
+	var pop := city.population()
+	var target := int(level.target)
+	_pop_bar.max_value = target
+	_pop_bar.value = mini(pop, target)
+	_pop_text.text = "Population %s / %s" % [Style.thousands(pop), Style.thousands(target)]
+	_coins.text = "%s coins  +%.1f/s" % [Style.thousands(int(city.coins)), city.income_per_second()]
+	_score.text = "Score %s" % Style.thousands(city.score)
+	_combo.text = "x%d" % city.multiplier if city.multiplier > 1 else ""
+	_info.text = info_text()
+
+
+## The info line: what's under the mouse, or what the selected tool does.
+func info_text() -> String:
+	var tool: Dictionary = DB.buildings().tools[board.tool]
+	var cell := board.hover
+	if not city.in_bounds(cell) or not phase in ["playing", "frozen"]:
+		return "%s: %s" % [tool.name, tool.hint]
+	var t := city.tile(cell)
+	if t.fire > 0.0:
+		return "FIRE! Click it to put it out (+%d)" % int(city.rules.fire_points)
+	var p := board.current_preview()
+	if p.get("ok", false):
+		var parts := ["%s: %s" % [tool.name, "free" if p.cost == 0 else "%d coins" % p.cost]]
+		if p.ready:
+			parts.append("starts growing")
+		if p.helps > 0:
+			parts.append("helps %d nearby" % p.helps)
+		if p.hurts > 0:
+			parts.append("blocks %d nearby" % p.hurts)
+		return "   ·   ".join(parts)
+	if City.ZONES.has(t.type):
+		var name: String = DB.buildings().tools[t.type].name
+		var need := city.missing(cell)
+		var status: String = "fully grown" if t.level >= City.MAX_LEVEL else (NEEDS[need] if need != "" else "growing")
+		return "%s, stage %d of 3: %s" % [name, t.level, status]
+	return p.get("reason", "")
+
+
+func _show_intro() -> void:
+	phase = "intro"
+	var body := _open_overlay("Level %d: %s" % [level_index + 1, level.name])
+	var blurb := Style.label(level.blurb, 20, Style.TEXT)
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.custom_minimum_size = Vector2(560, 0)
+	body.add_child(blurb)
+	body.add_child(Style.label("Reach %s people in %d:%02d." % [Style.thousands(int(level.target)), int(level.time) / 60, int(level.time) % 60], 22, Style.GOLD, true))
+	body.add_child(Style.label("Left-click or drag to build  ·  right-click to bulldoze  ·  hover to see what anything needs", 15, Style.MUTED))
+	var go := Style.primary("Start")
+	go.pressed.connect(begin)
+	body.add_child(go)
+
+
+func _show_pause() -> void:
+	var body := _open_overlay("Paused")
+	for item in [["Resume", toggle_pause], ["Restart", func() -> void: finished.emit("retry")], ["Levels", func() -> void: finished.emit("levels")]]:
+		var b: Button = Style.primary(item[0]) if item[0] == "Resume" else Style.button(item[0], Vector2(200, 52))
+		b.pressed.connect(item[1])
+		body.add_child(b)
+
+
+func _show_results() -> void:
+	var won := city.state == "won"
+	var stars := city.stars()
+	var body := _open_overlay("Boomtown!" if won else "Time's up")
+	body.add_child(Style.stars(3, stars, 54.0))
+	body.add_child(Style.label("Score %s" % Style.thousands(city.score), 30, Style.TEXT, true))
+	if won:
+		body.add_child(Style.label("Time bonus +%s" % Style.thousands(city.time_bonus), 18, Style.GOOD))
+		if new_best:
+			body.add_child(Style.label("New best!", 22, Style.GOLD, true))
+		body.add_child(Style.label("Two stars at %s, three at %s" % [Style.thousands(int(level.stars[0])), Style.thousands(int(level.stars[1]))], 15, Style.MUTED))
+	else:
+		body.add_child(Style.label("Population %s of %s" % [Style.thousands(city.population()), Style.thousands(int(level.target))], 18, Style.MUTED))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(row)
+	var has_next := won and level_index + 1 < DB.levels().size()
+	var actions := [["Next level", "next"], ["Retry", "retry"], ["Levels", "levels"]] if has_next else [["Retry", "retry"], ["Levels", "levels"]]
+	for item in actions:
+		var b: Button = Style.primary(item[0]) if row.get_child_count() == 0 else Style.button(item[0], Vector2(160, 60))
+		b.pressed.connect(func() -> void: finished.emit(item[1]))
+		row.add_child(b)
+
+
+## A dimmed backdrop with a centred card; returns the card's column to fill.
+func _open_overlay(title: String) -> VBoxContainer:
+	_close_overlay()
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.07, 0.1, 0.55)
+	dim.set_anchors_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_STOP
+	add_child(dim)
+	_overlay = dim
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(PRESET_FULL_RECT)
+	dim.add_child(centre)
+	var card := Style.panel(Style.PANEL, 16, 28)
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 16)
+	column.child_entered_tree.connect(func(child: Node) -> void:
+		if child is Control:
+			child.size_flags_horizontal = Control.SIZE_SHRINK_CENTER)
+	card.add_child(column)
+	column.add_child(Style.label(title, 40, Style.TEXT, true))
+	return column
+
+
+func _close_overlay() -> void:
+	if _overlay != null:
+		_overlay.queue_free()
+		_overlay = null
+
+
+# --- demo frames (stack/07-testing-and-qa.md) ---------------------------------------------
+
+## For recorded frames: the bot plays `seconds` instantly, then the screen holds still
+## on `screen` ("game", "pause" or "results"), optionally hovering a cell with a tool.
+func demo(seconds: float, screen: String, tool_id: String, hover: Vector2i) -> void:
+	const Bot := preload("res://scripts/city/bot.gd")
+	_close_overlay()
+	if seconds > 0.0:
+		Bot.play(city, seconds)
+	city.events.clear()
+	if tool_id != "" and level.tools.has(tool_id):
+		select_tool(tool_id)
+	board.hover = hover
+	board.hover_locked = true
+	match screen:
+		"intro":
+			_show_intro()
+		"pause":
+			phase = "playing"
+			toggle_pause()
+		"results":
+			phase = "playing"
+			while city.state == "playing":
+				city.update(0.25)
+			_process(0.0)
+			_show_results()
+		_:
+			phase = "frozen"
+			board.interactive = true

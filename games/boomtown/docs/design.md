@@ -1,0 +1,114 @@
+# Boomtown: design
+
+The game's single source of truth for *what* we're making. Every session reads it
+before building; change it in the same commit as any change to the plan. The owner
+approved the pitch, pillars and the decisions below on 2026-11-22
+([stack/06](../../../stack/06-making-a-game.md)).
+
+## Pitch
+An arcade city builder: all the fun of growing a city, none of the homework. You
+get a small empty map and a few minutes. Paint homes, shops and factories with the
+mouse, connect them with roads, and keep everyone happy so the town booms. Hit the
+population target before the clock runs out. Every building that grows scores,
+growth that keeps coming builds a combo, and trouble keeps you clicking.
+
+**Feel:** classic city-builder nostalgia (a sunny small town, toy-like buildings,
+zones that fill in), played like an arcade game: short levels, a score, stars, one
+more go.
+
+## Pillars
+1. **Readable at a glance.** Every lot shows what it needs. Hovering previews what a
+   click will do before you commit.
+2. **Always something to do.** Something to place, something to fix, or a combo to
+   keep alive. No waiting, no menus, no spreadsheets.
+3. **Three-minute levels.** Short enough for a coffee break; stars and a best score
+   bring you back.
+
+## Core loop
+- **Second to second:** pick a tool on the toolbar, click or drag to paint lots or
+  roads. Lots cost coins; grown buildings pay coins back every second.
+- **Growth:** a lot grows by itself (empty lot → stage 1 → 2 → 3) while its needs are
+  met. Each stage up scores points.
+- **Combo:** growth that keeps coming, with no gap longer than the combo window,
+  raises the multiplier (×1 to ×5). A stalled city loses it.
+- **Trouble:** fires break out on grown buildings; click them out before the timer
+  burns the building back to an empty lot.
+- **Level end:** reach the population target and the level ends at once, with a
+  bonus for every second left. One star for finishing, two and three for high scores.
+  Run out of time and it's "Time's up": try again.
+
+## What each zone needs to grow
+| Zone | Stage 1 | Stage 2 | Stage 3 |
+|---|---|---|---|
+| **Homes** (green) | a road that reaches the highway | + a shop nearby, and no factory smoke nearby | + jobs nearby (a factory, or a stage-2 shop) |
+| **Shops** (blue) | a road, and some people nearby | more people nearby | lots of people nearby |
+| **Factories** (yellow) | a road | workers (people) nearby | more workers nearby |
+
+"Nearby" and every number (costs, radii, thresholds, points, income) live in
+`data/buildings.json`, so tuning is a data change.
+
+## What we cut
+Budgets, taxes, laws, graphs, advisors, underground pipes and power lines, and saving
+a city to keep for hours. Money is one coin counter.
+
+## Player verbs and controls
+Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
+
+| Verb | Mouse | Keyboard shortcut (optional) |
+|---|---|---|
+| Choose a tool | Left-click it on the toolbar | |
+| Build | Left-click or drag on the map | |
+| Bulldoze | Right-click or right-drag (or the Bulldoze tool) | |
+| Put out a fire | Left-click it (with any tool) | |
+| See what something needs | Hover it | |
+| Pause | The pause button | Esc |
+| Fullscreen | The title screen's button | F11 |
+
+## Progression and structure
+Levels unlock in order; each teaches one idea. Level select shows stars and best score.
+
+**First release (1.0)** as the pitch set it:
+- 15 levels, on 4 kinds of map (open field, river, island, hills)
+- 6 tools (homes, shops, factories, road, power plant, park)
+- 3 kinds of trouble (fires, blackouts, traffic jams)
+- an endless mode
+- local high scores
+
+## Prototype scope (0.1, the vertical slice's first step)
+It answers one question: "is it catchy?"
+- one open-field map style
+- the tools: homes, shops, factories, road, bulldoze
+- fires
+- 3 levels: First Street (homes, shops, roads), Factory Town (factories and smoke),
+  Hot Summer (fires)
+- score, combo, stars, best score saved
+
+The art is placeholder: isometric blocks drawn in code, toy-coloured and readable.
+There's no sound yet. Final art (Blender-rendered buildings) and sound come once the
+owner has played the prototype.
+
+## Art direction
+A sunny toy-town diorama, isometric. Green, blue and yellow zone colours, cream walls,
+red roofs, grey roads. Buildings visibly grow taller and fuller with each stage, and
+score pops float up from the buildings. Nostalgic for classic city builders by mood
+only: none of SimCity's names, its demand bars, advisors, monster disaster or look.
+
+## Audio direction
+Bright, bouncy, synthesised: a growth "pop" that rises in pitch with the combo, a coin
+tick, a fire alarm, and a level-complete fanfare. To come after the prototype.
+
+## Targets
+- Platform: Windows 10/11, launched from Arcade.
+- Performance: the budgets in [stack/05](../../../stack/05-performance.md), on the Iris Xe laptop.
+- Save and settings: `%APPDATA%\BinaryBlender\Boomtown\`.
+
+## Out of scope
+Free-form sandbox play with no clock (endless mode is still scored); multiplayer;
+online leaderboards; anything that needs the keyboard.
+
+## Risks and open questions
+- Is growth readable enough that players understand *why* a lot isn't growing? (The
+  need badges and hover preview are the answer to test.)
+- Tuning: three minutes must feel tight but fair. The walkthrough bot proves each
+  level can be won, and its score anchors the star thresholds.
+- Combo design: does it reward good play, or just big cities?
