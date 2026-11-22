@@ -297,9 +297,14 @@ var _draw_accum := 0
 var _cv: CanvasItem = self
 var _layers := {}
 var _keys := {}
+var _badge_lines := {}
+var _signature := ""
+var _signature_version := -1
+var _badge_boxes := {}
 
 
 func _make_layers() -> void:
+	Art.warm()
 	for name: String in ["ground", "hover", "buildings", "badges", "effects"]:
 		var layer := Layer.new()
 		layer.name = name
@@ -315,13 +320,28 @@ func _refresh_layers() -> void:
 		"ground": "%s|%d" % [placed, city.layout_version],
 		"hover": "%s|%s|%s|%s" % [placed, hover, tool, interactive],
 		"buildings": "%s|%d|%s" % [placed, city.version, hover],
-		"badges": "%s|%d|%s" % [placed, city.version, show_badges],
+		"badges": "%s|%s|%s" % [placed, _badge_signature(), show_badges],
 	}
 	for name: String in wanted:
 		if _keys.get(name) != wanted[name]:
 			_keys[name] = wanted[name]
 			_layers[name].queue_redraw()
 	_layers.effects.queue_redraw()
+
+
+## Which lots show which need: the badge layer redraws only when this changes, not on
+## every growth. Worked out once per city version.
+func _badge_signature() -> String:
+	if _signature_version != city.version:
+		_signature_version = city.version
+		var parts := PackedStringArray()
+		for c: Vector2i in city.cells():
+			if city.is_zone(c) and city.tile(c).fire <= 0.0:
+				var need := city.missing(c)
+				if need != "":
+					parts.append("%d,%d,%s,%d" % [c.x, c.y, need, city.tile(c).level])
+		_signature = "|".join(parts)
+	return _signature
 
 
 func _timed(cv: CanvasItem, pass_body: Callable) -> void:
@@ -337,8 +357,7 @@ func _timed(cv: CanvasItem, pass_body: Callable) -> void:
 func _paint_ground(cv: CanvasItem) -> void:
 	_timed(cv, func() -> void:
 		_draw_slab()
-		for c: Vector2i in city.cells():
-			_draw_ground(c))
+		_draw_ground_batched())
 
 
 func _paint_hover(cv: CanvasItem) -> void:
@@ -394,53 +413,99 @@ func _draw_slab() -> void:
 	_cv.draw_colored_polygon(PackedVector2Array([bottom, right, right + down, bottom + down]), Style.SOIL_DARK)
 
 
-func _draw_ground(cell: Vector2i) -> void:
-	var c := cell_to_pos(cell)
-	var t := city.tile(cell)
-	var grass := Style.GRASS if (cell.x + cell.y) % 2 == 0 else Style.GRASS_ALT
-	match t.type:
-		"water":
-			_draw_water(c)
-		"road", "highway":
-			var highway: bool = t.type == "highway"
-			var colour := Style.HIGHWAY if highway else Style.ROAD
-			if not highway and not city.road_connected(cell):
-				colour = colour.lerp(Style.BAD, 0.35)   # a road (or bridge) to nowhere, so it's obvious
-			if t.water:
-				_draw_water(c)   # a bridge: water under a narrower deck with railings
-				var deck := _diamond(c, 0.86)
-				_cv.draw_colored_polygon(deck, colour.lerp(Style.BRIDGE, 0.35))
-				_cv.draw_polyline(_closed(deck), Style.BRIDGE.darkened(0.3), maxf(1.5, half.x * 0.06))
-			if not t.water:
-				_cv.draw_colored_polygon(_diamond(c), colour)
-			var line := Style.HIGHWAY_LINE if highway else Style.ROAD_LINE
-			var joined := false
-			for d: Vector2i in City.NEIGHBOURS:
-				var n: Vector2i = cell + d
-				if city.in_bounds(n) and city.tile(n).type in ["road", "highway"]:
-					_cv.draw_line(c, c + (cell_to_pos(n) - c) * 0.5, line, maxf(1.5, half.x * 0.06))
-					joined = true
-			if highway:
-				var outward := (c - cell_to_pos(Vector2(city.width - 1, city.height - 1) / 2.0)).normalized()
-				_cv.draw_line(c, c + outward * half.x * 0.7, line, maxf(2.0, half.x * 0.08))
-			elif not joined:
-				_cv.draw_circle(c, half.x * 0.08, line)
-		"home", "shop", "factory", "power", "park":
-			_cv.draw_colored_polygon(_diamond(c), grass)
-			var zone: Color = Style.ZONE[t.type]
-			_cv.draw_colored_polygon(_diamond(c, 0.86), Color(zone, 0.45))
-			_cv.draw_polyline(_closed(_diamond(c, 0.86)), zone.darkened(0.15), maxf(1.0, half.x * 0.05))
-		_:
-			_cv.draw_colored_polygon(_diamond(c), grass)
-			_cv.draw_polyline(_closed(_diamond(c)), Color(0, 0, 0, 0.05), 1.0)
+## The whole ground in a handful of draw calls: every tile's diamonds go into one
+## triangle list, and road markings, waves and railings into two line lists. Drawing
+## tile by tile was ~1,000 calls and 8 ms on the 16 x 16 finale, every time a tile
+## was built.
+func _draw_ground_batched() -> void:
+	var tris := PackedVector2Array()
+	var tri_colours := PackedColorArray()
+	var lines := PackedVector2Array()
+	var line_colours := PackedColorArray()
+	var thin := PackedVector2Array()
+	var thin_colours := PackedColorArray()
+	var mark_width := maxf(1.5, half.x * 0.06)
+	var dots := []
+	for cell: Vector2i in city.cells():
+		var c := cell_to_pos(cell)
+		var t := city.tile(cell)
+		var grass := Style.GRASS if (cell.x + cell.y) % 2 == 0 else Style.GRASS_ALT
+		match t.type:
+			"water":
+				_tri_diamond(tris, tri_colours, c, 1.0, Style.WATER)
+				_waves(lines, line_colours, c)
+			"road", "highway":
+				var highway: bool = t.type == "highway"
+				var colour := Style.HIGHWAY if highway else Style.ROAD
+				if not highway and not city.road_connected(cell):
+					colour = colour.lerp(Style.BAD, 0.35)   # a road (or bridge) to nowhere, so it's obvious
+				if t.water:
+					# A bridge: water under a narrower deck with railings.
+					_tri_diamond(tris, tri_colours, c, 1.0, Style.WATER)
+					_waves(lines, line_colours, c)
+					_tri_diamond(tris, tri_colours, c, 0.86, colour.lerp(Style.BRIDGE, 0.35))
+					_line_diamond(lines, line_colours, c, 0.86, Style.BRIDGE.darkened(0.3))
+				else:
+					_tri_diamond(tris, tri_colours, c, 1.0, colour)
+				var marking := Style.HIGHWAY_LINE if highway else Style.ROAD_LINE
+				var joined := false
+				for d: Vector2i in City.NEIGHBOURS:
+					var n: Vector2i = cell + d
+					if city.in_bounds(n) and city.tile(n).type in ["road", "highway"]:
+						_segment(lines, line_colours, c, c + (cell_to_pos(n) - c) * 0.5, marking)
+						joined = true
+				if highway:
+					var outward := (c - cell_to_pos(Vector2(city.width - 1, city.height - 1) / 2.0)).normalized()
+					_segment(lines, line_colours, c, c + outward * half.x * 0.7, marking)
+				elif not joined:
+					dots.append([c, marking])
+			"home", "shop", "factory", "power", "park":
+				_tri_diamond(tris, tri_colours, c, 1.0, grass)
+				var zone: Color = Style.ZONE[t.type]
+				_tri_diamond(tris, tri_colours, c, 0.86, Color(zone, 0.45))
+				_line_diamond(thin, thin_colours, c, 0.86, zone.darkened(0.15))
+			_:
+				_tri_diamond(tris, tri_colours, c, 1.0, grass)
+	var indices := PackedInt32Array()
+	indices.resize(tris.size())
+	for i in tris.size():
+		indices[i] = i
+	RenderingServer.canvas_item_add_triangle_array(_cv.get_canvas_item(), indices, tris, tri_colours)
+	if not lines.is_empty():
+		_cv.draw_multiline_colors(lines, line_colours, mark_width)
+	if not thin.is_empty():
+		_cv.draw_multiline_colors(thin, thin_colours, -1.0)
+	for dot: Array in dots:
+		_cv.draw_circle(dot[0], half.x * 0.08, dot[1])
 
 
-## Water: a blue tile with a couple of wave strokes.
-func _draw_water(c: Vector2) -> void:
-	_cv.draw_colored_polygon(_diamond(c), Style.WATER)
+func _tri_diamond(points: PackedVector2Array, colours: PackedColorArray, c: Vector2, f: float, colour: Color) -> void:
+	var top := c + Vector2(0, -half.y * f)
+	var right := c + Vector2(half.x * f, 0)
+	var bottom := c + Vector2(0, half.y * f)
+	var left := c + Vector2(-half.x * f, 0)
+	points.append_array([top, right, bottom, top, bottom, left])
+	for i in 6:
+		colours.append(colour)
+
+
+func _line_diamond(points: PackedVector2Array, colours: PackedColorArray, c: Vector2, f: float, colour: Color) -> void:
+	var corners := [c + Vector2(0, -half.y * f), c + Vector2(half.x * f, 0), c + Vector2(0, half.y * f), c + Vector2(-half.x * f, 0)]
+	for i in 4:
+		_segment(points, colours, corners[i], corners[(i + 1) % 4], colour)
+
+
+## One line segment for draw_multiline_colors: two points, one colour.
+func _segment(points: PackedVector2Array, colours: PackedColorArray, a: Vector2, b: Vector2, colour: Color) -> void:
+	points.append(a)
+	points.append(b)
+	colours.append(colour)
+
+
+func _waves(points: PackedVector2Array, colours: PackedColorArray, c: Vector2) -> void:
 	for k in [-0.25, 0.2]:
 		var mid := c + Vector2(half.x * k, half.y * k * 0.6)
-		_cv.draw_line(mid - Vector2(half.x * 0.18, 0), mid + Vector2(half.x * 0.18, 0), Style.WATER.lightened(0.25), maxf(1.0, half.x * 0.05))
+		_segment(points, colours, mid - Vector2(half.x * 0.18, 0), mid + Vector2(half.x * 0.18, 0), Style.WATER.lightened(0.25))
 
 
 func _closed(points: PackedVector2Array) -> PackedVector2Array:
@@ -629,13 +694,24 @@ func _draw_badge(cell: Vector2i) -> void:
 	if need == "" or not BADGE.has(need):
 		return
 	var size := maxi(11, roundi(12.0 * s))
-	var text: String = BADGE[need]
-	var font := Style.font(true)
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 10.0
+	var line := _badge_text(BADGE[need], size)
+	var w := line.get_size().x + 10.0
 	var at := c + Vector2(-w / 2.0, maxf(-top - size, min_badge_y - c.y))
 	var colour := Style.BAD if need == "smoke" else Color("333a45")
-	_cv.draw_style_box(Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0), Rect2(at, Vector2(w, size + 6)))
-	_cv.draw_string(font, at + Vector2(5, size + 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+	if not _badge_boxes.has(colour):
+		_badge_boxes[colour] = Style.box(Color(1, 1, 1, 0.92), 6, colour, 1, 0)
+	_cv.draw_style_box(_badge_boxes[colour], Rect2(at, Vector2(w, size + 6)))
+	line.draw(_cv.get_canvas_item(), at + Vector2(5, 3), colour)
+
+
+## Badge text, laid out once per wording and size (laying it out every draw cost ~3 ms).
+func _badge_text(text: String, size: int) -> TextLine:
+	var key := "%s|%d" % [text, size]
+	if not _badge_lines.has(key):
+		var line := TextLine.new()
+		line.add_string(text, Style.font(true), size)
+		_badge_lines[key] = line
+	return _badge_lines[key]
 
 
 ## Tints the area a shop serves or a factory's smoke reaches, around the hovered cell.

@@ -3,6 +3,20 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.5.1
+
+- **No more hitches on the big map**: the 16 x 16 finale dropped 11-13 frames in 15
+  seconds of busy play. Now it drops 1-2 in 900 frames. `--demo-bench` on the Iris Xe,
+  Boomtown with the bot building live: 16.65 ms average, board 1.8 ms.
+  - Every building texture loads when the level starts (a first-time load mid-game
+    cost a 30 ms frame).
+  - The ground draws in a handful of batched calls instead of ~1,000 (8 ms down to
+    well under 1 ms whenever something is built).
+  - The city caches each lot's needs and where power, smoke and parks reach, once per
+    change; a tick decides all its growth first and applies it after.
+  - Need badges redraw only when a badge actually changes, and their text is laid out
+    once.
+
 ## 0.5.0
 
 - **Five new levels**, each teaching one new idea:

@@ -47,6 +47,17 @@ static func sprite(zone: String, stage: int, cell: Vector2i, turns: int) -> Dict
 	}
 
 
+## Loads every building texture now, so none loads mid-game (a first-time load cost a
+## 30 ms frame). Called when a level or the title starts.
+static func warm() -> void:
+	for zone: String in manifest().get("sprites", {}):
+		for stage: String in _manifest.sprites[zone]:
+			for design: Dictionary in _manifest.sprites[zone][stage]:
+				for file: String in design.files:
+					if not _textures.has(file):
+						_textures[file] = load(DIR + file)
+
+
 ## A steady, well-mixed number for a cell: which design, and (divided by 7) which side faces front.
 static func pick_for(cell: Vector2i) -> int:
 	return absi((cell.x * 73856093) ^ (cell.y * 19349663)) % 9973

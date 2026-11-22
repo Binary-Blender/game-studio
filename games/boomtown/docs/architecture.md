@@ -55,6 +55,14 @@ So tests and the walkthrough bot play the real rules without a window.
   the code-drawn blocks.
 
 ## Performance
+- The ground layer is batched: every tile's diamonds go into one
+  `canvas_item_add_triangle_array` call and road markings, waves and railings into
+  two `draw_multiline_colors` calls (drawing tile by tile was ~1,000 calls, 8 ms on
+  16 x 16). Badges redraw only when `_badge_signature()` (which lots show which need)
+  changes, and their text is a cached `TextLine`. `Art.warm()` loads every building
+  texture when a level starts.
+- The city caches `missing()` per lot and the power/smoke/park reach maps, rebuilt when
+  `version` changes; `preview()` drops the cache around its temporary change.
 - The board draws in cached `Layer` children, bottom to top: `ground` (redrawn when
   `city.layout_version` changes: building or bulldozing, or the map turns), `hover`
   (the radius tint), `buildings` (when `city.version` or the hovered tile changes),

@@ -54,6 +54,15 @@ var _since_growth := INF
 var _next_fire := INF
 var _connected := {}
 var _roads_dirty := true
+## Per-version caches (stack/05: the finale's 16 x 16 town dropped frames without
+## them): each lot's need, and which cells are powered, smoky or by a park. Anything
+## that changes what a lot needs bumps `version`; preview() drops the cache around its
+## temporary change.
+var _cache_version := -1
+var _need := {}
+var _powered := {}
+var _smoky := {}
+var _parked := {}
 
 
 func setup(level_data: Dictionary, buildings: Dictionary, seed_value: int = 1) -> void:
@@ -208,9 +217,11 @@ func preview(cell: Vector2i, tool_id: String) -> Dictionary:
 	t.type = ("water" if t.water else "grass") if tool_id == "bulldoze" else tool_id
 	t.level = 1 if STRUCTURES.has(tool_id) else 0
 	_roads_dirty = true
+	_cache_version = -1
 	if zone:
 		result.ready = missing(cell) == ""
 		t.level = 1
+		_cache_version = -1
 	for c: Vector2i in affected:
 		var now := missing(c)
 		if before[c] != "" and now == "":
@@ -222,6 +233,7 @@ func preview(cell: Vector2i, tool_id: String) -> Dictionary:
 	for key: String in saved:
 		t[key] = saved[key]
 	_roads_dirty = true
+	_cache_version = -1
 	return result
 
 
@@ -232,6 +244,13 @@ func preview(cell: Vector2i, tool_id: String) -> Dictionary:
 func missing(cell: Vector2i) -> String:
 	if not is_zone(cell):
 		return ""
+	_refresh_cache()
+	if not _need.has(cell):
+		_need[cell] = _work_out_need(cell)
+	return _need[cell]
+
+
+func _work_out_need(cell: Vector2i) -> String:
 	var t := tile(cell)
 	if t.level >= MAX_LEVEL:
 		return ""
@@ -259,27 +278,44 @@ func missing(cell: Vector2i) -> String:
 
 ## True when a power plant joined to the highway by road is within power_radius.
 func powered(cell: Vector2i) -> bool:
-	for c: Vector2i in around(cell, int(rules.power_radius)):
-		if tile(c).type == "power" and has_road(c):
-			return true
-	return false
+	_refresh_cache()
+	return _powered.has(cell)
 
 
 ## True when a working factory or a power plant is within smog_radius.
 func smoky_near(cell: Vector2i) -> bool:
-	for c: Vector2i in around(cell, int(rules.smog_radius)):
-		var t := tile(c)
-		if (t.type == "factory" and t.level >= 1) or t.type == "power":
-			return true
-	return false
+	_refresh_cache()
+	return _smoky.has(cell)
 
 
 ## True when a park touches the cell (sides or corners): its trees clear the smoke.
 func by_park(cell: Vector2i) -> bool:
-	for c: Vector2i in around(cell, int(rules.park_radius)):
-		if tile(c).type == "park":
-			return true
-	return false
+	_refresh_cache()
+	return _parked.has(cell)
+
+
+## Rebuilds the reach maps (and forgets cached needs) when the city has changed.
+func _refresh_cache() -> void:
+	if _cache_version == version and not _roads_dirty:
+		return
+	if _roads_dirty:
+		_find_connected_roads()
+	_cache_version = version
+	_need = {}
+	_powered = {}
+	_smoky = {}
+	_parked = {}
+	for c: Vector2i in cells():
+		var t := tile(c)
+		if t.type == "power" and has_road(c):
+			for other: Vector2i in around(c, int(rules.power_radius)):
+				_powered[other] = true
+		if (t.type == "factory" and t.level >= 1) or t.type == "power":
+			for other: Vector2i in around(c, int(rules.smog_radius)):
+				_smoky[other] = true
+		if t.type == "park":
+			for other: Vector2i in around(c, int(rules.park_radius)):
+				_parked[other] = true
 
 
 ## True when a road next to the cell connects (through roads) to a highway tile.
@@ -381,6 +417,7 @@ func update(delta: float) -> void:
 
 func _step(dt: float) -> void:
 	var growth := dt / float(rules.growth_seconds)
+	var grown := []
 	for c: Vector2i in cells():
 		var t := tile(c)
 		if not ZONES.has(t.type):
@@ -395,9 +432,13 @@ func _step(dt: float) -> void:
 		if missing(c) == "":
 			t.progress += growth
 			if t.progress >= 1.0:
-				_grow(c)
+				grown.append(c)
 		else:
 			t.progress = maxf(0.0, t.progress - growth * 0.5)
+	# Growth is decided from one picture of the town and applied after, so a tick costs
+	# one cache rebuild, not one per building that grows.
+	for c: Vector2i in grown:
+		_grow(c)
 	if elapsed >= _next_fire:
 		# A fire that finds nothing to burn waits a second for a building to grow.
 		_next_fire = elapsed + (float(level.fires.every) if _start_fire() else 1.0)
