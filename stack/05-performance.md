@@ -34,6 +34,9 @@ accepts a new budget for that game in its design doc.
   ```
 
   Put the numbers in the release notes ([10](10-release.md)).
+  Boomtown's version is the model: `--demo-bench=SECONDS` after a `--demo-level` (with
+  `--demo-screen=live` to keep the bot playing) prints average and 95th-percentile frame
+  time, dropped frames (over 20 ms with vsync), and the board's draw time.
 - **Quick look**: `--print-fps` on any run prints the frame rate every second.
 - **Inside Godot**: the editor's Debugger → Monitors (draw calls, objects, video
   memory), and the profiler for script time.
