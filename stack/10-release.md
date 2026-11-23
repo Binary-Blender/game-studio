@@ -42,7 +42,9 @@ Then it:
 4. zips the build to `builds/releases/<id>-<version>-win64.zip` with a `.sha256`
 5. tags `<id>/v<version>` locally
 6. with `--install`, installs it into Arcade on this PC: it refuses while the game is
-   running, and checks every installed file against the build
+   running, and checks every installed file against the build. If it refused (the game
+   was open), `npm run release -- games/<id> --install-only` installs that same build
+   later, once it has checked the build is the tagged version
 
 Then play it from Arcade (the ladder's step 3, [07](07-testing-and-qa.md)), and share
 the tag: `git push origin <id>/v<version>`.

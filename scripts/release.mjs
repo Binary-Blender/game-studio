@@ -3,6 +3,10 @@
 //
 //   npm run release -- games/<id>              build, package, tag (locally)
 //   npm run release -- games/<id> --install    ...and install it into Arcade on this PC
+//   npm run release -- games/<id> --install-only
+//       install the build already released for this version (when the install step
+//       was refused, e.g. the game was running); refuses unless builds/<id> is that
+//       version, built from the commit its tag points at
 //
 // It refuses unless: the working tree is clean, HEAD is what's on origin/main, the
 // version in game.json has a CHANGELOG entry, no tag exists for it yet, and the full
@@ -22,6 +26,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
 const project = args.find((a) => !a.startsWith("--"))?.replace(/\\/g, "/").replace(/\/$/, "");
 const install = args.includes("--install");
+const installOnly = args.includes("--install-only");
 const stop = (why) => {
   console.error(`Not releasing: ${why}`);
   process.exit(1);
@@ -36,6 +41,18 @@ if (!existsSync(join(dir, "game.json"))) stop(`${project}/game.json doesn't exis
 const game = JSON.parse(readFileSync(join(dir, "game.json"), "utf8"));
 const { id, version, title } = game;
 const tag = `${id}/v${version}`;
+
+if (installOnly) {
+  const out = join(ROOT, "builds", id);
+  const infoPath = join(out, "build-info.json");
+  if (!existsSync(infoPath)) stop(`builds/${id} has no build-info.json; release it first`);
+  const info = JSON.parse(readFileSync(infoPath, "utf8"));
+  if (!git("tag", "--list", tag)) stop(`tag ${tag} doesn't exist; release it first`);
+  const tagged = git("rev-parse", `${tag}^{commit}`);
+  if (info.version !== version || info.commit !== tagged) stop(`builds/${id} is ${info.version} from ${String(info.commit).slice(0, 7)}, not ${tag} (${tagged.slice(0, 7)})`);
+  installInto(game, out);
+  process.exit(0);
+}
 
 // --- Preflight --------------------------------------------------------------------------------
 if (git("status", "--porcelain")) stop("the working tree has changes; commit or stash them first");
@@ -97,7 +114,7 @@ console.log(`  tag ${tag} (local). Share it with: git push origin ${tag}`);
 // its exe, and once let a half-finished install (old exe, no game.json) report success.
 function installInto(game, out) {
   const running = spawnSync("powershell.exe", ["-NoProfile", "-Command", `Get-Process -Name '${game.exe.replace(/\.exe$/, "")}' -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object Count`], { encoding: "utf8" });
-  if (parseInt((running.stdout || "0").trim(), 10) > 0) stop(`${game.exe} is running; close it (and anything playing it) and install again with tools\\export.ps1 or this script. The release is packaged and tagged.`);
+  if (parseInt((running.stdout || "0").trim(), 10) > 0) stop(`${game.exe} is running; close it (and anything playing it) and install it with: npm run release -- games/${game.id} --install-only. The release is packaged and tagged.`);
   const local = execFileSync("powershell.exe", ["-NoProfile", "-Command", "$env:LOCALAPPDATA"], { encoding: "utf8" }).trim();
   const dest = execFileSync("wslpath", ["-u", `${local}\\BinaryBlender\\Library\\${game.id}`], { encoding: "utf8" }).trim();
   rmSync(dest, { recursive: true, force: true });
