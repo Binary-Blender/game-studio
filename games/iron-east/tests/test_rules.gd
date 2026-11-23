@@ -49,7 +49,7 @@ func run(t) -> void:
 	t.check(w.plan_line(0, 0).reason != "" and not w.plan_line(0, 0).ok, "a line to the same city is refused")
 	t.check(w.plan_line(2, 3).reason == "That region isn't open yet", "a line into a closed region is refused")
 	var start_cash := w.cash
-	t.check(w.build_line(0, 1) == "built" and is_equal_approx(w.cash, start_cash - plan.cost), "building pays the planned cost")
+	t.check(w.build_line(0, 1) == "built" and is_equal_approx(w.cash, start_cash - plan.cost + w.bonuses), "building pays the planned cost (less any bounty it wins)")
 	t.check(w.build_line(1, 0) == "Already connected", "the same pair can't be joined twice")
 	var shared := w.plan_line(0, 2)
 	t.check(shared.ok and shared.cost < a_to_c.cost and shared.cost > float(rules.line_fee), "running over track already laid is cheaper than new track, but not free")
@@ -89,7 +89,13 @@ func run(t) -> void:
 			paid += float(e.paid)
 			deliveries += 1
 	t.check(deliveries >= 2 and paid > 0.0 and w.revenue > 0.0, "the train shuttles and delivers for pay (%d deliveries)" % deliveries)
-	t.check(is_equal_approx(paid, w.revenue + _quarters_revenue(w)), "every delivery is counted as revenue")
+	var bonus_paid := 0.0
+	for e: Dictionary in w.events:
+		if e.kind == "claimed":
+			bonus_paid += float(e.card.reward)
+		elif e.kind == "major":
+			bonus_paid += float(e.reward)
+	t.check(is_equal_approx(paid + bonus_paid, w.revenue + _quarters_revenue(w)), "every delivery (and bonus) is counted as revenue")
 	var train: Dictionary = w.trains[0]
 	t.check(train.pos >= 0.0 and train.pos <= w.lines[0].length, "the train stays on its line")
 
@@ -178,6 +184,133 @@ func run(t) -> void:
 	var broke_works := make()
 	broke_works.cash = 1.0
 	t.check(broke_works.build_industry(0, "iron") == "Not enough money", "an industry costs money")
+
+	# --- opportunities: goal cards, perks, major lines ---
+	var dealt := make()
+	t.check(dealt.opportunities.size() >= 2 and dealt.opportunities.any(func(c: Dictionary) -> bool: return c.kind == "variety"), "a new railroad is dealt a row of cards, including delivering every good")
+	var o: Dictionary = rules.opportunities
+	var bounty := make()
+	bounty.cash = 999.0
+	bounty.opportunities = [_card(1, "connect", 2, "", 0, float(o.connect))]
+	bounty.build_line(0, 1)
+	t.check(bounty.opportunities.size() == 1, "a bounty waits until its town gets a line")
+	var before_bounty := bounty.cash
+	var line_cost: float = bounty.plan_line(1, 2).cost
+	bounty.build_line(1, 2)
+	t.check(bounty.opportunities.is_empty() and is_equal_approx(bounty.cash, before_bounty - line_cost + float(o.connect)) and is_equal_approx(bounty.bonuses, float(o.connect)), "the first line into its town pays the bounty (as a bonus)")
+	t.check(bounty.events.any(func(e: Dictionary) -> bool: return e.kind == "claimed"), "and says so")
+	var order := make()
+	order.opportunities = [_card(1, "deliver", 0, "grain", 4, float(o.deliver.reward)), _card(2, "variety", -1, "", 5, float(o.variety))]
+	order._delivered(0, ["grain", "grain", "grain"])
+	t.check(order.opportunities[0].have == 3 and order.bonuses == 0.0, "an order counts the crates delivered to its town")
+	order._delivered(1, ["grain"])
+	t.check(order.opportunities[0].have == 3, "crates for another town don't count")
+	order._delivered(0, ["grain", "coal"])
+	t.check(not order.opportunities.any(func(c: Dictionary) -> bool: return c.kind == "deliver") and is_equal_approx(order.bonuses, float(o.deliver.reward)), "a filled order pays")
+	order._delivered(2, ["iron", "cloth", "fish"])
+	t.check(order.opportunities.is_empty() and order.goods_delivered.size() == 5, "delivering every good pays too")
+	var running_report := {"profit": 70.0, "bonuses": 40.0}
+	t.check(World.running_profit(running_report) == 30.0, "bonuses don't count toward a region's goal (a steady business does)")
+
+	var perky := make()
+	perky.cash = 999.0
+	perky.opportunities = [_card(1, "land_grant", -1, "", 0, 0.0), _card(2, "engineers", -1, "", 0, 0.0)]
+	var full_price: float = perky.plan_line(1, 2).cost
+	t.check(perky.take_card(1) == "taken" and perky.perks.land_grant, "a perk is taken with a click")
+	t.check(perky.take_card(2) != "taken" and not perky.perks.engineers, "but only one a quarter")
+	var granted: Dictionary = perky.plan_line(1, 2)
+	t.check(granted.cost < full_price and "land_grant" in granted.perks, "a land grant pays the next line's track on open land")
+	perky.build_line(1, 2)
+	t.check(not perky.perks.land_grant, "and is used up by it")
+	perky.history.append({"year": 1830, "quarter": 1, "revenue": 0.0, "costs": 0.0, "profit": 0.0, "price": 10.0, "price_before": 10.0})
+	var bridge_full: float = perky.plan_line(0, 2).cost
+	t.check(perky.take_card(2) == "taken", "next quarter, another perk may be taken")
+	var bridged: Dictionary = perky.plan_line(0, 2)
+	t.check(bridged.cost < bridge_full and "engineers" in bridged.perks, "engineers make bridges cheaper")
+	var boom := make()
+	boom.opportunities = [_card(1, "boom", 1, "grain", int(o.boom), 0.0)]
+	var grain_cap: float = boom.stock_cap(boom.cities[1], "grain")
+	boom.take_card(1)
+	t.check(is_equal_approx(boom.cities[1].stock.grain, grain_cap + int(o.boom)), "a boom adds crates beyond a full stock")
+	boom.update(5.0)
+	t.check(boom.cities[1].stock.grain > grain_cap, "and refilling doesn't take them away")
+	var works_card := make()
+	works_card.cash = 0.0
+	works_card.opportunities = [_card(1, "works", 0, "iron", 0, 0.0)]
+	t.check(works_card.take_card(1) == "taken" and works_card.cities[0].industry == "iron" and works_card.cash == 0.0, "an investors' card builds an industry for free")
+	var inn := make()
+	inn.opportunities = [_card(1, "hotel", 0, "", 0, 0.0)]
+	inn.take_card(1)
+	t.check(0 in inn.perks.hotels and is_equal_approx(inn._delivered(0, ["grain", "grain"]), 2.0 * float(o.hotel)) and inn._delivered(1, ["iron"]) == 0.0, "a hotel pays for every crate delivered to its town")
+	var majors_map := TEST_MAP.duplicate(true)
+	majors_map.major_lines = [{"a": "a", "b": "c", "reward": 50}]
+	var major := World.new()
+	major.setup(majors_map, rules, 1)
+	major.cash = 999.0
+	major.build_line(0, 1)
+	t.check(major.majors_done.is_empty(), "a major line needs both its towns joined")
+	var before_major := major.cash
+	var second_cost: float = major.plan_line(1, 2).cost
+	major.build_line(1, 2)
+	t.check(major.majors_done == [0] and major.cash >= before_major - second_cost + 50.0 - 0.01, "joining them through your own lines pays the major line")
+	major.build_line(0, 2)
+	t.check(major.majors_done == [0] and major.events.filter(func(e: Dictionary) -> bool: return e.kind == "major").size() == 1, "once")
+	# Hotels' pay is a bonus (not toward the goal); a boom outlasts a save; bonuses count
+	# in the share price only as cash; investors never name the same town twice; a 0.2
+	# save gets no free bounty and no pay for majors joined before.
+	var hotel_run := make()
+	hotel_run.cash = 999.0
+	hotel_run.build_line(1, 0)
+	hotel_run.add_train(0, "grasshopper")
+	hotel_run.perks.hotels = [0]
+	hotel_run.opportunities = []
+	hotel_run.bonuses = 0.0   # the bounty its first line won
+	hotel_run.freight = 0.0
+	var porter: Dictionary = hotel_run.trains[0]
+	porter.at = 1
+	hotel_run._load(porter, hotel_run.lines[0])
+	var carried: int = porter.crates.size()
+	porter.at = 0
+	hotel_run._unload(0, porter, hotel_run.lines[0])
+	t.check(carried > 0 and is_equal_approx(hotel_run.bonuses, carried * float(o.hotel)) and is_equal_approx(hotel_run.freight, carried * hotel_run.crate_value(1, 0, 1)), "a hotel's pay is a bonus, apart from the freight")
+	var boomed := make()
+	boomed.cities[1].stock.grain = boomed.stock_cap(boomed.cities[1], "grain") + float(o.boom)
+	var boom_load := World.new()
+	boom_load.from_dict(JSON.parse_string(JSON.stringify(boomed.to_dict(), "", false, true)), TEST_MAP, rules)
+	t.check(is_equal_approx(boom_load.cities[1].stock.grain, boomed.cities[1].stock.grain), "a boom's extra crates survive saving and loading")
+	var steady := make(9)
+	var lucky := make(9)
+	steady.history = [{"profit": 20.0, "bonuses": 0.0}]
+	lucky.history = [{"profit": 100.0, "bonuses": 80.0}]
+	steady._move_price()
+	lucky._move_price()
+	t.check(is_equal_approx(steady.price, lucky.price), "the share price values a bonus as cash, not as earnings")
+	var investors := make()
+	investors.opportunities = []
+	for i in 3:
+		investors._add_card(investors._make_card("works"))
+	var towns := investors.opportunities.map(func(c: Dictionary) -> int: return int(c.city))
+	t.check(towns.size() == 3 and towns.size() == {} .merged(_counts(towns)).size(), "investors' cards each name a different town")
+	var old_row := World.new()
+	old_row.setup(majors_map, rules, 2)
+	old_row.cash = 999.0
+	old_row.build_line(0, 1)
+	old_row.build_line(1, 2)
+	var old_save := old_row.to_dict()
+	for key: String in ["opportunities", "perks", "goods_delivered", "majors_done", "perk_quarter", "next_card_id", "bonuses"]:
+		old_save.erase(key)
+	var reloaded := World.new()
+	reloaded.from_dict(JSON.parse_string(JSON.stringify(old_save, "", false, true)), majors_map, rules)
+	t.check(not reloaded.opportunities.any(func(c: Dictionary) -> bool: return c.kind == "connect" and reloaded.served(int(c.city))) and reloaded.majors_done == [0], "a 0.2 save gets no bounty for a town it serves, and its joined majors count as done")
+	var paid_before := reloaded.cash
+	reloaded.build_line(0, 2)
+	t.check(reloaded.cash <= paid_before, "so its next line pays out nothing for them")
+
+	var drawn_row := make()
+	drawn_row.opportunities = []
+	drawn_row.quarter_time = float(rules.quarter_seconds) - 0.05
+	drawn_row.update(World.TICK)
+	t.check(drawn_row.opportunities.size() == 1, "a new card turns up each quarter while there's room")
 
 	# --- the quarter's books ---
 	var books := make()
@@ -344,6 +477,9 @@ func run(t) -> void:
 	for i in 200:
 		saved_world.update(World.TICK)
 	saved_world.cities[1].waiting.append({"good": "coal", "seen": [0, 1], "hops": 1})
+	saved_world.perks.hotels = [2]
+	saved_world.perks.engineers = true
+	saved_world.goods_delivered = {"grain": true}
 	var saved := saved_world.to_dict()
 	var text := JSON.stringify(saved, "", false, true)   # as autoload/saves.gd writes it
 	var parsed: Dictionary = JSON.parse_string(text)
@@ -356,6 +492,7 @@ func run(t) -> void:
 	for i in loaded.cities.size():
 		all_stock = all_stock and loaded.cities[i].stock == saved_world.cities[i].stock
 	t.check(all_stock and loaded.trains[0].crates == saved_world.trains[0].crates, "and every stock and train load as it was")
+	t.check(loaded.opportunities == saved_world.opportunities and loaded.perks == saved_world.perks and loaded.goods_delivered == saved_world.goods_delivered and loaded.perk_quarter == saved_world.perk_quarter, "and its cards, perks and goals")
 	for i in 100:
 		saved_world.update(World.TICK)
 		loaded.update(World.TICK)
@@ -453,6 +590,17 @@ func run(t) -> void:
 					wanted[good] = true
 		t.check(made.keys().all(func(g: String) -> bool: return wanted.has(g)) and wanted.keys().all(func(g: String) -> bool: return made.has(g)), "%s: every good made has a buyer, and every good wanted a maker" % real.map.regions[region].name)
 	t.check(rules.goods.size() == 5, "five goods")
+
+
+func _counts(items: Array) -> Dictionary:
+	var out := {}
+	for item: Variant in items:
+		out[item] = true
+	return out
+
+
+func _card(id: int, kind: String, city: int, good: String, need: int, reward: float) -> Dictionary:
+	return {"id": id, "kind": kind, "city": city, "good": good, "need": need, "have": 0, "reward": reward}
 
 
 func _quarters_revenue(w: World) -> float:

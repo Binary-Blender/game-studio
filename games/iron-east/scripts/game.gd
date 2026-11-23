@@ -1,6 +1,7 @@
 extends Control
 ## The railroad, being played: the HUD (cash, the date and the quarter's progress, share
 ## price, fortune, speed), the goal for the next region and a key to the goods' colours,
+## the opportunity cards down the right (goals, perks to take, major lines),
 ## the bottom bar (the selected line and its locomotives, or the selected town's trade and
 ## a new industry; engines, bonds and shares), the quarterly report card, and the pause,
 ## region-opened and bankruptcy cards. Rules are in scripts/rail/world.gd and the map is
@@ -20,6 +21,8 @@ const TOP_BAR := 64.0
 const BOTTOM_BAR := 92.0
 const SPEEDS := [0, 1, 2, 3]
 const REPORT_SECONDS := 9.0
+## The opportunity cards' column, at the right (the map fits beside it).
+const CARDS_W := 268.0
 
 var world: World
 var board: Board
@@ -50,6 +53,9 @@ var _engine_button: Button
 var _industry_button: Button
 ## The row of goods to choose from for a new industry (above the bottom bar), or null.
 var _picker: Control
+## The opportunity cards' column, and what it last showed (rebuilt when that changes).
+var _cards: VBoxContainer
+var _cards_key := ""
 ## The picked town's lines, as buttons above the bottom bar (or null), and what it shows.
 var _town_lines: Control
 var _town_lines_key := ""
@@ -105,6 +111,8 @@ func _build() -> void:
 	_town_lines = null
 	_town_lines_key = ""
 	_picker = null
+	_cards = null
+	_cards_key = ""
 	var table := ColorRect.new()
 	table.color = Style.TABLE
 	table.set_anchors_preset(PRESET_FULL_RECT)
@@ -123,6 +131,7 @@ func _build() -> void:
 	board.frame_open_cities()
 	_build_top_bar()
 	_build_goal()
+	_build_cards()
 	_build_bottom_bar()
 	_update_hud()
 	_update_bottom()
@@ -132,10 +141,14 @@ func _on_resize() -> void:
 	size = get_viewport_rect().size
 	if board != null:
 		_fit_board()
+	if _cards != null:
+		var scroll: Control = _cards.get_parent()
+		scroll.position = Vector2(size.x - CARDS_W - 8.0, TOP_BAR + 8.0)
+		scroll.size = Vector2(CARDS_W, size.y - TOP_BAR - BOTTOM_BAR - 16.0)
 
 
 func _fit_board() -> void:
-	board.fit(Rect2(0, TOP_BAR, size.x, size.y - TOP_BAR - BOTTOM_BAR))
+	board.fit(Rect2(0, TOP_BAR, size.x - CARDS_W - 12.0, size.y - TOP_BAR - BOTTOM_BAR))
 
 
 # --- the HUD --------------------------------------------------------------------------------
@@ -209,7 +222,7 @@ func _build_goal() -> void:
 	var key := HFlowContainer.new()
 	key.add_theme_constant_override("h_separation", 12)
 	key.add_theme_constant_override("v_separation", 4)
-	key.custom_minimum_size = Vector2(300, 0)
+	key.custom_minimum_size = Vector2(345, 0)
 	column.add_child(key)
 	for g: Dictionary in world.rules.goods:
 		var item := HBoxContainer.new()
@@ -452,6 +465,146 @@ static func _list(items: PackedStringArray) -> String:
 	return ", ".join(items.slice(0, items.size() - 1)) + " and " + items[items.size() - 1]
 
 
+# --- opportunity cards -------------------------------------------------------------------------
+
+func _build_cards() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.position = Vector2(size.x - CARDS_W - 8.0, TOP_BAR + 8.0)
+	scroll.size = Vector2(CARDS_W, size.y - TOP_BAR - BOTTOM_BAR - 16.0)
+	add_child(scroll)
+	_cards = VBoxContainer.new()
+	_cards.custom_minimum_size = Vector2(CARDS_W - 4.0, 0)
+	_cards.size_flags_horizontal = SIZE_FILL
+	_cards.add_theme_constant_override("separation", 8)
+	scroll.add_child(_cards)
+	_update_cards()
+
+
+## Rebuilds the column when what it shows changes.
+func _update_cards() -> void:
+	if _cards == null:
+		return
+	var parts := PackedStringArray([str(world.unlocked), str(world.perk_ready()), str(world.majors_done), str(world.perks), world.state])
+	for card: Dictionary in world.opportunities:
+		parts.append("%d:%d" % [int(card.id), int(card.have)])
+	var key := "|".join(parts)
+	if key == _cards_key:
+		return
+	_cards_key = key
+	for child in _cards.get_children():
+		child.queue_free()
+	var held := PackedStringArray()
+	if world.perks.land_grant:
+		held.append("land grant")
+	if world.perks.engineers:
+		held.append("engineers")
+	if not held.is_empty():
+		var note := Style.label("Ready for your next line: %s" % " and ".join(held), 16, Style.GOOD, true)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_cards.add_child(note)
+	for card: Dictionary in world.opportunities:
+		_cards.add_child(_card_panel(card))
+	var majors := _majors_panel()
+	if majors != null:
+		_cards.add_child(majors)
+
+
+## A card's title and words: [title, text].
+func card_text(card: Dictionary) -> Array:
+	var town: String = world.cities[int(card.city)].name if int(card.city) >= 0 else ""
+	var good: String = str(world.good_info(str(card.good)).get("name", "")).to_lower()
+	match str(card.kind):
+		"connect":
+			return ["Bounty", "First line into %s" % town]
+		"deliver":
+			return ["Order", "Deliver %d %s to %s (%d of %d)" % [int(card.need), good, town, int(card.have), int(card.need)]]
+		"variety":
+			return ["Every good", "Deliver all five goods (%d of %d)" % [int(card.have), int(card.need)]]
+		"land_grant":
+			return ["Land grant", "Your next line's track on open land is free"]
+		"engineers":
+			return ["Engineers", "Your next line's bridges are half price"]
+		"boom":
+			return ["Boom in %s" % town, "%d more %s crates to ship, beyond a full stock" % [int(card.need), good]]
+		"works":
+			return ["Investors in %s" % town, "A free %s works: the town makes %s from now on" % [good, good]]
+		"hotel":
+			return ["Hotel in %s" % town, "+%s for every crate delivered to %s, for good" % [money(float(world.rules.opportunities.hotel)), town]]
+	return [str(card.kind), ""]
+
+
+func _card_panel(card: Dictionary) -> Control:
+	var perk := world.is_perk(card)
+	var panel := Style.panel(Color(Style.PANEL, 0.94), 12, 10)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	var words := card_text(card)
+	var title := Style.label(words[0], 18, Style.ACCENT if perk else Style.GOLD, true)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
+	column.add_child(title)
+	var body := Style.label(words[1], 16, Style.TEXT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
+	column.add_child(body)
+	if perk:
+		var take := Style.button("Take", Vector2(0, 40), 16)
+		take.set_meta("card", int(card.id))
+		take.disabled = not world.perk_ready()
+		take.tooltip_text = "Free. One perk a quarter." if world.perk_ready() else "One perk a quarter: you can take another after the books close."
+		take.pressed.connect(take_card.bind(int(card.id)))
+		column.add_child(take)
+	else:
+		column.add_child(Style.label("+%s" % money(float(card.reward)), 18, Style.GOOD, true))
+	return panel
+
+
+## The major lines: each a pair of far-apart towns to join through your own lines.
+func _majors_panel() -> Control:
+	var majors: Array = world.map.get("major_lines", [])
+	if majors.is_empty():
+		return null
+	var panel := Style.panel(Color(Style.PANEL, 0.94), 12, 10)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	panel.add_child(column)
+	column.add_child(Style.label("Major lines", 18, Style.GOLD, true))
+	var hint := Style.label("Join these through your own lines", 15, Style.MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
+	column.add_child(hint)
+	for i in majors.size():
+		var a := world.city_index(str(majors[i].a))
+		var b := world.city_index(str(majors[i].b))
+		if a < 0 or b < 0:
+			continue
+		var text := "%s to %s" % [world.cities[a].name, world.cities[b].name]
+		var colour := Style.TEXT
+		if i in world.majors_done:
+			text += ": done"
+			colour = Style.MUTED
+		elif not world.city_open(a) or not world.city_open(b):
+			text += ": later"
+			colour = Style.MUTED
+		else:
+			text += ": +%s" % money(float(majors[i].reward))
+		var row := Style.label(text, 16, colour)
+		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
+		column.add_child(row)
+	return panel
+
+
+func take_card(id: int) -> void:
+	var result := world.take_card(id)
+	if result != "taken":
+		_on_refused(result)
+	_update_bottom()
+	_update_cards()
+
+
 # --- actions ----------------------------------------------------------------------------------
 
 func upgrade_engines() -> void:
@@ -645,6 +798,7 @@ func _process(delta: float) -> void:
 			_banner = null
 	_update_hud()
 	_update_info()
+	_update_cards()
 
 
 func _handle_events() -> void:
@@ -677,6 +831,15 @@ func _handle_events() -> void:
 				_show_report(e.report)
 				if world.state == "playing":
 					_saves.save_railroad(world)
+			"claimed":
+				_say("%s: +%s!" % [card_text(e.card)[0], money(float(e.card.reward))], 5.0)
+				if int(e.card.city) >= 0:
+					board.popup(Vector2(world.city_cell(int(e.card.city))), "+%s" % money(float(e.card.reward)), Style.GOLD)
+			"major":
+				var m: Dictionary = world.map.major_lines[int(e.major)]
+				_show_banner("Major line!", "%s to %s, joined by your own lines: +%s" % [world.cities[world.city_index(m.a)].name, world.cities[world.city_index(m.b)].name, money(float(e.reward))], 6.0)
+			"perk":
+				_say("%s: %s" % card_text(e.card), 5.0)
 			"region":
 				var region: Dictionary = world.map.regions[int(e.region)]
 				_show_banner("%s opens!" % region.name, str(region.intro), 8.0)
@@ -696,7 +859,7 @@ func _handle_events() -> void:
 static func sound_for(e: Dictionary) -> String:
 	return {"delivered": "cash", "built": "track", "train": "whistle", "breakdown": "clank", "bond_sold": "sold",
 		"share_issued": "sold", "quarter": "bell", "region": "win", "bankrupt": "bankrupt", "new_locomotive": "whistle",
-		"engines": "star", "industry": "track"}.get(e.kind, "")
+		"engines": "star", "industry": "track", "claimed": "star", "major": "win", "perk": "sold"}.get(e.kind, "")
 
 
 # --- cards ------------------------------------------------------------------------------------
@@ -718,7 +881,11 @@ func _show_report(report: Dictionary) -> void:
 	var profit := float(report.profit)
 	var freight := float(report.get("freight", 0.0))
 	var crates := int(report.get("crates", 0))
-	for row: Array in [["Freight", "%s  (%d %s)" % [money(freight), crates, "crate" if crates == 1 else "crates"], Style.TEXT], ["Passengers", money(float(report.revenue) - freight), Style.TEXT], ["Costs", money(-float(report.costs)), Style.TEXT], ["Profit", money(profit), Style.GOOD if profit > 0.0 else Style.BAD], ["Share price", "%s to %s" % [_price_text(float(report.price_before)), _price_text(float(report.price))], Style.TEXT]]:
+	var bonuses := float(report.get("bonuses", 0.0))
+	var rows := [["Freight", "%s  (%d %s)" % [money(freight), crates, "crate" if crates == 1 else "crates"], Style.TEXT], ["Passengers", money(float(report.revenue) - freight - bonuses), Style.TEXT]]
+	if bonuses > 0.0:
+		rows.append(["Bonuses", money(bonuses), Style.GOLD])
+	for row: Array in rows + [["Costs", money(-float(report.costs)), Style.TEXT], ["Profit", money(profit), Style.GOOD if profit > 0.0 else Style.BAD], ["Share price", "%s to %s" % [_price_text(float(report.price_before)), _price_text(float(report.price))], Style.TEXT]]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 20)
 		var name := Style.label(row[0], 20, Style.MUTED)
@@ -735,7 +902,7 @@ func _show_report(report: Dictionary) -> void:
 	column.add_child(words)
 	add_child(card)
 	card.reset_size()
-	card.position = Vector2(size.x - card.size.x - 16.0, TOP_BAR + 16.0)
+	card.position = Vector2(maxf(8.0, size.x - CARDS_W - card.size.x - 24.0), TOP_BAR + 16.0)
 	_report = card
 	_report_left = REPORT_SECONDS
 

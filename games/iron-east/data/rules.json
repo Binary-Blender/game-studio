@@ -1,5 +1,5 @@
 {
-  "_comment": "Every Iron East number. Money is in $1,000s. Times are in game seconds (a quarter lasts quarter_seconds at 1x). Speeds in tiles a second. Goods: each city makes some (a stock of crates, full at the start, refilling slowly) and wants some; a crate pays crates.base + crates.per_tile x the line's crow-flies length for every line it rides, when it reaches a city that wants it. engines[].range: how many lines a crate may ride.",
+  "_comment": "Every Iron East number. Money is in $1,000s. Times are in game seconds (a quarter lasts quarter_seconds at 1x). Speeds in tiles a second. Goods: each city makes some (a stock of crates, full at the start, refilling slowly) and wants some; a crate pays crates.base + crates.per_tile x the line's crow-flies length for every line it rides, when it reaches a city that wants it. engines[].range: how many lines a crate may ride. opportunities: at most max cards on offer; rewards for the first line into a town (connect), an order of crates (deliver), delivering every good (variety); a boom's crates; a hotel's pay per crate delivered to its town.",
   "start": {"year": 1830, "cash": 120, "shares": 10, "player_shares": 6, "price": 10},
   "quarter_seconds": 45,
   "track_cost": {".": 3, "^": 8, "~": 15, "shared": 1},
@@ -22,6 +22,7 @@
     {"range": 4, "cost": 75}
   ],
   "industry": {"cost": 30, "stock": 3, "refill": 1},
+  "opportunities": {"max": 4, "connect": 20, "deliver": {"crates": 4, "reward": 25}, "variety": 40, "boom": 4, "hotel": 1},
   "load_seconds": 1.5,
   "locomotives": [
     {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "running": 7, "crates": 1},

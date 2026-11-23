@@ -1,5 +1,5 @@
 {
-  "_comment": "Iron East's map: a stylised Delaware Valley and Chesapeake. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens.",
+  "_comment": "Iron East's map: a stylised Delaware Valley and Chesapeake. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens. major_lines: a one-time reward (in $1,000s) for joining towns a and b (ids) through the railroad's own lines.",
   "size": [28, 20],
   "terrain": [".......~.^^^^^^^^....~......", ".......~.^^^^^^^^....~......", ".......~.^^^^^^^^....~......", "^^.^...~..^^..^.^....~......", ".^^^...~.^^.^^.^^....~......", "^^.^...~.............~......", ".^^^...~.............~......", "^^.^...~.............~......", ".^^^...~.............~......", "^^.^....~............~......", "........~...........~~......", "........~...........~~......", "......~~~...........~~......", "......~~~~.........~~~~~~~~~", "......~~~~~.......~~~~~~~~~~", "......~~~~~.......~~~~~~~~~~", ".......~~~~.......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~"],
   "cities": [
@@ -16,6 +16,12 @@
     {"id": "havre_de_grace", "name": "Havre de Grace", "cell": [9, 11], "size": 1, "region": 1, "makes": ["fish"], "wants": ["grain"]},
     {"id": "annapolis", "name": "Annapolis", "cell": [4, 19], "size": 1, "region": 1, "makes": ["fish"], "wants": ["cloth"]},
     {"id": "harrisburg", "name": "Harrisburg", "cell": [5, 2], "size": 2, "region": 1, "makes": ["coal"], "wants": ["fish", "cloth"]}
+  ],
+  "major_lines": [
+    {"a": "trenton", "b": "dover", "reward": 40},
+    {"a": "reading", "b": "camden", "reward": 40},
+    {"a": "philadelphia", "b": "baltimore", "reward": 80},
+    {"a": "harrisburg", "b": "annapolis", "reward": 60}
   ],
   "regions": [
     {

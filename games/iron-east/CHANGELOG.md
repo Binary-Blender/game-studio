@@ -3,6 +3,33 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.3.0
+
+Opportunities, borrowed from a favourite board game's operations cards (mechanics only).
+- **A column of cards** down the right of the map, up to four, a new one each quarter
+  while there's room.
+- **Goals** pay when you meet them: a **bounty** for the first line into a town, an
+  **order** (deliver four crates of a good to a town), and **delivering every good**.
+- **Perks** are free, one a quarter (click Take): a **land grant** (your next line's
+  track on open land is free), **engineers** (its bridges half price), a **boom** (extra
+  crates in a town), **investors** (a free new industry), a **hotel** (+$1,000 for every
+  crate delivered to its town, for good).
+- **Major lines**: join Trenton to Dover or Reading to Camden through your own lines for
+  $40,000; in the Chesapeake, Philadelphia to Baltimore ($80,000) and Harrisburg to
+  Annapolis ($60,000).
+- Bonuses show on the report card. They count as revenue, but not toward opening the
+  next region: that still takes a steady $60,000 profit a quarter.
+- Dragging a line shows when a perk lowers its cost.
+- Saves from 0.2 load, with a fresh row of cards (no bounty for a town already served;
+  major lines already joined count as done).
+- A second-read review found five reward problems before release, all fixed and tested:
+  free bounties on loading a 0.2 save, a boom's crates lost on saving, hotel pay counting
+  toward the goal, bonuses inflating the score through the share price, and investor
+  cards repeating a town.
+
+**Bench** (Iris Xe, fullscreen, from source): busy railroad at 3x, 60 fps, 1 dropped in 901,
+board draw 2.8 ms; title 0 dropped, first screen 1.5 s.
+
 ## 0.2.6
 
 - **Breakdowns hurt more**: each repair bill is a random $1,000 to $5,000 (it was always

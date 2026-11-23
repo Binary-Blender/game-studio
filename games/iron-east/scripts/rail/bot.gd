@@ -3,7 +3,8 @@ extends RefCounted
 ## sensible (not brilliant) player. It proves every region can be opened without going
 ## bankrupt, and anchors the tuning (stack/07). Reaction delays keep it human-paced.
 ##
-## Each decision: fix broken trains (after a short delay); keep a cushion of cash for the
+## Each decision: fix broken trains (after a short delay); take a perk card when it may;
+## keep a cushion of cash for the
 ## quarter's bills (selling a bond if it must); otherwise add a train where crates or
 ## passengers pile up, or buy longer hauls once the network has junctions, or start an
 ## industry that has a buyer on the network, or build the line whose trade pays best for
@@ -39,6 +40,11 @@ func act(world, dt: float) -> void:
 	if _think > 0.0:
 		return
 	_think = THINK
+	# A perk is free: take one whenever one may be taken (the naive player ignores them).
+	if not naive and world.perk_ready():
+		for card: Dictionary in world.opportunities.duplicate():
+			if world.is_perk(card) and world.take_card(int(card.id)) == "taken":
+				return
 	var bills: float = world.quarter_costs() * 1.2
 	if world.cash < bills and world.bonds < world.bond_limit():
 		world.sell_bond()

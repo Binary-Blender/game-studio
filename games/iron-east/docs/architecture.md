@@ -16,7 +16,7 @@ play the real rules without a window.
 |---|---|
 | `main.tscn` (`scripts/main.gd`) | Switches between the title and the railroad; the shortcuts (Esc, F11, Space, 1-3); demo arguments; `--demo-bench`. Saves the railroad if the window is closed mid-game. |
 | `scripts/ui/title.gd` | Continue, New railroad (asks before replacing one), Settings, Fullscreen, Quit, the best fortunes; a bot-built railroad running behind. `cover_mode()` makes the Arcade cover. |
-| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, fortune, speed), the next region's goal and the goods' colour key, the bottom bar (the Buy train buttons, always in view unless a town is picked; the selected town's trade, its lines as buttons that pick them, and New industry with its row of goods; Longer hauls (the engines' range), Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
+| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, score, speed), the next region's goal and the goods' colour key, the opportunity cards' column at the right (goals with their reward, perks with Take, the major lines; the map fits beside it), the bottom bar (the Buy train buttons, always in view unless a town is picked; the selected town's trade, its lines as buttons that pick them, and New industry with its row of goods; Longer hauls (the engines' range), Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
 | `scripts/board.gd` | Isometric drawing in cached layers (ground, track, towns, cargo (crates on platforms), labels (name, trade, passengers); trains with their loads and the drag preview every frame, batched into one triangle array), the view (`zoom`, `pan`, `frame_open_cities()`), and mouse input: drag city to city, click a station (its town's trade), click track or a train (its line, even next to a town: only the station itself picks the town), click a broken train, drag empty ground to pan, scroll to zoom. A left release is caught in `_input`, so letting go over a panel still ends a drag. |
 | `scripts/rail/world.gd` | Every rule (below). Money in $1,000s; time in fixed 0.1 s ticks. |
 | `scripts/rail/routing.gd` | A* over the grid (8 directions, a binary heap, integer keys); steps along existing track cost a small fee; other cities' stations are blocked. |
@@ -71,8 +71,22 @@ play the real rules without a window.
   rest of the quarter at last quarter's pace, minus the bills still due. "ok", "borrow"
   (the bank would cover it) or "danger" (bankruptcy). The goal panel shows it, the game
   warns when it turns to danger, and a drag warns before laying track that would cause it.
-- **Goals**: `quarter_profit` or more in each of the last `quarters` quarters, counting
-  only quarters since the current region opened (`goal_from`).
+- **Goals**: `quarter_profit` or more of `running_profit()` (profit less bonuses) in each
+  of the last `quarters` quarters, counting only quarters since the current region
+  opened (`goal_from`).
+- **Opportunities**: `opportunities` holds cards {id, kind, city, good, need, have,
+  reward}, dealt by `_make_card()` with their town and good chosen then (setup deals
+  "variety", a bounty, an order and a perk; each quarter's close adds one while fewer
+  than `max`). Goal cards are claimed by `_check_network_goals()` (after a line is built:
+  bounties, and `map.major_lines` via `joined()`) and `_delivered()` (orders, every good;
+  it also returns a hotel's pay). Claims pay `_bonus()`: cash, revenue and `bonuses`.
+  `take_card()` gives a perk, one per quarter (`perk_quarter`): `perks.land_grant` and
+  `perks.engineers` cut `plan_line()`'s cost (from the flat and water parts `_route()`
+  keeps) and are used up by the next line that saves something; a boom adds crates past
+  the cap (refilling waits until the stock is back under it); investors call
+  `build_industry(..., free)`; hotels go in `perks.hotels`.
+- **Repairs**: each breakdown draws its bill (whole thousands in `breakdowns.fix_cost`'s
+  range) into the train's `fix_cost`; `repair_bill()` keeps a loaded one in range.
 - **Share price** moves 40% of the way toward (cash − debt + half the assets + 3 × the
   year's profit) per share, with ±5% noise, never below the floor.
 
@@ -81,7 +95,8 @@ play the real rules without a window.
 (the file; the railroad inside is version 2: cities as `{passengers, industry, stock,
 waiting}`, trains with `crates`, `engine`; a version-1 railroad from 0.1 still loads, with
 full stocks and empty trains). Floats are written at full precision, so a loaded railroad
-carries on exactly. Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
+carries on exactly. The railroad also keeps its cards, perks, goods delivered, major
+lines done and `perk_quarter` (a 0.2 save gets a fresh row). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
 region opens), `top` (best fortunes). Written as `.tmp`, renamed into place, the previous
 kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 - The railroad autosaves every quarter, on leaving to the title, and when the window closes.

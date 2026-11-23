@@ -45,7 +45,16 @@ game (mechanics only, never its names or art). Agreed, in this order:
   engines' range allows; every line it rides pays. Stocks run down and refill slowly.
   A town can be given a new industry. **Passengers stay** as the steady income that
   never runs out, so no line is ever dead.
-- **0.3: a row of opportunities** (bounties, perks, major lines).
+- **0.3: a row of opportunities** (built 2026-11-23). Up to four cards down the right of
+  the map, a new one each quarter while there's room. **Goals** pay when met: a bounty
+  for the first line into a town, an order (deliver four crates of a good to a town),
+  and delivering every good. **Perks** are taken with a click, one a quarter: a land
+  grant (the next line's open-land track is free), engineers (its bridges half price), a
+  boom (extra crates in a town, beyond a full stock), investors (a free new industry), a
+  hotel (a bonus for every crate delivered to its town). **Major lines** pay once for
+  joining two far-apart towns through your own lines. Bonuses (hotels' pay too) count as
+  revenue and cash, but not toward a region's goal (that needs a steady business), and
+  the share price values them only as the cash they brought, not as earnings.
 - **0.4: events** shown a quarter ahead (a hard winter, a bank panic, a coal boom).
 
 ## Core loop

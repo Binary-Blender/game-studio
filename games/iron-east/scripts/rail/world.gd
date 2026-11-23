@@ -15,6 +15,13 @@ extends RefCounted
 ## across the network earns most. Passengers ride one line and pay by distance: the
 ## steady income that never runs out.
 ##
+## Opportunities (0.3): a row of cards. Goals are paid when met (the first line into a town,
+## an order of crates for a town, delivering every good); perks are taken, one a quarter
+## (a land grant or engineers for the next line, a boom of crates, a free industry, a
+## hotel paying for every crate delivered to its town). Major lines (map data) pay once
+## for joining two far-apart towns through the railroad's own lines. Bonuses count as
+## revenue.
+##
 ## Money is in $1,000s. Time advances in fixed TICKs so results don't depend on frame
 ## rate. Everything a save needs is in to_dict() / from_dict().
 
@@ -50,6 +57,7 @@ var quarter := 1
 var quarter_time := 0.0
 var revenue := 0.0               # this quarter so far
 var freight := 0.0               # the part of it crates paid
+var bonuses := 0.0               # the part of it goals and major lines paid
 var crates_delivered := 0        # this quarter
 var history: Array = []          # {year, quarter, revenue, costs, profit, price}
 ## The highest fortune at any quarter's end: the score kept in the top fortunes.
@@ -71,6 +79,14 @@ var state := "playing"
 var version := 0
 var events: Array = []
 var rng := RandomNumberGenerator.new()
+## The cards on offer: {id, kind, city, good, need, have, reward} (see _make_card()).
+var opportunities: Array = []
+## Perks held: "land_grant" and "engineers" (true until a line uses them), "hotels" (cities).
+var perks := {"land_grant": false, "engineers": false, "hotels": []}
+var goods_delivered := {}        # good -> true: every good ever delivered
+var majors_done: Array = []      # indices into map.major_lines already joined
+var perk_quarter := -1           # history.size() when the last perk was taken (one a quarter)
+var _next_card_id := 1
 
 ## Bumped by anything that changes where crates can go (lines, trains, regions, a load).
 var network_version := 0
@@ -120,6 +136,17 @@ func setup(map_data: Dictionary, rules_data: Dictionary, seed_value: int = 1) ->
 	year = int(start.year)
 	rng.seed = seed_value
 	_next_breakdown = float(rules.breakdowns.first)
+	opportunities = []
+	perks = {"land_grant": false, "engineers": false, "hotels": []}
+	goods_delivered = {}
+	majors_done = []
+	perk_quarter = -1
+	_next_card_id = 1
+	# The first row: deliver every good, a bounty, an order, and a perk.
+	_add_card(_make_card("variety"))
+	_draw_card(["connect"])
+	_draw_card(["deliver"])
+	_draw_card(PERKS)
 
 
 # --- the map -------------------------------------------------------------------------
@@ -259,12 +286,12 @@ func industry_options(city: int) -> Array:
 
 
 ## Starts a new industry: the city makes `good` from now on, with a full stock.
-func build_industry(city: int, good: String) -> String:
+func build_industry(city: int, good: String, free := false) -> String:
 	if state != "playing":
 		return "The railroad is bankrupt"
 	if not good in industry_options(city):
 		return "%s can't take that industry" % cities[city].name
-	var cost := float(rules.industry.cost)
+	var cost := 0.0 if free else float(rules.industry.cost)
 	if cash < cost:
 		return "Not enough money"
 	cash -= cost
@@ -360,13 +387,241 @@ func crates_at(city: int) -> int:
 	return total
 
 
+# --- opportunities ------------------------------------------------------------------------
+
+const GOALS := ["connect", "deliver"]
+const PERKS := ["land_grant", "engineers", "boom", "works", "hotel"]
+
+
+func is_perk(card: Dictionary) -> bool:
+	return card.kind in PERKS
+
+
+## True when a perk can be taken now (one a quarter).
+func perk_ready() -> bool:
+	return state == "playing" and perk_quarter != history.size()
+
+
+func served(city: int) -> bool:
+	_refresh_network()
+	return _lines_at.has(city)
+
+
+## A new card of `kind`, or {} when there's no sensible one (every town already served,
+## and so on). Its town and good are chosen now, so a card says exactly what it does.
+func _make_card(kind: String) -> Dictionary:
+	var o: Dictionary = rules.opportunities
+	var open := []
+	for i in cities.size():
+		if city_open(i):
+			open.append(i)
+	var taken := {}   # "kind|city|good" already on offer
+	for card: Dictionary in opportunities:
+		taken["%s|%d|%s" % [card.kind, int(card.city), card.good]] = true
+	var options := []
+	match kind:
+		"variety":
+			if goods_delivered.size() < rules.goods.size() and not taken.has("variety|-1|"):
+				return {"kind": kind, "city": -1, "good": "", "need": rules.goods.size(), "have": goods_delivered.size(), "reward": float(o.variety)}
+			return {}
+		"connect":
+			for city: int in open:
+				if not served(city) and not taken.has("connect|%d|" % city):
+					options.append([city, ""])
+		"deliver":
+			var made := {}
+			for city: int in open:
+				for good: String in cities[city].makes:
+					made[good] = true
+			for city: int in open:
+				for good: String in cities[city].wants:
+					if made.has(good) and not taken.has("deliver|%d|%s" % [city, good]):
+						options.append([city, good])
+		"land_grant", "engineers":
+			if not perks[kind] and not taken.has("%s|-1|" % kind):
+				options.append([-1, ""])
+		"boom":
+			for city: int in open:
+				for good: String in cities[city].makes:
+					if not taken.has("boom|%d|%s" % [city, good]):
+						options.append([city, good])
+		"works":
+			var towns := {}
+			for card: Dictionary in opportunities:
+				if card.kind == "works":
+					towns[int(card.city)] = true
+			for city: int in open:
+				if towns.has(city):
+					continue
+				for good: String in industry_options(city):
+					options.append([city, good])
+		"hotel":
+			for city: int in open:
+				if not city in perks.hotels and not taken.has("hotel|%d|" % city):
+					options.append([city, ""])
+	if options.is_empty():
+		return {}
+	var pick: Array = options[rng.randi_range(0, options.size() - 1)]
+	var card := {"kind": kind, "city": pick[0], "good": pick[1], "need": 0, "have": 0, "reward": 0.0}
+	match kind:
+		"connect":
+			card.reward = float(o.connect)
+		"deliver":
+			card.need = int(o.deliver.crates)
+			card.reward = float(o.deliver.reward)
+		"boom":
+			card.need = int(o.boom)
+	return card
+
+
+func _add_card(card: Dictionary) -> void:
+	if card.is_empty():
+		return
+	card.id = _next_card_id
+	_next_card_id += 1
+	opportunities.append(card)
+	version += 1
+	events.append({"kind": "card", "card": card})
+
+
+## Adds a card of one of `kinds` (a few tries, as some kinds may have nothing to offer).
+func _draw_card(kinds: Array) -> void:
+	for attempt in 8:
+		var card := _make_card(kinds[rng.randi_range(0, kinds.size() - 1)])
+		if not card.is_empty():
+			_add_card(card)
+			return
+
+
+func card_by_id(id: int) -> Dictionary:
+	for card: Dictionary in opportunities:
+		if int(card.id) == id:
+			return card
+	return {}
+
+
+## Takes a perk card; returns "taken" or why not.
+func take_card(id: int) -> String:
+	var card := card_by_id(id)
+	if card.is_empty() or not is_perk(card):
+		return "That isn't on offer"
+	if state != "playing":
+		return "The railroad is bankrupt"
+	if not perk_ready():
+		return "One perk a quarter: the next one after the books close"
+	var city := int(card.city)
+	match card.kind:
+		"land_grant", "engineers":
+			perks[card.kind] = true
+			_route_key_reset()
+		"boom":
+			var c: Dictionary = cities[city]
+			if not card.good in c.stock:
+				return "%s doesn't make that any more" % c.name
+			c.stock[card.good] = float(c.stock[card.good]) + int(card.need)
+		"works":
+			if build_industry(city, card.good, true) != "built":
+				opportunities.erase(card)
+				version += 1
+				return "%s can't take that industry now" % cities[city].name
+		"hotel":
+			perks.hotels.append(city)
+	opportunities.erase(card)
+	perk_quarter = history.size()
+	version += 1
+	events.append({"kind": "perk", "card": card})
+	return "taken"
+
+
+## Pays a goal card and takes it off the row.
+func _claim(card: Dictionary) -> void:
+	opportunities.erase(card)
+	_bonus(float(card.reward))
+	version += 1
+	events.append({"kind": "claimed", "card": card})
+
+
+func _bonus(amount: float) -> void:
+	cash += amount
+	revenue += amount
+	bonuses += amount
+
+
+## Goals that a new line can meet: the first line into a town, and major lines.
+func _check_network_goals() -> void:
+	for card: Dictionary in opportunities.duplicate():
+		if card.kind == "connect" and served(int(card.city)):
+			_claim(card)
+	var majors: Array = map.get("major_lines", [])
+	for i in majors.size():
+		if i in majors_done:
+			continue
+		var a := city_index(str(majors[i].a))
+		var b := city_index(str(majors[i].b))
+		if a >= 0 and b >= 0 and joined(a, b):
+			majors_done.append(i)
+			_bonus(float(majors[i].reward))
+			version += 1
+			events.append({"kind": "major", "major": i, "reward": float(majors[i].reward)})
+
+
+## Goals that deliveries can meet, and hotels' pay: `goods` were just delivered to `city`.
+## Returns the hotel's pay.
+func _delivered(city: int, goods: Array) -> float:
+	for good: String in goods:
+		goods_delivered[good] = true
+	for card: Dictionary in opportunities.duplicate():
+		if card.kind == "deliver" and int(card.city) == city:
+			card.have = mini(int(card.need), int(card.have) + goods.count(card.good))
+			if int(card.have) >= int(card.need):
+				_claim(card)
+		elif card.kind == "variety":
+			card.have = goods_delivered.size()
+			if int(card.have) >= int(card.need):
+				_claim(card)
+	if city in perks.hotels:
+		return float(rules.opportunities.hotel) * goods.size()
+	return 0.0
+
+
+func city_index(id: String) -> int:
+	for i in cities.size():
+		if cities[i].id == id:
+			return i
+	return -1
+
+
+## True when the railroad's own lines join two cities (through any others).
+func joined(a: int, b: int) -> bool:
+	_refresh_network()
+	var seen := {a: true}
+	var frontier := [a]
+	while not frontier.is_empty():
+		var next := []
+		for at: int in frontier:
+			for index: int in _lines_at.get(at, []):
+				var line: Dictionary = lines[index]
+				var other := int(line.b) if int(line.a) == at else int(line.a)
+				if other == b:
+					return true
+				if not seen.has(other):
+					seen[other] = true
+					next.append(other)
+		frontier = next
+	return false
+
+
+func _route_key_reset() -> void:
+	_routes_key = ""
+
+
 # --- building -------------------------------------------------------------------------
 
 ## The cheapest route for a line between two cities: {ok, reason, path, cost, length}.
 ## The cost is the new track, a fee per tile for running over track already laid, and the
 ## line's station fee: no line is free, and a long one costs more even on shared track.
 func plan_line(a: int, b: int) -> Dictionary:
-	var result := {"ok": false, "reason": "", "path": [], "cost": 0.0, "length": 0.0}
+	var result := {"ok": false, "reason": "", "path": [], "cost": 0.0, "length": 0.0, "perks": []}
 	if a == b or a < 0 or b < 0:
 		result.reason = "Drag to another city"
 		return result
@@ -383,6 +638,13 @@ func plan_line(a: int, b: int) -> Dictionary:
 		result.reason = "No way through"
 		return result
 	var cost: float = route[1]
+	result.perks = []
+	if perks.land_grant and float(route[2]) > 0.0:
+		cost -= float(route[2])
+		result.perks.append("land_grant")
+	if perks.engineers and float(route[3]) > 0.0:
+		cost -= float(route[3]) / 2.0
+		result.perks.append("engineers")
 	result.ok = true
 	result.path = path
 	result.cost = snappedf(cost, 0.1)
@@ -414,11 +676,22 @@ func _route(a: int, b: int) -> Array:
 		var shared := float(rules.track_cost.shared)
 		var path := Routing.find(city_cell(a), city_cell(b), _costs, links, width, height, stations, shared)
 		var cost := float(rules.line_fee)
+		var flat := 0.0    # new track on open land (a land grant pays it)
+		var water := 0.0   # bridges (engineers halve them)
 		for i in range(1, path.size()):
 			var d: Vector2i = path[i] - path[i - 1]
 			var length := 1.41421356 if d.x != 0 and d.y != 0 else 1.0
-			cost += (shared if has_link(path[i - 1], path[i]) else tile_cost(path[i])) * length
-		_routes[pair] = [path, cost]
+			if has_link(path[i - 1], path[i]):
+				cost += shared * length
+			else:
+				var tile := tile_cost(path[i]) * length
+				cost += tile
+				match ground(path[i]):
+					".":
+						flat += tile
+					"~":
+						water += tile
+		_routes[pair] = [path, cost, flat, water]
 	return _routes[pair]
 
 
@@ -439,7 +712,10 @@ func build_line(a: int, b: int) -> String:
 	lines.append({"a": a, "b": b, "path": path, "length": plan.length, "distance": distance(a, b)})
 	version += 1
 	network_version += 1
+	for perk: String in plan.perks:
+		perks[perk] = false   # used up by this line
 	events.append({"kind": "built", "line": lines.size() - 1, "cost": plan.cost})
+	_check_network_goals()   # after "built", so a bounty's news follows the track's
 	return "built"
 
 
@@ -552,11 +828,25 @@ func annual_profit(since := 0) -> float:
 	return total
 
 
-## Quarters in a row (to the latest) that made a profit of more than `at_least`.
+## A quarter's profit from running the railroad: its profit less one-off bonuses (goal
+## cards, major lines), which don't show a steady business.
+static func running_profit(report: Dictionary) -> float:
+	return float(report.profit) - float(report.get("bonuses", 0.0))
+
+
+## Running profit (less bonuses) over the last four quarters.
+func annual_running_profit() -> float:
+	var total := 0.0
+	for report: Dictionary in history.slice(maxi(0, history.size() - 4)):
+		total += running_profit(report)
+	return total
+
+
+## Quarters in a row (to the latest) whose running profit was more than `at_least`.
 func profit_streak(since := 0, at_least := 0.0) -> int:
 	var streak := 0
 	for i in range(history.size() - 1, since - 1, -1):
-		if float(history[i].profit) <= at_least:
+		if running_profit(history[i]) <= at_least:
 			break
 		streak += 1
 	return streak
@@ -614,14 +904,15 @@ func _interest_per_quarter() -> float:
 ## The goal for opening the next region, and how close the railroad is:
 ## {has_next, name, need_profit, streak, need_streak, last_profit, met}: a profit of at
 ## least need_profit a quarter, need_streak quarters in a row (since the region opened),
-## so a one-off windfall (a town's first stock of crates) can't open it alone.
+## so a one-off windfall (a town's first stock of crates) can't open it alone. Bonuses
+## don't count (running_profit()).
 func goal() -> Dictionary:
 	if unlocked >= map.regions.size():
 		return {"has_next": false}
 	var g: Dictionary = map.regions[unlocked - 1].goal
 	var need := float(g.quarter_profit)
 	var streak := profit_streak(goal_from, need - 0.001)
-	var last := float(history[-1].profit) if history.size() > goal_from else 0.0
+	var last := running_profit(history[-1]) if history.size() > goal_from else 0.0
 	return {"has_next": true, "name": map.regions[unlocked].name, "need_profit": need, "streak": streak,
 		"need_streak": int(g.quarters), "last_profit": last, "met": streak >= int(g.quarters)}
 
@@ -645,7 +936,9 @@ func _step(dt: float) -> void:
 			continue
 		city.passengers = minf(float(c.passenger_cap[city.size]), city.passengers + float(c.passengers[city.size]) * dt)
 		for good: String in city.stock:
-			city.stock[good] = minf(stock_cap(city, good), float(city.stock[good]) + refill(city, good) * dt / float(rules.quarter_seconds))
+			var have := float(city.stock[good])
+			if have < stock_cap(city, good):   # a boom can leave more than full; refilling waits
+				city.stock[good] = minf(stock_cap(city, good), have + refill(city, good) * dt / float(rules.quarter_seconds))
 	for i in trains.size():
 		_move(i, dt)
 	if _elapsed >= _next_breakdown:
@@ -729,6 +1022,11 @@ func _unload(index: int, train: Dictionary, line: Dictionary) -> void:
 			delivered.append(crate.good)
 		else:
 			here.waiting.append(crate)
+	var hotel := 0.0
+	if not delivered.is_empty():
+		hotel = _delivered(int(train.at), delivered)
+		if hotel > 0.0:
+			_bonus(hotel)   # a bonus: in revenue and cash, not toward the region's goal
 	paid += by_crate
 	freight += by_crate
 	crates_delivered += delivered.size()
@@ -736,7 +1034,7 @@ func _unload(index: int, train: Dictionary, line: Dictionary) -> void:
 		cash += paid
 		revenue += paid
 		train.earned += paid
-		events.append({"kind": "delivered", "train": index, "city": train.at, "paid": paid, "goods": delivered})
+		events.append({"kind": "delivered", "train": index, "city": train.at, "paid": paid + hotel, "goods": delivered})
 	train.passengers = 0.0
 	train.crates = []
 
@@ -774,9 +1072,10 @@ func _end_quarter() -> void:
 	interest_owed = 0.0
 	repairs = 0.0
 	var profit := revenue - costs
-	var report := {"year": year, "quarter": quarter, "revenue": revenue, "freight": freight, "crates": crates_delivered, "costs": costs, "profit": profit, "price_before": price}
+	var report := {"year": year, "quarter": quarter, "revenue": revenue, "freight": freight, "bonuses": bonuses, "crates": crates_delivered, "costs": costs, "profit": profit, "price_before": price}
 	revenue = 0.0
 	freight = 0.0
+	bonuses = 0.0
 	crates_delivered = 0
 	history.append(report)
 	_move_price()
@@ -805,12 +1104,16 @@ func _end_quarter() -> void:
 	var g := goal()
 	if g.get("has_next", false) and g.met:
 		_open_region()
+	# A new card each quarter while there's room on the row.
+	if opportunities.size() < int(rules.opportunities.max):
+		_draw_card(GOALS + PERKS)
 
 
 ## Moves the price part of the way toward what the company is worth, with a little noise.
 func _move_price() -> void:
 	var m: Dictionary = rules.market
-	var worth := cash - bonds * float(rules.bonds.size) + assets * float(m.asset_factor) + annual_profit() * float(m.profit_multiple)
+	# Bonuses count only as the cash they brought: earnings are valued on running profit.
+	var worth := cash - bonds * float(rules.bonds.size) + assets * float(m.asset_factor) + annual_running_profit() * float(m.profit_multiple)
 	var target := maxf(float(m.min_price), worth / float(shares))
 	price += (target - price) * float(m.pull)
 	price *= 1.0 + rng.randf_range(-float(m.noise), float(m.noise))
@@ -824,6 +1127,7 @@ func _open_region() -> void:
 	cash += float(region.get("investment", 0))
 	version += 1
 	network_version += 1
+	_route_key_reset()
 	events.append({"kind": "region", "region": unlocked - 1, "investment": float(region.get("investment", 0))})
 
 
@@ -843,6 +1147,8 @@ func to_dict() -> Dictionary:
 		"cities": city_cargo, "lines": saved_lines, "trains": trains.duplicate(true), "elapsed": _elapsed,
 		"next_breakdown": _next_breakdown, "next_train_id": _next_train_id, "peak_fortune": peak_fortune,
 		"peak_year": peak_year, "run_id": run_id, "interest_owed": interest_owed, "repairs": repairs, "goal_from": goal_from,
+		"bonuses": bonuses, "opportunities": opportunities.duplicate(true), "perks": perks.duplicate(true), "goods_delivered": goods_delivered.keys(),
+		"majors_done": majors_done.duplicate(), "perk_quarter": perk_quarter, "next_card_id": _next_card_id,
 		# As text: JSON numbers are doubles, and a 64-bit state loses its low bits.
 		"seed": str(rng.seed), "rng_state": str(rng.state)}
 
@@ -937,6 +1243,56 @@ func _path_ok(path: Array, a: int, b: int) -> bool:
 	return true
 
 
+## Cards, perks and goals from a save (0.2 saves have none: they keep the fresh row
+## setup() dealt). Anything malformed or naming an unknown town or good is dropped.
+func _load_opportunities(saved: Dictionary) -> void:
+	if not saved.get("opportunities") is Array:
+		# A 0.2 save: setup() dealt a row against an empty map. A bounty for a town already
+		# served would pay for nothing, and majors already joined were joined before they
+		# paid: drop the one, count the other as done.
+		opportunities = opportunities.filter(func(c: Dictionary) -> bool: return not (c.kind == "connect" and served(int(c.city))))
+		var majors: Array = map.get("major_lines", [])
+		for i in majors.size():
+			var a := city_index(str(majors[i].a))
+			var b := city_index(str(majors[i].b))
+			if a >= 0 and b >= 0 and joined(a, b) and not i in majors_done:
+				majors_done.append(i)
+		return
+	opportunities = []
+	for card: Variant in saved.opportunities:
+		if not (card is Dictionary and str(card.get("kind", "")) in GOALS + PERKS + ["variety"]):
+			continue
+		var city := int(_number(card, "city", -1))
+		var good := str(card.get("good", ""))
+		if city < -1 or city >= cities.size() or (good != "" and good_info(good).is_empty()):
+			continue
+		if city < 0 and not str(card.kind) in ["variety", "land_grant", "engineers"]:
+			continue   # every other card names a town
+		opportunities.append({"id": int(_number(card, "id", 0)), "kind": str(card.kind), "city": city, "good": good,
+			"need": maxi(0, int(_number(card, "need", 0))), "have": maxi(0, int(_number(card, "have", 0))), "reward": maxf(0.0, _number(card, "reward", 0.0))})
+	var held: Variant = saved.get("perks", {})
+	if held is Dictionary:
+		perks.land_grant = held.get("land_grant", false) == true
+		perks.engineers = held.get("engineers", false) == true
+		perks.hotels = []
+		for city: Variant in held.get("hotels", []):
+			if typeof(city) in [TYPE_INT, TYPE_FLOAT] and int(city) >= 0 and int(city) < cities.size() and not int(city) in perks.hotels:
+				perks.hotels.append(int(city))
+	goods_delivered = {}
+	for good: Variant in saved.get("goods_delivered", []):
+		if good is String and not good_info(good).is_empty():
+			goods_delivered[good] = true
+	majors_done = []
+	for i: Variant in saved.get("majors_done", []):
+		if typeof(i) in [TYPE_INT, TYPE_FLOAT] and int(i) >= 0 and int(i) < map.get("major_lines", []).size() and not int(i) in majors_done:
+			majors_done.append(int(i))
+	perk_quarter = int(_number(saved, "perk_quarter", -1))
+	_next_card_id = maxi(1, int(_number(saved, "next_card_id", 1)))
+	for card: Dictionary in opportunities:
+		_next_card_id = maxi(_next_card_id, int(card.id) + 1)
+	bonuses = clampf(_number(saved, "bonuses", 0.0), 0.0, revenue)
+
+
 ## An optional number from a save, or the default.
 static func _number(saved: Dictionary, key: String, default: float) -> float:
 	return float(saved[key]) if typeof(saved.get(key)) in [TYPE_INT, TYPE_FLOAT] else default
@@ -981,7 +1337,9 @@ func from_dict(saved: Dictionary, map_data: Dictionary, rules_data: Dictionary) 
 			city.industry = str(cargo.industry)
 			city.makes.append(city.industry)
 		for good: String in city.makes:
-			city.stock[good] = clampf(_number(cargo.stock, good, stock_cap(city, good)), 0.0, stock_cap(city, good))
+			# A boom can leave a stock past full; keep that, within reason.
+			var most := stock_cap(city, good) + float(rules.opportunities.boom) * 4.0
+			city.stock[good] = clampf(_number(cargo.stock, good, stock_cap(city, good)), 0.0, most)
 		for saved_crate: Variant in cargo.waiting:
 			var crate: Variant = _crate(saved_crate)
 			if crate != null:
@@ -1025,3 +1383,4 @@ func from_dict(saved: Dictionary, map_data: Dictionary, rules_data: Dictionary) 
 		trains.append(train)
 	version += 1
 	network_version += 1
+	_load_opportunities(saved)   # after the lines: an old save's row is checked against them

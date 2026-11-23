@@ -737,6 +737,8 @@ func _draw_preview(cv: CanvasItem) -> void:
 	var text := "$%s" % Style.thousands(roundi(float(plan.cost) * 1000.0))
 	if not plan.ok:
 		text += " (%s)" % plan.reason
+	elif not plan.get("perks", []).is_empty():
+		text += " (%s)" % " and ".join(plan.perks.map(func(p: String) -> String: return p.replace("_", " ")))
 	_chip(cv, end + Vector2(0, -half.y * 2.2), text, colour)
 
 

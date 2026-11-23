@@ -68,6 +68,30 @@ func run(t) -> void:
 	game._loco_buttons.grasshopper.pressed.emit()
 	t.check(world.trains.size() == 1 and world.trains[0].line == 0, "the button puts a train on the line")
 
+	# The opportunity cards: a perk taken with its button, once a quarter.
+	world.opportunities.append({"id": 900, "kind": "land_grant", "city": -1, "good": "", "need": 0, "have": 0, "reward": 0.0})
+	world.opportunities.append({"id": 901, "kind": "engineers", "city": -1, "good": "", "need": 0, "have": 0, "reward": 0.0})
+	world.perk_quarter = -1
+	game._update_cards()
+	var takes: Array = game._cards.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Take" and int(b.get_meta("card", 0)) == 900)
+	t.check(takes.size() == 1 and not takes[0].disabled, "a perk card has a Take button")
+	takes[0].pressed.emit()
+	t.check(world.perks.land_grant and world.card_by_id(900).is_empty(), "Take gives the perk")
+	game._update_cards()
+	await t.get_tree().process_frame
+	var labels: Array = game._cards.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(labels.any(func(w: String) -> bool: return w.begins_with("Ready for your next line: land grant")), "the column says the perk is waiting for the next line")
+	var waiting_perk: Array = game._cards.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return int(b.get_meta("card", 0)) == 901)
+	t.check(waiting_perk.size() == 1 and waiting_perk[0].disabled, "and other perks wait for next quarter")
+	t.check(labels.has("Major lines"), "the major lines are listed")
+	world.perks.land_grant = false
+	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 901)
+	world.opportunities.append({"id": 902, "kind": "connect", "city": 2, "good": "", "need": 0, "have": 0, "reward": 20.0})
+	world._claim(world.card_by_id(902))
+	game._process(0.0)
+	t.check(game._notice.begins_with("Bounty: +$20,000"), "winning a bounty is announced")
+	game._notice_left = 0.0
+
 	# Clicking a town: its trade, and a new industry from a row of goods.
 	game.board.press(trenton)
 	game.board.release(trenton)
@@ -198,6 +222,7 @@ func run(t) -> void:
 	t.check(game._report != null and world.history.size() == 1, "the quarter's report card shows")
 	var report_words: Array = game._report.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
 	t.check(report_words.has("Freight") and report_words.has("Passengers"), "it splits freight from passengers")
+	t.check(report_words.has("Bonuses"), "and shows the quarter's bonuses")
 	t.check(saves.data.railroad.history.size() == 1, "the railroad autosaves each quarter")
 
 	# A breakdown: click the train to fix it.

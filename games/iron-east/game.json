@@ -4,7 +4,7 @@
   "tagline": "Build a railroad empire. Don't go broke.",
   "description": "An arcade railroad tycoon on a toy tabletop map of the East Coast. Drag track from city to city, put little trains on the lines, and keep the money flowing: a quarterly report every 45 seconds, bonds and shares to raise cash, and a share price that follows your profits. Do well and investors open the next region; run out of cash and credit and you're bankrupt. Played entirely with the mouse.",
   "developer": "Binary Blender",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "cover": "cover.png",
   "exe": "IronEast.exe",
   "accent": "#e0812f"
