@@ -84,7 +84,7 @@ func run(t) -> void:
 	fish.pressed.emit()
 	t.check(world.cities[1].industry == "fish" and game._picker == null and not game._industry_button.visible, "picking one builds it (and a town gets only one)")
 	game._update_info()
-	t.check(game._info.text.begins_with("To buy trains, click a line") and game._info.text.contains("Crates go to towns that want them"), "the hint says how to buy trains and where crates go")
+	t.check(game._info.text.begins_with("Pick one of its lines (above) to buy trains") and game._info.text.contains("Crates go to towns that want them"), "a town with lines: the hint points at them, and says where crates go")
 	var range_before := world.engine_range()
 	game._engine_button.pressed.emit()
 	t.check(world.engine_range() == range_before + 1, "the Engines button buys better engines")
@@ -142,6 +142,14 @@ func run(t) -> void:
 	game.board.press(philly)
 	game.board.release(philly)
 	t.check(game.board.selected_city == 0, "a click on the station itself picks the town")
+	t.check(game._town_lines != null, "and lists the town's lines")
+	var to_trenton: Button = null
+	for b: Node in game._town_lines.find_children("*", "Button", true, false):
+		if b.text.begins_with("To Trenton"):
+			to_trenton = b
+	t.check(to_trenton != null and to_trenton.text.contains("train"), "each with its trains")
+	to_trenton.pressed.emit()
+	t.check(game.board.selected_line == 0 and game.board.selected_city == -1 and game._loco_buttons.grasshopper.visible and game._town_lines == null, "picking one picks the line, ready to buy a train for it")
 	game.board.cancel()
 	game.board.press(philly)
 	game.board.release(philly + Vector2(400, 300))

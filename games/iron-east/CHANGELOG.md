@@ -3,6 +3,13 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.2
+
+- **Click a town to get at its lines**: a panel lists them ("To Reading, 2 trains"; lines
+  with no trains in gold). Pick one and its Buy buttons are ready.
+- **Towns last longer**: a train takes one crate per stop (it was three, and the
+  Pioneer five), so a town's stock pays out over many trips instead of a few.
+
 ## 0.2.1
 
 From the playtest of 0.2: "I couldn't build trains."

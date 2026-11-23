@@ -214,7 +214,7 @@ func _crowded_line(world) -> int:
 					crates += floorf(float(city.stock[good]))
 			crates += city.waiting.size() * 0.5   # changing trains: some of them for this line
 		var passengers: float = world.cities[line.a].passengers + world.cities[line.b].passengers
-		var load := crates / (4.0 * count) + passengers / (50.0 * count)
+		var load := crates / (2.0 * count) + passengers / (50.0 * count)
 		if load > 1.5 and load > best_load:
 			best_load = load
 			best = i

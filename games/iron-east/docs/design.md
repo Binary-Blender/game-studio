@@ -102,7 +102,7 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Select a line | Click its track | |
 | See a town's trade; new industry | Click the town; the New industry button, then a good | |
 | Longer hauls (crates ride more lines) | The Longer hauls button | |
-| Add a train | Click a line's track (even next to a town), then a Buy button (always in view) | |
+| Add a train | Click a line's track (even next to a town), or click a town and pick one of its lines; then a Buy button (always in view) | |
 | Fix a breakdown | Click the train | |
 | Cancel / deselect | Right-click | Esc |
 | Speed | The Pause, 1x, 2x, 3x buttons | Space, 1, 2, 3 |

@@ -50,6 +50,9 @@ var _engine_button: Button
 var _industry_button: Button
 ## The row of goods to choose from for a new industry (above the bottom bar), or null.
 var _picker: Control
+## The picked town's lines, as buttons above the bottom bar (or null), and what it shows.
+var _town_lines: Control
+var _town_lines_key := ""
 var _report: Control
 var _report_left := 0.0
 var _banner: Control
@@ -99,6 +102,9 @@ func start(saved: Dictionary = {}, seed_value: int = 0) -> void:
 func _build() -> void:
 	for child in get_children():
 		child.queue_free()
+	_town_lines = null
+	_town_lines_key = ""
+	_picker = null
 	var table := ColorRect.new()
 	table.color = Style.TABLE
 	table.set_anchors_preset(PRESET_FULL_RECT)
@@ -343,6 +349,7 @@ func _update_bottom() -> void:
 		b.text = "Buy %s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
 		b.disabled = not built or world.state != "playing"
 		b.tooltip_text = "%s: carries %d passengers and %d crates at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.crates), float(loco.speed), money(float(loco.running))]
+	_show_town_lines(town)
 	var options: Array = world.industry_options(town) if town >= 0 else []
 	_industry_button.visible = town >= 0 and not options.is_empty()
 	_industry_button.text = "New industry\n%s" % money(float(world.rules.industry.cost))
@@ -394,7 +401,8 @@ func _update_info() -> void:
 		_info.add_theme_color_override("font_color", Style.GOLD)
 		return
 	if board.selected_city >= 0:
-		_info.text = "To buy trains, click a line's track. Crates go to towns that want them (the outlines), up to %d %s away." % [world.engine_range(), "line" if world.engine_range() == 1 else "lines"]
+		var reach := "Crates go to towns that want them (the outlines), up to %d %s away." % [world.engine_range(), "line" if world.engine_range() == 1 else "lines"]
+		_info.text = ("Pick one of its lines (above) to buy trains. " if _town_lines != null else "Drag from here to a town that wants what it makes. ") + reach
 	elif world.lines.is_empty():
 		_info.text = "Drag from a town to one that wants what it makes (the crates under each name). Click a town for its trade."
 	elif board.selected_line >= 0:
@@ -481,6 +489,53 @@ func _show_picker(town: int) -> void:
 	panel.reset_size()
 	panel.position = Vector2(size.x - panel.size.x - 12.0, size.y - BOTTOM_BAR - panel.size.y - 10.0)
 	_picker = panel
+
+
+## A picked town's lines, each a button that picks it (then its Buy buttons show): a town
+## is where players look for its lines. Rebuilt only when what it shows changes.
+func _show_town_lines(town: int) -> void:
+	var mine := []
+	if town >= 0 and world.state == "playing":
+		for i in world.lines.size():
+			if int(world.lines[i].a) == town or int(world.lines[i].b) == town:
+				mine.append(i)
+	var key := "%d|%d|%d|%d" % [town, world.lines.size(), world.trains.size(), int(size.y)]
+	if key == _town_lines_key and (_town_lines != null) == not mine.is_empty():
+		return
+	_town_lines_key = key
+	if _town_lines != null:
+		_town_lines.queue_free()
+		_town_lines = null
+	if mine.is_empty():
+		return
+	var panel := Style.panel(Color(Style.PANEL, 0.97), 12, 12)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	column.add_child(Style.label("%s's lines: pick one to buy trains for it" % world.cities[town].name, 18, Style.GOLD, true))
+	# Rows of four, built by hand: a wrapping container hasn't measured itself yet when the
+	# panel is placed, and it overlapped the bottom bar.
+	var row: HBoxContainer = null
+	for i: int in mine:
+		if row == null or row.get_child_count() == 4:
+			row = HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			column.add_child(row)
+		var line: Dictionary = world.lines[i]
+		var other := int(line.b) if int(line.a) == town else int(line.a)
+		var count := 0
+		for train: Dictionary in world.trains:
+			if int(train.line) == i:
+				count += 1
+		var b := Style.button("To %s\n%s" % [world.cities[other].name, "no trains" if count == 0 else "%d %s" % [count, "train" if count == 1 else "trains"]], Vector2(150, 56), 17)
+		if count == 0:
+			b.add_theme_color_override("font_color", Style.GOLD)
+		b.pressed.connect(board.select_line.bind(i))
+		row.add_child(b)
+	add_child(panel)
+	panel.reset_size()
+	panel.position = Vector2(12.0, size.y - BOTTOM_BAR - panel.size.y - 10.0)
+	_town_lines = panel
 
 
 func _close_picker() -> void:

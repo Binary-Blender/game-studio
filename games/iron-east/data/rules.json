@@ -24,8 +24,8 @@
   "industry": {"cost": 30, "stock": 3, "refill": 1},
   "load_seconds": 1.5,
   "locomotives": [
-    {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "running": 7, "crates": 3},
-    {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "running": 11, "crates": 5}
+    {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "running": 7, "crates": 1},
+    {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "running": 11, "crates": 1}
   ],
   "bonds": {"size": 50, "interest": 0.1, "limit": 2, "limit_per_region": 1},
   "shares": {"limit": 30, "issue_discount": 0.9},
