@@ -3,7 +3,26 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
-## 0.5.0
+## 0.6.0
+
+A cleaner screen: everything but the map tucks away.
+- **A sidebar with tabs** at the right replaces the panel at the top left and the cards'
+  column:
+  - **Status**: the next region's goal, the cash after this quarter's bills, the share
+    price and your stake, this quarter's and next quarter's events (with what they do),
+    and the goods' colours.
+  - **Cards**: goals, perks to take and the major lines. The tab counts the cards and
+    turns gold when a perk can be taken.
+  - **Books**: the last quarter's report and the profit of recent quarters.
+- **Info** (top bar) shows or hides the sidebar; hidden, the map takes the whole width,
+  and Info lights up for a perk ("Info: perk!") or a cash warning ("Info: cash!").
+- **Tools** (top bar) shows or hides the bottom bar. Hidden, it still comes up while a
+  line or town is picked (that's when its buttons matter), and messages float over the
+  map instead.
+- The share price moved from the top bar into the Status tab, so the top bar fits at
+  every text size.
+- Banners wait for the quarter's report card to close, so they never cover it.
+
 
 Music, and a tidier screen.
 - **The theme, "Rail of Light"** (the owner's own, made in Suno), plays on a loop from

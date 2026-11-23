@@ -39,12 +39,11 @@ func run(t) -> void:
 	var world: World = game.world
 	t.check(saves.has_railroad() and saves.data.checkpoint != null, "a new railroad is saved, with its starting checkpoint")
 	t.check(game._goal.text.contains("Open %s" % world.map.regions[1].name), "the goal names the next region")
-	t.check(game._forecast.text == "Now: Calm · Next: Calm", "the forecast starts calm")
+	t.check(game._forecast.text == "This quarter: Calm\nNext quarter: Calm", "the forecast starts calm")
 	world.next_event = {"kind": "boom", "good": "coal", "city": -1}
 	world.event = {"kind": "winter", "good": "", "city": -1}
 	game._update_hud()
-	t.check(game._forecast.text == "Now: Hard winter · Next: Coal in demand", "the forecast names this quarter's event and the next, in one line")
-	t.check(game._forecast.tooltip_text.contains("This quarter: Hard winter (trains run 20% slower") and game._forecast.tooltip_text.contains("Next quarter: Coal in demand (coal crates pay twice as much)"), "and its tooltip says what they do")
+	t.check(game._forecast.text.contains("This quarter: Hard winter (trains run 20% slower") and game._forecast.text.contains("Next quarter: Coal in demand (coal crates pay twice as much)"), "the Railroad tab says what this quarter and the next will bring")
 	t.check(game.board.winter, "snow on the ground in a hard winter")
 	world.event = {"kind": "fair", "good": "", "city": 0}
 	t.check(game.event_text(world.event) == ["Fair in Philadelphia", "Passengers turn up in Philadelphia three times as fast"], "a fair names its town")
@@ -110,18 +109,39 @@ func run(t) -> void:
 	var waiting_perk: Array = game._cards.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return int(b.get_meta("card", 0)) == 901)
 	t.check(waiting_perk.size() == 1 and waiting_perk[0].disabled, "and other perks wait for next quarter")
 	t.check(labels.has("Major lines"), "the major lines are listed")
-	# Hiding the column: the map widens, and the header says when there's news.
+	# The sidebar: tabs, and hiding it (the map widens; Info says when there's news).
+	t.check(game._tab_buttons.cards.text == "Cards %d" % world.opportunities.size(), "the Cards tab counts the cards")
+	game.set_tab("books")
+	t.check(game._pages.books.visible and not game._pages.cards.visible and Game.side_tab == "books", "a tab shows its page")
+	game.set_tab("railroad")
 	var map_width: float = game.board._area.size.x
-	game.toggle_cards()
-	t.check(Game.cards_hidden and not game._cards.get_parent().visible and game.board._area.size.x > map_width, "the cards' column can be hidden, and the map widens")
-	t.check(game._cards_toggle.text.begins_with("Opportunities (") and game._cards_toggle.visible, "hidden, its header still shows how many cards there are")
+	game.toggle_side()
+	t.check(Game.side_hidden and not game._side.visible and game.board._area.size.x > map_width, "the sidebar can be hidden, and the map widens")
 	world.opportunities.append({"id": 903, "kind": "hotel", "city": 0, "good": "", "need": 0, "have": 0, "reward": 0.0})
 	world.perk_quarter = -1
-	game._update_cards()
-	t.check(game._cards_toggle.text.contains("perk!"), "and lights up when a perk can be taken")
+	game._update_hud()
+	t.check(game._info_button.text == "Info: perk!" and not game._info_button.button_pressed, "hidden, Info lights up when a perk can be taken")
 	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 903)
-	game.toggle_cards()
-	t.check(not Game.cards_hidden and game._cards.get_parent().visible and game.right_width() > 0.0, "and shown again")
+	game.toggle_side()
+	t.check(not Game.side_hidden and game._side.visible and game.right_width() > 0.0 and game._info_button.button_pressed, "and shown again")
+	# The bottom bar: hidden, it comes back while a line or town is picked; notices float.
+	var map_height: float = game.board._area.size.y
+	game.board.select_line(-1)
+	game.toggle_bar()
+	t.check(Game.bar_hidden and not game._bottom.visible and game.board._area.size.y > map_height, "the bottom bar can be hidden, and the map grows")
+	game.board.select_line(0)
+	game._update_bottom()
+	t.check(game._bottom.visible, "picking a line shows it (its Buy buttons)")
+	game.board.select_line(-1)
+	game._update_bottom()
+	t.check(not game._bottom.visible, "and it goes again when nothing's picked")
+	game._say("Track laid for $9,000.")
+	game._process(0.0)
+	t.check(game._toast.visible and game._toast_label.text == "Track laid for $9,000.", "with the bar hidden, notices float over the map")
+	game._notice_left = 0.0
+	game.toggle_bar()
+	game._process(0.0)
+	t.check(not Game.bar_hidden and game._bottom.visible and not game._toast.visible, "shown again, notices are back in the bar")
 	world.perks.land_grant = false
 	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 901)
 	world.opportunities.append({"id": 902, "kind": "connect", "city": 2, "good": "", "need": 0, "have": 0, "reward": 20.0})
@@ -302,6 +322,9 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	t.check(game.world == world and game.board.selected_line == 0, "the rebuild keeps the railroad and the selection")
 	t.check(game._cash.get_theme_font_size("font_size") > 26, "large text is larger")
+	await t.get_tree().process_frame
+	var top_buttons: Array = game._cash.get_parent().get_children().filter(func(c: Node) -> bool: return c is Button)
+	t.check(top_buttons.size() >= 7 and top_buttons.all(func(b: Button) -> bool: return b.get_global_rect().end.x <= game.size.x + 0.5), "with large text, every top-bar button is still on screen (%s wide)" % str(game.size.x))
 	settings.text_scale = 1.0
 	game._rebuild_ui()
 
