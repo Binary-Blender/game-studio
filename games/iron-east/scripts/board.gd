@@ -271,7 +271,7 @@ func press(p: Vector2) -> void:
 	var train := train_at(p)
 	if train >= 0 and world.trains[train].broken > 0.0:
 		if world.click_train(train) == "fixed":
-			acted.emit("fixed", {"train": train})
+			acted.emit("fixed", {"train": train, "cost": float(world.events[-1].cost)})
 		return
 	var city := city_at(p, 0.6)
 	if city < 0:

@@ -212,15 +212,30 @@ func run(t) -> void:
 	fixer.build_line(0, 1)
 	fixer.add_train(0, "grasshopper")
 	fixer.trains[0].broken = 1.0
+	fixer.trains[0].fix_cost = 3.0
 	var running := fixer.quarter_costs()
 	var fix_cash := fixer.cash
 	fixer.click_train(0)
-	t.check(is_equal_approx(fixer.quarter_costs(), running + float(rules.breakdowns.fix_cost)), "a repair is a cost of the quarter")
+	t.check(is_equal_approx(fixer.quarter_costs(), running + 3.0) and is_equal_approx(fix_cash - fixer.cash, 3.0), "a repair costs the bill drawn when it broke, and is a cost of the quarter")
 	fixer.trains[0].broken = 1.0   # standing still, so nothing is delivered while the books close
 	fixer.quarter_time = float(rules.quarter_seconds) - 0.01
 	var before_close := fixer.cash
 	fixer.update(World.TICK)
-	t.check(is_equal_approx(before_close - fixer.cash, float(fixer.history[0].costs) - float(rules.breakdowns.fix_cost)) and fixer.cash < fix_cash, "and it's paid once, when it's made")
+	t.check(is_equal_approx(before_close - fixer.cash, float(fixer.history[0].costs) - 3.0) and fixer.cash < fix_cash, "and it's paid once, when it's made")
+	var drawn := {}
+	var unlucky := make()
+	unlucky.build_line(0, 1)
+	unlucky.add_train(0, "grasshopper")
+	for i in 60:
+		unlucky.trains[0].broken = 0.0
+		unlucky.trains[0].state = "moving"
+		unlucky._break_down()
+		drawn[unlucky.trains[0].fix_cost] = true
+	var least := float(rules.breakdowns.fix_cost[0])
+	var most := float(rules.breakdowns.fix_cost[1])
+	t.check(drawn.keys().all(func(b: float) -> bool: return b >= least and b <= most and b == roundf(b)) and drawn.size() >= 3, "repair bills are whole thousands from $%d,000 to $%d,000, and they vary" % [int(least), int(most)])
+	unlucky.trains[0].fix_cost = 99.0
+	t.check(unlucky.repair_bill(unlucky.trains[0]) == most, "a bill from a hand-edited save is kept within the range")
 
 	# --- bonds and shares ---
 	var money := make()

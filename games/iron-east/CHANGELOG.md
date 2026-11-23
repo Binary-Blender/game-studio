@@ -3,6 +3,16 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.6
+
+- **Breakdowns hurt more**: each repair bill is a random $1,000 to $5,000 (it was always
+  $1,000). The breakdown message says what this one will cost.
+- **Towns refill faster** (a small town makes 1.5 crates a quarter, a mid-size 2, a big
+  one 3; it was 1, 1.5 and 2). Once the first stocks ran out, a well-run Delaware Valley
+  railroad used to earn less than the goal and could never catch up; now it can.
+- The walkthrough bot turns to longer hauls and new industries before yet more lines as
+  stocks run down.
+
 ## 0.2.5
 
 - The score starts at **0**: it's what your shares have gained since the railroad began

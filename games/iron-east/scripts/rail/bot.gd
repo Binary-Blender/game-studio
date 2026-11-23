@@ -5,9 +5,9 @@ extends RefCounted
 ##
 ## Each decision: fix broken trains (after a short delay); keep a cushion of cash for the
 ## quarter's bills (selling a bond if it must); otherwise add a train where crates or
-## passengers pile up, or build the line whose trade pays best for what it costs (a town
-## that makes something to one that wants it), or start an industry that has a buyer on
-## the network, or buy better engines once the network has junctions; repay bonds when
+## passengers pile up, or buy longer hauls once the network has junctions, or start an
+## industry that has a buyer on the network, or build the line whose trade pays best for
+## what it costs (a town that makes something to one that wants it); repay bonds when
 ## flush.
 ##
 ## With `naive`, it plays like someone who hasn't noticed the goods: it joins the nearest
@@ -60,17 +60,19 @@ func act(world, dt: float) -> void:
 	if crowded >= 0 and spare >= float(loco.cost) and (plan.is_empty() or _lines_with_trains(world) >= 2):
 		world.add_train(crowded, loco.id)
 		return
+	# Once the network has junctions, reaching farther (and new sources) beats yet another
+	# line with its running costs: a sensible player turns to these as stocks run down.
+	var next: Dictionary = world.next_engine()
+	if not next.is_empty() and world.lines.size() >= 4 + 2 * world.engine and spare >= float(next.cost) + 5.0:
+		world.upgrade_engines()
+		return
+	var industry := _best_industry(world)
+	if not industry.is_empty() and spare >= float(world.rules.industry.cost) + 5.0:
+		world.build_industry(industry.city, industry.good)
+		return
 	if not plan.is_empty() and spare >= float(plan.cost) + float(loco.cost):
 		world.build_line(plan.a, plan.b)
 		world.add_train(world.lines.size() - 1, loco.id)
-		return
-	var industry := _best_industry(world)
-	if not industry.is_empty() and spare >= float(world.rules.industry.cost) + 10.0:
-		world.build_industry(industry.city, industry.good)
-		return
-	var next: Dictionary = world.next_engine()
-	if not next.is_empty() and world.lines.size() >= 4 + 2 * world.engine and spare >= float(next.cost) + 20.0:
-		world.upgrade_engines()
 		return
 	# Nothing affordable: borrow to build if the business can carry it.
 	if not plan.is_empty() and world.bonds < world.bond_limit() and world.cash + float(world.rules.bonds.size) - bills - 5.0 >= float(plan.cost) + float(loco.cost) and world.history.size() >= 1 and world.history[-1].profit > 0.0:

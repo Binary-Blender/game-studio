@@ -614,7 +614,7 @@ func _on_board_acted(what: String, detail: Dictionary) -> void:
 	match what:
 		"fixed":
 			_audio.play("fixed")
-			board.popup(board.train_tile(detail.train), "-%s" % money(float(world.rules.breakdowns.fix_cost)), Style.BAD)
+			board.popup(board.train_tile(detail.train), "-%s" % money(float(detail.cost)), Style.BAD)
 	_update_hud()
 	_update_bottom()
 
@@ -662,7 +662,7 @@ func _handle_events() -> void:
 			"built":
 				_say("Track laid for %s." % money(float(e.cost)))
 			"breakdown":
-				_say("A train broke down! Click it to fix it.", 5.0)
+				_say("A train broke down! Click it to fix it (%s)." % money(float(e.get("cost", 0.0))), 5.0)
 			"engines":
 				_say("Longer hauls: crates can now ride up to %d lines to a buyer." % int(e.range), 5.0)
 			"industry":

@@ -72,7 +72,7 @@ game (mechanics only, never its names or art). Agreed, in this order:
 |---|---|
 | Freight | A crate pays, when it reaches a town that wants it, a base amount for every line it rode plus a rate x the distance as the crow flies from where it was made. |
 | Passengers | Pay by the distance of the one line they ride. |
-| Costs (each quarter) | Every train's running cost, track upkeep per tile, bond interest. |
+| Costs (each quarter) | Every train's running cost, track upkeep per tile, bond interest, repairs (each breakdown's bill is drawn at random, $1,000 to $5,000). |
 | Spending | Track (and the station fee), locomotives, engine upgrades (how many lines a crate may ride), new industries. |
 | Bonds | Borrow a fixed sum; pay interest each quarter; repay any time. A limit on how many. |
 | Shares | Issuing one sells it at the market price (cash in, your stake diluted). |

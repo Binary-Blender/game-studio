@@ -478,12 +478,13 @@ func add_train(line_index: int, loco_id: String) -> String:
 	return "added"
 
 
-## A click on a train: fixes it if it's broken down. Returns "fixed" or "".
+## A click on a train: fixes it if it's broken down, for the repair bill drawn when it
+## broke. Returns "fixed" or "".
 func click_train(index: int) -> String:
 	var train: Dictionary = trains[index]
 	if train.broken <= 0.0 or state != "playing":
 		return ""
-	var cost := float(rules.breakdowns.fix_cost)
+	var cost := repair_bill(train)
 	cash -= cost
 	repairs += cost
 	train.broken = 0.0
@@ -740,6 +741,12 @@ func _unload(index: int, train: Dictionary, line: Dictionary) -> void:
 	train.crates = []
 
 
+## What fixing a broken train costs: the bill drawn when it broke, within the rules' range.
+func repair_bill(train: Dictionary) -> float:
+	var bill: Array = rules.breakdowns.fix_cost
+	return clampf(float(train.get("fix_cost", bill[0])) if typeof(train.get("fix_cost")) in [TYPE_INT, TYPE_FLOAT] else float(bill[0]), float(bill[0]), float(bill[1]))
+
+
 ## Breaks a random moving train down; false when there's none.
 func _break_down() -> bool:
 	var candidates := []
@@ -750,8 +757,11 @@ func _break_down() -> bool:
 		return false
 	var index: int = candidates[rng.randi_range(0, candidates.size() - 1)]
 	trains[index].broken = 0.001
+	# The repair bill, whole thousands between the rules' least and most.
+	var bill: Array = rules.breakdowns.fix_cost
+	trains[index].fix_cost = float(rng.randi_range(int(bill[0]), int(bill[1])))
 	version += 1
-	events.append({"kind": "breakdown", "train": index})
+	events.append({"kind": "breakdown", "train": index, "cost": trains[index].fix_cost})
 	return true
 
 
