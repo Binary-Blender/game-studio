@@ -105,7 +105,7 @@ mood only: none of any real tycoon game's names, look or systems, and no real ra
 company's name: the player's railroad is their own.
 
 ## Audio direction
-Owner's Suno theme (to brief). Effects synthesised: a whistle, track-laying clacks, a
+Owner's Suno theme (brief: [music-brief.md](music-brief.md)). Effects synthesised: a whistle, track-laying clacks, a
 cash-register ding for deliveries, a quarterly bell, a breakdown clank, a fanfare for a
 new region, a sad horn for bankruptcy.
 
