@@ -1,7 +1,8 @@
 extends Control
 ## The railroad, being played: the HUD (cash, the date and the quarter's progress, share
-## price, fortune, speed), the goal for the next region, the bottom bar (what's selected,
-## locomotives to buy, bonds and shares), the quarterly report card, and the pause,
+## price, fortune, speed), the goal for the next region and a key to the goods' colours,
+## the bottom bar (the selected line and its locomotives, or the selected town's trade and
+## a new industry; engines, bonds and shares), the quarterly report card, and the pause,
 ## region-opened and bankruptcy cards. Rules are in scripts/rail/world.gd and the map is
 ## drawn by scripts/board.gd; this screen connects them and tells the player what's
 ## happening.
@@ -45,6 +46,10 @@ var _loco_buttons := {}
 var _bond_button: Button
 var _repay_button: Button
 var _share_button: Button
+var _engine_button: Button
+var _industry_button: Button
+## The row of goods to choose from for a new industry (above the bottom bar), or null.
+var _picker: Control
 var _report: Control
 var _report_left := 0.0
 var _banner: Control
@@ -60,6 +65,8 @@ var _notice_left := 0.0
 ## --demo-screen=live: the bot keeps playing in real time (for --demo-bench).
 var _live_bot: Bot
 var _speed_before_pause := 1
+## How long the rules (and a live demo's bot) took in the last frame, in microseconds (for --bench).
+var sim_usec := 0
 
 
 func _ready() -> void:
@@ -103,6 +110,9 @@ func _build() -> void:
 	board.acted.connect(_on_board_acted)
 	board.refused.connect(_on_refused)
 	board.line_selected.connect(func(_i: int) -> void: _update_bottom())
+	board.city_selected.connect(func(_i: int) -> void:
+		_close_picker()
+		_update_bottom())
 	_fit_board()
 	board.frame_open_cities()
 	_build_top_bar()
@@ -189,6 +199,22 @@ func _build_goal() -> void:
 	column.add_child(_goal)
 	_close = Style.label("", 18)
 	column.add_child(_close)
+	# The key: each good's colour, as its crates show on platforms, wagons and labels.
+	var key := HFlowContainer.new()
+	key.add_theme_constant_override("h_separation", 12)
+	key.add_theme_constant_override("v_separation", 4)
+	key.custom_minimum_size = Vector2(300, 0)
+	column.add_child(key)
+	for g: Dictionary in world.rules.goods:
+		var item := HBoxContainer.new()
+		item.add_theme_constant_override("separation", 5)
+		var swatch := ColorRect.new()
+		swatch.color = Color(str(g.colour))
+		swatch.custom_minimum_size = Vector2(Style.px(14), Style.px(14))
+		swatch.size_flags_vertical = SIZE_SHRINK_CENTER
+		item.add_child(swatch)
+		item.add_child(Style.label(g.name, 16, Style.MUTED))
+		key.add_child(item)
 
 
 func _build_bottom_bar() -> void:
@@ -216,9 +242,15 @@ func _build_bottom_bar() -> void:
 		b.pressed.connect(buy_train.bind(loco.id))
 		row.add_child(b)
 		_loco_buttons[loco.id] = b
+	_industry_button = Style.button("", Vector2(150, 64), 18)
+	_industry_button.pressed.connect(func() -> void: _show_picker(board.selected_city))
+	row.add_child(_industry_button)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(8, 0)
 	row.add_child(gap)
+	_engine_button = Style.button("", Vector2(132, 64), 18)
+	_engine_button.pressed.connect(upgrade_engines)
+	row.add_child(_engine_button)
 	_bond_button = Style.button("Borrow", Vector2(118, 64), 18)
 	_bond_button.pressed.connect(_finance.bind("borrow"))
 	row.add_child(_bond_button)
@@ -250,7 +282,7 @@ func _update_hud() -> void:
 	_fortune.text = "Fortune %s" % money(world.fortune())
 	var g := world.goal()
 	if g.get("has_next", false):
-		_goal.text = "To open %s:\n  profit this year %s of %s\n  profitable quarters in a row %d of %d" % [g.name, money(g.annual), money(g.need_annual), g.streak, g.need_streak]
+		_goal.text = "To open %s:\n  %s profit a quarter, %d in a row: %d of %d\n  last quarter: %s" % [g.name, money(g.need_profit), g.need_streak, mini(g.streak, g.need_streak), g.need_streak, money(g.last_profit)]
 	else:
 		_goal.text = "Every region is open.\nGrow your fortune!"
 	_update_outlook()
@@ -289,7 +321,10 @@ static func _price_text(price: float) -> String:
 ## The bottom bar: the selected line and its locomotives, the money buttons, and a hint.
 func _update_bottom() -> void:
 	var line := board.selected_line
-	if line >= 0 and line < world.lines.size():
+	var town := board.selected_city
+	if town >= 0 and town < world.cities.size():
+		_line_label.text = trade_text(town)
+	elif line >= 0 and line < world.lines.size():
 		var l: Dictionary = world.lines[line]
 		var count := 0
 		var earned := 0.0
@@ -307,7 +342,21 @@ func _update_bottom() -> void:
 		var built := int(loco.year) <= world.year
 		b.text = "%s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
 		b.disabled = not built or world.state != "playing"
-		b.tooltip_text = "%s: carries %d passengers and %d goods at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.goods), float(loco.speed), money(float(loco.running))]
+		b.tooltip_text = "%s: carries %d passengers and %d crates at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.crates), float(loco.speed), money(float(loco.running))]
+	var options: Array = world.industry_options(town) if town >= 0 else []
+	_industry_button.visible = town >= 0 and not options.is_empty()
+	_industry_button.text = "New industry\n%s" % money(float(world.rules.industry.cost))
+	_industry_button.disabled = world.state != "playing"
+	_industry_button.tooltip_text = "Start a works here: the town makes a new good from now on (%d crates to start, %d more a quarter). One per town." % [int(world.rules.industry.stock), int(world.rules.industry.refill)]
+	var next := world.next_engine()
+	if next.is_empty():
+		_engine_button.text = "Engines\nthe best"
+		_engine_button.disabled = true
+		_engine_button.tooltip_text = "Your engines are the best there are: crates ride up to %d lines." % world.engine_range()
+	else:
+		_engine_button.text = "Engines\n%s" % money(float(next.cost))
+		_engine_button.disabled = world.state != "playing"
+		_engine_button.tooltip_text = "Better engines: crates may ride up to %d lines instead of %d, changing trains where lines meet. Every line a crate rides adds to its pay." % [int(next.range), world.engine_range()]
 	var bond := float(world.rules.bonds.size)
 	_bond_button.text = "Borrow\n%s" % money(bond)
 	_bond_button.disabled = world.bonds >= world.bond_limit() or world.state != "playing"
@@ -344,8 +393,10 @@ func _update_info() -> void:
 		_info.text = _notice
 		_info.add_theme_color_override("font_color", Style.GOLD)
 		return
-	if world.lines.is_empty():
-		_info.text = "Drag from one city to another to lay track. Hills cost more and rivers need bridges."
+	if board.selected_city >= 0:
+		_info.text = "Crates go to towns that want them (the outlines), changing trains where lines meet, up to %d %s. Right-click to deselect." % [world.engine_range(), "line" if world.engine_range() == 1 else "lines"]
+	elif world.lines.is_empty():
+		_info.text = "Drag from a town to one that wants what it makes (the crates under each name). Click a town for its trade."
 	elif board.selected_line >= 0:
 		_info.text = "Buy a locomotive for this line; it runs back and forth by itself. Right-click to deselect."
 	elif world.trains.is_empty():
@@ -365,7 +416,86 @@ func _say(text: String, seconds := 4.0) -> void:
 	_notice_left = seconds
 
 
+## A town's trade in words: "Reading makes coal (4 crates) and iron (3); wants grain."
+func trade_text(index: int) -> String:
+	var city: Dictionary = world.cities[index]
+	var made := PackedStringArray()
+	for good: String in city.makes:
+		made.append("%s (%d)" % [str(world.good_info(good).name).to_lower(), int(city.stock.get(good, 0.0))])
+	var wanted := PackedStringArray()
+	for good: String in city.wants:
+		wanted.append(str(world.good_info(good).name).to_lower())
+	var waiting: int = city.waiting.size()
+	return "%s makes %s; wants %s%s" % [city.name, _list(made), _list(wanted), ("; %d changing trains" % waiting) if waiting > 0 else ""]
+
+
+static func _list(items: PackedStringArray) -> String:
+	if items.size() <= 1:
+		return "".join(items)
+	return ", ".join(items.slice(0, items.size() - 1)) + " and " + items[items.size() - 1]
+
+
 # --- actions ----------------------------------------------------------------------------------
+
+func upgrade_engines() -> void:
+	var result := world.upgrade_engines()
+	if result != "upgraded":
+		_on_refused(result)
+	_update_bottom()
+
+
+## The goods a new industry in `town` could make, as a row of buttons above the bottom bar.
+func _show_picker(town: int) -> void:
+	_close_picker()
+	if town < 0:
+		return
+	var panel := Style.panel(Color(Style.PANEL, 0.97), 12, 12)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	column.add_child(Style.label("A new industry for %s: what should it make?" % world.cities[town].name, 18, Style.GOLD, true))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	for good: String in world.industry_options(town):
+		var info := world.good_info(good)
+		var b := Style.button(str(info.name), Vector2(110, 52), 18)
+		var swatch := Image.create(Style.px(16), Style.px(16), false, Image.FORMAT_RGBA8)
+		swatch.fill(Color(str(info.colour)))
+		swatch.fill_rect(Rect2i(0, 0, swatch.get_width(), 1), Style.TEXT)   # a light rim, so dark coal shows
+		swatch.fill_rect(Rect2i(0, swatch.get_height() - 1, swatch.get_width(), 1), Style.TEXT)
+		swatch.fill_rect(Rect2i(0, 0, 1, swatch.get_height()), Style.TEXT)
+		swatch.fill_rect(Rect2i(swatch.get_width() - 1, 0, 1, swatch.get_height()), Style.TEXT)
+		b.icon = ImageTexture.create_from_image(swatch)
+		var buyers := PackedStringArray()
+		for i in world.cities.size():
+			if world.city_open(i) and world.wants(i, good):
+				buyers.append(world.cities[i].name)
+		b.tooltip_text = "Wanted in %s" % (_list(buyers) if not buyers.is_empty() else "no open town yet")
+		b.pressed.connect(build_industry.bind(town, good))
+		row.add_child(b)
+	var never := Style.button("Cancel", Vector2(100, 52), 18)
+	never.pressed.connect(_close_picker)
+	row.add_child(never)
+	add_child(panel)
+	panel.reset_size()
+	panel.position = Vector2(size.x - panel.size.x - 12.0, size.y - BOTTOM_BAR - panel.size.y - 10.0)
+	_picker = panel
+
+
+func _close_picker() -> void:
+	if _picker != null:
+		_picker.queue_free()
+		_picker = null
+
+
+func build_industry(town: int, good: String) -> void:
+	var result := world.build_industry(town, good)
+	if result != "built":
+		_on_refused(result)
+	_close_picker()
+	_update_bottom()
+
 
 func buy_train(loco_id: String) -> void:
 	var result := world.add_train(board.selected_line, loco_id)
@@ -427,10 +557,12 @@ func _on_board_acted(what: String, detail: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if world == null:
 		return
+	var started := Time.get_ticks_usec()
 	if phase == "playing":
 		if _live_bot != null:
 			_live_bot.act(world, delta * speed)
 		world.update(delta * speed)
+	sim_usec = Time.get_ticks_usec() - started
 	_handle_events()
 	_refusal_left -= delta
 	_notice_left -= delta
@@ -464,6 +596,11 @@ func _handle_events() -> void:
 				_say("Track laid for %s." % money(float(e.cost)))
 			"breakdown":
 				_say("A train broke down! Click it to fix it.", 5.0)
+			"engines":
+				_say("Better engines: crates can now ride up to %d lines." % int(e.range), 5.0)
+			"industry":
+				_say("%s now makes %s." % [world.cities[int(e.city)].name, str(world.good_info(str(e.good)).name).to_lower()], 5.0)
+				board.popup(Vector2(world.city_cell(int(e.city))), "-%s" % money(float(e.cost)), Style.BAD)
 			"emergency_bond":
 				_say("Short of cash: the bank lent you %s as a bond to pay the bills." % money(float(world.rules.bonds.size)), 6.0)
 			"new_locomotive":
@@ -491,7 +628,8 @@ func _handle_events() -> void:
 ## The sound a world event makes ("" for none).
 static func sound_for(e: Dictionary) -> String:
 	return {"delivered": "cash", "built": "track", "train": "whistle", "breakdown": "clank", "bond_sold": "sold",
-		"share_issued": "sold", "quarter": "bell", "region": "win", "bankrupt": "bankrupt", "new_locomotive": "whistle"}.get(e.kind, "")
+		"share_issued": "sold", "quarter": "bell", "region": "win", "bankrupt": "bankrupt", "new_locomotive": "whistle",
+		"engines": "star", "industry": "track"}.get(e.kind, "")
 
 
 # --- cards ------------------------------------------------------------------------------------
@@ -511,7 +649,9 @@ func _show_report(report: Dictionary) -> void:
 	card.add_child(column)
 	column.add_child(Style.label("%d  Q%d report" % [int(report.year), int(report.quarter)], 24, Style.GOLD, true))
 	var profit := float(report.profit)
-	for row: Array in [["Revenue", money(float(report.revenue)), Style.TEXT], ["Costs", money(-float(report.costs)), Style.TEXT], ["Profit", money(profit), Style.GOOD if profit > 0.0 else Style.BAD], ["Share price", "%s to %s" % [_price_text(float(report.price_before)), _price_text(float(report.price))], Style.TEXT]]:
+	var freight := float(report.get("freight", 0.0))
+	var crates := int(report.get("crates", 0))
+	for row: Array in [["Freight", "%s  (%d %s)" % [money(freight), crates, "crate" if crates == 1 else "crates"], Style.TEXT], ["Passengers", money(float(report.revenue) - freight), Style.TEXT], ["Costs", money(-float(report.costs)), Style.TEXT], ["Profit", money(profit), Style.GOOD if profit > 0.0 else Style.BAD], ["Share price", "%s to %s" % [_price_text(float(report.price_before)), _price_text(float(report.price))], Style.TEXT]]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 20)
 		var name := Style.label(row[0], 20, Style.MUTED)
@@ -520,6 +660,8 @@ func _show_report(report: Dictionary) -> void:
 		line.add_child(Style.label(row[1], 20, row[2], true))
 		column.add_child(line)
 	var verdict := "A profitable quarter." if profit > 0.0 else "A loss: watch your costs (trains that don't earn their keep, idle track, interest)."
+	if profit > 0.0 and freight < float(report.revenue) * 0.25:
+		verdict += " Freight pays best: join towns that make goods to towns that want them."
 	var words := Style.label(verdict, 18, Style.MUTED)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size = Vector2(320, 0)
@@ -619,12 +761,15 @@ func open_settings() -> Control:
 func _rebuild_ui() -> void:
 	theme = Style.theme()
 	var selected := board.selected_line
+	var town := board.selected_city
 	var view := [board.zoom, board.pan]
+	_close_picker()
 	_build()
 	board.zoom = view[0]
 	board.pan = view[1]
 	board._place()
 	board.select_line(selected)
+	board.select_city(town)
 	if phase == "paused":
 		phase = "playing"
 		toggle_pause()
@@ -676,7 +821,7 @@ func demo(seconds: float, screen: String, select: int) -> void:
 	_seen_events = world.events.size()
 	if world.state == "bankrupt":
 		_show_bankrupt()
-	if select >= 0 and select < world.lines.size():
+	if select >= 0 and select < world.lines.size() and screen != "industry":
 		board.select_line(select)
 	board.frame_open_cities()
 	if _banner != null:
@@ -688,6 +833,11 @@ func demo(seconds: float, screen: String, select: int) -> void:
 		"settings":
 			toggle_pause()
 			open_settings()
+		"industry":
+			# The town picked by --demo-select (a city index here), with its industries offered.
+			board.select_city(clampi(select, 0, world.cities.size() - 1))
+			_update_bottom()
+			_show_picker(board.selected_city)
 		"report":
 			if not world.history.is_empty():
 				_show_report(world.history[-1])

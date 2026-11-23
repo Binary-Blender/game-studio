@@ -16,11 +16,11 @@ play the real rules without a window.
 |---|---|
 | `main.tscn` (`scripts/main.gd`) | Switches between the title and the railroad; the shortcuts (Esc, F11, Space, 1-3); demo arguments; `--demo-bench`. Saves the railroad if the window is closed mid-game. |
 | `scripts/ui/title.gd` | Continue, New railroad (asks before replacing one), Settings, Fullscreen, Quit, the best fortunes; a bot-built railroad running behind. `cover_mode()` makes the Arcade cover. |
-| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, fortune, speed), the next region's goal, the bottom bar (the selected line, locomotives, Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
-| `scripts/board.gd` | Isometric drawing in cached layers (ground, track, towns, labels; trains and the drag preview every frame), the view (`zoom`, `pan`, `frame_open_cities()`), and mouse input: drag city to city, click track, click a broken train, drag empty ground to pan, scroll to zoom. A left release is caught in `_input`, so letting go over a panel still ends a drag. |
+| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, fortune, speed), the next region's goal and the goods' colour key, the bottom bar (the selected line and its locomotives, or the selected town's trade and New industry with its row of goods; Engines, Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
+| `scripts/board.gd` | Isometric drawing in cached layers (ground, track, towns, cargo (crates on platforms), labels (name, trade, passengers); trains with their loads and the drag preview every frame, batched into one triangle array), the view (`zoom`, `pan`, `frame_open_cities()`), and mouse input: drag city to city, click a city (its trade), click track, click a broken train, drag empty ground to pan, scroll to zoom. A left release is caught in `_input`, so letting go over a panel still ends a drag. |
 | `scripts/rail/world.gd` | Every rule (below). Money in $1,000s; time in fixed 0.1 s ticks. |
-| `scripts/rail/routing.gd` | A* over the grid (8 directions, a binary heap, integer keys); steps along existing track are free. |
-| `scripts/rail/bot.gd` | The walkthrough bot: fixes breakdowns after 2 s; keeps cash for the bills (borrowing if it must); builds the best-value line from a shortlist of 6 routed pairs, or adds a train where passengers pile up; repays bonds when flush. |
+| `scripts/rail/routing.gd` | A* over the grid (8 directions, a binary heap, integer keys); steps along existing track cost a small fee; other cities' stations are blocked. |
+| `scripts/rail/bot.gd` | The walkthrough bot: fixes breakdowns after 2 s; keeps cash for the bills (borrowing if it must); adds a train where crates or passengers pile up, builds the line whose trade pays best for its cost (from a shortlist of 6 routed pairs), starts an industry with a buyer on the network, buys engines as the network grows; repays bonds when flush. `naive` joins the nearest towns regardless of trade (the 0.1 way to play), to prove that choice matters. |
 | `scripts/art.gd`, `art/buildings/` | Boomtown's Blender buildings (homes, brick shops, mills), placed around each station. |
 | `scripts/db.gd` | Loads `data/*.json` once. |
 | `scripts/ui/style.gd`, `settings_panel.gd` | Palette, fonts, theme, builders; the Settings card (volumes, fullscreen, text size, calm effects). From Boomtown. |
@@ -29,20 +29,38 @@ play the real rules without a window.
 
 ## Data
 - `data/map.json`: `size`, `terrain` (one string per row: `.` land, `~` water, `^`
-  hills), `cities` (id, name, cell `[x, y]`, size 1-3, `mill` makes goods, `market`
-  wants them, region), `regions` (name, rect `[x, y, w, h]`, the `goal` that opens the
-  *next* region, the `investment` cash it brings, intro text).
-- `data/rules.json`: every number: start, `quarter_seconds`, track cost per terrain,
-  upkeep, fares, city production and caps, locomotives (year, cost, speed, capacity,
+  hills), `cities` (id, name, cell `[x, y]`, size 1-3, `makes` and `wants` (goods ids),
+  region), `regions` (name, rect `[x, y, w, h]`, the `goal` that opens the *next* region
+  (`quarter_profit` for `quarters` in a row), the `investment` cash it brings, intro text).
+- `data/rules.json`: every number: start, `quarter_seconds`, track cost per terrain (and
+  `shared`, per tile of track already laid), upkeep, `line_fee`, passenger fares, city
+  passengers, stocks and refills by size, `goods` (id, name, colour), crate pay
+  (`base` + `per_tile` x distance, per line ridden), `engines` (range in lines, cost),
+  `industry` (cost, stock, refill), locomotives (year, cost, speed, passengers, crates,
   running cost per quarter), bonds (size, yearly interest, limit, extra per region),
   shares, the market, breakdowns.
 
 ## Rules worth knowing
 - **Fares** go by the distance between the two cities as the crow flies, not the track's
   length: a winding route costs time, not extra money.
+- **A line** joins exactly two cities and never runs through a third's station. Its cost
+  is new track, `shared` per tile over track already laid, and the `line_fee`.
+- **Goods**: each city's `stock` per good it makes starts full and refills by `refill` a
+  quarter. When a train loads, crates go aboard if their best way on starts with its
+  line: first crates waiting to change trains, then fresh ones, best-paying first.
+  `best_route(from, good, seen, hops)` is a breadth-first search over lines that have
+  trains, never into a city in `seen`, not through a city that wants the good (it must
+  stop there), within the engines' range: the destination is the city that wants it
+  farthest (crow-flies) from where it was made, by the fewest lines. Answers are cached
+  until `network_version` changes (lines, trains, regions, a load; not breakdowns).
+  A delivered crate pays `crate_value()`: base x lines ridden + per_tile x the crow-flies
+  distance from where it was made, so a detour earns only the base (pay per line's own
+  length let crates loop for 4.5x the money; the review found it). Otherwise it waits in
+  the city's `waiting` list. Revenue is split: `freight` and passengers, with `crates_delivered`.
 - **Routes** are cached until track is laid or a region opens (`world._route()`).
 - **Trains** shuttle between their line's two cities: load (passengers for the other end;
-  goods only from a mill to a market), run, unload for pay, turn around.
+  crates whose best way on is this line), run, unload (passengers pay; crates are
+  delivered or wait to change trains), turn around.
 - **The books** close every `quarter_seconds`: running costs and track upkeep, bond
   interest for the time each bond was held (`interest_owed`), and repairs (already
   paid when made, but on the books). Then the share price moves, the peak fortune is
@@ -53,13 +71,17 @@ play the real rules without a window.
   rest of the quarter at last quarter's pace, minus the bills still due. "ok", "borrow"
   (the bank would cover it) or "danger" (bankruptcy). The goal panel shows it, the game
   warns when it turns to danger, and a drag warns before laying track that would cause it.
-- **Goals** count only quarters since the current region opened (`goal_from`).
-- **Share price** moves 40% of the way toward (cash − debt + half the assets + 6 × the
+- **Goals**: `quarter_profit` or more in each of the last `quarters` quarters, counting
+  only quarters since the current region opened (`goal_from`).
+- **Share price** moves 40% of the way toward (cash − debt + half the assets + 3 × the
   year's profit) per share, with ±5% noise, never below the floor.
 
 ## Saves
-`user://saves/railroad.json` (`%APPDATA%\BinaryBlender\IronEast\saves\`), version 1:
-`railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
+`user://saves/railroad.json` (`%APPDATA%\BinaryBlender\IronEast\saves\`), version 1
+(the file; the railroad inside is version 2: cities as `{passengers, industry, stock,
+waiting}`, trains with `crates`, `engine`; a version-1 railroad from 0.1 still loads, with
+full stocks and empty trains). Floats are written at full precision, so a loaded railroad
+carries on exactly. Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
 region opens), `top` (best fortunes). Written as `.tmp`, renamed into place, the previous
 kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 - The railroad autosaves every quarter, on leaving to the title, and when the window closes.
@@ -77,17 +99,18 @@ kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 | (none) | The title. `--demo-screen=cover` makes the cover (record at 1280 × 720, crop the middle 480 × 720, scale to 600 × 900). |
 | `--demo-play=SECONDS` | A railroad after the bot has played that long (0: a fresh one). Saves go to `demo_saves`. |
 | `--demo-screen=pause\|settings\|report\|bankrupt\|live` | That card; `live` keeps the bot playing in real time. |
+| `--demo-screen=industry` | With `--demo-select=N`: town N picked, its New industry choices showing. |
 | `--demo-select=N`, `--demo-speed=N`, `--demo-text=large` | Select line N; speed 0-3; large text. |
-| `--demo-bench=SECONDS` | Frame times, board draw time, first-screen time, memory; then quit. |
+| `--demo-bench=SECONDS` | Frame times, board draw time (each layer's share), the rules' time (average and worst frame), first-screen time, memory; then quit. |
 
 `tests/tune.gd` (not a test) prints the bot's railroad quarter by quarter, for tuning:
-`godot --headless --path games/iron-east -s res://tests/tune.gd -- [quarters] [seed]`.
+`godot --headless --path games/iron-east -s res://tests/tune.gd -- [quarters] [seed] [naive]`.
 
 ## Tests
 | File | What it proves |
 |---|---|
-| `test_rules.gd` | Routing and costs, shared track, refusals, trains carrying goods only mill → market, pay, the books (interest by time held, repairs), bonds, shares, the price, breakdowns, bankruptcy, regions and goals, saving/loading (identical carry-on, damaged saves), the real map. |
-| `test_walkthrough.gd` | The bot opens every region without bankruptcy on 5 seeds, the second region in 3-8 quarters; a reckless railroad goes bankrupt. |
+| `test_rules.gd` | Routing and costs (station fee, shared-track fee, never through a third city), refusals, goods (only where wanted, changing trains, engine range, first buyer stops it, no doubling back, stocks refilling, industries), pay, the books (interest by time held, repairs), bonds, shares, the price, breakdowns, bankruptcy, regions and goals, saving/loading (identical carry-on, damaged saves), the real map. |
+| `test_walkthrough.gd` | The bot opens every region without bankruptcy on 5 seeds, the second region in 3-8 quarters; joining the nearest towns regardless of trade never opens it; a reckless railroad goes bankrupt. |
 | `test_saves.gd` | Save and load, checkpoint, fortunes once per railroad, bankrupt saves load as the checkpoint, damage falls back to `.bak` and is set aside. |
-| `test_screens.gd` | The title (Continue, New asks first), dragging to build, selecting, buying, money buttons, reports, autosave, fixing a train (a broken one wins the click), speed, pause, text-size rebuild, bankruptcy and try again, Continue. |
+| `test_screens.gd` | The title (Continue, New asks first), the goods key, dragging to build, selecting, a town's trade and a new industry, engines, freight on the report, buying, money buttons, reports, autosave, fixing a train (a broken one wins the click), speed, pause, text-size rebuild, bankruptcy and try again, Continue. |
 | `test_audio.gd`, `test_settings.gd`, `test_controls.gd` | Sounds and buses; settings; every shortcut has a button. |

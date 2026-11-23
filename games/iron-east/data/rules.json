@@ -1,18 +1,34 @@
 {
-  "_comment": "Every Iron East number. Money is in $1,000s. Times are in game seconds (a quarter lasts quarter_seconds at 1x). Speeds in tiles a second.",
+  "_comment": "Every Iron East number. Money is in $1,000s. Times are in game seconds (a quarter lasts quarter_seconds at 1x). Speeds in tiles a second. Goods: each city makes some (a stock of crates, full at the start, refilling slowly) and wants some; a crate pays crates.base + crates.per_tile x the line's crow-flies length for every line it rides, when it reaches a city that wants it. engines[].range: how many lines a crate may ride.",
   "start": {"year": 1830, "cash": 120, "shares": 10, "player_shares": 6, "price": 10},
   "quarter_seconds": 45,
-  "track_cost": {".": 3, "^": 8, "~": 15},
+  "track_cost": {".": 3, "^": 8, "~": 15, "shared": 1},
   "track_upkeep": 0.35,
-  "rates": {"passengers": 0.05, "goods": 0.08},
-  "city": {"passengers": [0, 0.25, 0.45, 0.7], "passenger_cap": [0, 30, 50, 80], "goods": 0.25, "goods_cap": 40},
+  "line_fee": 5,
+  "rates": {"passengers": 0.07},
+  "city": {"passengers": [0, 0.25, 0.45, 0.7], "passenger_cap": [0, 30, 50, 80], "stock": [0, 4, 6, 8], "refill": [0, 1, 1.5, 2]},
+  "goods": [
+    {"id": "coal", "name": "Coal", "colour": "3a3d44"},
+    {"id": "iron", "name": "Iron", "colour": "b5523b"},
+    {"id": "grain", "name": "Grain", "colour": "e3b53c"},
+    {"id": "cloth", "name": "Cloth", "colour": "9a63c4"},
+    {"id": "fish", "name": "Fish", "colour": "3f8fc9"}
+  ],
+  "crates": {"base": 1.5, "per_tile": 0.5},
+  "engines": [
+    {"range": 1, "cost": 0},
+    {"range": 2, "cost": 30},
+    {"range": 3, "cost": 50},
+    {"range": 4, "cost": 75}
+  ],
+  "industry": {"cost": 30, "stock": 3, "refill": 1},
   "load_seconds": 1.5,
   "locomotives": [
-    {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "goods": 20, "running": 7},
-    {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "goods": 35, "running": 11}
+    {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "running": 7, "crates": 3},
+    {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "running": 11, "crates": 5}
   ],
   "bonds": {"size": 50, "interest": 0.1, "limit": 2, "limit_per_region": 1},
   "shares": {"limit": 30, "issue_discount": 0.9},
-  "market": {"pull": 0.4, "noise": 0.05, "profit_multiple": 6, "asset_factor": 0.5, "min_price": 1},
+  "market": {"pull": 0.4, "noise": 0.05, "profit_multiple": 3, "asset_factor": 0.5, "min_price": 1},
   "breakdowns": {"first": 60, "every": 50, "fix_cost": 1}
 }

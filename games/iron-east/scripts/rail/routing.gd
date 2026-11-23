@@ -1,16 +1,19 @@
 extends RefCounted
 ## The cheapest path for new track between two cells (A* over the map grid, eight
 ## directions). Land, hills and water (a bridge) cost different amounts per tile; a step
-## along existing track is free, so new lines share old ones; cells outside the opened
-## regions can't be used. Diagonal steps cost 1.41 of a straight one.
+## along existing track costs only `shared` (a fee for running on it), so new lines share
+## old ones; cells outside the opened
+## regions can't be used, nor `blocked` ones (other cities' stations: a line joins two
+## cities and never runs through a third). Diagonal steps cost 1.41 of a straight one.
 
 const DIRS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
 
 ## The path as cells from `from` to `to` inclusive, or [] when there's none.
 ## costs[y * width + x]: what a new tile costs there (INF: impassable); links: track
-## already laid, keyed by link(a, b, ...) (a step along it is free).
-static func find(from: Vector2i, to: Vector2i, costs: PackedFloat32Array, links: Dictionary, width: int, height: int) -> Array:
+## already laid, keyed by link(a, b, ...) (a step along it costs `shared`); blocked:
+## cell indices never entered, even along track (the goal always may be).
+static func find(from: Vector2i, to: Vector2i, costs: PackedFloat32Array, links: Dictionary, width: int, height: int, blocked: Dictionary = {}, shared := 0.0) -> Array:
 	# A binary heap of [priority, cell index]; stale entries (a cheaper way was found
 	# since) are skipped when popped. Everything is integers: scanning a plain list and
 	# string keys made a busy map's routes take seconds (stack/12).
@@ -47,10 +50,10 @@ static func find(from: Vector2i, to: Vector2i, costs: PackedFloat32Array, links:
 			if nx < 0 or ny < 0 or nx >= width or ny >= height:
 				continue
 			var next := ny * width + nx
-			if done[next]:
+			if done[next] or (next != goal and blocked.has(next)):
 				continue
 			var length := 1.41421356 if d.x != 0 and d.y != 0 else 1.0
-			var step := 0.0 if links.has(link(current, next, cells)) else costs[next] * length
+			var step := shared * length if links.has(link(current, next, cells)) else costs[next] * length
 			if step == INF:
 				continue
 			var total := cost[current] + step + 0.001 * length   # a hair of length, so shorter wins ties

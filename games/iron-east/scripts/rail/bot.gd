@@ -4,9 +4,15 @@ extends RefCounted
 ## bankrupt, and anchors the tuning (stack/07). Reaction delays keep it human-paced.
 ##
 ## Each decision: fix broken trains (after a short delay); keep a cushion of cash for the
-## quarter's bills (selling a bond if it must); otherwise build the best-value line it can
-## afford and put a train on it, or add a train where passengers are piling up; repay
-## bonds when flush.
+## quarter's bills (selling a bond if it must); otherwise add a train where crates or
+## passengers pile up, or build the line whose trade pays best for what it costs (a town
+## that makes something to one that wants it), or start an industry that has a buyer on
+## the network, or buy better engines once the network has junctions; repay bonds when
+## flush.
+##
+## With `naive`, it plays like someone who hasn't noticed the goods: it joins the nearest
+## unconnected pairs of towns and puts a train on each (the 0.1 way to play), so the
+## walkthrough can prove that choosing towns for their trade matters.
 
 const REACTION := 2.0      # seconds before it notices a breakdown
 const THINK := 3.0         # seconds between decisions
@@ -14,6 +20,7 @@ const LOCO_PREF := ["pioneer", "grasshopper"]
 ## How many of the best-looking pairs it routes when choosing a line.
 const SHORTLIST := 6
 
+var naive := false
 var _think := 0.0
 var _noticed := {}         # train id -> seconds since it broke down
 
@@ -40,11 +47,16 @@ func act(world, dt: float) -> void:
 		world.repay_bond()
 		return
 	var spare: float = world.cash - bills - 5.0
-	var crowded := _crowded_line(world)
-	var plan := _best_line(world)
 	var loco := _loco(world)
 	if loco.is_empty():
 		return
+	var plan := _naive_line(world) if naive else _best_line(world)
+	if naive:
+		if not plan.is_empty() and spare >= float(plan.cost) + float(loco.cost):
+			world.build_line(plan.a, plan.b)
+			world.add_train(world.lines.size() - 1, loco.id)
+		return
+	var crowded := _crowded_line(world)
 	if crowded >= 0 and spare >= float(loco.cost) and (plan.is_empty() or _lines_with_trains(world) >= 2):
 		world.add_train(crowded, loco.id)
 		return
@@ -52,7 +64,15 @@ func act(world, dt: float) -> void:
 		world.build_line(plan.a, plan.b)
 		world.add_train(world.lines.size() - 1, loco.id)
 		return
-	# Nothing affordable: borrow to build if the business can carry it (and it's early).
+	var industry := _best_industry(world)
+	if not industry.is_empty() and spare >= float(world.rules.industry.cost) + 10.0:
+		world.build_industry(industry.city, industry.good)
+		return
+	var next: Dictionary = world.next_engine()
+	if not next.is_empty() and world.lines.size() >= 4 + 2 * world.engine and spare >= float(next.cost) + 20.0:
+		world.upgrade_engines()
+		return
+	# Nothing affordable: borrow to build if the business can carry it.
 	if not plan.is_empty() and world.bonds < world.bond_limit() and world.cash + float(world.rules.bonds.size) - bills - 5.0 >= float(plan.cost) + float(loco.cost) and world.history.size() >= 1 and world.history[-1].profit > 0.0:
 		world.sell_bond()
 
@@ -64,14 +84,15 @@ func _best_line(world) -> Dictionary:
 	var candidates := []
 	for a in world.cities.size():
 		for b in range(a + 1, world.cities.size()):
-			if not world.city_open(a) or not world.city_open(b):
+			if not world.city_open(a) or not world.city_open(b) or _connected(world, a, b):
 				continue
-			if _served(world, a) and _served(world, b):
-				continue   # both already have trains: links between them add little
 			var distance: float = world.distance(a, b)
 			if distance < 3.0:
 				continue
-			candidates.append([_value(world, a, b, distance) / (distance * 3.0 + 15.0), a, b])
+			if not _trades(world, a, b):
+				continue   # passengers alone don't pay for a new line and its train
+			var value := _value(world, a, b, distance)
+			candidates.append([value / (distance * 3.0 + 15.0), a, b, value])
 	candidates.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	var best := {}
 	var best_score := 0.0
@@ -79,22 +100,82 @@ func _best_line(world) -> Dictionary:
 		var plan: Dictionary = world.plan_line(candidate[1], candidate[2])
 		if plan.path.is_empty():
 			continue
-		var score: float = _value(world, candidate[1], candidate[2], world.distance(candidate[1], candidate[2])) / maxf(5.0, float(plan.cost) + 15.0)
+		var score: float = candidate[3] / maxf(5.0, float(plan.cost) + 20.0)
 		if score > best_score:
 			best_score = score
 			best = {"a": candidate[1], "b": candidate[2], "cost": plan.cost}
 	return best
 
 
-## What a line between two cities is worth to the bot: bigger towns, farther apart (fares
-## go by distance), more if goods can flow.
+## What a line between two cities is worth a quarter, roughly: the crates each makes that
+## the other wants (a quarter's refill plus some of the stock on hand), and passengers.
 func _value(world, a: int, b: int, distance: float) -> float:
-	var ca: Dictionary = world.cities[a]
-	var cb: Dictionary = world.cities[b]
-	var value: float = (int(ca.size) + int(cb.size)) * distance
-	if (ca.mill and cb.market) or (cb.mill and ca.market):
-		value *= 1.5
+	var pay: float = float(world.rules.crates.base) + float(world.rules.crates.per_tile) * distance
+	var value := 0.0
+	for pair: Array in [[a, b], [b, a]]:
+		var from: Dictionary = world.cities[pair[0]]
+		for good: String in from.stock:
+			if world.wants(pair[1], good):
+				value += (world.refill(from, good) + float(from.stock[good]) / 3.0) * pay
+	var passengers: float = (float(world.rules.city.passengers[int(world.cities[a].size)]) + float(world.rules.city.passengers[int(world.cities[b].size)])) * float(world.rules.quarter_seconds) * 0.5
+	value += passengers * float(world.rules.rates.passengers) * distance
 	return value
+
+
+## True when one of the two makes something the other wants.
+func _trades(world, a: int, b: int) -> bool:
+	for good: String in world.cities[a].makes:
+		if world.wants(b, good):
+			return true
+	for good: String in world.cities[b].makes:
+		if world.wants(a, good):
+			return true
+	return false
+
+
+## The naive player's next line: the nearest pair of open towns not yet joined.
+func _naive_line(world) -> Dictionary:
+	var best := {}
+	var best_d := INF
+	for a in world.cities.size():
+		for b in range(a + 1, world.cities.size()):
+			if not world.city_open(a) or not world.city_open(b) or _connected(world, a, b):
+				continue
+			var d: float = world.distance(a, b)
+			if d < best_d:
+				var plan: Dictionary = world.plan_line(a, b)
+				if not plan.path.is_empty():
+					best_d = d
+					best = {"a": a, "b": b, "cost": plan.cost}
+	return best
+
+
+## A new industry worth starting: {city, good} for a town on the network where a crate
+## of that good would find a buyer, or {}.
+func _best_industry(world) -> Dictionary:
+	if world.lines.size() < 3:
+		return {}
+	var best := {}
+	var best_value := 25.0
+	for city in world.cities.size():
+		if not _served(world, city):
+			continue
+		for good: String in world.industry_options(city):
+			var route: Dictionary = world.best_route(city, good, [city], world.engine_range())
+			if route.is_empty():
+				continue
+			var value: float = float(route.value) * float(world.rules.industry.refill)
+			if value > best_value:
+				best_value = value
+				best = {"city": city, "good": good}
+	return best
+
+
+func _connected(world, a: int, b: int) -> bool:
+	for line: Dictionary in world.lines:
+		if (int(line.a) == a and int(line.b) == b) or (int(line.a) == b and int(line.b) == a):
+			return true
+	return false
 
 
 func _served(world, city: int) -> bool:
@@ -111,21 +192,31 @@ func _lines_with_trains(world) -> int:
 	return used.size()
 
 
-## A line whose cities have more passengers waiting than its trains can carry.
+## A line with more waiting for it than its trains can carry: crates whose way on is this
+## line, and passengers at its ends.
 func _crowded_line(world) -> int:
 	var best := -1
-	var best_wait := 0.0
+	var best_load := 0.0
 	for i in world.lines.size():
 		var line: Dictionary = world.lines[i]
 		var count := 0
 		for train: Dictionary in world.trains:
 			if int(train.line) == i:
 				count += 1
-		if count >= 3:
+		if count == 0 or count >= 3:
 			continue
-		var waiting: float = world.cities[line.a].passengers + world.cities[line.b].passengers
-		if waiting > 50.0 * count and waiting > best_wait:
-			best_wait = waiting
+		var crates := 0.0
+		for end: int in [int(line.a), int(line.b)]:
+			var city: Dictionary = world.cities[end]
+			for good: String in city.stock:
+				var route: Dictionary = world.best_route(end, good, [end], world.engine_range())
+				if not route.is_empty() and int(route.lines[0]) == i:
+					crates += floorf(float(city.stock[good]))
+			crates += city.waiting.size() * 0.5   # changing trains: some of them for this line
+		var passengers: float = world.cities[line.a].passengers + world.cities[line.b].passengers
+		var load := crates / (4.0 * count) + passengers / (50.0 * count)
+		if load > 1.5 and load > best_load:
+			best_load = load
 			best = i
 	return best
 

@@ -11,7 +11,7 @@ extends Node
 ##   --demo-screen=game|pause|settings|report|bankrupt|live   what to show (default:
 ##                           game; live: the bot keeps playing in real time); without
 ##                           --demo-play, "cover" shows the logo for the Arcade cover
-##   --demo-select=N         select line N (0-based)
+##   --demo-select=N         select line N (0-based); with --demo-screen=industry, town N
 ##   --demo-speed=N          0 (paused) to 3
 ##   --demo-text=large       large text for this run (not saved)
 ##   --demo-bench=SECONDS    measure frame times for that long, print them, quit
@@ -25,6 +25,7 @@ var _bench_left := 0.0
 var _bench_warmup := 1.0
 var _frames: Array = []
 var _draws: Array = []
+var _sims: Array = []
 var _last_usec := 0
 var _startup_ms := -1
 
@@ -59,6 +60,9 @@ func _process(delta: float) -> void:
 	elif _last_usec > 0:
 		_frames.append((now - _last_usec) / 1000.0)
 		_draws.append(screen.board.draw_usec / 1000.0 if screen is Game else 0.0)
+		_sims.append(screen.sim_usec / 1000.0 if screen is Game else 0.0)
+		if screen is Game and _frames.size() == 1:
+			screen.board.layer_usec.clear()
 		_bench_left -= delta
 		if _bench_left <= 0.0:
 			_report_bench()
@@ -82,6 +86,15 @@ func _report_bench() -> void:
 	# measure it from Windows instead (stack/05-performance.md).
 	var memory := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	var memory_text := "%.0f MB" % memory if memory > 0.0 else "n/a in a release build"
+	var sim := 0.0
+	for d: float in _sims:
+		sim += d
+	sim /= _sims.size()
+	var layers := PackedStringArray()
+	if screen is Game:
+		for name: String in screen.board.layer_usec:
+			layers.append("%s %.2f" % [name, screen.board.layer_usec[name] / 1000.0 / _frames.size()])
+	print("BENCH layers (ms a frame): %s; rules %.2f ms (worst frame %.2f ms); board draw worst %.2f ms" % [", ".join(layers), sim, _sims.max(), _draws.max()])
 	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms), board draw %.2f ms; first screen after %d ms; memory %s, video memory %.0f MB" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, draw, _startup_ms, memory_text, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	get_tree().root.get_node("Audio").quit_game()
 

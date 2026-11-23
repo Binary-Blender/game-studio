@@ -143,7 +143,9 @@ func save() -> void:
 	if file == null:
 		push_warning("Couldn't save the railroad to %s" % tmp)
 		return
-	file.store_string(JSON.stringify(data))
+	# Full precision: the default rounds to 14 digits, and a loaded railroad must carry on
+	# exactly as it would have (stocks refill in fractions of a crate).
+	file.store_string(JSON.stringify(data, "", false, true))
 	file.close()
 	var full := ProjectSettings.globalize_path(path)
 	if FileAccess.file_exists(path):

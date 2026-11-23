@@ -26,20 +26,43 @@ towns, like Boomtown's diorama. Arcade-simple controls; a tycoon's money pressur
 - **Look**: a toy model-railroad layout on a tabletop, little trains running (the
   Boomtown diorama style, Blender art).
 - **Laying track**: drag from city to city; the track routes itself along the cheapest
-  path (hills cost more, rivers need bridges, existing track is free to share).
+  path (hills cost more, rivers need bridges, running over your own track costs only a
+  small fee per tile, and a line never runs through a third town's station). Every line
+  pays a station fee.
 - **Trains**: automatic. Put a locomotive on a line and it shuttles back and forth,
   loading whatever is waiting.
 - **Time**: real time, with Pause and 1x / 2x / 3x buttons.
 - **Title**: Iron East.
 
+## Owner decisions (2026-11-22, after the first playtest)
+The first prototype was too easy and "it didn't matter which towns I connected": every
+town made passengers, fares went only by distance, and once trains ran there was
+nothing left to decide. The owner asked to borrow ideas from a favourite train board
+game (mechanics only, never its names or art). Agreed, in this order:
+- **0.2: goods with a destination, networks, towns running dry.** Five goods (coal,
+  iron, grain, cloth, fish). Each town makes some and wants others. A crate rides the
+  network to a town that wants it, changing trains where lines meet, as far as the
+  engines' range allows; every line it rides pays. Stocks run down and refill slowly.
+  A town can be given a new industry. **Passengers stay** as the steady income that
+  never runs out, so no line is ever dead.
+- **0.3: a row of opportunities** (bounties, perks, major lines).
+- **0.4: events** shown a quarter ahead (a hard winter, a bank panic, a coal boom).
+
 ## Core loop
-- **Minute to minute**: drag city to city to build a line (the cost shows while you
-  drag); click a line to add trains; fix breakdowns with a click; watch the money.
-- **Quarter to quarter**: a report card: revenue, costs, profit, and the share price.
+- **Minute to minute**: read the towns' trade (the crates under each name: what it
+  makes, and the outlines of what it wants); drag from a town to one that wants its goods
+  (the cost shows while you drag); click a line to add trains; click a town to start a
+  new industry there; buy better engines once lines meet; fix breakdowns with a click;
+  watch the money.
+- **Quarter to quarter**: a report card: freight, passengers, costs, profit, and the
+  share price. The first stock of a town's goods pays well once; after that it's what
+  the town makes each quarter, so growth means reaching new towns, new industries and
+  longer routes.
   Raise money by selling bonds (they charge interest) or issuing shares (they dilute
   your stake); repay bonds when you're flush.
-- **Region to region**: meet the region's goal (profit over the last year, and
-  profitable quarters in a row) and investors fund the next region: the map opens up.
+- **Region to region**: meet the region's goal (a profit of at least a set amount a
+  quarter, three quarters in a row, so a one-off windfall can't do it) and investors
+  fund the next region: the map opens up.
 - **Bankruptcy**: a quarter that ends with the company's cash below zero and no credit
   left is bankruptcy. You go back to the moment you unlocked your current region (or
   the start), so a bad call costs minutes, not hours.
@@ -47,8 +70,10 @@ towns, like Boomtown's diorama. Arcade-simple controls; a tycoon's money pressur
 ## The money
 | Thing | How it works |
 |---|---|
-| Revenue | Each delivery pays cargo x the distance between the cities (as the crow flies) x the cargo's rate. |
+| Freight | A crate pays, when it reaches a town that wants it, a base amount for every line it rode plus a rate x the distance as the crow flies from where it was made. |
+| Passengers | Pay by the distance of the one line they ride. |
 | Costs (each quarter) | Every train's running cost, track upkeep per tile, bond interest. |
+| Spending | Track (and the station fee), locomotives, engine upgrades (how many lines a crate may ride), new industries. |
 | Bonds | Borrow a fixed sum; pay interest each quarter; repay any time. A limit on how many. |
 | Shares | Issuing one sells it at the market price (cash in, your stake diluted). |
 | Share price | Moves each quarter toward what the company is worth (assets, debt, and recent profit), with a little noise. |
@@ -56,9 +81,16 @@ towns, like Boomtown's diorama. Arcade-simple controls; a tycoon's money pressur
 
 ## Cargo
 - **Passengers**: every city makes them, more in bigger cities; they ride to the other
-  end of any line.
-- **Goods**: made in mill towns, wanted in big cities.
-- **Coal** (later): mines to ports and mills.
+  end of any line. Steady, modest money: a line with nothing else just about covers its
+  running costs.
+- **Goods**: coal, iron, grain, cloth and fish, as coloured crates. Each town makes one
+  or two (a stock that starts full and refills slowly, more in bigger towns) and wants
+  one to three, never what it makes. A crate goes to the town that wants it farthest away
+  within the engines' range (1 line at first, up to 4), by the fewest lines, changing
+  trains at junctions; it stops at the first town on its way that wants it, and never
+  doubles back.
+- **New industry**: once per town, pay to have it make a good it doesn't make or want.
+- In each region, every good made there has a buyer there.
 
 ## Player verbs and controls
 Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
@@ -68,6 +100,8 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Build a line | Press on a city, drag to another, let go | |
 | Look around | Drag empty ground to pan; scroll to zoom | |
 | Select a line | Click its track | |
+| See a town's trade; new industry | Click the town; the New industry button, then a good | |
+| Better engines | The Engines button | |
 | Add a train | Select a line, click a locomotive's button | |
 | Fix a breakdown | Click the train | |
 | Cancel / deselect | Right-click | Esc |

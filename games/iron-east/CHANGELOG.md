@@ -3,6 +3,36 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.0
+
+From the playtest: too easy, and it didn't matter which towns you connected. Now it does.
+- **Five goods**: coal, iron, grain, cloth and fish, as little coloured crates on the
+  platforms and in the wagons. Each town makes some and wants others; its label shows
+  what it has to ship and outlines what it wants. A key to the colours is under the goal.
+- **Crates ride your network** to a town that wants them, changing trains where lines
+  meet. They pay for the distance from where they were made, plus a little for each line
+  they ride. They stop at the first town that wants them.
+- **Better engines** (the Engines button) let crates ride more lines: 1 at first, up to 4.
+- **Towns run dry**: a town's first stock of crates pays well once, then it makes a few a
+  quarter. Growth means reaching new towns, longer routes and new industries.
+- **New industry**: click a town, then New industry, and pick a good for it to make.
+- **Passengers stay** as steady income, so a line with no freight still about pays its way.
+- **The goal is steadier**: $60,000 profit a quarter, three quarters in a row, to open
+  the Chesapeake. One lucky quarter can't do it.
+- Lines cost a station fee, and running over your own track costs a little per tile, so
+  no line is free. A line never runs through a third town.
+- The report card splits freight (and crates delivered) from passengers.
+- Saves from 0.1.x still load (with full stocks and empty trains).
+
+**Bench** (Iris Xe laptop, fullscreen, from source): a busy two-region railroad of about
+forty trains at 3x, 60 fps, 0 dropped in 901, board draw 3.4 ms (trains are now drawn in
+one batch), rules 0.2 ms a frame (worst 3.6 ms); the title 60 fps, 0 dropped, first
+screen 1.6 s.
+
+A second-read review found that crates could loop through extra lines for about 4.5x the
+pay (each line paid its own length). Now pay is by the distance from where a crate was
+made, plus a little per line, and a crate takes the fewest lines to its buyer.
+
 ## 0.1.1
 
 From the first playtest: a railroad went bankrupt while the fortune still read $97,000,

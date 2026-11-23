@@ -1,13 +1,14 @@
 extends Node2D
 ## The tabletop: draws the railroad's world isometrically (felt-green land, hills, painted
 ## water, toy towns, track with sleepers, little trains) and turns the mouse into calls on
-## the world: drag from a city to another to build a line, click track to pick a line,
-## click a broken-down train to fix it, drag empty ground to look around, scroll to zoom.
-## All rules live in scripts/rail/world.gd.
+## the world: drag from a city to another to build a line, click a city to see its trade,
+## click track to pick a line, click a broken-down train to fix it, drag empty ground to
+## look around, scroll to zoom. All rules live in scripts/rail/world.gd.
 ##
 ## Drawing is split into layers that redraw only when their inputs change (stack/05):
 ## ground (the map; on opening a region or moving the view), track and towns (on
-## building), and the moving parts (trains, cargo, the drag preview) every frame.
+## building), cargo (crates on the platforms; when a count changes), labels, and the
+## moving parts (trains with their loads, the drag preview) every frame.
 
 ## A line was built, a train fixed, etc.: the game screen plays sounds and updates.
 signal acted(what: String, detail: Dictionary)
@@ -15,6 +16,8 @@ signal acted(what: String, detail: Dictionary)
 signal refused(reason: String)
 ## The selected line changed (-1: none).
 signal line_selected(index: int)
+## The selected city changed (-1: none).
+signal city_selected(index: int)
 
 const World := preload("res://scripts/rail/world.gd")
 const Style := preload("res://scripts/ui/style.gd")
@@ -26,10 +29,15 @@ const MAX_ZOOM := 3.0
 const TOWN_CELLS := [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 const TOWN_COUNT := [0, 2, 4, 6]
 const LOCO_COLOUR := {"grasshopper": Color("3f8f4a"), "pioneer": Color("c8453a")}
+## Goods that put a works (Boomtown's factory) among a town's buildings.
+const WORKS := ["coal", "iron", "cloth"]
+## Crates drawn on a platform at most (the label gives the count).
+const PLATFORM_CRATES := 8
 
 var world: World
 var interactive := true
 var selected_line := -1
+var selected_city := -1
 ## The city under the mouse (or -1), and the city a drag started from.
 var hover_city := -1
 var drag_from := -1
@@ -59,6 +67,13 @@ var _path_points := {}   # line index -> [PackedVector2Array of cell centres in 
 ## How long the board spent drawing in the last frame, in microseconds (for --bench).
 var draw_usec := 0
 var _draw_accum := 0
+## Microseconds spent drawing each layer since the bench started (for --bench).
+var layer_usec := {}
+## The triangles of what's being drawn (trains, smoke, crates), sent in one call by
+## _flush(): one draw call per shape cost 18 ms a frame for fifty trains (stack/12).
+var _tris := PackedVector2Array()
+var _tri_colours := PackedColorArray()
+var _indices := PackedInt32Array()
 
 
 class Layer extends Node2D:
@@ -71,7 +86,7 @@ class Layer extends Node2D:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Art.warm()
-	for name: String in ["ground", "track", "towns", "moving", "labels"]:
+	for name: String in ["ground", "track", "towns", "cargo", "moving", "labels"]:
 		var layer := Layer.new()
 		layer.name = name
 		layer.paint = Callable(self, "_paint_" + name)
@@ -279,6 +294,7 @@ func release(p: Vector2) -> void:
 		_panning = false
 		if _pan_moved < 6.0:
 			select_line(-1)
+			select_city(-1)
 		return
 	if drag_from < 0:
 		return
@@ -288,12 +304,7 @@ func release(p: Vector2) -> void:
 	if to < 0:
 		return
 	if to == from:
-		# A click on a city: pick a line from it, if it has one.
-		for i in range(world.lines.size() - 1, -1, -1):
-			if int(world.lines[i].a) == from or int(world.lines[i].b) == from:
-				select_line(i)
-				return
-		refused.emit("Drag from %s to another city to lay track" % world.cities[from].name)
+		select_city(from)   # a click on a city: what it makes and wants
 		return
 	var result := world.build_line(from, to)
 	if result == "built":
@@ -309,13 +320,29 @@ func cancel() -> void:
 		drag_from = -1
 	else:
 		select_line(-1)
+		select_city(-1)
 
 
+## Picks a line (-1: none); a line and a city are never both selected.
 func select_line(index: int) -> void:
+	if index >= 0 and selected_city >= 0:
+		selected_city = -1
+		city_selected.emit(-1)
 	if index == selected_line:
 		return
 	selected_line = index
 	line_selected.emit(index)
+
+
+## Picks a city (-1: none), to show its trade.
+func select_city(index: int) -> void:
+	if index >= 0 and selected_line >= 0:
+		selected_line = -1
+		line_selected.emit(-1)
+	if index == selected_city:
+		return
+	selected_city = index
+	city_selected.emit(index)
 
 
 ## The plan for the line being dragged (to the hovered city), cached until it changes.
@@ -345,6 +372,7 @@ func _process(delta: float) -> void:
 		"ground": "%s|%d" % [placed, world.unlocked],
 		"track": "%s|%d|%d" % [placed, world.version, selected_line],
 		"towns": "%s|%d|%d" % [placed, world.version, world.unlocked],
+		"cargo": "%s|%s" % [placed, _cargo_signature()],
 		"labels": "%s|%s" % [placed, _label_signature()],
 	}
 	for name: String in wanted:
@@ -363,7 +391,9 @@ func _timed(cv: CanvasItem, body: Callable) -> void:
 		return
 	var started := Time.get_ticks_usec()
 	body.call(cv)
-	_draw_accum += Time.get_ticks_usec() - started
+	var spent := Time.get_ticks_usec() - started
+	_draw_accum += spent
+	layer_usec[cv.name] = layer_usec.get(cv.name, 0) + spent
 
 
 # --- the ground -----------------------------------------------------------------------------
@@ -536,7 +566,7 @@ func _town_layout() -> Array:
 				continue
 			var zone := "home"
 			var stage := 1 + (Art.pick_for(cell) % 2)
-			if city.mill and placed == 1:
+			if placed == 1 and city.makes.any(func(g: String) -> bool: return g in WORKS):
 				zone = "factory"
 				stage = 1
 			elif int(city.size) >= 2 and placed % 2 == 0:
@@ -558,6 +588,104 @@ func _draw_station(cv: CanvasItem, index: int) -> void:
 	cv.draw_colored_polygon(platform, Style.PLATFORM if open else Style.PLATFORM.lerp(Style.SHEET, 0.6))
 
 
+# --- cargo ----------------------------------------------------------------------------------------
+
+func _paint_cargo(cv: CanvasItem) -> void:
+	_timed(cv, _draw_cargo)
+
+
+## What the cargo layer shows: whole crates on hand and waiting, per city.
+func _cargo_signature() -> String:
+	var parts := PackedStringArray([str(world.unlocked)])
+	for i in world.cities.size():
+		parts.append("%d,%d" % [world.crates_at(i), world.cities[i].waiting.size()])
+	return "|".join(parts)
+
+
+## Crates stacked on each open city's platform, in their goods' colours: the stock to ship
+## first, then crates waiting to change trains.
+func _draw_cargo(cv: CanvasItem) -> void:
+	for i in world.cities.size():
+		if not world.city_open(i):
+			continue
+		var colours := []
+		var city: Dictionary = world.cities[i]
+		for good: String in city.stock:
+			for k in int(city.stock[good]):
+				colours.append(good_colour(good))
+		for crate: Dictionary in city.waiting:
+			colours.append(good_colour(crate.good))
+		var c := tile_to_pos(Vector2(world.city_cell(i)))
+		for k in mini(colours.size(), PLATFORM_CRATES):
+			# Two rows of four along the platform, the back row first.
+			var row := 1 - k / 4
+			var col := k % 4
+			var at := c + Vector2((col - 1.5) * half.x * 0.2 + row * half.x * 0.12, (row - 0.5) * half.y * 0.32 - (col - 1.5) * half.y * 0.1)
+			_cube(at, half.x * 0.085, colours[k])
+	_flush(cv)
+
+
+## A small crate: an isometric cube standing on `at`, `r` half a side (batched).
+func _cube(at: Vector2, r: float, colour: Color) -> void:
+	var up := Vector2(0, -r * 1.6)
+	var left := at + Vector2(-r, 0)
+	var right := at + Vector2(r, 0)
+	var front := at + Vector2(0, r * 0.5)
+	var back := at + Vector2(0, -r * 0.5)
+	_quad(left, front, front + up, left + up, colour.darkened(0.25))
+	_quad(front, right, right + up, front + up, colour.darkened(0.4))
+	_quad(left + up, back + up, right + up, front + up, colour.lightened(0.12))
+	var rim := colour.darkened(0.55)
+	_line(left + up, back + up, 1.0, rim)
+	_line(back + up, right + up, 1.0, rim)
+
+
+# --- batched drawing ----------------------------------------------------------------------------------
+
+func _quad(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, colour: Color) -> void:
+	_tris.append_array([p0, p1, p2, p0, p2, p3])
+	for i in 6:
+		_tri_colours.append(colour)
+
+
+## A straight stroke `width` wide, as a thin quad.
+func _line(a: Vector2, b: Vector2, width: float, colour: Color) -> void:
+	var d := b - a
+	if d.length_squared() < 0.0001:
+		return
+	var n := Vector2(-d.y, d.x).normalized() * (width / 2.0)
+	_quad(a - n, b - n, b + n, a + n, colour)
+
+
+## A filled circle, as a fan of eight triangles.
+func _disc(c: Vector2, r: float, colour: Color) -> void:
+	var last := c + Vector2(r, 0)
+	for k in range(1, 9):
+		var next := c + Vector2(r, 0).rotated(TAU * k / 8.0)
+		_tris.append_array([c, last, next])
+		_tri_colours.append_array([colour, colour, colour])
+		last = next
+
+
+## Draws everything batched so far in one call, in the order it was added.
+func _flush(cv: CanvasItem) -> void:
+	if _tris.is_empty():
+		return
+	if _indices.size() < _tris.size():
+		var from := _indices.size()
+		_indices.resize(_tris.size() * 2)
+		for i in range(from, _indices.size()):
+			_indices[i] = i
+	RenderingServer.canvas_item_add_triangle_array(cv.get_canvas_item(), _indices.slice(0, _tris.size()), _tris, _tri_colours)
+	_tris.clear()
+	_tri_colours.clear()
+
+
+func good_colour(id: String) -> Color:
+	var info := world.good_info(id)
+	return Color(str(info.colour)) if not info.is_empty() else Style.WAGON
+
+
 # --- moving parts ---------------------------------------------------------------------------------
 
 func _paint_moving(cv: CanvasItem) -> void:
@@ -566,8 +694,14 @@ func _paint_moving(cv: CanvasItem) -> void:
 
 func _draw_moving(cv: CanvasItem) -> void:
 	_draw_preview(cv)
+	var badges := []
 	for i in world.trains.size():
-		_draw_train(cv, i)
+		var badge := _draw_train(i)
+		if badge != Vector2.INF:
+			badges.append(badge)
+	_flush(cv)
+	for at: Vector2 in badges:
+		_badge(cv, at, "!")
 	for popup_item: Dictionary in popups:
 		var t: float = popup_item.age / 1.4
 		var at := tile_to_pos(popup_item.at) + Vector2(0, -half.y * 1.2 - 30.0 * t)
@@ -603,35 +737,48 @@ func _draw_preview(cv: CanvasItem) -> void:
 
 
 ## A little toy train: locomotive (its colour by type) and two cars behind, following
-## the track; smoke when it runs; a breakdown shows steam and a "!" to click.
-func _draw_train(cv: CanvasItem, index: int) -> void:
+## the track; smoke when it runs; a breakdown shows steam and a "!" to click. Batched;
+## returns where a broken train's badge goes (Vector2.INF when it runs).
+func _draw_train(index: int) -> Vector2:
 	var train: Dictionary = world.trains[index]
 	var colour: Color = LOCO_COLOUR.get(train.loco, Style.ACCENT)
 	var dir := float(train.dir)
 	var bob := 0.0 if Style.calm() or train.state != "moving" or train.broken > 0.0 else sin(_time * 18.0 + index) * 0.6
 	var length := 0.42
+	var badge := Vector2.INF
 	for car in [2, 1, 0]:
 		var along: float = float(train.pos) - dir * car * (length + 0.06)
 		var a := tile_to_pos(_tile_along(int(train.line), along - dir * length / 2.0))
 		var b := tile_to_pos(_tile_along(int(train.line), along + dir * length / 2.0))
 		var lift := Vector2(0, -half.y * 0.32 + bob)
 		var fill: Color = colour if car == 0 else (Style.COACH if car == 1 else Style.WAGON)
-		_box(cv, a + lift, b + lift, half.x * 0.17, half.y * 0.38, fill)
+		_box(a + lift, b + lift, half.x * 0.17, half.y * 0.38, fill)
+		if car == 2:
+			# The goods wagon's load: a crate per good on board, in its colour.
+			var goods := []
+			for crate: Dictionary in train.crates:
+				if not crate.good in goods:
+					goods.append(crate.good)
+			for k in mini(goods.size(), 3):
+				var spot := a.lerp(b, (k + 1.0) / (mini(goods.size(), 3) + 1.0)) + lift + Vector2(0, -half.y * 0.38)
+				_cube(spot, half.x * 0.07, good_colour(goods[k]))
 		if car == 0:
 			var front := b + lift + Vector2(0, -half.y * 0.38)
 			var stack := front.lerp(a + lift + Vector2(0, -half.y * 0.38), 0.25)
-			cv.draw_line(stack, stack + Vector2(0, -half.y * 0.35), Style.RAIL, maxf(2.0, half.x * 0.09))
+			_line(stack, stack + Vector2(0, -half.y * 0.35), maxf(2.0, half.x * 0.09), Style.RAIL)
 			if train.broken > 0.0:
-				_steam(cv, stack + Vector2(0, -half.y * 0.4), index)
-				_badge(cv, stack + Vector2(0, -half.y * 1.6), "!")
+				_steam(stack + Vector2(0, -half.y * 0.4), index)
+				badge = stack + Vector2(0, -half.y * 1.6)
 			elif train.state == "moving" and not Style.calm():
 				for p in 3:
 					var phase := fmod(_time * 1.6 + p / 3.0 + index * 0.13, 1.0)
-					cv.draw_circle(stack + Vector2(-dir * phase * half.x * 0.3, -half.y * (0.4 + phase * 0.9)), half.x * (0.06 + phase * 0.08), Color(1, 1, 1, 0.55 * (1.0 - phase)))
+					_disc(stack + Vector2(-dir * phase * half.x * 0.3, -half.y * (0.4 + phase * 0.9)), half.x * (0.06 + phase * 0.08), Color(1, 1, 1, 0.55 * (1.0 - phase)))
+	return badge
 
 
-## An oriented box seen from above at an angle: the sides facing the viewer, then the top.
-func _box(cv: CanvasItem, a: Vector2, b: Vector2, width: float, height: float, fill: Color) -> void:
+## An oriented box seen from above at an angle: the sides facing the viewer, then the top
+## (batched).
+func _box(a: Vector2, b: Vector2, width: float, height: float, fill: Color) -> void:
 	var along := (b - a)
 	if along.length() < 1.0:
 		return
@@ -645,16 +792,18 @@ func _box(cv: CanvasItem, a: Vector2, b: Vector2, width: float, height: float, f
 		var outward := ((p + q) / 2.0 - centre)
 		# A face shows when it faces down the screen (toward the viewer); one edge-on is skipped.
 		if outward.y > 0.5:
-			cv.draw_colored_polygon(PackedVector2Array([p, q, q + up, p + up]), fill.darkened(0.2 if absf(outward.x) > absf(outward.y) else 0.35))
-	var top := PackedVector2Array([base[0] + up, base[1] + up, base[2] + up, base[3] + up])
-	cv.draw_colored_polygon(top, fill)
-	cv.draw_polyline(PackedVector2Array([top[0], top[1], top[2], top[3], top[0]]), fill.darkened(0.4), 1.0, true)
+			_quad(p, q, q + up, p + up, fill.darkened(0.2 if absf(outward.x) > absf(outward.y) else 0.35))
+	var top := [base[0] + up, base[1] + up, base[2] + up, base[3] + up]
+	_quad(top[0], top[1], top[2], top[3], fill)
+	var rim := fill.darkened(0.4)
+	for k in 4:
+		_line(top[k], top[(k + 1) % 4], 1.0, rim)
 
 
-func _steam(cv: CanvasItem, at: Vector2, index: int) -> void:
+func _steam(at: Vector2, index: int) -> void:
 	for p in 4:
 		var phase := 0.5 if Style.calm() else fmod(_time * 1.1 + p / 4.0 + index * 0.21, 1.0)
-		cv.draw_circle(at + Vector2(sin(p * 2.1) * half.x * 0.2 * phase, -half.y * phase * 1.2), half.x * (0.08 + phase * 0.12), Color(0.85, 0.85, 0.85, 0.7 * (1.0 - phase)))
+		_disc(at + Vector2(sin(p * 2.1) * half.x * 0.2 * phase, -half.y * phase * 1.2), half.x * (0.08 + phase * 0.12), Color(0.85, 0.85, 0.85, 0.7 * (1.0 - phase)))
 
 
 ## A round gold badge with a mark in it: something to click.
@@ -676,14 +825,15 @@ func _paint_labels(cv: CanvasItem) -> void:
 
 ## What the labels show: they redraw only when a number on them (or the highlight) changes.
 func _label_signature() -> String:
-	var parts := PackedStringArray([str(hover_city), str(drag_from), str(world.unlocked), str(world.lines.size()), str(interactive)])
-	for city: Dictionary in world.cities:
-		parts.append("%d,%d" % [int(city.passengers), int(city.goods)])
+	var parts := PackedStringArray([str(hover_city), str(drag_from), str(selected_city), str(world.unlocked), str(world.lines.size()), str(world.version), str(interactive)])
+	for i in world.cities.size():
+		parts.append("%d,%d" % [int(world.cities[i].passengers), world.crates_at(i)])
 	return "|".join(parts)
 
 
-## A city's name plate; under a city with a station on a line, what's waiting there
-## (passengers, and goods at mill towns), so a crowded platform says "add a train".
+## A city's name plate; under it, its trade (crates of what it makes, on hand, and the
+## goods it wants); under a city on a line, the passengers waiting, so a crowded platform
+## says "add a train".
 func _draw_city_label(cv: CanvasItem, index: int) -> void:
 	if not interactive:
 		return
@@ -691,13 +841,57 @@ func _draw_city_label(cv: CanvasItem, index: int) -> void:
 	var open := world.city_open(index)
 	var c := tile_to_pos(Vector2(world.city_cell(index))) + Vector2(0, half.y * 0.9)
 	var colour := Style.TEXT if open else Style.MUTED
-	var highlight := index == hover_city or index == drag_from
+	var highlight := index == hover_city or index == drag_from or index == selected_city
 	_chip(cv, c, city.name, colour, highlight)
+	var step := Style.px(18) + 10.0
+	_trade_chip(cv, c + Vector2(0, step), index, 0.8 if open else 0.5)
 	if open and served(index):
-		var waiting := "%d waiting" % int(city.passengers)
-		if city.mill:
-			waiting += ", %d goods" % int(city.goods)
-		_chip(cv, c + Vector2(0, Style.px(18) + 10.0), waiting, Style.MUTED if city.passengers < 25.0 else Style.GOLD, false, 0.75)
+		_chip(cv, c + Vector2(0, step * 2.0), "%d waiting" % int(city.passengers), Style.MUTED if city.passengers < 25.0 else Style.GOLD, false, 0.75)
+
+
+## A city's trade in a chip: a crate and a count for each good it makes, then "wants" and
+## a crate outline for each good it wants.
+func _trade_chip(cv: CanvasItem, at: Vector2, index: int, alpha: float) -> void:
+	var city: Dictionary = world.cities[index]
+	var size := Style.px(15)
+	var font := Style.font(true)
+	var box := float(size) * 0.8
+	var gap := 5.0
+	var pieces := []   # [kind, colour, text]: kind "made", "word" or "wanted"
+	for good: String in city.makes:
+		pieces.append(["made", good_colour(good), str(int(city.stock.get(good, 0.0)))])
+	pieces.append(["word", Style.MUTED, "wants"])
+	for good: String in city.wants:
+		pieces.append(["wanted", good_colour(good), ""])
+	var width := 0.0
+	for piece: Array in pieces:
+		width += _piece_width(piece, font, size, box) + gap
+	width -= gap
+	var rect := Rect2(at + Vector2(-width / 2.0 - 8.0, -size * 0.5 - 4.0), Vector2(width + 16.0, size + 8.0))
+	Style.box(Color(Style.PANEL, alpha), int(rect.size.y / 2.0), Color.TRANSPARENT, 0, 0).draw(cv.get_canvas_item(), rect)
+	var x := rect.position.x + 8.0
+	var mid := rect.position.y + rect.size.y / 2.0
+	for piece: Array in pieces:
+		var colour: Color = piece[1]
+		match piece[0]:
+			"made":
+				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), colour)
+				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), Style.TEXT, false, 1.0)
+				cv.draw_string(font, Vector2(x + box + 3.0, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
+			"word":
+				cv.draw_string(font, Vector2(x, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+			"wanted":
+				cv.draw_rect(Rect2(x + 1.0, mid - box / 2.0 + 1.0, box - 2.0, box - 2.0), colour, false, 3.0)
+		x += _piece_width(piece, font, size, box) + gap
+
+
+func _piece_width(piece: Array, font: Font, size: int, box: float) -> float:
+	match piece[0]:
+		"made":
+			return box + 3.0 + font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		"word":
+			return font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return box
 
 
 ## True when a line runs from this city.

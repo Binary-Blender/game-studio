@@ -40,7 +40,11 @@ func run(t) -> void:
 	t.check(saves.has_railroad() and saves.data.checkpoint != null, "a new railroad is saved, with its starting checkpoint")
 	t.check(game._goal.text.contains("To open %s" % world.map.regions[1].name), "the goal names the next region")
 	game._update_info()
-	t.check(game._info.text.begins_with("Drag from one city"), "the hint says how to start")
+	t.check(game._info.text.begins_with("Drag from a town to one that wants"), "the hint says how to start, and that the goods matter")
+	var key_names := []
+	for label: Node in game._goal.get_parent().find_children("*", "Label", true, false):
+		key_names.append(label.text)
+	t.check(["Coal", "Iron", "Grain", "Cloth", "Fish"].all(func(n: String) -> bool: return n in key_names), "the goal panel has a key to the goods' colours")
 	for i in world.cities.size():
 		if world.city_open(i):
 			var p: Vector2 = game.board.tile_to_pos(Vector2(world.city_cell(i)))
@@ -62,6 +66,30 @@ func run(t) -> void:
 	t.check(game._loco_buttons.pioneer.disabled and game._loco_buttons.pioneer.text.contains("1836"), "a later locomotive says when it comes")
 	game._loco_buttons.grasshopper.pressed.emit()
 	t.check(world.trains.size() == 1 and world.trains[0].line == 0, "the button puts a train on the line")
+
+	# Clicking a town: its trade, and a new industry from a row of goods.
+	game.board.press(trenton)
+	game.board.release(trenton)
+	t.check(game.board.selected_city == 1 and game.board.selected_line == -1, "clicking a town picks it (and drops the line)")
+	t.check(game._line_label.text.begins_with("Trenton makes iron") and game._line_label.text.contains("wants coal"), "the bottom bar says what it makes and wants")
+	t.check(game._industry_button.visible and not game._loco_buttons.grasshopper.visible, "and offers a new industry instead of locomotives")
+	world.cash += 100.0
+	game._industry_button.pressed.emit()
+	t.check(game._picker != null, "New industry shows the goods it could make")
+	var fish: Button = null
+	for b: Node in game._picker.find_children("*", "Button", true, false):
+		if b.text == "Fish":
+			fish = b
+	t.check(fish != null and fish.tooltip_text.begins_with("Wanted in"), "each says where it's wanted")
+	fish.pressed.emit()
+	t.check(world.cities[1].industry == "fish" and game._picker == null and not game._industry_button.visible, "picking one builds it (and a town gets only one)")
+	game._update_info()
+	t.check(game._info.text.begins_with("Crates go to towns that want them"), "the hint explains where crates go")
+	var range_before := world.engine_range()
+	game._engine_button.pressed.emit()
+	t.check(world.engine_range() == range_before + 1, "the Engines button buys better engines")
+	game.board.select_line(0)
+	t.check(game.board.selected_city == -1 and game._loco_buttons.grasshopper.visible, "picking a line drops the town")
 
 	# The outlook under the goal, and warnings before money trouble, not after.
 	game._process(0.0)
@@ -145,6 +173,8 @@ func run(t) -> void:
 	world.quarter_time = float(world.rules.quarter_seconds) - 0.01
 	game._process(0.2)
 	t.check(game._report != null and world.history.size() == 1, "the quarter's report card shows")
+	var report_words: Array = game._report.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(report_words.has("Freight") and report_words.has("Passengers"), "it splits freight from passengers")
 	t.check(saves.data.railroad.history.size() == 1, "the railroad autosaves each quarter")
 
 	# A breakdown: click the train to fix it.

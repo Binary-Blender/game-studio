@@ -1,8 +1,10 @@
 extends RefCounted
 ## The walkthrough (stack/07): the bot, playing like a sensible player, opens every region
 ## without going bankrupt, on several seeds (breakdowns and the market's noise differ),
-## and in a sensible time. And the other side of the money pressure: a railroad that
-## borrows to the hilt and builds track it never runs trains on goes bankrupt.
+## and in a sensible time. Which towns you join matters: a player who joins the nearest
+## towns and ignores the goods (the naive bot) never earns enough to open the next
+## region. And the other side of the money pressure: a railroad that borrows to the hilt
+## and builds track it never runs trains on goes bankrupt.
 
 const World := preload("res://scripts/rail/world.gd")
 const Bot := preload("res://scripts/rail/bot.gd")
@@ -19,16 +21,28 @@ func run(t) -> void:
 		world.setup(DB.map(), DB.rules(), seed_value)
 		var bot := Bot.new()
 		var opened_at := {}
-		while world.history.size() < 16 and world.state == "playing":
+		while world.history.size() < 24 and world.state == "playing":
 			bot.act(world, World.TICK)
 			world.update(World.TICK)
 			if not opened_at.has(world.unlocked):
 				opened_at[world.unlocked] = world.history.size()
-		t.check(world.state == "playing", "seed %d: the bot never goes bankrupt (16 quarters)" % seed_value)
+		t.check(world.state == "playing", "seed %d: the bot never goes bankrupt (24 quarters)" % seed_value)
 		t.check(world.unlocked == regions, "seed %d: the bot opens every region (%d of %d)" % [seed_value, world.unlocked, regions])
 		t.check(int(opened_at.get(2, 99)) <= FIRST_REGION_BY, "seed %d: the second region opens by quarter %d (took %d)" % [seed_value, FIRST_REGION_BY, int(opened_at.get(2, 99))])
 		t.check(int(opened_at.get(2, 0)) >= 3, "seed %d: but not straight away (took %d quarters)" % [seed_value, int(opened_at.get(2, 0))])
 		t.check(world.fortune() > float(DB.rules().start.player_shares) * float(DB.rules().start.price), "seed %d: the bot's fortune grows" % seed_value)
+
+	# Naive: the nearest towns, a train each, no thought for what they make or want. The
+	# first stocks pay, then it stalls short of the goal.
+	for seed_value: int in [1, 17]:
+		var naive := World.new()
+		naive.setup(DB.map(), DB.rules(), seed_value)
+		var plodder := Bot.new()
+		plodder.naive = true
+		while naive.history.size() < 12 and naive.state == "playing":
+			plodder.act(naive, World.TICK)
+			naive.update(World.TICK)
+		t.check(naive.unlocked == 1 and naive.lines.size() >= 3, "seed %d: joining the nearest towns regardless of trade never opens the next region (%d lines, 12 quarters)" % [seed_value, naive.lines.size()])
 
 	# Reckless: borrow everything, build every line it can, never buy a train.
 	var reckless := World.new()
