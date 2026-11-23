@@ -3,7 +3,21 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
-## 0.4.0
+## 0.5.0
+
+Music, and a tidier screen.
+- **The theme, "Rail of Light"** (the owner's own, made in Suno), plays on a loop from
+  the title on. The Music slider in Settings sets its volume.
+- **The panel at the top left is compact**: four short lines and the goods' key. The goal
+  and how close you are, the cash after this quarter's bills, and this quarter's and next
+  quarter's events by name (hover for what they do; the banner and report card say too).
+  It's solid now, so the map doesn't show through it.
+- **The cards' column can be hidden**: click "Opportunities" at the top right and the map
+  takes the whole width. Hidden, the header still counts the cards and lights up when a
+  perk can be taken or a new card arrives. Click it again to bring them back.
+- Cards are a line shorter (the reward sits beside the title), and the major lines panel
+  lists only the ones still to join.
+
 
 Events, announced a quarter ahead, so you can get ready.
 - **Every quarter has an event**, and you always know the next one: the panel at the top

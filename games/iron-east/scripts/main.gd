@@ -8,7 +8,7 @@ extends Node
 ## their own folder, never the player's.
 ##   --demo-play=SECONDS     start a railroad; the walkthrough bot plays that long first,
 ##                           instantly (0: a fresh railroad)
-##   --demo-screen=game|pause|settings|report|bankrupt|live|event   what to show (default:
+##   --demo-screen=game|pause|settings|report|bankrupt|live|event|hidden   what to show (default:
 ##                           game; live: the bot keeps playing in real time); without
 ##                           --demo-play, "cover" shows the logo for the Arcade cover
 ##   --demo-select=N         select line N (0-based); with --demo-screen=industry, town N
@@ -30,7 +30,12 @@ var _last_usec := 0
 var _startup_ms := -1
 
 
+## The owner's Suno theme, on a loop from the title on.
+const MUSIC := "rail_of_light"
+
+
 func _ready() -> void:
+	get_tree().root.get_node("Audio").play_music(MUSIC)
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.get("text", "") == "large":
 		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved

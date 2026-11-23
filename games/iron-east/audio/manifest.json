@@ -67,5 +67,10 @@
       "min_gap_ms": 500
     }
   },
-  "music": {}
+  "music": {
+    "rail_of_light": {
+      "file": "music/rail_of_light.mp3",
+      "volume_db": 0
+    }
+  }
 }

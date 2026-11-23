@@ -38,12 +38,13 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	var world: World = game.world
 	t.check(saves.has_railroad() and saves.data.checkpoint != null, "a new railroad is saved, with its starting checkpoint")
-	t.check(game._goal.text.contains("To open %s" % world.map.regions[1].name), "the goal names the next region")
-	t.check(game._forecast.text == "This quarter: Calm\nNext quarter: Calm", "the forecast starts calm")
+	t.check(game._goal.text.contains("Open %s" % world.map.regions[1].name), "the goal names the next region")
+	t.check(game._forecast.text == "Now: Calm · Next: Calm", "the forecast starts calm")
 	world.next_event = {"kind": "boom", "good": "coal", "city": -1}
 	world.event = {"kind": "winter", "good": "", "city": -1}
 	game._update_hud()
-	t.check(game._forecast.text.contains("This quarter: Hard winter (trains run 20% slower") and game._forecast.text.contains("Next quarter: Coal in demand (coal crates pay twice as much)"), "the forecast says what this quarter and the next will bring")
+	t.check(game._forecast.text == "Now: Hard winter · Next: Coal in demand", "the forecast names this quarter's event and the next, in one line")
+	t.check(game._forecast.tooltip_text.contains("This quarter: Hard winter (trains run 20% slower") and game._forecast.tooltip_text.contains("Next quarter: Coal in demand (coal crates pay twice as much)"), "and its tooltip says what they do")
 	t.check(game.board.winter, "snow on the ground in a hard winter")
 	world.event = {"kind": "fair", "good": "", "city": 0}
 	t.check(game.event_text(world.event) == ["Fair in Philadelphia", "Passengers turn up in Philadelphia three times as fast"], "a fair names its town")
@@ -109,6 +110,18 @@ func run(t) -> void:
 	var waiting_perk: Array = game._cards.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return int(b.get_meta("card", 0)) == 901)
 	t.check(waiting_perk.size() == 1 and waiting_perk[0].disabled, "and other perks wait for next quarter")
 	t.check(labels.has("Major lines"), "the major lines are listed")
+	# Hiding the column: the map widens, and the header says when there's news.
+	var map_width: float = game.board._area.size.x
+	game.toggle_cards()
+	t.check(Game.cards_hidden and not game._cards.get_parent().visible and game.board._area.size.x > map_width, "the cards' column can be hidden, and the map widens")
+	t.check(game._cards_toggle.text.begins_with("Opportunities (") and game._cards_toggle.visible, "hidden, its header still shows how many cards there are")
+	world.opportunities.append({"id": 903, "kind": "hotel", "city": 0, "good": "", "need": 0, "have": 0, "reward": 0.0})
+	world.perk_quarter = -1
+	game._update_cards()
+	t.check(game._cards_toggle.text.contains("perk!"), "and lights up when a perk can be taken")
+	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 903)
+	game.toggle_cards()
+	t.check(not Game.cards_hidden and game._cards.get_parent().visible and game.right_width() > 0.0, "and shown again")
 	world.perks.land_grant = false
 	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 901)
 	world.opportunities.append({"id": 902, "kind": "connect", "city": 2, "good": "", "need": 0, "have": 0, "reward": 20.0})
@@ -143,7 +156,7 @@ func run(t) -> void:
 
 	# The outlook under the goal, and warnings before money trouble, not after.
 	game._process(0.0)
-	t.check(game._close.text.begins_with("Cash after this quarter's bills") and game._close.get_theme_color("font_color") == Style.MUTED, "the goal panel shows the cash left after the quarter's bills")
+	t.check(game._close.text.begins_with("After this quarter's bills") and game._close.get_theme_color("font_color") == Style.MUTED, "the goal panel shows the cash left after the quarter's bills")
 	var saved_cash: float = world.cash
 	world.cash = world.quarter_costs() - 5.0
 	game._process(0.0)

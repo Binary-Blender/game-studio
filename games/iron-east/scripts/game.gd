@@ -59,6 +59,12 @@ var _picker: Control
 ## The opportunity cards' column, and what it last showed (rebuilt when that changes).
 var _cards: VBoxContainer
 var _cards_key := ""
+## The column's Show/Hide header. Hidden, the map takes the whole width; the choice lasts
+## the session (static: a new or reloaded railroad keeps it).
+var _cards_toggle: Button
+static var cards_hidden := false
+var _cards_seen := 0            # cards on offer when it was hidden (a new one lights the header)
+var _goal_detail: Label
 ## The picked town's lines, as buttons above the bottom bar (or null), and what it shows.
 var _town_lines: Control
 var _town_lines_key := ""
@@ -116,6 +122,8 @@ func _build() -> void:
 	_town_lines_key = ""
 	_picker = null
 	_cards = null
+	_cards_toggle = null
+	_goal_detail = null
 	_goal_box = null
 	_cards_key = ""
 	var table := ColorRect.new()
@@ -146,14 +154,16 @@ func _on_resize() -> void:
 	size = get_viewport_rect().size
 	if board != null:
 		_fit_board()
-	if _cards != null:
-		var scroll: Control = _cards.get_parent()
-		scroll.position = Vector2(size.x - CARDS_W - 8.0, TOP_BAR + 8.0)
-		scroll.size = Vector2(CARDS_W, size.y - TOP_BAR - BOTTOM_BAR - 16.0)
+	_place_cards()
 
 
 func _fit_board() -> void:
-	board.fit(Rect2(0, TOP_BAR, size.x - CARDS_W - 12.0, size.y - TOP_BAR - BOTTOM_BAR))
+	board.fit(Rect2(0, TOP_BAR, size.x - right_width(), size.y - TOP_BAR - BOTTOM_BAR))
+
+
+## How much of the right edge the cards' column takes (none while it's hidden).
+func right_width() -> float:
+	return 0.0 if cards_hidden else CARDS_W + 12.0
 
 
 # --- the HUD --------------------------------------------------------------------------------
@@ -212,28 +222,29 @@ func _build_top_bar() -> void:
 
 
 func _build_goal() -> void:
-	var box := Style.panel(Color(Style.PANEL, 0.82), 10, 10)
+	var box := Style.panel(Color(Style.PANEL, 0.94), 10, 10)
 	_goal_box = box
 	box.position = Vector2(12, TOP_BAR + 10)
-	box.mouse_filter = MOUSE_FILTER_IGNORE
+	box.mouse_filter = MOUSE_FILTER_PASS   # so the lines' tooltips show
 	add_child(box)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
+	column.add_theme_constant_override("separation", 2)
 	box.add_child(column)
-	_goal = Style.label("", 18)
+	# Four short lines: the goal and how close; the cash after the bills; the events now
+	# and next (their details in a tooltip, the banner and the report card); the key.
+	_goal = Style.label("", 18, Style.TEXT, true)
 	column.add_child(_goal)
-	_close = Style.label("", 18)
+	_goal_detail = Style.label("", 16, Style.MUTED)
+	column.add_child(_goal_detail)
+	_close = Style.label("", 16)
+	_close.mouse_filter = MOUSE_FILTER_PASS
 	column.add_child(_close)
-	_forecast = Style.label("", 18)
-	_forecast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_forecast.custom_minimum_size = Vector2(345, 0)
-	_forecast.tooltip_text = "Each quarter's event is announced a quarter ahead, so you can get ready."
+	_forecast = Style.label("", 16)
+	_forecast.mouse_filter = MOUSE_FILTER_PASS
 	column.add_child(_forecast)
 	# The key: each good's colour, as its crates show on platforms, wagons and labels.
-	var key := HFlowContainer.new()
-	key.add_theme_constant_override("h_separation", 12)
-	key.add_theme_constant_override("v_separation", 4)
-	key.custom_minimum_size = Vector2(345, 0)
+	var key := HBoxContainer.new()
+	key.add_theme_constant_override("separation", 10)
 	column.add_child(key)
 	for g: Dictionary in world.rules.goods:
 		var item := HBoxContainer.new()
@@ -321,16 +332,20 @@ func _update_hud() -> void:
 	_fortune.text = "Score %s" % score_text(world.fortune())
 	var g := world.goal()
 	if g.get("has_next", false):
-		_goal.text = "To open %s:\n  %s profit a quarter, %d in a row: %d of %d\n  last quarter: %s" % [g.name, money(g.need_profit), g.need_streak, mini(g.streak, g.need_streak), g.need_streak, money(g.last_profit)]
+		_goal.text = "Open %s: %d of %d quarters" % [g.name, mini(g.streak, g.need_streak), g.need_streak]
+		_goal_detail.text = "%s+ profit each, in a row · last %s" % [money(g.need_profit), money(g.last_profit)]
+		_goal.tooltip_text = "To open %s, make a profit of at least %s a quarter, %d quarters in a row (bonuses don't count)." % [g.name, money(g.need_profit), g.need_streak]
 	else:
-		_goal.text = "Every region is open.\nGrow your score!"
+		_goal.text = "Every region is open"
+		_goal_detail.text = "Grow your score!"
 	_update_outlook()
 	_update_forecast()
 
 
 ## This quarter's event and the forecast for the next, in the goal panel.
 func _update_forecast() -> void:
-	_forecast.text = forecast_text()
+	_forecast.text = "Now: %s · Next: %s" % [event_text(world.event)[0], event_text(world.next_event)[0]]
+	_forecast.tooltip_text = forecast_text() + "\n\nEach quarter's event is announced a quarter ahead, so you can get ready."
 	_forecast.add_theme_color_override("font_color", Style.MUTED if world.event.kind == "calm" and world.next_event.kind == "calm" else Style.GOLD)
 	board.set_winter(world.event.kind == "winter")
 
@@ -388,15 +403,15 @@ func _update_outlook() -> void:
 	if not _close.visible:
 		return
 	var outlook := world.outlook()
-	var text := "Cash after this quarter's bills: about %s" % money(world.cash_at_close())
+	var text := "After this quarter's bills: about %s" % money(world.cash_at_close())
 	match outlook:
 		"ok":
 			_close.add_theme_color_override("font_color", Style.MUTED)
 		"borrow":
-			text += "\nShort: the bank will lend to cover it."
+			text += "\nShort, but the bank will lend to cover it"
 			_close.add_theme_color_override("font_color", Style.GOLD)
 		"danger":
-			text += "\nNot enough, and the bank won't lend more!\nEarn more, or sell a share."
+			text += "\nShort, and the bank won't lend more! Sell a share"
 			_close.add_theme_color_override("font_color", Style.BAD)
 	_close.text = text
 	_close.tooltip_text = "Today's cash, plus fares for the rest of the quarter at last quarter's pace, minus the bills: running the trains, track upkeep and bond interest."
@@ -536,15 +551,41 @@ static func _list(items: PackedStringArray) -> String:
 func _build_cards() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.position = Vector2(size.x - CARDS_W - 8.0, TOP_BAR + 8.0)
-	scroll.size = Vector2(CARDS_W, size.y - TOP_BAR - BOTTOM_BAR - 16.0)
 	add_child(scroll)
+	_cards_toggle = Style.button("", Vector2(0, 40), 16)
+	_cards_toggle.pressed.connect(toggle_cards)
+	add_child(_cards_toggle)
 	_cards = VBoxContainer.new()
 	_cards.custom_minimum_size = Vector2(CARDS_W - 4.0, 0)
 	_cards.size_flags_horizontal = SIZE_FILL
 	_cards.add_theme_constant_override("separation", 8)
 	scroll.add_child(_cards)
+	_place_cards()
 	_update_cards()
+
+
+## Shows or hides the cards' column (the map widens to fill the space).
+func toggle_cards() -> void:
+	cards_hidden = not cards_hidden
+	_cards_seen = world.opportunities.size()
+	_place_cards()
+	_fit_board()
+	_cards_key = ""
+	_update_cards()
+
+
+## The header at the top right, and the column under it when shown.
+func _place_cards() -> void:
+	if _cards == null:
+		return
+	var scroll: Control = _cards.get_parent()
+	scroll.visible = not cards_hidden
+	var header := float(Style.px(40))
+	scroll.position = Vector2(size.x - CARDS_W - 8.0, TOP_BAR + 8.0 + header + 6.0)
+	scroll.size = Vector2(CARDS_W, size.y - TOP_BAR - BOTTOM_BAR - 22.0 - header)
+	var width := 200.0 if cards_hidden else CARDS_W
+	_cards_toggle.size = Vector2(width, header)
+	_cards_toggle.position = Vector2(size.x - width - 8.0, TOP_BAR + 8.0)
 
 
 ## Rebuilds the column when what it shows changes.
@@ -558,6 +599,7 @@ func _update_cards() -> void:
 	if key == _cards_key:
 		return
 	_cards_key = key
+	_label_cards_toggle()
 	for child in _cards.get_children():
 		child.queue_free()
 	var held := PackedStringArray()
@@ -574,6 +616,24 @@ func _update_cards() -> void:
 	var majors := _majors_panel()
 	if majors != null:
 		_cards.add_child(majors)
+
+
+## The header says what's on offer; hidden, it lights up when a perk can be taken or a
+## new card has come.
+func _label_cards_toggle() -> void:
+	var count := world.opportunities.size()
+	if not cards_hidden:
+		_cards_toggle.text = "Opportunities  (hide)"
+		_cards_toggle.tooltip_text = "Hide the cards to see more of the map"
+		_cards_toggle.remove_theme_color_override("font_color")
+		return
+	var news := world.perk_ready() and world.opportunities.any(func(c: Dictionary) -> bool: return world.is_perk(c))
+	_cards_toggle.text = "Opportunities (%d)%s" % [count, " · perk!" if news else (" · new!" if count > _cards_seen else "")]
+	_cards_toggle.tooltip_text = "Show the cards: goals, perks and major lines"
+	if news or count > _cards_seen:
+		_cards_toggle.add_theme_color_override("font_color", Style.GOLD)
+	else:
+		_cards_toggle.remove_theme_color_override("font_color")
 
 
 ## A card's title and words: [title, text].
@@ -607,10 +667,15 @@ func _card_panel(card: Dictionary) -> Control:
 	column.add_theme_constant_override("separation", 4)
 	panel.add_child(column)
 	var words := card_text(card)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 8)
+	column.add_child(top)
 	var title := Style.label(words[0], 18, Style.ACCENT if perk else Style.GOLD, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
-	column.add_child(title)
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	top.add_child(title)
+	if not perk:
+		top.add_child(Style.label("+%s" % money(float(card.reward)), 18, Style.GOOD, true))
 	var body := Style.label(words[1], 16, Style.TEXT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
@@ -622,8 +687,6 @@ func _card_panel(card: Dictionary) -> Control:
 		take.tooltip_text = "Free. One perk a quarter." if world.perk_ready() else "One perk a quarter: you can take another after the books close."
 		take.pressed.connect(take_card.bind(int(card.id)))
 		column.add_child(take)
-	else:
-		column.add_child(Style.label("+%s" % money(float(card.reward)), 18, Style.GOOD, true))
 	return panel
 
 
@@ -636,11 +699,10 @@ func _majors_panel() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	panel.add_child(column)
-	column.add_child(Style.label("Major lines", 18, Style.GOLD, true))
-	var hint := Style.label("Join these through your own lines", 15, Style.MUTED)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
-	column.add_child(hint)
+	var heading := Style.label("Major lines", 18, Style.GOLD, true)
+	column.add_child(heading)
+	panel.tooltip_text = "Join each pair of towns through your own lines (any route) for a one-time bonus."
+	var done := 0
 	for i in majors.size():
 		var a := world.city_index(str(majors[i].a))
 		var b := world.city_index(str(majors[i].b))
@@ -649,8 +711,8 @@ func _majors_panel() -> Control:
 		var text := "%s to %s" % [world.cities[a].name, world.cities[b].name]
 		var colour := Style.TEXT
 		if i in world.majors_done:
-			text += ": done"
-			colour = Style.MUTED
+			done += 1
+			continue
 		elif not world.city_open(a) or not world.city_open(b):
 			text += ": later"
 			colour = Style.MUTED
@@ -660,6 +722,8 @@ func _majors_panel() -> Control:
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.custom_minimum_size = Vector2(CARDS_W - 44.0, 0)
 		column.add_child(row)
+	if done > 0:
+		heading.text = "Major lines (%d of %d done)" % [done, majors.size()]
 	return panel
 
 
@@ -980,7 +1044,7 @@ func _show_report(report: Dictionary) -> void:
 		column.add_child(ahead)
 	add_child(card)
 	card.reset_size()
-	card.position = Vector2(maxf(8.0, size.x - CARDS_W - card.size.x - 24.0), TOP_BAR + 16.0)
+	card.position = Vector2(maxf(8.0, size.x - right_width() - card.size.x - 12.0), TOP_BAR + 56.0)
 	_report = card
 	_report_left = REPORT_SECONDS
 
@@ -1016,7 +1080,7 @@ func _show_banner(title: String, text: String, seconds: float) -> void:
 	if _goal_box != null:
 		goal_size = _goal_box.size.max(_goal_box.get_combined_minimum_size())
 	var left := _goal_box.position.x + goal_size.x + 8.0 if _goal_box != null else 8.0
-	var right := size.x - CARDS_W - 16.0
+	var right := size.x - right_width() - 4.0
 	if card.size.x <= right - left:
 		card.position = Vector2(left + (right - left - card.size.x) / 2.0, TOP_BAR + 24.0)
 	else:
@@ -1178,6 +1242,9 @@ func demo(seconds: float, screen: String, select: int) -> void:
 			_show_bankrupt()
 		"live":
 			_live_bot = bot
+		"hidden":
+			if not cards_hidden:
+				toggle_cards()
 		"event":
 			# A hard winter now, with a coal boom forecast (for the screenshots).
 			world.event = {"kind": "winter", "good": "", "city": -1}

@@ -3,7 +3,7 @@ extends RefCounted
 ## the Music and Effects buses exist and the volume settings drive them, a sound repeated
 ## too fast is skipped, unknown ids are skipped, railroad events map to the right sounds,
 ## a live railroad plays them, and the Settings panel works on a test settings file,
-## never the player's. (No music yet: the owner's Suno theme comes later.)
+## never the player's. The owner's theme, Rail of Light, loads, loops and plays.
 
 const Game := preload("res://scripts/game.gd")
 const USED := ["click", "error", "fixed", "star", "win", "lose", "whistle", "track", "cash", "bell", "clank", "sold", "bankrupt"]
@@ -19,6 +19,10 @@ func run(t) -> void:
 			t.check(USED.has(file.get_basename()), "audio/sfx/%s is a sound the game uses" % file)
 
 	t.check(AudioServer.get_bus_index("Music") >= 0 and AudioServer.get_bus_index("Effects") >= 0, "the Music and Effects buses exist")
+	t.check(audio.has_track("rail_of_light"), "the theme, Rail of Light, loads")
+	var track: AudioStream = load("res://audio/music/rail_of_light.mp3")
+	t.check(track.get("loop") == true, "the theme loops")
+	t.check(audio.play_music("rail_of_light") and audio.current_track == "rail_of_light", "the theme plays")
 	t.check(not audio.play_music("no_such_song"), "an unknown track is refused")
 
 	t.check(not audio.play("no_such_sound"), "an unknown sound is skipped")

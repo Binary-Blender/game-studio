@@ -149,7 +149,7 @@ Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the year
 - Bankruptcy (back to the last region checkpoint) and unlocking the second region.
 - Autosave and Continue.
 - Placeholder art: Boomtown's Blender buildings for the towns, code-drawn toy trains.
-  No music yet (the owner's Suno theme comes later).
+  The owner's Suno theme, "Rail of Light" (0.5).
 
 ## First release (1.0) scope
 About six regions; coal and ports; four locomotive eras; three kinds of trouble
