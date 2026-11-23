@@ -25,6 +25,9 @@ const Art := preload("res://scripts/art.gd")
 const NO_CELL := Vector2i(-99, -99)
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 3.0
+## Town labels are full size once a tile's half-width is at least this many pixels
+## (zoomed in); zoomed out, they shrink with the map.
+const LABEL_FULL_HALF := 32.0
 ## Where a city's buildings stand, around its station (nearest first).
 const TOWN_CELLS := [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 const TOWN_COUNT := [0, 2, 4, 6]
@@ -848,9 +851,11 @@ func _label_signature() -> String:
 	return "|".join(parts)
 
 
-## A city's plate, one compact row: its name, then a filled crate and count for each good
-## it makes (on hand), an outline for each good it wants, and (on a line) a figure and the
-## passengers waiting. Pointed at, picked or dragged from, it spells "wants" out too.
+## A city's label: its name on one plate and, just below, its trade on another: a filled
+## crate and count for each good it makes (on hand), an outline for each good it wants, and
+## (on a line) a figure and the passengers waiting. Pointed at, picked or dragged from, it
+## spells "wants" out too. Labels scale with the map (see label_scale()), so zooming out
+## doesn't bury the map under them.
 func _draw_city_label(cv: CanvasItem, index: int) -> void:
 	if not interactive:
 		return
@@ -858,35 +863,53 @@ func _draw_city_label(cv: CanvasItem, index: int) -> void:
 	var open := world.city_open(index)
 	var c := tile_to_pos(Vector2(world.city_cell(index))) + Vector2(0, half.y * 0.9)
 	var highlight := index == hover_city or index == drag_from or index == selected_city
-	var pieces := [["name", Style.TEXT if open else Style.MUTED, str(city.name)]]
+	var k := label_scale()
+	var alpha := 0.85 if open else 0.6
+	var top := _plate(cv, c, [["name", Style.TEXT if open else Style.MUTED, str(city.name)]], alpha, highlight, k)
+	var trade := []
 	for good: String in city.makes:
-		pieces.append(["made", good_colour(good), str(int(city.stock.get(good, 0.0)))])
+		trade.append(["made", good_colour(good), str(int(city.stock.get(good, 0.0)))])
 	if highlight:
-		pieces.append(["word", Style.MUTED, "wants"])
+		trade.append(["word", Style.MUTED, "wants"])
 	for good: String in city.wants:
-		pieces.append(["wanted", good_colour(good), ""])
+		trade.append(["wanted", good_colour(good), ""])
 	if open and served(index):
-		pieces.append(["people", Style.MUTED if city.passengers < 25.0 else Style.GOLD, str(int(city.passengers))])
-	_plate(cv, c, pieces, 0.85 if open else 0.6, highlight)
+		trade.append(["people", Style.MUTED if city.passengers < 25.0 else Style.GOLD, str(int(city.passengers))])
+	var size := float(Style.px(15)) * k
+	_plate(cv, Vector2(c.x, top.end.y + 2.0 * k + (size + 6.0 * k) / 2.0), trade, alpha, false, k)
+
+
+## How big the towns' labels are drawn: full size when zoomed in (a tile at least
+## LABEL_FULL_HALF pixels across, per half), smaller as the map shrinks, so the labels
+## keep their size against the map.
+func label_scale() -> float:
+	return clampf(half.x / LABEL_FULL_HALF, 0.4, 1.0)
 
 
 ## Draws `pieces` ([kind, colour, text]; kind "name", "made", "word", "wanted" or
-## "people") in a row on a dark plate with rounded ends, centred on `at`.
-func _plate(cv: CanvasItem, at: Vector2, pieces: Array, alpha: float, highlight: bool) -> void:
-	var size := Style.px(15)
-	var name_size := Style.px(18)
+## "people") in a row on a dark plate with rounded ends, centred on `at`, at scale `k`.
+## Returns the plate's rectangle.
+func _plate(cv: CanvasItem, at: Vector2, pieces: Array, alpha: float, highlight: bool, k: float) -> Rect2:
+	var size := maxi(1, roundi(Style.px(15) * k))
+	var name_size := maxi(1, roundi(Style.px(18) * k))
 	var font := Style.font(true)
 	var box := float(size) * 0.8
-	var gap := 5.0
+	var gap := 5.0 * k
+	var pad := 7.0 * k
 	var width := 0.0
+	var tallest := 0
 	for piece: Array in pieces:
-		width += _piece_width(piece, font, size, name_size, box) + (gap * 2.0 if piece[0] == "name" else gap)
-	width -= gap * 2.0 if pieces.size() == 1 else gap
-	var height := float(name_size) + 8.0
-	var rect := Rect2(at + Vector2(-width / 2.0 - 8.0, -height / 2.0), Vector2(width + 16.0, height))
+		width += _piece_width(piece, font, size, name_size, box) + gap
+		tallest = maxi(tallest, name_size if piece[0] == "name" else size)
+	width -= gap
+	var height := float(tallest) + 6.0 * k
+	var rect := Rect2(at + Vector2(-width / 2.0 - pad, -height / 2.0), Vector2(width + pad * 2.0, height))
+	if pieces.is_empty():
+		return rect
 	Style.box(Color(Style.PANEL, alpha), int(height / 2.0), Style.GOLD if highlight else Color.TRANSPARENT, 2 if highlight else 0, 0).draw(cv.get_canvas_item(), rect)
-	var x := rect.position.x + 8.0
+	var x := rect.position.x + pad
 	var mid := rect.position.y + height / 2.0
+	var thin := maxf(1.0, k)
 	for piece: Array in pieces:
 		var colour: Color = piece[1]
 		match piece[0]:
@@ -894,21 +917,23 @@ func _plate(cv: CanvasItem, at: Vector2, pieces: Array, alpha: float, highlight:
 				cv.draw_string(font, Vector2(x, mid + name_size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size, colour)
 			"made":
 				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), colour)
-				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), Style.TEXT, false, 1.0)
-				cv.draw_string(font, Vector2(x + box + 3.0, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
+				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), Style.TEXT, false, thin)
+				cv.draw_string(font, Vector2(x + box + 3.0 * k, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
 			"word":
 				cv.draw_string(font, Vector2(x, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
 			"wanted":
 				# A light rim inside and out, so a dark good (coal) shows on the dark plate.
-				cv.draw_rect(Rect2(x, mid - box / 2.0, box, box), Style.MUTED, false, 1.0)
-				cv.draw_rect(Rect2(x + 1.5, mid - box / 2.0 + 1.5, box - 3.0, box - 3.0), colour, false, 3.0)
-				cv.draw_rect(Rect2(x + 4.0, mid - box / 2.0 + 4.0, box - 8.0, box - 8.0), Style.MUTED, false, 1.0)
+				var b := box
+				cv.draw_rect(Rect2(x, mid - b / 2.0, b, b), Style.MUTED, false, thin)
+				cv.draw_rect(Rect2(x + 1.5 * k, mid - b / 2.0 + 1.5 * k, b - 3.0 * k, b - 3.0 * k), colour, false, 3.0 * k)
+				cv.draw_rect(Rect2(x + 4.0 * k, mid - b / 2.0 + 4.0 * k, b - 8.0 * k, b - 8.0 * k), Style.MUTED, false, thin)
 			"people":
 				# A little figure: a head over shoulders, then the count.
 				cv.draw_circle(Vector2(x + box / 2.0, mid - box * 0.22), box * 0.2, colour)
 				cv.draw_rect(Rect2(x + box * 0.18, mid + box * 0.02, box * 0.64, box * 0.4), colour)
-				cv.draw_string(font, Vector2(x + box + 2.0, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
-		x += _piece_width(piece, font, size, name_size, box) + (gap * 2.0 if piece[0] == "name" else gap)
+				cv.draw_string(font, Vector2(x + box + 2.0 * k, mid + size * 0.35), piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+		x += _piece_width(piece, font, size, name_size, box) + gap
+	return rect
 
 
 func _piece_width(piece: Array, font: Font, size: int, name_size: int, box: float) -> float:
@@ -916,7 +941,7 @@ func _piece_width(piece: Array, font: Font, size: int, name_size: int, box: floa
 		"name":
 			return font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
 		"made", "people":
-			return box + 3.0 + font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			return box * 1.2 + font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		"word":
 			return font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	return box

@@ -270,6 +270,10 @@ func run(t) -> void:
 	t.check(game.board.zoom > zoom_before, "scrolling zooms in")
 	game.board.zoom_at(game.size / 2.0, 0.01)
 	t.check(game.board.zoom == game.board.MIN_ZOOM, "zoom stops at its limits")
+	var label_out: float = game.board.label_scale()
+	game.board.zoom_at(game.size / 2.0, 100.0)
+	t.check(game.board.label_scale() == 1.0 and label_out < 1.0, "town labels are full size zoomed in and shrink with the map zoomed out (%.2f)" % label_out)
+	game.board.zoom_at(game.size / 2.0, 0.01)
 
 	# The money buttons.
 	var bonds: int = world.bonds

@@ -3,6 +3,15 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.7.2
+
+Town labels that keep to their towns.
+- The goods sit on a small second row under the town's name.
+- Labels now shrink with the map as you zoom out, keeping the size they have zoomed in
+  against the towns around them, instead of staying the same size on screen and
+  covering the map. (Zoomed out, they may be smaller than the usual 18 px text floor:
+  zoom in to read them.)
+
 ## 0.7.1
 
 Smaller town labels, so they block less of the map.
