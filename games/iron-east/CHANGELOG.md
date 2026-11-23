@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.1
+
+From the playtest of 0.2: "I couldn't build trains."
+- The range upgrade was called "Engines", which read as buying locomotives: it's now
+  **Longer hauls**, and its tooltip starts "Not a train".
+- The **Buy Grasshopper / Buy Pioneer** buttons are always in view (except while a town's
+  trade is showing). With no line picked, they say to click a line's track first.
+- Clicking track picks its line even right next to a town; only a click on the station
+  itself picks the town. (In 0.2 a click near a town took the town, so the only way to
+  pick a line was the middle of its track.)
+- A picked town's hint says how to buy trains for its lines.
+
 ## 0.2.0
 
 From the playtest: too easy, and it didn't matter which towns you connected. Now it does.

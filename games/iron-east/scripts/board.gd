@@ -176,10 +176,11 @@ func pos_to_cell(p: Vector2) -> Vector2i:
 
 
 ## The city at (or right next to) a screen point, or -1: towns are generous targets.
-func city_at(p: Vector2) -> int:
+## `reach` (tiles): 1.3 by default; 0.6 is the station itself.
+func city_at(p: Vector2, reach := 1.3) -> int:
 	var t := pos_to_tile(p)
 	var best := -1
-	var best_d := 1.3
+	var best_d := reach
 	for i in world.cities.size():
 		var d := t.distance_to(Vector2(world.city_cell(i)))
 		if d < best_d:
@@ -261,8 +262,9 @@ func move_to(p: Vector2) -> void:
 	hover_cell = pos_to_cell(p)
 
 
-## A left press: on a broken train, fix it; on a city, start a line; on track, pick that
-## line; anywhere else, start dragging the view.
+## A left press: on a broken train, fix it; on a station, start a line (or, let go there,
+## pick the town); on a train or track, pick that line, even close to a town; near a
+## town, start a line from it; anywhere else, start dragging the view.
 func press(p: Vector2) -> void:
 	move_to(p)
 	_press_at = p
@@ -271,16 +273,18 @@ func press(p: Vector2) -> void:
 		if world.click_train(train) == "fixed":
 			acted.emit("fixed", {"train": train})
 		return
-	var city := city_at(p)
+	var city := city_at(p, 0.6)
+	if city < 0:
+		var line := line_at(p) if train < 0 else int(world.trains[train].line)
+		if line >= 0:
+			select_line(line)
+			return
+		city = city_at(p)
 	if city >= 0:
 		if not world.city_open(city):
 			refused.emit("%s opens with the %s region" % [world.cities[city].name, world.map.regions[world.cities[city].region].name])
 			return
 		drag_from = city
-		return
-	var line := line_at(p) if train < 0 else int(world.trains[train].line)
-	if line >= 0:
-		select_line(line)
 		return
 	_panning = true
 	_pan_moved = 0.0

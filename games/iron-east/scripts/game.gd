@@ -338,9 +338,9 @@ func _update_bottom() -> void:
 	for id: String in _loco_buttons:
 		var loco: Dictionary = world.locomotive(id)
 		var b: Button = _loco_buttons[id]
-		b.visible = line >= 0
+		b.visible = town < 0   # always offered, except while a town's trade is showing
 		var built := int(loco.year) <= world.year
-		b.text = "%s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
+		b.text = "Buy %s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
 		b.disabled = not built or world.state != "playing"
 		b.tooltip_text = "%s: carries %d passengers and %d crates at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.crates), float(loco.speed), money(float(loco.running))]
 	var options: Array = world.industry_options(town) if town >= 0 else []
@@ -350,13 +350,13 @@ func _update_bottom() -> void:
 	_industry_button.tooltip_text = "Start a works here: the town makes a new good from now on (%d crates to start, %d more a quarter). One per town." % [int(world.rules.industry.stock), int(world.rules.industry.refill)]
 	var next := world.next_engine()
 	if next.is_empty():
-		_engine_button.text = "Engines\nthe best"
+		_engine_button.text = "Longer hauls\nthe longest"
 		_engine_button.disabled = true
-		_engine_button.tooltip_text = "Your engines are the best there are: crates ride up to %d lines." % world.engine_range()
+		_engine_button.tooltip_text = "Crates already ride as far as they can: up to %d lines." % world.engine_range()
 	else:
-		_engine_button.text = "Engines\n%s" % money(float(next.cost))
+		_engine_button.text = "Longer hauls\n%s" % money(float(next.cost))
 		_engine_button.disabled = world.state != "playing"
-		_engine_button.tooltip_text = "Better engines: crates may ride up to %d lines instead of %d, changing trains where lines meet. Every line a crate rides adds to its pay." % [int(next.range), world.engine_range()]
+		_engine_button.tooltip_text = "Not a train: lets crates ride up to %d lines instead of %d, changing trains where lines meet, to reach buyers farther away. Farther pays more." % [int(next.range), world.engine_range()]
 	var bond := float(world.rules.bonds.size)
 	_bond_button.text = "Borrow\n%s" % money(bond)
 	_bond_button.disabled = world.bonds >= world.bond_limit() or world.state != "playing"
@@ -394,13 +394,13 @@ func _update_info() -> void:
 		_info.add_theme_color_override("font_color", Style.GOLD)
 		return
 	if board.selected_city >= 0:
-		_info.text = "Crates go to towns that want them (the outlines), changing trains where lines meet, up to %d %s. Right-click to deselect." % [world.engine_range(), "line" if world.engine_range() == 1 else "lines"]
+		_info.text = "To buy trains, click a line's track. Crates go to towns that want them (the outlines), up to %d %s away." % [world.engine_range(), "line" if world.engine_range() == 1 else "lines"]
 	elif world.lines.is_empty():
 		_info.text = "Drag from a town to one that wants what it makes (the crates under each name). Click a town for its trade."
 	elif board.selected_line >= 0:
-		_info.text = "Buy a locomotive for this line; it runs back and forth by itself. Right-click to deselect."
+		_info.text = "Buy a train for this line (the Buy buttons); it runs back and forth by itself. Right-click to deselect."
 	elif world.trains.is_empty():
-		_info.text = "Click a line's track, then buy a locomotive to run on it."
+		_info.text = "Click a line's track, then Buy a train to run on it. Lines without trains earn nothing."
 	else:
 		_info.text = "Click track to pick a line. Drag the map to look around; scroll to zoom."
 
@@ -498,6 +498,9 @@ func build_industry(town: int, good: String) -> void:
 
 
 func buy_train(loco_id: String) -> void:
+	if board.selected_line < 0:
+		_on_refused("Click a line's track first, then buy its train" if not world.lines.is_empty() else "Drag from town to town to lay a line first")
+		return
 	var result := world.add_train(board.selected_line, loco_id)
 	if result != "added":
 		_on_refused(result)
@@ -597,7 +600,7 @@ func _handle_events() -> void:
 			"breakdown":
 				_say("A train broke down! Click it to fix it.", 5.0)
 			"engines":
-				_say("Better engines: crates can now ride up to %d lines." % int(e.range), 5.0)
+				_say("Longer hauls: crates can now ride up to %d lines to a buyer." % int(e.range), 5.0)
 			"industry":
 				_say("%s now makes %s." % [world.cities[int(e.city)].name, str(world.good_info(str(e.good)).name).to_lower()], 5.0)
 				board.popup(Vector2(world.city_cell(int(e.city))), "-%s" % money(float(e.cost)), Style.BAD)
