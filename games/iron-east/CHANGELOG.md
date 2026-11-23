@@ -3,6 +3,11 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.4
+
+- "Fortune" is now **Score**, shown without a dollar sign (it was never money to
+  spend): in the top bar, on the bankruptcy card, and as **Best scores** on the title.
+
 ## 0.2.3
 
 - The **Pioneer** (from 1836) carries 2 crates a stop; the Grasshopper still carries 1.

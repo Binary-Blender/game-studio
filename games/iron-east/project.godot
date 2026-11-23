@@ -8,7 +8,7 @@ config_version=5
 
 config/name="Iron East"
 config/description="Build a railroad empire. Don't go broke."
-config/version="0.2.3"
+config/version="0.2.4"
 run/main_scene="res://main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="BinaryBlender/IronEast"

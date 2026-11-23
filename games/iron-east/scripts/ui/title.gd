@@ -129,17 +129,17 @@ func _best_fortunes(saves: Node) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	card.add_child(column)
-	column.add_child(Style.label("Best fortunes", 24, Style.GOLD, true))
+	column.add_child(Style.label("Best scores", 24, Style.GOLD, true))
 	var top: Array = saves.data.top
 	if top.is_empty():
-		var none := Style.label("None yet: your railroad's\nhighest fortune lands here.", 18, Style.MUTED)
+		var none := Style.label("None yet: your railroad's\nbest score lands here.", 18, Style.MUTED)
 		column.add_child(none)
 	for i in top.size():
 		var entry: Dictionary = top[i]
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
 		line.add_child(Style.label("%d." % (i + 1), 20, Style.MUTED))
-		var amount := Style.label(Game.money(float(entry.fortune)), 20, Style.TEXT, true)
+		var amount := Style.label(Game.score_text(float(entry.fortune)), 20, Style.TEXT, true)
 		amount.custom_minimum_size = Vector2(150, 0)
 		line.add_child(amount)
 		line.add_child(Style.label(str(entry.date), 18, Style.MUTED))

@@ -248,9 +248,9 @@ func run(t) -> void:
 	game._process(0.2)
 	t.check(world.state == "bankrupt" and game.phase == "bankrupt", "running out of cash and credit is bankruptcy")
 	t.check(saves.data.top.size() == 1 and saves.data.top[0].run == world.run_id, "the railroad's best fortune is recorded, once")
-	t.check(game._fortune.text == "Fortune $0", "the shares of a bankrupt railroad are worth nothing")
+	t.check(game._fortune.text == "Score 0", "the shares of a bankrupt railroad are worth nothing: the score is 0 (and shown without a dollar sign)")
 	var card_words: Array = game._overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-	t.check(card_words.has("Your shares are worthless now.") and card_words.any(func(w: String) -> bool: return w.begins_with("Your best fortune, $")), "the card says the shares are gone and the best fortune is kept")
+	t.check(card_words.has("Your shares are worthless now.") and card_words.any(func(w: String) -> bool: return w.begins_with("Your best score, ") and not "$" in w), "the card says the shares are gone and the best score is kept")
 	t.check(int(saves.data.railroad.unlocked) == 1 and saves.data.railroad.lines.is_empty(), "the save goes back to the checkpoint, so Continue isn't a dead end")
 	var again: Button = null
 	for b: Node in game._overlay.find_children("*", "Button", true, false):

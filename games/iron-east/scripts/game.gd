@@ -170,7 +170,7 @@ func _build_top_bar() -> void:
 	_price.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_price)
 	_fortune = Style.label("", 20, Style.GOLD, true)
-	_fortune.tooltip_text = "Your fortune: your shares at today's price. Your best is your score. If the railroad goes bankrupt, the shares are worthless."
+	_fortune.tooltip_text = "Your score: what your shares are worth at today's share price. It isn't money to spend. Your best is kept on the title screen; if the railroad goes bankrupt, your shares are worthless."
 	_fortune.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_fortune)
 	var spacer := Control.new()
@@ -268,6 +268,12 @@ func _build_bottom_bar() -> void:
 	row.add_child(_share_button)
 
 
+## The score: what the player's shares are worth (fortune(), in $1,000s), shown as plain
+## points, never as dollars: it isn't money the player can spend.
+static func score_text(fortune: float) -> String:
+	return Style.thousands(maxi(0, roundi(fortune * 1000.0)))
+
+
 static func money(thousands: float) -> String:
 	var dollars := roundi(thousands * 1000.0)
 	return ("-$" if dollars < 0 else "$") + Style.thousands(absi(dollars))
@@ -285,12 +291,12 @@ func _update_hud() -> void:
 			var pct := roundi((world.price / before - 1.0) * 100.0)
 			change = "  (%s%d%%)" % ["+" if pct >= 0 else "", pct]
 	_price.text = "Share %s%s" % [_price_text(world.price), change]
-	_fortune.text = "Fortune %s" % money(world.fortune())
+	_fortune.text = "Score %s" % score_text(world.fortune())
 	var g := world.goal()
 	if g.get("has_next", false):
 		_goal.text = "To open %s:\n  %s profit a quarter, %d in a row: %d of %d\n  last quarter: %s" % [g.name, money(g.need_profit), g.need_streak, mini(g.streak, g.need_streak), g.need_streak, money(g.last_profit)]
 	else:
-		_goal.text = "Every region is open.\nGrow your fortune!"
+		_goal.text = "Every region is open.\nGrow your score!"
 	_update_outlook()
 
 
@@ -850,9 +856,9 @@ func _show_bankrupt() -> void:
 	# The railroad's entry in the best fortunes (its best over every try), if it made the list.
 	var listed: Array = _saves.data.top.filter(func(e: Dictionary) -> bool: return e.run == world.run_id and world.run_id != "")
 	if not listed.is_empty():
-		column.add_child(Style.label("Your best fortune, %s in %d, stays on the list%s" % [money(float(listed[0].fortune)), int(listed[0].year), ": a new record!" if best else "."], 22, Style.GOLD, true))
+		column.add_child(Style.label("Your best score, %s in %d, stays on the list%s" % [score_text(float(listed[0].fortune)), int(listed[0].year), ": a new record!" if best else "."], 22, Style.GOLD, true))
 	else:
-		column.add_child(Style.label("Your best fortune: %s (not in the top five)." % money(world.peak_fortune), 22, Style.GOLD, true))
+		column.add_child(Style.label("Your best score: %s (not in the top five)." % score_text(world.peak_fortune), 22, Style.GOLD, true))
 	if checkpoint != null:
 		var again := Style.primary("Try again from %d" % int(checkpoint.year), Vector2(320, 60))
 		again.tooltip_text = "Go back to when your current region opened"

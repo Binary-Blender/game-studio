@@ -77,7 +77,7 @@ game (mechanics only, never its names or art). Agreed, in this order:
 | Bonds | Borrow a fixed sum; pay interest each quarter; repay any time. A limit on how many. |
 | Shares | Issuing one sells it at the market price (cash in, your stake diluted). |
 | Share price | Moves each quarter toward what the company is worth (assets, debt, and recent profit), with a little noise. |
-| Fortune (score) | Your shares x the share price. |
+| Score | Your shares x the share price, shown as plain points (no dollar sign: it isn't money to spend). Your best is kept on the title screen. |
 
 ## Cargo
 - **Passengers**: every city makes them, more in bigger cities; they ride to the other
@@ -121,7 +121,7 @@ Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the year
 ## Prototype scope (0.1): "is the money pressure fun?"
 - The first two regions; two locomotives; passengers and goods.
 - Building lines by dragging; automatic trains; breakdowns.
-- Quarterly reports, bonds, issuing shares, share price, fortune.
+- Quarterly reports, bonds, issuing shares, share price, score.
 - Bankruptcy (back to the last region checkpoint) and unlocking the second region.
 - Autosave and Continue.
 - Placeholder art: Boomtown's Blender buildings for the towns, code-drawn toy trains.
@@ -130,7 +130,7 @@ Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the year
 ## First release (1.0) scope
 About six regions; coal and ports; four locomotive eras; three kinds of trouble
 (breakdowns, washed-out bridges, strikes) plus market panics and booms; Blender trains
-and stations; the owner's theme; local high scores (best fortune).
+and stations; the owner's theme; local high scores (best score).
 
 ## Art direction
 A toy train set on a table: chunky Blender towns and trains, felt-green ground, painted
