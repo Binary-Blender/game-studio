@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.1.1
+
+From the first playtest: a railroad went bankrupt while the fortune still read $97,000,
+with no warning on the way.
+- Bankruptcy makes your shares worthless (Fortune $0). Your best fortune is still your
+  score, and the bankruptcy card says so.
+- The goal panel shows the cash you'll have after this quarter's bills: grey when fine,
+  gold when the bank will have to lend, red when it can't. The game warns the moment it
+  turns red.
+- Dragging a new line warns before you let go if building it would leave too little for
+  the bills.
+
 ## 0.1.0
 
 The first playable prototype, made to answer one question: is the money pressure fun?

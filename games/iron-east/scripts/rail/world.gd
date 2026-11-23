@@ -355,6 +355,36 @@ func quarter_costs() -> float:
 	return _running_costs() + repairs + interest_owed + bonds * _interest_per_quarter() * left
 
 
+## Roughly the cash there'll be once this quarter's bills are paid: today's cash, plus
+## fares for the rest of the quarter at last quarter's pace, minus the bills still to pay
+## (repairs were paid when they were made).
+func cash_at_close() -> float:
+	var left := 1.0 - quarter_time / float(rules.quarter_seconds)
+	var pace := float(history[-1].revenue) if not history.is_empty() else 0.0
+	return cash + pace * left - (quarter_costs() - repairs)
+
+
+## How the quarter's end looks after spending `spend` now: "ok" (the cash covers the
+## bills), "borrow" (it won't, but the bank will lend enough), or "danger" (bankruptcy).
+func outlook(spend := 0.0) -> String:
+	var after := cash_at_close() - spend
+	if after >= 0.0:
+		return "ok"
+	if after + (bond_limit() - bonds) * float(rules.bonds.size) >= 0.0:
+		return "borrow"
+	return "danger"
+
+
+## What building a planned line adds to this quarter: its cost now, plus the upkeep of
+## its new tiles, charged in full at the close.
+func plan_spend(plan: Dictionary) -> float:
+	var fresh := 0
+	for cell: Vector2i in plan.get("path", []):
+		if not track.has(cell):
+			fresh += 1
+	return float(plan.get("cost", 0.0)) + fresh * float(rules.track_upkeep)
+
+
 func _running_costs() -> float:
 	var running := 0.0
 	for train: Dictionary in trains:
@@ -508,6 +538,7 @@ func _end_quarter() -> void:
 			events.append({"kind": "emergency_bond"})
 		if cash < 0.0:
 			state = "bankrupt"
+			price = 0.0   # the shares are worthless (the peak fortune stays the score)
 			events.append({"kind": "bankrupt"})
 			return
 	var g := goal()

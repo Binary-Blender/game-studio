@@ -48,6 +48,11 @@ play the real rules without a window.
   paid when made, but on the books). Then the share price moves, the peak fortune is
   noted, and the region goal is checked.
 - **Bankruptcy**: cash below zero at the close; the bank first lends bonds while it can.
+  The shares are then worthless (price 0); the peak fortune stays the score.
+- **The outlook** (`cash_at_close()`, `outlook(spend)`): today's cash, plus fares for the
+  rest of the quarter at last quarter's pace, minus the bills still due. "ok", "borrow"
+  (the bank would cover it) or "danger" (bankruptcy). The goal panel shows it, the game
+  warns when it turns to danger, and a drag warns before laying track that would cause it.
 - **Goals** count only quarters since the current region opened (`goal_from`).
 - **Share price** moves 40% of the way toward (cash − debt + half the assets + 6 × the
   year's profit) per share, with ±5% noise, never below the floor.

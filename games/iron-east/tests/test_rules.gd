@@ -49,6 +49,11 @@ func run(t) -> void:
 	t.check(w.build_line(1, 0) == "Already connected", "the same pair can't be joined twice")
 	var shared := w.plan_line(0, 2)
 	t.check(shared.ok and shared.cost <= w.plan_line(1, 2).cost + 0.01, "a new line rides existing track for free")
+	var fresh := 0
+	for cell: Vector2i in shared.path:
+		if not w.track.has(cell):
+			fresh += 1
+	t.check(fresh < shared.path.size() and is_equal_approx(w.plan_spend(shared), shared.cost + fresh * float(rules.track_upkeep)), "what a plan adds to the quarter: its cost plus upkeep on its new tiles only")
 	var poor := make()
 	poor.cash = 1.0
 	t.check(poor.build_line(0, 1) == "Not enough money" and poor.lines.is_empty(), "no money, no track")
@@ -192,6 +197,22 @@ func run(t) -> void:
 	sunk.quarter_time = float(rules.quarter_seconds) - 0.05
 	sunk.update(World.TICK)
 	t.check(sunk.state == "bankrupt", "no cash and no credit at the quarter: bankrupt")
+	t.check(sunk.fortune() == 0.0 and sunk.peak_fortune > 0.0, "bankruptcy makes the shares worthless; the peak fortune is kept")
+
+	# --- the outlook: the cash left once the quarter's bills are paid ---
+	var outlook := make()
+	outlook.build_line(0, 1)
+	outlook.add_train(0, "grasshopper")
+	outlook.history.append({"year": 1830, "quarter": 1, "revenue": 40.0, "costs": 0.0, "profit": 0.0, "price": 10.0, "price_before": 10.0})
+	outlook.quarter_time = float(rules.quarter_seconds) / 2.0
+	outlook.repairs = 3.0
+	var bills: float = outlook.quarter_costs() - 3.0
+	t.check(is_equal_approx(outlook.cash_at_close(), outlook.cash + 20.0 - bills), "cash at the close: cash, plus half a quarter's fares at last quarter's pace, minus the bills still due (not repairs already paid)")
+	t.check(outlook.outlook() == "ok", "with cash to spare, the outlook is fine")
+	var short_by: float = outlook.cash_at_close() + 1.0
+	t.check(outlook.outlook(short_by) == "borrow", "spending past it while the bank would lend: borrow")
+	outlook.bonds = outlook.bond_limit()
+	t.check(outlook.outlook(short_by) == "danger", "and with no credit left: danger")
 	t.check(sunk.build_line(0, 1) != "built" and sunk.add_train(0, "grasshopper") != "added", "a bankrupt railroad can't build")
 	var time_before := sunk.quarter_time
 	sunk.update(5.0)

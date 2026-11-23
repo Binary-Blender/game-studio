@@ -9,6 +9,7 @@ const Main := preload("res://scripts/main.gd")
 const Game := preload("res://scripts/game.gd")
 const Title := preload("res://scripts/ui/title.gd")
 const World := preload("res://scripts/rail/world.gd")
+const Style := preload("res://scripts/ui/style.gd")
 const PATH := "user://test_saves/screens_railroad.json"
 
 
@@ -61,6 +62,35 @@ func run(t) -> void:
 	t.check(game._loco_buttons.pioneer.disabled and game._loco_buttons.pioneer.text.contains("1836"), "a later locomotive says when it comes")
 	game._loco_buttons.grasshopper.pressed.emit()
 	t.check(world.trains.size() == 1 and world.trains[0].line == 0, "the button puts a train on the line")
+
+	# The outlook under the goal, and warnings before money trouble, not after.
+	game._process(0.0)
+	t.check(game._close.text.begins_with("Cash after this quarter's bills") and game._close.get_theme_color("font_color") == Style.MUTED, "the goal panel shows the cash left after the quarter's bills")
+	var saved_cash: float = world.cash
+	world.cash = world.quarter_costs() - 5.0
+	game._process(0.0)
+	t.check(game._close.text.contains("bank will lend") and game._close.get_theme_color("font_color") == Style.GOLD, "short, with credit: it says the bank will cover it")
+	world.bonds = world.bond_limit()
+	game._process(0.0)
+	t.check(game._close.text.contains("won't lend") and game._close.get_theme_color("font_color") == Style.BAD, "short, with no credit: it says so in red")
+	t.check(game._notice.begins_with("Danger"), "and the moment it turns to danger, the game warns out loud")
+	game._notice_left = 0.0
+	world.cash = 500.0
+	game._process(0.0)
+	world.cash = world.quarter_costs() - 5.0
+	game._process(0.0)
+	t.check(game._notice_left <= 0.0, "hovering near the line, it warns only once a quarter")
+	game.board.press(game.board.tile_to_pos(Vector2(world.city_cell(2))))
+	game.board.move_to(philly)
+	var line_cost: float = world.plan_line(2, 0).cost
+	world.cash = line_cost + world.quarter_costs() * 0.5   # enough to build, not to run it
+	game._say("Track laid for $9,000.")
+	game._update_info()
+	t.check(game._info.text.begins_with("Careful") and game._info.get_theme_color("font_color") == Style.BAD, "dragging a line you can't afford to run warns before you let go, even over another message")
+	game.board.cancel()
+	world.bonds = 0
+	world.cash = saved_cash
+	game._notice_left = 0.0
 
 	# Right-click deselects; clicking the track picks the line again; a drag that goes
 	# nowhere is dropped.
@@ -166,6 +196,9 @@ func run(t) -> void:
 	game._process(0.2)
 	t.check(world.state == "bankrupt" and game.phase == "bankrupt", "running out of cash and credit is bankruptcy")
 	t.check(saves.data.top.size() == 1 and saves.data.top[0].run == world.run_id, "the railroad's best fortune is recorded, once")
+	t.check(game._fortune.text == "Fortune $0", "the shares of a bankrupt railroad are worth nothing")
+	var card_words: Array = game._overlay.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	t.check(card_words.has("Your shares are worthless now.") and card_words.any(func(w: String) -> bool: return w.begins_with("Your best fortune, $")), "the card says the shares are gone and the best fortune is kept")
 	t.check(int(saves.data.railroad.unlocked) == 1 and saves.data.railroad.lines.is_empty(), "the save goes back to the checkpoint, so Continue isn't a dead end")
 	var again: Button = null
 	for b: Node in game._overlay.find_children("*", "Button", true, false):

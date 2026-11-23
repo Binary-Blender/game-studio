@@ -33,6 +33,11 @@ var _quarter_bar: ProgressBar
 var _price: Label
 var _fortune: Label
 var _goal: Label
+## Under the goal: the cash expected once the quarter's bills are paid, coloured by
+## world.outlook(), so trouble shows before the books close.
+var _close: Label
+## The quarter ("year|quarter") the danger warning was last given in: once a quarter.
+var _warned := ""
 var _info: Label
 var _line_label: Label
 var _speed_buttons := {}
@@ -71,6 +76,7 @@ func _ready() -> void:
 ## Starts a railroad: a new one, or one from a save (`saved`, a World.to_dict()).
 func start(saved: Dictionary = {}, seed_value: int = 0) -> void:
 	world = World.new()
+	_warned = ""
 	if saved.is_empty():
 		world.setup(DB.map(), DB.rules(), seed_value if seed_value != 0 else randi())
 		world.run_id = "%08x%08x" % [randi(), int(Time.get_unix_time_from_system()) & 0xffffffff]
@@ -148,7 +154,7 @@ func _build_top_bar() -> void:
 	_price.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_price)
 	_fortune = Style.label("", 20, Style.GOLD, true)
-	_fortune.tooltip_text = "Your fortune: your shares at today's price. It's your score."
+	_fortune.tooltip_text = "Your fortune: your shares at today's price. Your best is your score. If the railroad goes bankrupt, the shares are worthless."
 	_fortune.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_fortune)
 	var spacer := Control.new()
@@ -176,8 +182,13 @@ func _build_goal() -> void:
 	box.position = Vector2(12, TOP_BAR + 10)
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(box)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	box.add_child(column)
 	_goal = Style.label("", 18)
-	box.add_child(_goal)
+	column.add_child(_goal)
+	_close = Style.label("", 18)
+	column.add_child(_close)
 
 
 func _build_bottom_bar() -> void:
@@ -242,6 +253,32 @@ func _update_hud() -> void:
 		_goal.text = "To open %s:\n  profit this year %s of %s\n  profitable quarters in a row %d of %d" % [g.name, money(g.annual), money(g.need_annual), g.streak, g.need_streak]
 	else:
 		_goal.text = "Every region is open.\nGrow your fortune!"
+	_update_outlook()
+
+
+## The cash expected at the quarter's end, and a warning the moment it turns to danger.
+func _update_outlook() -> void:
+	_close.visible = world.state == "playing"
+	if not _close.visible:
+		return
+	var outlook := world.outlook()
+	var text := "Cash after this quarter's bills: about %s" % money(world.cash_at_close())
+	match outlook:
+		"ok":
+			_close.add_theme_color_override("font_color", Style.MUTED)
+		"borrow":
+			text += "\nShort: the bank will lend to cover it."
+			_close.add_theme_color_override("font_color", Style.GOLD)
+		"danger":
+			text += "\nNot enough, and the bank won't lend more!\nEarn more, or sell a share."
+			_close.add_theme_color_override("font_color", Style.BAD)
+	_close.text = text
+	_close.tooltip_text = "Today's cash, plus fares for the rest of the quarter at last quarter's pace, minus the bills: running the trains, track upkeep and bond interest."
+	var now := "%d|%d" % [world.year, world.quarter]
+	if outlook == "danger" and _warned != now:
+		_warned = now
+		_say("Danger: at this rate the railroad can't pay its bills this quarter. Sell a share, or stop spending.", 6.0)
+		_audio.play("error")
 
 
 ## A share's price (in $1,000s like all money).
@@ -290,13 +327,24 @@ func _update_info() -> void:
 		_info.add_theme_color_override("font_color", Style.BAD)
 		return
 	_info.add_theme_color_override("font_color", Style.MUTED)
+	# While dragging, the line's hint and any money warning come before other messages.
+	if board.drag_from >= 0:
+		_info.text = "Let go on another city to lay track from %s. Right-click to cancel." % world.cities[board.drag_from].name
+		var plan: Dictionary = board.current_plan()
+		if plan.get("ok", false):
+			match world.outlook(world.plan_spend(plan)):
+				"borrow":
+					_info.text = "This would leave too little for the quarter's bills: you'd have to borrow."
+					_info.add_theme_color_override("font_color", Style.GOLD)
+				"danger":
+					_info.text = "Careful: this would leave too little for the quarter's bills, and the bank won't lend more. Bankruptcy!"
+					_info.add_theme_color_override("font_color", Style.BAD)
+		return
 	if _notice_left > 0.0:
 		_info.text = _notice
 		_info.add_theme_color_override("font_color", Style.GOLD)
 		return
-	if board.drag_from >= 0:
-		_info.text = "Let go on another city to lay track from %s. Right-click to cancel." % world.cities[board.drag_from].name
-	elif world.lines.is_empty():
+	if world.lines.is_empty():
 		_info.text = "Drag from one city to another to lay track. Hills cost more and rivers need bridges."
 	elif board.selected_line >= 0:
 		_info.text = "Buy a locomotive for this line; it runs back and forth by itself. Right-click to deselect."
@@ -584,7 +632,6 @@ func _rebuild_ui() -> void:
 
 func _show_bankrupt() -> void:
 	phase = "bankrupt"
-	var peak := world.peak_fortune
 	# Saving a bankrupt railroad keeps its peak in the best fortunes and puts the
 	# checkpoint back as the railroad to continue, so Continue on the title is the same
 	# as Try again here, never a railroad that's already bankrupt.
@@ -596,7 +643,13 @@ func _show_bankrupt() -> void:
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size = Vector2(520, 0)
 	column.add_child(words)
-	column.add_child(Style.label("Your fortune at its peak: %s%s" % [money(peak), "  (a new best!)" if best else ""], 22, Style.GOLD, true))
+	column.add_child(Style.label("Your shares are worthless now.", 20, Style.MUTED))
+	# The railroad's entry in the best fortunes (its best over every try), if it made the list.
+	var listed: Array = _saves.data.top.filter(func(e: Dictionary) -> bool: return e.run == world.run_id and world.run_id != "")
+	if not listed.is_empty():
+		column.add_child(Style.label("Your best fortune, %s in %d, stays on the list%s" % [money(float(listed[0].fortune)), int(listed[0].year), ": a new record!" if best else "."], 22, Style.GOLD, true))
+	else:
+		column.add_child(Style.label("Your best fortune: %s (not in the top five)." % money(world.peak_fortune), 22, Style.GOLD, true))
 	if checkpoint != null:
 		var again := Style.primary("Try again from %d" % int(checkpoint.year), Vector2(320, 60))
 		again.tooltip_text = "Go back to when your current region opened"
@@ -641,6 +694,7 @@ func demo(seconds: float, screen: String, select: int) -> void:
 				_report_left = 9999.0
 		"bankrupt":
 			world.state = "bankrupt"
+			world.price = 0.0
 			world.history.append({"year": world.year, "quarter": world.quarter, "revenue": 0.0, "costs": 0.0, "profit": 0.0, "price": world.price, "price_before": world.price})
 			_show_bankrupt()
 		"live":
