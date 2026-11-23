@@ -63,6 +63,7 @@ func run(t) -> void:
 	t.check(world.lines.size() == 1 and world.cash < cash, "letting go on it lays the track")
 	t.check(game.board.selected_line == 0, "the new line is selected")
 	t.check(game._loco_buttons.grasshopper.visible and not game._loco_buttons.grasshopper.disabled, "a locomotive can be bought for it")
+	t.check(game._fortune.text == "Score 0", "a new railroad's score starts at 0")
 	t.check(game._loco_buttons.pioneer.disabled and game._loco_buttons.pioneer.text.contains("1836"), "a later locomotive says when it comes")
 	game._loco_buttons.grasshopper.pressed.emit()
 	t.check(world.trains.size() == 1 and world.trains[0].line == 0, "the button puts a train on the line")

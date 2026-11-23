@@ -3,6 +3,11 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.5
+
+- The score starts at **0**: it's what your shares have gained since the railroad began
+  (it used to start at 60,000, their starting value). Best scores show the same way.
+
 ## 0.2.4
 
 - "Fortune" is now **Score**, shown without a dollar sign (it was never money to

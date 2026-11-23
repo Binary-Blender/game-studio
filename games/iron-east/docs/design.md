@@ -77,7 +77,7 @@ game (mechanics only, never its names or art). Agreed, in this order:
 | Bonds | Borrow a fixed sum; pay interest each quarter; repay any time. A limit on how many. |
 | Shares | Issuing one sells it at the market price (cash in, your stake diluted). |
 | Share price | Moves each quarter toward what the company is worth (assets, debt, and recent profit), with a little noise. |
-| Score | Your shares x the share price, shown as plain points (no dollar sign: it isn't money to spend). Your best is kept on the title screen. |
+| Score | What your shares have gained since the start (shares x the share price, less their starting value), from 0, shown as plain points (no dollar sign: it isn't money to spend). Your best is kept on the title screen. |
 
 ## Cargo
 - **Passengers**: every city makes them, more in bigger cities; they ride to the other

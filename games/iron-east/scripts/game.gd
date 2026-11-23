@@ -170,7 +170,7 @@ func _build_top_bar() -> void:
 	_price.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_price)
 	_fortune = Style.label("", 20, Style.GOLD, true)
-	_fortune.tooltip_text = "Your score: what your shares are worth at today's share price. It isn't money to spend. Your best is kept on the title screen; if the railroad goes bankrupt, your shares are worthless."
+	_fortune.tooltip_text = "Your score: how much your shares have gained since the railroad began, at today's share price. It isn't money to spend. Your best is kept on the title screen; if the railroad goes bankrupt, your shares are worthless."
 	_fortune.mouse_filter = MOUSE_FILTER_PASS
 	row.add_child(_fortune)
 	var spacer := Control.new()
@@ -268,10 +268,13 @@ func _build_bottom_bar() -> void:
 	row.add_child(_share_button)
 
 
-## The score: what the player's shares are worth (fortune(), in $1,000s), shown as plain
-## points, never as dollars: it isn't money the player can spend.
+## The score: what the player's shares have gained since the railroad began (fortune(),
+## in $1,000s, less what they were worth at the start), so it starts at 0. Plain points,
+## never dollars: it isn't money the player can spend.
 static func score_text(fortune: float) -> String:
-	return Style.thousands(maxi(0, roundi(fortune * 1000.0)))
+	var start: Dictionary = DB.rules().start
+	var at_start := float(start.player_shares) * float(start.price)
+	return Style.thousands(maxi(0, roundi((fortune - at_start) * 1000.0)))
 
 
 static func money(thousands: float) -> String:
