@@ -334,6 +334,7 @@ func _build_railroad_page(page: VBoxContainer) -> void:
 		item.add_child(swatch)
 		item.add_child(Style.label(g.name, 16, Style.MUTED))
 		key.add_child(item)
+	page.add_child(_wrapped("On a town's label: a filled crate and a count for what it makes, an outline for what it wants, a figure for passengers waiting (gold when crowded).", 15, Style.MUTED))
 
 
 ## A section heading in the sidebar.

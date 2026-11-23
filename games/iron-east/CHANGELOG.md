@@ -3,6 +3,15 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.7.1
+
+Smaller town labels, so they block less of the map.
+- Each town's label is one row instead of three: its name, a filled crate and count for
+  each good it makes, an outline for each good it wants, and a figure with the
+  passengers waiting (gold when crowded). Point at a town and "wants" is spelled out.
+- Wanted goods' outlines have a light rim, so coal shows on the dark label.
+- The Status tab's goods key explains the label.
+
 ## 0.7.0
 
 A third region and a third locomotive.
