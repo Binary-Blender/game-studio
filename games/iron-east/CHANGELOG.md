@@ -3,6 +3,10 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.3
+
+- The **Pioneer** (from 1836) carries 2 crates a stop; the Grasshopper still carries 1.
+
 ## 0.2.2
 
 - **Click a town to get at its lines**: a panel lists them ("To Reading, 2 trains"; lines
