@@ -39,6 +39,31 @@ func run(t) -> void:
 	var world: World = game.world
 	t.check(saves.has_railroad() and saves.data.checkpoint != null, "a new railroad is saved, with its starting checkpoint")
 	t.check(game._goal.text.contains("To open %s" % world.map.regions[1].name), "the goal names the next region")
+	t.check(game._forecast.text == "This quarter: Calm\nNext quarter: Calm", "the forecast starts calm")
+	world.next_event = {"kind": "boom", "good": "coal", "city": -1}
+	world.event = {"kind": "winter", "good": "", "city": -1}
+	game._update_hud()
+	t.check(game._forecast.text.contains("This quarter: Hard winter (trains run 20% slower") and game._forecast.text.contains("Next quarter: Coal in demand (coal crates pay twice as much)"), "the forecast says what this quarter and the next will bring")
+	t.check(game.board.winter, "snow on the ground in a hard winter")
+	world.event = {"kind": "fair", "good": "", "city": 0}
+	t.check(game.event_text(world.event) == ["Fair in Philadelphia", "Passengers turn up in Philadelphia three times as fast"], "a fair names its town")
+	world.events.append({"kind": "event", "event": world.event.duplicate()})
+	game._handle_events()
+	t.check(game._banners.any(func(b: Array) -> bool: return b[0] == "Fair in Philadelphia!"), "a banner announces an event as it starts")
+	game._banners.clear()
+	if game._banner != null:
+		game._banner_left = 0.0
+	game._show_report({"year": 1830, "quarter": 1, "revenue": 0.0, "costs": 0.0, "profit": 0.0, "price": 10.0, "price_before": 10.0})
+	game._queue_banner("Hard winter!", "test", 6.0, true)
+	game._process(0.01)
+	t.check(game._banner == null and game._banners.size() == 1, "an event's banner waits while the report card is up")
+	game._report_left = 0.0
+	game._process(0.01)
+	t.check(game._banner != null and game._banners.is_empty(), "and shows once it closes")
+	world.event = {"kind": "calm", "good": "", "city": -1}
+	world.next_event = {"kind": "calm", "good": "", "city": -1}
+	game._update_hud()
+	t.check(not game.board.winter, "and the snow goes with the winter")
 	game._update_info()
 	t.check(game._info.text.begins_with("Drag from a town to one that wants"), "the hint says how to start, and that the goods matter")
 	var key_names := []

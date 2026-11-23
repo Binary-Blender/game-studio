@@ -55,7 +55,16 @@ game (mechanics only, never its names or art). Agreed, in this order:
   joining two far-apart towns through your own lines. Bonuses (hotels' pay too) count as
   revenue and cash, but not toward a region's goal (that needs a steady business), and
   the share price values them only as the cash they brought, not as earnings.
-- **0.4: events** shown a quarter ahead (a hard winter, a bank panic, a coal boom).
+- **0.4: events** shown a quarter ahead (built 2026-11-23). Each quarter has an event,
+  announced the quarter before (the goal panel says this quarter's and next quarter's;
+  the report card says what's next). Calm about a quarter of the time; otherwise a **hard
+  winter** (trains 20% slower, breakdowns twice as often, snow on the ground), a **bank
+  panic** (the share price falls 20% as it starts, bond interest doubles), a **firemen's
+  strike** (trains cost 25% more to run), one good **in demand** (its crates pay double),
+  **plenty** of one good (towns refill it twice as fast) or a **fair** in one town
+  (passengers turn up three times as fast). Never the same event twice running; the first one comes
+  in the third quarter. The forecast lets you get ready: save cash before a strike or a
+  winter, repay bonds before a panic, lay track and trains toward a good in demand.
 
 ## Core loop
 - **Minute to minute**: read the towns' trade (the crates under each name: what it
@@ -100,6 +109,12 @@ game (mechanics only, never its names or art). Agreed, in this order:
   doubles back.
 - **New industry**: once per town, pay to have it make a good it doesn't make or want.
 - In each region, every good made there has a buyer there.
+
+## Events
+Each quarter's event is drawn when the quarter before it starts, so it's always known a
+quarter ahead (rules.json `events`: calm's weight and each kind's weight and numbers). A
+good in demand (`boom`) names a good made and wanted in the open regions, plenty a good made there, a fair
+a town of middling size or bigger.
 
 ## Player verbs and controls
 Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").

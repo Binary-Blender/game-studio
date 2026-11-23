@@ -16,7 +16,7 @@ play the real rules without a window.
 |---|---|
 | `main.tscn` (`scripts/main.gd`) | Switches between the title and the railroad; the shortcuts (Esc, F11, Space, 1-3); demo arguments; `--demo-bench`. Saves the railroad if the window is closed mid-game. |
 | `scripts/ui/title.gd` | Continue, New railroad (asks before replacing one), Settings, Fullscreen, Quit, the best fortunes; a bot-built railroad running behind. `cover_mode()` makes the Arcade cover. |
-| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, score, speed), the next region's goal and the goods' colour key, the opportunity cards' column at the right (goals with their reward, perks with Take, the major lines; the map fits beside it), the bottom bar (the Buy train buttons, always in view unless a town is picked; the selected town's trade, its lines as buttons that pick them, and New industry with its row of goods; Longer hauls (the engines' range), Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
+| `scripts/game.gd` | The railroad being played: HUD (cash, date and quarter bar, share price, score, speed), the next region's goal, the outlook, this quarter's event and the forecast (`event_text()`), and the goods' colour key, the opportunity cards' column at the right (goals with their reward, perks with Take, the major lines; the map fits beside it), the bottom bar (the Buy train buttons, always in view unless a town is picked; the selected town's trade, its lines as buttons that pick them, and New industry with its row of goods; Longer hauls (the engines' range), Borrow/Repay/Sell share), report cards, banners, pause, bankruptcy. Turns world events into sounds (`sound_for()`), popups and saves. |
 | `scripts/board.gd` | Isometric drawing in cached layers (ground, track, towns, cargo (crates on platforms), labels (name, trade, passengers); trains with their loads and the drag preview every frame, batched into one triangle array), the view (`zoom`, `pan`, `frame_open_cities()`), and mouse input: drag city to city, click a station (its town's trade), click track or a train (its line, even next to a town: only the station itself picks the town), click a broken train, drag empty ground to pan, scroll to zoom. A left release is caught in `_input`, so letting go over a panel still ends a drag. |
 | `scripts/rail/world.gd` | Every rule (below). Money in $1,000s; time in fixed 0.1 s ticks. |
 | `scripts/rail/routing.gd` | A* over the grid (8 directions, a binary heap, integer keys); steps along existing track cost a small fee; other cities' stations are blocked. |
@@ -85,6 +85,15 @@ play the real rules without a window.
   keeps) and are used up by the next line that saves something; a boom adds crates past
   the cap (refilling waits until the stock is back under it); investors call
   `build_industry(..., free)`; hotels go in `perks.hotels`.
+- **Events**: `event` (this quarter) and `next_event` (the forecast), each {kind, good,
+  city}. `_end_quarter()` closes the books with the old event still in force, then
+  `_turn_event()` makes the forecast current (a panic cuts the price then) and
+  `_draw_event()` draws the next by weight from `rules.events`, never the same kind twice
+  running. `effect(key, good, city)` is the multiplier the rules apply: `speed` in
+  `_move()`, `breakdowns` to the gap after a breakdown, `interest`, `running` (the
+  trains' part of the running costs), `pay` in `_unload()`, `refill` in `refill()`,
+  `passengers` in `_step()`. The board snows on the ground layer in a winter
+  (`set_winter()`).
 - **Repairs**: each breakdown draws its bill (whole thousands in `breakdowns.fix_cost`'s
   range) into the train's `fix_cost`; `repair_bill()` keeps a loaded one in range.
 - **Share price** moves 40% of the way toward (cash − debt + half the assets + 3 × the
@@ -96,7 +105,8 @@ play the real rules without a window.
 waiting}`, trains with `crates`, `engine`; a version-1 railroad from 0.1 still loads, with
 full stocks and empty trains). Floats are written at full precision, so a loaded railroad
 carries on exactly. The railroad also keeps its cards, perks, goods delivered, major
-lines done and `perk_quarter` (a 0.2 save gets a fresh row). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
+lines done and `perk_quarter` (a 0.2 save gets a fresh row), and `event` / `next_event`
+(a 0.3 save, or an event naming something this version lacks, loads as calm). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
 region opens), `top` (best fortunes). Written as `.tmp`, renamed into place, the previous
 kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 - The railroad autosaves every quarter, on leaving to the title, and when the window closes.
@@ -115,6 +125,7 @@ kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 | `--demo-play=SECONDS` | A railroad after the bot has played that long (0: a fresh one). Saves go to `demo_saves`. |
 | `--demo-screen=pause\|settings\|report\|bankrupt\|live` | That card; `live` keeps the bot playing in real time. |
 | `--demo-screen=industry` | With `--demo-select=N`: town N picked, its New industry choices showing. |
+| `--demo-screen=event` | A hard winter, with a coal boom forecast (snow, banner, forecast). |
 | `--demo-select=N`, `--demo-speed=N`, `--demo-text=large` | Select line N; speed 0-3; large text. |
 | `--demo-bench=SECONDS` | Frame times, board draw time (each layer's share), the rules' time (average and worst frame), first-screen time, memory; then quit. |
 

@@ -94,6 +94,15 @@ func _ready() -> void:
 		_layers[name] = layer
 
 
+## Snow on the land and ice at the water's edge in a hard winter (the ground layer only:
+## the towns and trains stay bright).
+var winter := false
+
+
+func set_winter(on: bool) -> void:
+	winter = on
+
+
 # --- the view ---------------------------------------------------------------------------
 
 ## Fits the map to `area` (screen pixels) at zoom 1, keeping the current zoom and pan.
@@ -373,7 +382,7 @@ func _process(delta: float) -> void:
 	_draw_accum = 0
 	var placed := "%s|%s" % [origin, half]
 	var wanted := {
-		"ground": "%s|%d" % [placed, world.unlocked],
+		"ground": "%s|%d|%s" % [placed, world.unlocked, winter],
 		"track": "%s|%d|%d" % [placed, world.version, selected_line],
 		"towns": "%s|%d|%d" % [placed, world.version, world.unlocked],
 		"cargo": "%s|%s" % [placed, _cargo_signature()],
@@ -433,6 +442,8 @@ func _draw_ground(cv: CanvasItem) -> void:
 					colour = Style.HILL if (x + y) % 2 == 0 else Style.HILL_ALT
 				_:
 					colour = Style.GRASS if (x + y) % 2 == 0 else Style.GRASS_ALT
+			if winter:
+				colour = colour.lerp(Style.SNOW, 0.28 if g == "~" else 0.62)
 			if not world.is_open(cell):
 				colour = colour.lerp(Style.SHEET, 0.62)
 			_diamond(tris, colours, c, colour)

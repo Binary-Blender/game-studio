@@ -6,6 +6,8 @@ extends RefCounted
 const TABLE := Color("4a3626")
 const GRASS := Color("6fa85a")
 const GRASS_ALT := Color("68a054")
+## Snow on the ground in a hard winter.
+const SNOW := Color("eef3f8")
 const SOIL := Color("8a6a48")
 const SOIL_DARK := Color("6e5338")
 const WATER := Color("4f97cf")

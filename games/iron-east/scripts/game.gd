@@ -40,6 +40,9 @@ var _goal: Label
 ## Under the goal: the cash expected once the quarter's bills are paid, coloured by
 ## world.outlook(), so trouble shows before the books close.
 var _close: Label
+## This quarter's event and the next one's (the forecast), under the goal.
+var _forecast: Label
+var _goal_box: Control
 ## The quarter ("year|quarter") the danger warning was last given in: once a quarter.
 var _warned := ""
 var _info: Label
@@ -63,6 +66,7 @@ var _report: Control
 var _report_left := 0.0
 var _banner: Control
 var _banner_left := 0.0
+var _banners: Array = []        # [title, text, seconds, after_report] waiting their turn
 var _overlay: Control
 var _audio: Node
 var _saves: Node
@@ -112,6 +116,7 @@ func _build() -> void:
 	_town_lines_key = ""
 	_picker = null
 	_cards = null
+	_goal_box = null
 	_cards_key = ""
 	var table := ColorRect.new()
 	table.color = Style.TABLE
@@ -208,6 +213,7 @@ func _build_top_bar() -> void:
 
 func _build_goal() -> void:
 	var box := Style.panel(Color(Style.PANEL, 0.82), 10, 10)
+	_goal_box = box
 	box.position = Vector2(12, TOP_BAR + 10)
 	box.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(box)
@@ -218,6 +224,11 @@ func _build_goal() -> void:
 	column.add_child(_goal)
 	_close = Style.label("", 18)
 	column.add_child(_close)
+	_forecast = Style.label("", 18)
+	_forecast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_forecast.custom_minimum_size = Vector2(345, 0)
+	_forecast.tooltip_text = "Each quarter's event is announced a quarter ahead, so you can get ready."
+	column.add_child(_forecast)
 	# The key: each good's colour, as its crates show on platforms, wagons and labels.
 	var key := HFlowContainer.new()
 	key.add_theme_constant_override("h_separation", 12)
@@ -314,6 +325,61 @@ func _update_hud() -> void:
 	else:
 		_goal.text = "Every region is open.\nGrow your score!"
 	_update_outlook()
+	_update_forecast()
+
+
+## This quarter's event and the forecast for the next, in the goal panel.
+func _update_forecast() -> void:
+	_forecast.text = forecast_text()
+	_forecast.add_theme_color_override("font_color", Style.MUTED if world.event.kind == "calm" and world.next_event.kind == "calm" else Style.GOLD)
+	board.set_winter(world.event.kind == "winter")
+
+
+## "This quarter: ...\nNext quarter: ...", each event with what it does.
+func forecast_text() -> String:
+	var parts := PackedStringArray()
+	for pair: Array in [["This quarter", world.event], ["Next quarter", world.next_event]]:
+		var words := event_text(pair[1])
+		parts.append("%s: %s%s" % [pair[0], words[0], "" if pair[1].kind == "calm" else " (%s)" % _lower_first(words[1])])
+	return "\n".join(parts)
+
+
+## An event's name and what it does: [title, text].
+func event_text(e: Dictionary) -> Array:
+	var info := world.event_info(str(e.kind))
+	var good: String = str(world.good_info(str(e.get("good", ""))).get("name", ""))
+	match str(e.kind):
+		"winter":
+			return ["Hard winter", "Trains run %d%% slower and break down %s as often" % [roundi((1.0 - float(info.speed)) * 100.0), _times(float(info.breakdowns))]]
+		"panic":
+			return ["Bank panic", "The share price falls %d%% and bond interest is %s as high" % [roundi((1.0 - float(info.price)) * 100.0), _times(float(info.interest))]]
+		"strike":
+			return ["Firemen's strike", "Trains cost %d%% more to run" % roundi((float(info.running) - 1.0) * 100.0)]
+		"boom":
+			return ["%s in demand" % good, "%s crates pay %s as much" % [good, _times(float(info.pay))]]
+		"harvest":
+			return ["Plenty of %s" % good.to_lower(), "Towns refill their %s %s as fast" % [good.to_lower(), _times(float(info.refill))]]
+		"fair":
+			var town: String = world.cities[int(e.city)].name if int(e.city) >= 0 else ""
+			return ["Fair in %s" % town, "Passengers turn up in %s %s as fast" % [town, _times(float(info.passengers))]]
+	return ["Calm", "Nothing out of the ordinary"]
+
+
+static func _lower_first(text: String) -> String:
+	return text.left(1).to_lower() + text.substr(1)
+
+
+static func _upper_first(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+static func _times(factor: float) -> String:
+	match roundi(factor * 10.0):
+		20:
+			return "twice"
+		30:
+			return "three times"
+	return "%sx" % str(snappedf(factor, 0.01))
 
 
 ## The cash expected at the quarter's end, and a warning the moment it turns to danger.
@@ -370,7 +436,7 @@ func _update_bottom() -> void:
 		var built := int(loco.year) <= world.year
 		b.text = "Buy %s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
 		b.disabled = not built or world.state != "playing"
-		b.tooltip_text = "%s: carries %d passengers and %d crates at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.crates), float(loco.speed), money(float(loco.running))]
+		b.tooltip_text = "%s: carries %d passengers and %d crates at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.crates), float(loco.speed), money(float(loco.running) * world.effect("running"))]
 	_show_town_lines(town)
 	var options: Array = world.industry_options(town) if town >= 0 else []
 	_industry_button.visible = town >= 0 and not options.is_empty()
@@ -389,7 +455,7 @@ func _update_bottom() -> void:
 	var bond := float(world.rules.bonds.size)
 	_bond_button.text = "Borrow\n%s" % money(bond)
 	_bond_button.disabled = world.bonds >= world.bond_limit() or world.state != "playing"
-	_bond_button.tooltip_text = "Sell a bond: %s now, %d%% a year interest until you repay it. Bonds: %d of %d." % [money(bond), roundi(float(world.rules.bonds.interest) * 100.0), world.bonds, world.bond_limit()]
+	_bond_button.tooltip_text = "Sell a bond: %s now, %d%% a year interest until you repay it%s. Bonds: %d of %d." % [money(bond), roundi(float(world.rules.bonds.interest) * 100.0), " (%s as high this quarter: a bank panic)" % _times(world.effect("interest")) if world.effect("interest") != 1.0 else "", world.bonds, world.bond_limit()]
 	_repay_button.text = "Repay\n%s" % money(bond)
 	_repay_button.disabled = world.bonds <= 0 or world.cash < bond
 	_repay_button.tooltip_text = "Pay back a bond (%d owed)" % world.bonds
@@ -796,6 +862,10 @@ func _process(delta: float) -> void:
 		if _banner_left <= 0.0:
 			_banner.queue_free()
 			_banner = null
+	# The next banner waiting, once the last has gone (an event's waits for the report too).
+	if _banner == null and not _banners.is_empty() and not (_banners[0][3] and _report != null):
+		var next: Array = _banners.pop_front()
+		_show_banner(next[0], next[1], next[2])
 	_update_hud()
 	_update_info()
 	_update_cards()
@@ -826,7 +896,7 @@ func _handle_events() -> void:
 				_say("Short of cash: the bank lent you %s as a bond to pay the bills." % money(float(world.rules.bonds.size)), 6.0)
 			"new_locomotive":
 				var loco := world.locomotive(str(e.loco))
-				_show_banner("New locomotive: %s" % loco.name, "Faster and bigger: %d passengers at %.1f tiles a second." % [int(loco.passengers), float(loco.speed)], 5.0)
+				_queue_banner("New locomotive: %s" % loco.name, "Faster and bigger: %d passengers at %.1f tiles a second." % [int(loco.passengers), float(loco.speed)], 5.0)
 			"quarter":
 				_show_report(e.report)
 				if world.state == "playing":
@@ -837,12 +907,15 @@ func _handle_events() -> void:
 					board.popup(Vector2(world.city_cell(int(e.card.city))), "+%s" % money(float(e.card.reward)), Style.GOLD)
 			"major":
 				var m: Dictionary = world.map.major_lines[int(e.major)]
-				_show_banner("Major line!", "%s to %s, joined by your own lines: +%s" % [world.cities[world.city_index(m.a)].name, world.cities[world.city_index(m.b)].name, money(float(e.reward))], 6.0)
+				_queue_banner("Major line!", "%s to %s, joined by your own lines: +%s" % [world.cities[world.city_index(m.a)].name, world.cities[world.city_index(m.b)].name, money(float(e.reward))], 6.0)
 			"perk":
 				_say("%s: %s" % card_text(e.card), 5.0)
+			"event":
+				var words := event_text(e.event)
+				_queue_banner("%s!" % words[0], "%s this quarter." % words[1], 6.0, true)
 			"region":
 				var region: Dictionary = world.map.regions[int(e.region)]
-				_show_banner("%s opens!" % region.name, str(region.intro), 8.0)
+				_queue_banner("%s opens!" % region.name, str(region.intro), 8.0)
 				board.frame_open_cities()
 				_saves.save_railroad(world, true)
 			"bankrupt":
@@ -900,11 +973,22 @@ func _show_report(report: Dictionary) -> void:
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	words.custom_minimum_size = Vector2(320, 0)
 	column.add_child(words)
+	if world.history.size() > 0 and report == world.history[-1]:
+		var ahead := Style.label(forecast_text(), 18, Style.GOLD)
+		ahead.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ahead.custom_minimum_size = Vector2(320, 0)
+		column.add_child(ahead)
 	add_child(card)
 	card.reset_size()
 	card.position = Vector2(maxf(8.0, size.x - CARDS_W - card.size.x - 24.0), TOP_BAR + 16.0)
 	_report = card
 	_report_left = REPORT_SECONDS
+
+
+## Shows a banner after any already showing or waiting (so none is lost); with
+## `after_report`, after the quarter's report card closes too (it would cover it).
+func _queue_banner(title: String, text: String, seconds: float, after_report := false) -> void:
+	_banners.append([title, text, seconds, after_report])
 
 
 ## A big message across the top of the map for a few seconds.
@@ -922,11 +1006,22 @@ func _show_banner(title: String, text: String, seconds: float) -> void:
 	var words := Style.label(text, 20)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.custom_minimum_size = Vector2(560, 0)
+	words.custom_minimum_size = Vector2(520, 0)
 	column.add_child(words)
 	add_child(card)
 	card.reset_size()
-	card.position = Vector2((size.x - card.size.x) / 2.0, TOP_BAR + 24.0)
+	# Between the goal panel and the cards when it fits there; else below the goal panel.
+	# (By its minimum size: on the frame it's built, the goal panel isn't measured yet.)
+	var goal_size := Vector2.ZERO
+	if _goal_box != null:
+		goal_size = _goal_box.size.max(_goal_box.get_combined_minimum_size())
+	var left := _goal_box.position.x + goal_size.x + 8.0 if _goal_box != null else 8.0
+	var right := size.x - CARDS_W - 16.0
+	if card.size.x <= right - left:
+		card.position = Vector2(left + (right - left - card.size.x) / 2.0, TOP_BAR + 24.0)
+	else:
+		var below := _goal_box.position.y + goal_size.y + 8.0 if _goal_box != null else TOP_BAR + 24.0
+		card.position = Vector2(maxf(8.0, (right + 8.0 - card.size.x) / 2.0), below)
 	_banner = card
 	_banner_left = seconds
 
@@ -1083,5 +1178,11 @@ func demo(seconds: float, screen: String, select: int) -> void:
 			_show_bankrupt()
 		"live":
 			_live_bot = bot
+		"event":
+			# A hard winter now, with a coal boom forecast (for the screenshots).
+			world.event = {"kind": "winter", "good": "", "city": -1}
+			world.next_event = {"kind": "boom", "good": "coal", "city": -1}
+			var words := event_text(world.event)
+			_show_banner("%s!" % words[0], "%s this quarter." % words[1], 9999.0)
 	_update_hud()
 	_update_bottom()

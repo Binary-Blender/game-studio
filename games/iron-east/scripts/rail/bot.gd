@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Each decision: fix broken trains (after a short delay); take a perk card when it may;
 ## keep a cushion of cash for the
-## quarter's bills (selling a bond if it must); otherwise add a train where crates or
+## quarter's bills (selling a bond if it must), and more when the forecast is bad; otherwise add a train where crates or
 ## passengers pile up, or buy longer hauls once the network has junctions, or start an
 ## industry that has a buyer on the network, or build the line whose trade pays best for
 ## what it costs (a town that makes something to one that wants it); repay bonds when
@@ -18,6 +18,8 @@ extends RefCounted
 const REACTION := 2.0      # seconds before it notices a breakdown
 const THINK := 3.0         # seconds between decisions
 const LOCO_PREF := ["pioneer", "grasshopper"]
+## Events worth saving cash for, coming or under way.
+const BAD := ["strike", "winter", "panic"]
 ## How many of the best-looking pairs it routes when choosing a line.
 const SHORTLIST := 6
 
@@ -52,7 +54,7 @@ func act(world, dt: float) -> void:
 	if world.bonds > 0 and world.cash > float(world.rules.bonds.size) + bills * 3.0 + 40.0:
 		world.repay_bond()
 		return
-	var spare: float = world.cash - bills - 5.0
+	var spare: float = world.cash - bills - 5.0 - _reserve(world)
 	var loco := _loco(world)
 	if loco.is_empty():
 		return
@@ -83,6 +85,14 @@ func act(world, dt: float) -> void:
 	# Nothing affordable: borrow to build if the business can carry it.
 	if not plan.is_empty() and world.bonds < world.bond_limit() and world.cash + float(world.rules.bonds.size) - bills - 5.0 >= float(plan.cost) + float(loco.cost) and world.history.size() >= 1 and world.history[-1].profit > 0.0:
 		world.sell_bond()
+
+
+## Cash to put by when the forecast is bad (a strike, a winter or a panic next quarter):
+## half a quarter's bills, so a lean quarter can't bankrupt it.
+func _reserve(world) -> float:
+	if naive or not (str(world.next_event.kind) in BAD or str(world.event.kind) in BAD):
+		return 0.0
+	return world.quarter_costs() * 0.5
 
 
 ## The best line to build next: {a, b, cost} or {}. Pairs are first scored as the crow

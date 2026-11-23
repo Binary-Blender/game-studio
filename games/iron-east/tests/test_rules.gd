@@ -4,7 +4,7 @@ extends RefCounted
 ## being paid, goods (crates only where they're wanted, changing trains, engine range,
 ## stopping at the first buyer, stocks running down and refilling, new industries), the
 ## quarter's books, bonds and shares, the share price, breakdowns, bankruptcy, opening a
-## region, and saving and loading.
+## region, events announced a quarter ahead, and saving and loading.
 
 const World := preload("res://scripts/rail/world.gd")
 const Routing := preload("res://scripts/rail/routing.gd")
@@ -465,6 +465,114 @@ func run(t) -> void:
 	chain._open_region()
 	t.check(chain.goal().name == "Far" and chain.goal().streak == 0 and chain.goal().last_profit == 0.0 and not chain.goal().met, "a new region's goal counts only quarters after it opened")
 
+	# --- events, announced a quarter ahead ---
+	var calm := make()
+	t.check(calm.event.kind == "calm" and calm.next_event.kind == "calm", "a new railroad starts calm, with calm forecast")
+	for key: String in ["speed", "breakdowns", "price", "interest", "running", "pay", "refill", "passengers"]:
+		t.check(calm.effect(key, "coal", 0) == 1.0, "a calm quarter changes nothing (%s)" % key)
+	calm.quarter_time = float(rules.quarter_seconds) - 0.05
+	calm.update(World.TICK)
+	t.check(calm.event.kind == "calm", "the first event comes no sooner than the third quarter (the second is calm)")
+	var kinds := {}
+	var repeats := 0
+	var bad_pick := 0
+	var event_draws := 0
+	var deck := make(9)
+	for i in 400:
+		var last_kind: String = deck.event.kind
+		deck.next_event = deck._draw_event()
+		deck.event = deck.next_event
+		kinds[deck.event.kind] = kinds.get(deck.event.kind, 0) + 1
+		if deck.event.kind != "calm" and deck.event.kind == last_kind:
+			repeats += 1
+		if deck.event.kind == "boom" and not (deck.event.good in ["coal", "grain", "iron"]):
+			bad_pick += 1   # made and wanted in the open region (fish is made only in the closed one)
+		if deck.event.kind == "harvest" and deck.event.good == "fish":
+			bad_pick += 1
+		if deck.event.kind == "fair" and (not deck.city_open(int(deck.event.city)) or int(deck.cities[int(deck.event.city)].size) < 2):
+			bad_pick += 1
+		event_draws += 1
+	t.check(kinds.size() == rules.events.kinds.size() + 1, "every kind of event turns up, and calm quarters (%s)" % str(kinds))
+	t.check(int(kinds.calm) > event_draws / 5 and int(kinds.calm) < event_draws / 2, "calm is the commonest single kind, not most quarters (%d of %d)" % [int(kinds.calm), event_draws])
+	t.check(repeats == 0, "the same event never comes twice running")
+	t.check(bad_pick == 0, "a boom, harvest or fair names a good or town that's open (and a boom one with a buyer)")
+
+	var winter := make()
+	winter.build_line(0, 1)
+	winter.add_train(0, "grasshopper")
+	winter.trains[0].state = "moving"
+	var mild := make()
+	mild.build_line(0, 1)
+	mild.add_train(0, "grasshopper")
+	mild.trains[0].state = "moving"
+	winter.event = {"kind": "winter", "good": "", "city": -1}
+	winter._move(0, 1.0)
+	mild._move(0, 1.0)
+	t.check(is_equal_approx(winter.trains[0].pos, mild.trains[0].pos * float(rules.events.kinds[0].speed)), "in a hard winter, trains run slower")
+	t.check(winter.effect("breakdowns") == 2.0, "and break down twice as often")
+	winter._next_breakdown = 0.0
+	winter._step(World.TICK)
+	t.check(is_equal_approx(winter._next_breakdown - winter._elapsed, float(rules.breakdowns.every) / 2.0), "the next breakdown comes in half the time")
+	var thaw := make()
+	thaw._next_breakdown = thaw._elapsed + 40.0
+	thaw.next_event = {"kind": "winter", "good": "", "city": -1}
+	thaw._turn_event()
+	t.check(is_equal_approx(thaw._next_breakdown - thaw._elapsed, 20.0), "a breakdown due when a winter starts comes twice as soon")
+	thaw.next_event = {"kind": "strike", "good": "", "city": -1}
+	thaw._turn_event()
+	t.check(is_equal_approx(thaw._next_breakdown - thaw._elapsed, 40.0), "and back to its usual pace when the winter ends")
+
+	var boom_world := make()
+	boom_world.cash = 999.0
+	boom_world.build_line(0, 1)
+	boom_world.add_train(0, "grasshopper")
+	var hauler: Dictionary = boom_world.trains[0]
+	hauler.at = 1
+	boom_world._load(hauler, boom_world.lines[0])
+	hauler.at = 0
+	boom_world.event = {"kind": "boom", "good": "grain", "city": -1}
+	var boom_cash := boom_world.cash
+	boom_world._unload(0, hauler, boom_world.lines[0])
+	t.check(is_equal_approx(boom_world.cash - boom_cash, hauler_pay(boom_world) * 2.0) and is_equal_approx(boom_world.freight, boom_world.cash - boom_cash), "in a grain boom, grain crates pay double (as freight)")
+	t.check(boom_world.effect("pay", "coal") == 1.0, "and other goods pay as usual")
+
+	var harvest := make()
+	var usual := harvest.refill(harvest.cities[1], "grain")
+	harvest.event = {"kind": "harvest", "good": "grain", "city": -1}
+	t.check(is_equal_approx(harvest.refill(harvest.cities[1], "grain"), usual * 2.0) and is_equal_approx(harvest.refill(harvest.cities[0], "coal"), harvest.refill(make().cities[0], "coal")), "a grain harvest refills grain twice as fast, nothing else")
+
+	var fair := make()
+	fair.event = {"kind": "fair", "good": "", "city": 1}
+	for city: Dictionary in fair.cities:
+		city.passengers = 0.0
+	fair._step(World.TICK)
+	t.check(is_equal_approx(fair.cities[1].passengers, float(rules.city.passengers[2]) * 3.0 * World.TICK) and is_equal_approx(fair.cities[0].passengers, float(rules.city.passengers[3]) * World.TICK), "a fair brings three times the passengers to its town only")
+
+	var strike := make()
+	strike.build_line(0, 1)
+	strike.add_train(0, "grasshopper")
+	var normal_bill := strike.quarter_costs()
+	strike.event = {"kind": "strike", "good": "", "city": -1}
+	t.check(is_equal_approx(strike.quarter_costs() - normal_bill, float(strike.locomotive("grasshopper").running) * 0.25), "a strike puts a quarter on the trains' running costs (not the track's upkeep)")
+
+	var panic := make()
+	panic.sell_bond()
+	var calm_interest := panic._interest_per_quarter()
+	panic.next_event = {"kind": "panic", "good": "", "city": -1}
+	panic.price = 20.0
+	panic._turn_event()
+	t.check(panic.event.kind == "panic" and is_equal_approx(panic.price, 16.0), "a bank panic knocks a fifth off the share price as it starts")
+	t.check(is_equal_approx(panic._interest_per_quarter(), calm_interest * 2.0), "and bond interest is twice as high that quarter")
+	t.check(panic.next_event.kind != "panic", "the next forecast is drawn as the quarter starts")
+	t.check(panic.events.any(func(e: Dictionary) -> bool: return e.kind == "event" and e.event.kind == "panic"), "the board is told it's begun")
+
+	# The forecast comes true: whatever was announced is the next quarter's event.
+	var forecast := make(4)
+	forecast.next_event = {"kind": "boom", "good": "coal", "city": -1}
+	forecast.quarter_time = float(rules.quarter_seconds) - 0.05
+	forecast.update(World.TICK)
+	t.check(forecast.event == {"kind": "boom", "good": "coal", "city": -1}, "the forecast is what happens")
+
 	# --- saving and loading ---
 	var saved_world := make(5)
 	saved_world.cash = 500.0
@@ -480,6 +588,8 @@ func run(t) -> void:
 	saved_world.perks.hotels = [2]
 	saved_world.perks.engineers = true
 	saved_world.goods_delivered = {"grain": true}
+	saved_world.event = {"kind": "harvest", "good": "coal", "city": -1}
+	saved_world.next_event = {"kind": "fair", "good": "", "city": 1}
 	var saved := saved_world.to_dict()
 	var text := JSON.stringify(saved, "", false, true)   # as autoload/saves.gd writes it
 	var parsed: Dictionary = JSON.parse_string(text)
@@ -493,6 +603,19 @@ func run(t) -> void:
 		all_stock = all_stock and loaded.cities[i].stock == saved_world.cities[i].stock
 	t.check(all_stock and loaded.trains[0].crates == saved_world.trains[0].crates, "and every stock and train load as it was")
 	t.check(loaded.opportunities == saved_world.opportunities and loaded.perks == saved_world.perks and loaded.goods_delivered == saved_world.goods_delivered and loaded.perk_quarter == saved_world.perk_quarter, "and its cards, perks and goals")
+	t.check(loaded.event == saved_world.event and loaded.next_event == saved_world.next_event, "and this quarter's event and the forecast")
+	var odd_events := parsed.duplicate(true)
+	odd_events.event = {"kind": "boom", "good": "gold", "city": -1}
+	odd_events.next_event = {"kind": "fair", "good": "", "city": 99}
+	var odd_loaded := World.new()
+	odd_loaded.from_dict(odd_events, TEST_MAP, rules)
+	t.check(odd_loaded.event.kind == "calm" and odd_loaded.next_event.kind == "calm", "an event naming a good or town this version doesn't have loads as calm")
+	var before_events := parsed.duplicate(true)
+	before_events.erase("event")
+	before_events.erase("next_event")
+	var older := World.new()
+	older.from_dict(before_events, TEST_MAP, rules)
+	t.check(World.valid_save(before_events) and older.event.kind == "calm" and older.next_event.kind == "calm", "a 0.3 save loads calm, with calm forecast")
 	for i in 100:
 		saved_world.update(World.TICK)
 		loaded.update(World.TICK)
@@ -590,6 +713,11 @@ func run(t) -> void:
 					wanted[good] = true
 		t.check(made.keys().all(func(g: String) -> bool: return wanted.has(g)) and wanted.keys().all(func(g: String) -> bool: return made.has(g)), "%s: every good made has a buyer, and every good wanted a maker" % real.map.regions[region].name)
 	t.check(rules.goods.size() == 5, "five goods")
+
+
+## What one Beeville grain crate pays in Ayton (the test map's first line, ridden once).
+func hauler_pay(w: World) -> float:
+	return w.crate_value(1, 0, 1)
 
 
 func _counts(items: Array) -> Dictionary:

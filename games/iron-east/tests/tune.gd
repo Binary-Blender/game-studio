@@ -33,6 +33,7 @@ func _init() -> void:
 				"region": print("  ** opened %s (+%.0f)" % [world.map.regions[e.region].name, e.investment])
 				"bankrupt": print("  !! BANKRUPT")
 				"emergency_bond": print("  emergency bond")
+				"event": print("  event: %s %s %d" % [e.event.kind, e.event.good, e.event.city])
 		seen = world.events.size()
 	print("final: state %s, fortune %.1f, regions %d" % [world.state, world.fortune(), world.unlocked])
 	quit()

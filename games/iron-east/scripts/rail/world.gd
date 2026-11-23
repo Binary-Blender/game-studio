@@ -22,6 +22,12 @@ extends RefCounted
 ## for joining two far-apart towns through the railroad's own lines. Bonuses count as
 ## revenue.
 ##
+## Events (0.4): each quarter has an event, announced a quarter ahead so the player can
+## get ready: usually calm, or a hard winter (slower trains, more breakdowns), a bank
+## panic (the share price falls, bond interest doubles), a strike (dearer running costs),
+## a boom (one good's crates pay double), a harvest (one good refills twice as fast) or a
+## fair (crowds in one town). effect() is how much the quarter's event multiplies a rule.
+##
 ## Money is in $1,000s. Time advances in fixed TICKs so results don't depend on frame
 ## rate. Everything a save needs is in to_dict() / from_dict().
 
@@ -87,6 +93,9 @@ var goods_delivered := {}        # good -> true: every good ever delivered
 var majors_done: Array = []      # indices into map.major_lines already joined
 var perk_quarter := -1           # history.size() when the last perk was taken (one a quarter)
 var _next_card_id := 1
+## This quarter's event and the next one's (announced a quarter ahead): {kind, good, city}.
+var event := {"kind": "calm", "good": "", "city": -1}
+var next_event := {"kind": "calm", "good": "", "city": -1}
 
 ## Bumped by anything that changes where crates can go (lines, trains, regions, a load).
 var network_version := 0
@@ -142,6 +151,8 @@ func setup(map_data: Dictionary, rules_data: Dictionary, seed_value: int = 1) ->
 	majors_done = []
 	perk_quarter = -1
 	_next_card_id = 1
+	event = CALM.duplicate()
+	next_event = CALM.duplicate()   # the first event comes in the third quarter
 	# The first row: deliver every good, a bounty, an order, and a perk.
 	_add_card(_make_card("variety"))
 	_draw_card(["connect"])
@@ -231,9 +242,8 @@ func stock_cap(city: Dictionary, good: String) -> float:
 
 
 func refill(city: Dictionary, good: String) -> float:
-	if good == city.get("industry", ""):
-		return float(rules.industry.refill)
-	return float(rules.city.refill[int(city.size)])
+	var per_quarter := float(rules.industry.refill) if good == city.get("industry", "") else float(rules.city.refill[int(city.size)])
+	return per_quarter * effect("refill", good)
 
 
 ## What a crate made in `origin` earns delivered to `to` after riding `lines` lines.
@@ -894,11 +904,11 @@ func _running_costs() -> float:
 	var running := 0.0
 	for train: Dictionary in trains:
 		running += float(locomotive(train.loco).running)
-	return running + track.size() * float(rules.track_upkeep)
+	return running * effect("running") + track.size() * float(rules.track_upkeep)
 
 
 func _interest_per_quarter() -> float:
-	return float(rules.bonds.size) * float(rules.bonds.interest) / 4.0
+	return float(rules.bonds.size) * float(rules.bonds.interest) / 4.0 * effect("interest")
 
 
 ## The goal for opening the next region, and how close the railroad is:
@@ -931,10 +941,11 @@ func update(delta: float) -> void:
 func _step(dt: float) -> void:
 	_elapsed += dt
 	var c: Dictionary = rules.city
-	for city: Dictionary in cities:
+	for i in cities.size():
+		var city: Dictionary = cities[i]
 		if int(city.region) >= unlocked:
 			continue
-		city.passengers = minf(float(c.passenger_cap[city.size]), city.passengers + float(c.passengers[city.size]) * dt)
+		city.passengers = minf(float(c.passenger_cap[city.size]), city.passengers + float(c.passengers[city.size]) * effect("passengers", "", i) * dt)
 		for good: String in city.stock:
 			var have := float(city.stock[good])
 			if have < stock_cap(city, good):   # a boom can leave more than full; refilling waits
@@ -942,7 +953,7 @@ func _step(dt: float) -> void:
 	for i in trains.size():
 		_move(i, dt)
 	if _elapsed >= _next_breakdown:
-		_next_breakdown = _elapsed + (float(rules.breakdowns.every) if _break_down() else 1.0)
+		_next_breakdown = _elapsed + (float(rules.breakdowns.every) / effect("breakdowns") if _break_down() else 1.0)
 	interest_owed += bonds * _interest_per_quarter() * dt / float(rules.quarter_seconds)
 	quarter_time += dt
 	if quarter_time >= float(rules.quarter_seconds):
@@ -962,7 +973,7 @@ func _move(index: int, dt: float) -> void:
 			_load(train, line)
 			train.state = "moving"
 		return
-	var speed := float(locomotive(train.loco).speed)
+	var speed := float(locomotive(train.loco).speed) * effect("speed")
 	train.pos += speed * dt * train.dir
 	if train.pos >= line.length or train.pos <= 0.0:
 		train.pos = clampf(train.pos, 0.0, line.length)
@@ -1018,7 +1029,7 @@ func _unload(index: int, train: Dictionary, line: Dictionary) -> void:
 		crate.hops = int(crate.hops) + 1
 		crate.seen.append(int(train.at))
 		if wants(train.at, crate.good):
-			by_crate += crate_value(int(crate.seen[0]), int(train.at), int(crate.hops))
+			by_crate += crate_value(int(crate.seen[0]), int(train.at), int(crate.hops)) * effect("pay", crate.good)
 			delivered.append(crate.good)
 		else:
 			here.waiting.append(crate)
@@ -1101,6 +1112,7 @@ func _end_quarter() -> void:
 			price = 0.0   # the shares are worthless (the peak fortune stays the score)
 			events.append({"kind": "bankrupt"})
 			return
+	_turn_event()
 	var g := goal()
 	if g.get("has_next", false) and g.met:
 		_open_region()
@@ -1131,6 +1143,113 @@ func _open_region() -> void:
 	events.append({"kind": "region", "region": unlocked - 1, "investment": float(region.get("investment", 0))})
 
 
+# --- events -------------------------------------------------------------------------------
+
+const CALM := {"kind": "calm", "good": "", "city": -1}
+
+
+## An event kind's numbers from the rules ({} for calm or an unknown kind).
+func event_info(kind: String) -> Dictionary:
+	for info: Dictionary in rules.events.kinds:
+		if info.id == kind:
+			return info
+	return {}
+
+
+## How much this quarter's event multiplies `key` (speed, breakdowns, price, interest,
+## running, pay, refill, passengers): 1 when it doesn't touch it, or names another good
+## or town.
+func effect(key: String, good := "", city := -1) -> float:
+	var info := event_info(str(event.kind))
+	if not info.has(key):
+		return 1.0
+	if str(event.good) != "" and good != str(event.good):
+		return 1.0
+	if int(event.city) >= 0 and city != int(event.city):
+		return 1.0
+	return float(info[key])
+
+
+## The next quarter starts: last quarter's forecast comes true and the one after is drawn.
+func _turn_event() -> void:
+	var was := effect("breakdowns")
+	event = next_event
+	next_event = _draw_event()
+	# The time to the next breakdown was set at the old event's rate: rescale what's left,
+	# so a winter's extra breakdowns fall in the winter, all of them.
+	if is_finite(_next_breakdown) and _next_breakdown > _elapsed:
+		_next_breakdown = _elapsed + (_next_breakdown - _elapsed) * was / effect("breakdowns")
+	if event.kind == "panic":
+		price = maxf(float(rules.market.min_price), price * float(event_info("panic").price))
+	version += 1
+	if event.kind != "calm":
+		events.append({"kind": "event", "event": event.duplicate()})
+
+
+## A quarter's event: calm, or a kind by its weight (never the same kind twice running),
+## with its good or town chosen now so the forecast says exactly what's coming.
+func _draw_event() -> Dictionary:
+	var options := [[float(rules.events.calm), "calm"]]
+	var total := float(rules.events.calm)
+	for info: Dictionary in rules.events.kinds:
+		if info.id != event.kind:
+			options.append([float(info.weight), str(info.id)])
+			total += float(info.weight)
+	var roll := rng.randf() * total
+	var kind := "calm"
+	for option: Array in options:
+		roll -= float(option[0])
+		kind = option[1]
+		if roll < 0.0:
+			break
+	var made := {}
+	var wanted := {}
+	var crowds := []
+	for i in cities.size():
+		if not city_open(i):
+			continue
+		for good: String in cities[i].makes:
+			made[good] = true
+		for good: String in cities[i].wants:
+			wanted[good] = true
+		if int(cities[i].size) >= 2:
+			crowds.append(i)
+	var picks := []
+	match kind:
+		"boom":
+			picks = made.keys().filter(func(g: String) -> bool: return wanted.has(g))
+		"harvest":
+			picks = made.keys()
+		"fair":
+			picks = crowds
+		_:
+			return {"kind": kind, "good": "", "city": -1}
+	if picks.is_empty():
+		return CALM.duplicate()
+	picks.sort()   # the same draw from the same seed, whatever order the keys came in
+	var pick: Variant = picks[rng.randi_range(0, picks.size() - 1)]
+	if kind == "fair":
+		return {"kind": kind, "good": "", "city": int(pick)}
+	return {"kind": kind, "good": str(pick), "city": -1}
+
+
+## A saved event, or calm if it's missing or names something this version doesn't have.
+func _event(saved: Variant) -> Dictionary:
+	if not saved is Dictionary:
+		return CALM.duplicate()
+	var kind := str(saved.get("kind", ""))
+	var good := str(saved.get("good", ""))
+	var city := int(_number(saved, "city", -1))
+	if event_info(kind).is_empty():
+		return CALM.duplicate()
+	var needs_good := kind in ["boom", "harvest"]
+	if needs_good != (good != "") or (good != "" and good_info(good).is_empty()):
+		return CALM.duplicate()
+	if (kind == "fair") != (city >= 0) or city >= cities.size():
+		return CALM.duplicate()
+	return {"kind": kind, "good": good, "city": city}
+
+
 # --- saving -----------------------------------------------------------------------------
 
 ## Everything needed to carry on later (the map and rules come from data, by id).
@@ -1149,6 +1268,7 @@ func to_dict() -> Dictionary:
 		"peak_year": peak_year, "run_id": run_id, "interest_owed": interest_owed, "repairs": repairs, "goal_from": goal_from,
 		"bonuses": bonuses, "opportunities": opportunities.duplicate(true), "perks": perks.duplicate(true), "goods_delivered": goods_delivered.keys(),
 		"majors_done": majors_done.duplicate(), "perk_quarter": perk_quarter, "next_card_id": _next_card_id,
+		"event": event.duplicate(), "next_event": next_event.duplicate(),
 		# As text: JSON numbers are doubles, and a 64-bit state loses its low bits.
 		"seed": str(rng.seed), "rng_state": str(rng.state)}
 
@@ -1384,3 +1504,5 @@ func from_dict(saved: Dictionary, map_data: Dictionary, rules_data: Dictionary) 
 	version += 1
 	network_version += 1
 	_load_opportunities(saved)   # after the lines: an old save's row is checked against them
+	event = _event(saved.get("event"))   # a 0.3 save: calm, and calm ahead
+	next_event = _event(saved.get("next_event"))

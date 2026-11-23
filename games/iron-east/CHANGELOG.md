@@ -3,7 +3,32 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
-## 0.3.0
+## 0.4.0
+
+Events, announced a quarter ahead, so you can get ready.
+- **Every quarter has an event**, and you always know the next one: the panel at the top
+  left says this quarter's and next quarter's, the report card says what's coming, and a
+  banner marks the start.
+- **Calm** about a quarter of the time. Otherwise:
+  - **Hard winter**: trains run 20% slower and break down twice as often (and there's
+    snow on the ground).
+  - **Bank panic**: the share price falls 20% as it starts, and bond interest doubles
+    (repay your bonds first).
+  - **Firemen's strike**: trains cost 25% more to run (keep some cash by).
+  - **A good in demand** (say, coal): its crates pay double.
+  - **Plenty** of one good: towns refill it twice as fast.
+  - **A fair** in one town: passengers turn up there three times as fast.
+- The same event never comes twice running, and the first comes in the third quarter.
+- Saves from 0.3 load, calm, with calm forecast.
+- Banners now sit clear of the goal panel, wait their turn instead of replacing each
+  other, and an event's banner waits for the report card to close.
+- The bond and locomotive tooltips show a panic's interest and a strike's running cost.
+- A second-read review found a winter's extra breakdowns partly landing in the next
+  quarter, and banners covering the report card or each other; all fixed and tested.
+
+**Bench** (Iris Xe, fullscreen, from source): busy railroad at 3x, 60 fps, 2 dropped in 901,
+board draw 4.8 ms.
+
 
 Opportunities, borrowed from a favourite board game's operations cards (mechanics only).
 - **A column of cards** down the right of the map, up to four, a new one each quarter
