@@ -1,0 +1,220 @@
+extends RefCounted
+## The screens, driven the way the mouse drives them: the title (Continue, a New railroad
+## that asks first), a fresh railroad (the goal, the hint), dragging from city to city to
+## lay track, clicking track to pick a line, buying a train, the money buttons, a quarterly
+## report, a broken-down train fixed by a click, the pause card, text-size rebuilds, and
+## bankruptcy going back to the checkpoint. Saves go to a test file.
+
+const Main := preload("res://scripts/main.gd")
+const Game := preload("res://scripts/game.gd")
+const Title := preload("res://scripts/ui/title.gd")
+const World := preload("res://scripts/rail/world.gd")
+const PATH := "user://test_saves/screens_railroad.json"
+
+
+func run(t) -> void:
+	var saves: Node = t.get_tree().root.get_node("Saves")
+	var real_path: String = saves.path
+	saves.path = PATH
+	_clean()
+	saves.load_saves()
+
+	# --- the title, with no railroad ---
+	var title: Control = Title.new()
+	t.add_child(title)
+	await t.get_tree().process_frame
+	t.check(title.continue_button == null and title.new_button.text == "New railroad", "with no railroad, the title offers a new one")
+	var chosen := []
+	title.chosen.connect(func(a: String) -> void: chosen.append(a))
+	title.new_button.pressed.emit()
+	t.check(chosen == ["new"], "New railroad starts straight away when there's nothing to lose")
+	title.queue_free()
+
+	# --- a fresh railroad ---
+	var game: Control = Game.new()
+	t.add_child(game)
+	game.start({}, 11)
+	await t.get_tree().process_frame
+	var world: World = game.world
+	t.check(saves.has_railroad() and saves.data.checkpoint != null, "a new railroad is saved, with its starting checkpoint")
+	t.check(game._goal.text.contains("To open %s" % world.map.regions[1].name), "the goal names the next region")
+	game._update_info()
+	t.check(game._info.text.begins_with("Drag from one city"), "the hint says how to start")
+	for i in world.cities.size():
+		if world.city_open(i):
+			var p: Vector2 = game.board.tile_to_pos(Vector2(world.city_cell(i)))
+			t.check(Rect2(Vector2(0, Game.TOP_BAR), game.size - Vector2(0, Game.TOP_BAR + Game.BOTTOM_BAR)).has_point(p), "%s is on screen at the start" % world.cities[i].name)
+
+	# Drag Philadelphia to Trenton: press on one, let go on the other.
+	var philly: Vector2 = game.board.tile_to_pos(Vector2(world.city_cell(0)))
+	var trenton: Vector2 = game.board.tile_to_pos(Vector2(world.city_cell(1)))
+	game.board.press(philly)
+	t.check(game.board.drag_from == 0, "pressing on a city starts a line")
+	game.board.move_to(trenton)
+	var plan: Dictionary = game.board.current_plan()
+	t.check(plan.ok and plan.cost > 0.0, "dragging to another city shows the route and its cost")
+	var cash: float = world.cash
+	game.board.release(trenton)
+	t.check(world.lines.size() == 1 and world.cash < cash, "letting go on it lays the track")
+	t.check(game.board.selected_line == 0, "the new line is selected")
+	t.check(game._loco_buttons.grasshopper.visible and not game._loco_buttons.grasshopper.disabled, "a locomotive can be bought for it")
+	t.check(game._loco_buttons.pioneer.disabled and game._loco_buttons.pioneer.text.contains("1836"), "a later locomotive says when it comes")
+	game._loco_buttons.grasshopper.pressed.emit()
+	t.check(world.trains.size() == 1 and world.trains[0].line == 0, "the button puts a train on the line")
+
+	# Right-click deselects; clicking the track picks the line again; a drag that goes
+	# nowhere is dropped.
+	game.board.cancel()
+	t.check(game.board.selected_line == -1 and not game._loco_buttons.grasshopper.visible, "right-click deselects")
+	var mid_cell: Vector2i = world.lines[0].path[world.lines[0].path.size() / 2]
+	var on_track: Vector2 = game.board.tile_to_pos(Vector2(mid_cell))
+	game.board.press(on_track)
+	game.board.release(on_track)
+	t.check(game.board.selected_line == 0, "clicking the track picks its line")
+	game.board.press(philly)
+	game.board.release(philly + Vector2(400, 300))
+	t.check(world.lines.size() == 1 and game.board.drag_from == -1, "letting go away from any city builds nothing")
+	game.board.press(philly)
+	game.board.cancel()
+	t.check(game.board.drag_from == -1, "right-click drops a drag")
+	game.board.press(philly)
+	var let_go := InputEventMouseButton.new()
+	let_go.button_index = MOUSE_BUTTON_LEFT
+	let_go.pressed = false
+	let_go.position = Vector2(game.size.x / 2.0, game.size.y - 20.0)   # over the bottom bar
+	game.board._input(let_go)
+	t.check(game.board.drag_from == -1, "letting go over a panel still ends the drag")
+	var locked := -1
+	for i in world.cities.size():
+		if not world.city_open(i):
+			locked = i
+			break
+	var refusals := []
+	game.board.refused.connect(func(r: String) -> void: refusals.append(r))
+	game.board.press(game.board.tile_to_pos(Vector2(world.city_cell(locked))))
+	t.check(game.board.drag_from == -1 and refusals.size() == 1 and refusals[0].contains("opens with"), "a city in a closed region says when it opens")
+
+	# The view: scrolling zooms, dragging empty ground pans, a still click deselects.
+	var zoom_before: float = game.board.zoom
+	game.board.zoom_at(game.size / 2.0, 1.15)
+	t.check(game.board.zoom > zoom_before, "scrolling zooms in")
+	game.board.zoom_at(game.size / 2.0, 0.01)
+	t.check(game.board.zoom == game.board.MIN_ZOOM, "zoom stops at its limits")
+
+	# The money buttons.
+	var bonds: int = world.bonds
+	game._bond_button.pressed.emit()
+	t.check(world.bonds == bonds + 1, "Borrow sells a bond")
+	game._repay_button.pressed.emit()
+	t.check(world.bonds == bonds, "Repay pays it back")
+	var shares: int = world.shares
+	game._share_button.pressed.emit()
+	t.check(world.shares == shares + 1, "Sell share issues a share")
+
+	# A quarter ends: the report card, and an autosave.
+	world.quarter_time = float(world.rules.quarter_seconds) - 0.01
+	game._process(0.2)
+	t.check(game._report != null and world.history.size() == 1, "the quarter's report card shows")
+	t.check(saves.data.railroad.history.size() == 1, "the railroad autosaves each quarter")
+
+	# A breakdown: click the train to fix it.
+	world.trains[0].state = "moving"
+	world._break_down()
+	game._process(0.0)
+	t.check(game._notice.contains("broke down"), "a breakdown is announced")
+	var train_at: Vector2 = game.board.tile_to_pos(game.board.train_tile(0)) + Vector2(0, -game.board.half.y * 0.3)
+	world.trains[0].broken = 0.5
+	game.board.press(train_at + Vector2(6, 0))
+	t.check(world.trains[0].broken == 0.0, "clicking the broken train fixes it")
+	# A working train passing right over a broken one: the click still fixes the broken one.
+	game.board.select_line(0)
+	world.add_train(0, "grasshopper")
+	world.trains[1].pos = world.trains[0].pos + 0.05
+	world.trains[0].broken = 0.5
+	game.board.press(game.board.tile_to_pos(game.board.train_tile(1)) + Vector2(0, -game.board.half.y * 0.3))
+	t.check(world.trains[0].broken == 0.0, "a broken train wins the click over a working one")
+
+	# Speed and pause.
+	game.set_speed(3)
+	t.check(game.speed == 3 and game._speed_buttons[3].button_pressed, "the 3x button speeds the game up")
+	game.toggle_speed_pause()
+	t.check(game.speed == 0, "Space (or Pause) stops the clock")
+	game.toggle_speed_pause()
+	t.check(game.speed == 3, "and again carries on at the same speed")
+	game.toggle_pause()
+	t.check(game.phase == "paused" and game._overlay != null, "the menu pauses with its card")
+	var time: float = world.quarter_time
+	game._process(1.0)
+	t.check(world.quarter_time == time, "nothing moves while paused")
+	game.toggle_pause()
+	t.check(game.phase == "playing" and game._overlay == null, "the menu again resumes")
+
+	# A new text size rebuilds the HUD around the same railroad.
+	var settings: Node = t.get_tree().root.get_node("Settings")
+	settings.text_scale = 1.25
+	game._rebuild_ui()
+	await t.get_tree().process_frame
+	t.check(game.world == world and game.board.selected_line == 0, "the rebuild keeps the railroad and the selection")
+	t.check(game._cash.get_theme_font_size("font_size") > 26, "large text is larger")
+	settings.text_scale = 1.0
+	game._rebuild_ui()
+
+	# Bankruptcy: the card, the fortune recorded, and Try again from the checkpoint.
+	world.bonds = world.bond_limit()
+	world.cash = -50.0
+	world.quarter_time = float(world.rules.quarter_seconds) - 0.01
+	game._process(0.2)
+	t.check(world.state == "bankrupt" and game.phase == "bankrupt", "running out of cash and credit is bankruptcy")
+	t.check(saves.data.top.size() == 1 and saves.data.top[0].run == world.run_id, "the railroad's best fortune is recorded, once")
+	t.check(int(saves.data.railroad.unlocked) == 1 and saves.data.railroad.lines.is_empty(), "the save goes back to the checkpoint, so Continue isn't a dead end")
+	var again: Button = null
+	for b: Node in game._overlay.find_children("*", "Button", true, false):
+		if b.text.begins_with("Try again"):
+			again = b
+	t.check(again != null, "the bankruptcy card offers to try again")
+	again.pressed.emit()
+	await t.get_tree().process_frame
+	t.check(game.world.state == "playing" and game.world.lines.is_empty() and game.phase == "playing", "trying again starts from the checkpoint")
+	t.check(game.world.run_id == world.run_id, "it's the same railroad (so it's listed once however often it tries again)")
+	game.queue_free()
+	await t.get_tree().process_frame
+
+	# --- the title, with a railroad in progress ---
+	title = Title.new()
+	t.add_child(title)
+	await t.get_tree().process_frame
+	t.check(title.continue_button != null, "with a railroad saved, the title offers Continue")
+	chosen.clear()
+	title.chosen.connect(func(a: String) -> void: chosen.append(a))
+	title.new_button.pressed.emit()
+	t.check(chosen.is_empty() and title.new_button.text.begins_with("Yes"), "New railroad asks first when one would be replaced")
+	title.new_button.pressed.emit()
+	t.check(chosen == ["new"], "and starts one when asked again")
+	title.queue_free()
+
+	# Main: Continue resumes the saved railroad.
+	var main: Node = Main.new()
+	t.add_child(main)
+	await t.get_tree().process_frame
+	saves.data.railroad.cash = 4321.0
+	main._on_title_choice("continue")
+	await t.get_tree().process_frame
+	t.check(main.screen is Game and is_equal_approx(main.screen.world.cash, 4321.0), "Continue loads the saved railroad")
+	main.screen.toggle_pause()
+	for b: Node in main.screen._overlay.find_children("*", "Button", true, false):
+		if b.text.begins_with("Save and"):
+			b.pressed.emit()
+	await t.get_tree().process_frame
+	t.check(main.screen is Title, "Save and go to the title goes to the title")
+	main.queue_free()
+	await t.get_tree().process_frame
+
+	t.check(Main.parse_args(PackedStringArray(["--demo-play=60", "--demo-screen=report", "--demo-play=x", "--other"])) == {"play": "60", "screen": "report"}, "demo arguments parse; bad ones are ignored")
+	_clean()
+	saves.path = real_path
+	saves.load_saves()
+
+
+func _clean() -> void:
+	for suffix in ["", ".bak", ".tmp", ".damaged"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + suffix))

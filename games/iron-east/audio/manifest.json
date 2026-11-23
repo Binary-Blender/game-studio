@@ -1,0 +1,71 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up when many things happen at once (a burst of deliveries). music: the owner's Suno tracks (stack/04), looping set in each .import, played on the Music bus.",
+  "sounds": {
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "error": {
+      "file": "sfx/error.wav",
+      "volume_db": 0,
+      "min_gap_ms": 120
+    },
+    "fixed": {
+      "file": "sfx/fixed.wav",
+      "volume_db": 0,
+      "min_gap_ms": 100
+    },
+    "star": {
+      "file": "sfx/star.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "win": {
+      "file": "sfx/win.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "lose": {
+      "file": "sfx/lose.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "whistle": {
+      "file": "sfx/whistle.wav",
+      "volume_db": 0,
+      "min_gap_ms": 400
+    },
+    "track": {
+      "file": "sfx/track.wav",
+      "volume_db": 0,
+      "min_gap_ms": 100
+    },
+    "cash": {
+      "file": "sfx/cash.wav",
+      "volume_db": 0,
+      "min_gap_ms": 90
+    },
+    "bell": {
+      "file": "sfx/bell.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "clank": {
+      "file": "sfx/clank.wav",
+      "volume_db": 0,
+      "min_gap_ms": 200
+    },
+    "sold": {
+      "file": "sfx/sold.wav",
+      "volume_db": 0,
+      "min_gap_ms": 100
+    },
+    "bankrupt": {
+      "file": "sfx/bankrupt.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    }
+  },
+  "music": {}
+}

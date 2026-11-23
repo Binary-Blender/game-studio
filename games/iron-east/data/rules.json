@@ -1,0 +1,18 @@
+{
+  "_comment": "Every Iron East number. Money is in $1,000s. Times are in game seconds (a quarter lasts quarter_seconds at 1x). Speeds in tiles a second.",
+  "start": {"year": 1830, "cash": 120, "shares": 10, "player_shares": 6, "price": 10},
+  "quarter_seconds": 45,
+  "track_cost": {".": 3, "^": 8, "~": 15},
+  "track_upkeep": 0.35,
+  "rates": {"passengers": 0.05, "goods": 0.08},
+  "city": {"passengers": [0, 0.25, 0.45, 0.7], "passenger_cap": [0, 30, 50, 80], "goods": 0.25, "goods_cap": 40},
+  "load_seconds": 1.5,
+  "locomotives": [
+    {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "goods": 20, "running": 7},
+    {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "goods": 35, "running": 11}
+  ],
+  "bonds": {"size": 50, "interest": 0.1, "limit": 2, "limit_per_region": 1},
+  "shares": {"limit": 30, "issue_discount": 0.9},
+  "market": {"pull": 0.4, "noise": 0.05, "profit_multiple": 6, "asset_factor": 0.5, "min_price": 1},
+  "breakdowns": {"first": 60, "every": 50, "fix_cost": 1}
+}

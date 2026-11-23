@@ -1,0 +1,38 @@
+{
+  "_comment": "Iron East's map: a stylised Delaware Valley and Chesapeake. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers), mill (makes goods), market (wants goods), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (annual_profit in $1,000s over the last four quarters, and that many profitable quarters in a row); investment: cash investors add when it opens.",
+  "size": [28, 20],
+  "terrain": [".......~.^^^^^^^^....~......", ".......~.^^^^^^^^....~......", ".......~.^^^^^^^^....~......", "^^.^...~..^^..^.^....~......", ".^^^...~.^^.^^.^^....~......", "^^.^...~.............~......", ".^^^...~.............~......", "^^.^...~.............~......", ".^^^...~.............~......", "^^.^....~............~......", "........~...........~~......", "........~...........~~......", "......~~~...........~~......", "......~~~~.........~~~~~~~~~", "......~~~~~.......~~~~~~~~~~", "......~~~~~.......~~~~~~~~~~", ".......~~~~.......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~"],
+  "cities": [
+    {"id": "philadelphia", "name": "Philadelphia", "cell": [19, 7], "size": 3, "mill": true, "market": true, "region": 0},
+    {"id": "trenton", "name": "Trenton", "cell": [23, 2], "size": 2, "mill": true, "market": true, "region": 0},
+    {"id": "wilmington", "name": "Wilmington", "cell": [16, 12], "size": 2, "mill": false, "market": true, "region": 0},
+    {"id": "reading", "name": "Reading", "cell": [13, 3], "size": 1, "mill": true, "market": false, "region": 0},
+    {"id": "lancaster", "name": "Lancaster", "cell": [11, 8], "size": 1, "mill": false, "market": false, "region": 0},
+    {"id": "camden", "name": "Camden", "cell": [23, 9], "size": 2, "mill": true, "market": false, "region": 0},
+    {"id": "burlington", "name": "Burlington", "cell": [25, 5], "size": 1, "mill": false, "market": true, "region": 0},
+    {"id": "dover", "name": "Dover", "cell": [14, 18], "size": 1, "mill": false, "market": true, "region": 0},
+    {"id": "baltimore", "name": "Baltimore", "cell": [3, 16], "size": 3, "mill": true, "market": true, "region": 1},
+    {"id": "york", "name": "York", "cell": [5, 7], "size": 1, "mill": true, "market": false, "region": 1},
+    {"id": "havre_de_grace", "name": "Havre de Grace", "cell": [9, 11], "size": 1, "mill": false, "market": false, "region": 1},
+    {"id": "annapolis", "name": "Annapolis", "cell": [4, 19], "size": 1, "mill": false, "market": false, "region": 1},
+    {"id": "harrisburg", "name": "Harrisburg", "cell": [5, 2], "size": 2, "mill": true, "market": true, "region": 1}
+  ],
+  "regions": [
+    {
+      "id": "delaware_valley",
+      "name": "Delaware Valley",
+      "rect": [10, 0, 18, 20],
+      "goal": {"annual_profit": 60, "profitable_quarters": 3},
+      "investment": 0,
+      "intro": "Philadelphia's merchants have backed your railroad. Connect the valley's towns and turn a profit."
+    },
+    {
+      "id": "chesapeake",
+      "name": "Chesapeake",
+      "rect": [0, 0, 10, 20],
+      "goal": {"annual_profit": 90, "profitable_quarters": 3},
+      "investment": 100,
+      "intro": "Investors like what they see: $100,000 to push west across the Susquehanna to Baltimore and the Bay."
+    }
+  ]
+}

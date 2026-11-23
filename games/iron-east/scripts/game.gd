@@ -1,0 +1,649 @@
+extends Control
+## The railroad, being played: the HUD (cash, the date and the quarter's progress, share
+## price, fortune, speed), the goal for the next region, the bottom bar (what's selected,
+## locomotives to buy, bonds and shares), the quarterly report card, and the pause,
+## region-opened and bankruptcy cards. Rules are in scripts/rail/world.gd and the map is
+## drawn by scripts/board.gd; this screen connects them and tells the player what's
+## happening.
+
+## "title": back to the title screen.
+signal finished(action: String)
+
+const World := preload("res://scripts/rail/world.gd")
+const Board := preload("res://scripts/board.gd")
+const Bot := preload("res://scripts/rail/bot.gd")
+const DB := preload("res://scripts/db.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+const TOP_BAR := 64.0
+const BOTTOM_BAR := 92.0
+const SPEEDS := [0, 1, 2, 3]
+const REPORT_SECONDS := 9.0
+
+var world: World
+var board: Board
+## 0 is paused; 1-3 times normal.
+var speed := 1
+## "playing", "paused" (the pause card) or "bankrupt"
+var phase := "playing"
+
+var _cash: Label
+var _date: Label
+var _quarter_bar: ProgressBar
+var _price: Label
+var _fortune: Label
+var _goal: Label
+var _info: Label
+var _line_label: Label
+var _speed_buttons := {}
+var _loco_buttons := {}
+var _bond_button: Button
+var _repay_button: Button
+var _share_button: Button
+var _report: Control
+var _report_left := 0.0
+var _banner: Control
+var _banner_left := 0.0
+var _overlay: Control
+var _audio: Node
+var _saves: Node
+var _seen_events := 0
+var _refusal := ""
+var _refusal_left := 0.0
+var _notice := ""
+var _notice_left := 0.0
+## --demo-screen=live: the bot keeps playing in real time (for --demo-bench).
+var _live_bot: Bot
+var _speed_before_pause := 1
+
+
+func _ready() -> void:
+	# A screen's parent is a plain Node, so anchors would give it no size: set it, and
+	# again whenever the window changes shape.
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(_on_resize)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	theme = Style.theme()
+	_audio = get_tree().root.get_node("Audio")
+	_saves = get_tree().root.get_node("Saves")
+
+
+## Starts a railroad: a new one, or one from a save (`saved`, a World.to_dict()).
+func start(saved: Dictionary = {}, seed_value: int = 0) -> void:
+	world = World.new()
+	if saved.is_empty():
+		world.setup(DB.map(), DB.rules(), seed_value if seed_value != 0 else randi())
+		world.run_id = "%08x%08x" % [randi(), int(Time.get_unix_time_from_system()) & 0xffffffff]
+	else:
+		world.from_dict(saved, DB.map(), DB.rules())
+	_seen_events = world.events.size()
+	_build()
+	if saved.is_empty():
+		_saves.save_railroad(world, true)
+		_show_banner("Iron East", str(world.map.regions[0].intro), 7.0)
+
+
+func _build() -> void:
+	for child in get_children():
+		child.queue_free()
+	var table := ColorRect.new()
+	table.color = Style.TABLE
+	table.set_anchors_preset(PRESET_FULL_RECT)
+	table.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(table)
+	board = Board.new()
+	board.world = world
+	add_child(board)
+	board.acted.connect(_on_board_acted)
+	board.refused.connect(_on_refused)
+	board.line_selected.connect(func(_i: int) -> void: _update_bottom())
+	_fit_board()
+	board.frame_open_cities()
+	_build_top_bar()
+	_build_goal()
+	_build_bottom_bar()
+	_update_hud()
+	_update_bottom()
+
+
+func _on_resize() -> void:
+	size = get_viewport_rect().size
+	if board != null:
+		_fit_board()
+
+
+func _fit_board() -> void:
+	board.fit(Rect2(0, TOP_BAR, size.x, size.y - TOP_BAR - BOTTOM_BAR))
+
+
+# --- the HUD --------------------------------------------------------------------------------
+
+func _build_top_bar() -> void:
+	var bar := Style.panel(Color(Style.PANEL, 0.94), 0, 10)
+	bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	bar.custom_minimum_size = Vector2(0, TOP_BAR)
+	add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	bar.add_child(row)
+	_cash = Style.label("", 26, Style.GOOD, true)
+	_cash.tooltip_text = "The railroad's cash. If it's below zero when a quarter ends and the bank won't lend more, the railroad is bankrupt."
+	_cash.mouse_filter = MOUSE_FILTER_PASS
+	row.add_child(_cash)
+	var when := VBoxContainer.new()
+	when.add_theme_constant_override("separation", 2)
+	row.add_child(when)
+	_date = Style.label("", 20, Style.TEXT, true)
+	when.add_child(_date)
+	_quarter_bar = ProgressBar.new()
+	_quarter_bar.show_percentage = false
+	_quarter_bar.custom_minimum_size = Vector2(130, 8)
+	_quarter_bar.max_value = float(world.rules.quarter_seconds)
+	_quarter_bar.add_theme_stylebox_override("background", Style.box(Style.PANEL_LIGHT, 4, Color.TRANSPARENT, 0, 0))
+	_quarter_bar.add_theme_stylebox_override("fill", Style.box(Style.GOLD, 4, Color.TRANSPARENT, 0, 0))
+	_quarter_bar.tooltip_text = "Time until the quarter's books close"
+	when.add_child(_quarter_bar)
+	_price = Style.label("", 20)
+	_price.tooltip_text = "Your railroad's share price. It follows the company's cash, debts, track and trains, and above all its profit over the last year."
+	_price.mouse_filter = MOUSE_FILTER_PASS
+	row.add_child(_price)
+	_fortune = Style.label("", 20, Style.GOLD, true)
+	_fortune.tooltip_text = "Your fortune: your shares at today's price. It's your score."
+	_fortune.mouse_filter = MOUSE_FILTER_PASS
+	row.add_child(_fortune)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+	spacer.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	for s: int in SPEEDS:
+		var b := Style.button("Pause" if s == 0 else "%dx" % s, Vector2(58 if s > 0 else 84, 44), 18)
+		b.toggle_mode = true
+		b.set_meta("shortcut", "pause" if s == 0 else "speed_%d" % s)
+		b.tooltip_text = "Pause (Space)" if s == 0 else "%dx speed (%d)" % [s, s]
+		b.pressed.connect(set_speed.bind(s))
+		row.add_child(b)
+		_speed_buttons[s] = b
+	var menu := Style.button("Menu", Vector2(84, 44), 18)
+	menu.set_meta("shortcut", "back")
+	menu.tooltip_text = "Pause, settings, and saving (Esc)"
+	menu.pressed.connect(toggle_pause)
+	row.add_child(menu)
+	_label_speed()
+
+
+func _build_goal() -> void:
+	var box := Style.panel(Color(Style.PANEL, 0.82), 10, 10)
+	box.position = Vector2(12, TOP_BAR + 10)
+	box.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(box)
+	_goal = Style.label("", 18)
+	box.add_child(_goal)
+
+
+func _build_bottom_bar() -> void:
+	var bar := Style.panel(Color(Style.PANEL, 0.94), 0, 10)
+	bar.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	bar.offset_top = -BOTTOM_BAR
+	add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	bar.add_child(row)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	row.add_child(words)
+	_line_label = Style.label("", 20, Style.TEXT, true)
+	_line_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(_line_label)
+	_info = Style.label("", 18, Style.MUTED)
+	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info.max_lines_visible = 2
+	_info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	words.add_child(_info)
+	for loco: Dictionary in world.rules.locomotives:
+		var b := Style.button("", Vector2(150, 64), 18)
+		b.pressed.connect(buy_train.bind(loco.id))
+		row.add_child(b)
+		_loco_buttons[loco.id] = b
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(8, 0)
+	row.add_child(gap)
+	_bond_button = Style.button("Borrow", Vector2(118, 64), 18)
+	_bond_button.pressed.connect(_finance.bind("borrow"))
+	row.add_child(_bond_button)
+	_repay_button = Style.button("Repay", Vector2(108, 64), 18)
+	_repay_button.pressed.connect(_finance.bind("repay"))
+	row.add_child(_repay_button)
+	_share_button = Style.button("Sell share", Vector2(128, 64), 18)
+	_share_button.pressed.connect(_finance.bind("share"))
+	row.add_child(_share_button)
+
+
+static func money(thousands: float) -> String:
+	var dollars := roundi(thousands * 1000.0)
+	return ("-$" if dollars < 0 else "$") + Style.thousands(absi(dollars))
+
+
+func _update_hud() -> void:
+	_cash.text = money(world.cash)
+	_cash.add_theme_color_override("font_color", Style.GOOD if world.cash >= 0.0 else Style.BAD)
+	_date.text = "%d  Q%d" % [world.year, world.quarter]
+	_quarter_bar.value = world.quarter_time
+	var change := ""
+	if not world.history.is_empty():
+		var before := float(world.history[-1].price_before)
+		if before > 0.0:
+			var pct := roundi((world.price / before - 1.0) * 100.0)
+			change = "  (%s%d%%)" % ["+" if pct >= 0 else "", pct]
+	_price.text = "Share %s%s" % [_price_text(world.price), change]
+	_fortune.text = "Fortune %s" % money(world.fortune())
+	var g := world.goal()
+	if g.get("has_next", false):
+		_goal.text = "To open %s:\n  profit this year %s of %s\n  profitable quarters in a row %d of %d" % [g.name, money(g.annual), money(g.need_annual), g.streak, g.need_streak]
+	else:
+		_goal.text = "Every region is open.\nGrow your fortune!"
+
+
+## A share's price (in $1,000s like all money).
+static func _price_text(price: float) -> String:
+	return money(price)
+
+
+## The bottom bar: the selected line and its locomotives, the money buttons, and a hint.
+func _update_bottom() -> void:
+	var line := board.selected_line
+	if line >= 0 and line < world.lines.size():
+		var l: Dictionary = world.lines[line]
+		var count := 0
+		var earned := 0.0
+		for train: Dictionary in world.trains:
+			if int(train.line) == line:
+				count += 1
+				earned += float(train.earned)
+		_line_label.text = "%s to %s: %d %s, earned %s" % [world.cities[l.a].name, world.cities[l.b].name, count, "train" if count == 1 else "trains", money(earned)]
+	else:
+		_line_label.text = "%d %s, %d %s" % [world.lines.size(), "line" if world.lines.size() == 1 else "lines", world.trains.size(), "train" if world.trains.size() == 1 else "trains"]
+	for id: String in _loco_buttons:
+		var loco: Dictionary = world.locomotive(id)
+		var b: Button = _loco_buttons[id]
+		b.visible = line >= 0
+		var built := int(loco.year) <= world.year
+		b.text = "%s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
+		b.disabled = not built or world.state != "playing"
+		b.tooltip_text = "%s: carries %d passengers and %d goods at %.1f tiles a second; costs %s a quarter to run" % [loco.name, int(loco.passengers), int(loco.goods), float(loco.speed), money(float(loco.running))]
+	var bond := float(world.rules.bonds.size)
+	_bond_button.text = "Borrow\n%s" % money(bond)
+	_bond_button.disabled = world.bonds >= world.bond_limit() or world.state != "playing"
+	_bond_button.tooltip_text = "Sell a bond: %s now, %d%% a year interest until you repay it. Bonds: %d of %d." % [money(bond), roundi(float(world.rules.bonds.interest) * 100.0), world.bonds, world.bond_limit()]
+	_repay_button.text = "Repay\n%s" % money(bond)
+	_repay_button.disabled = world.bonds <= 0 or world.cash < bond
+	_repay_button.tooltip_text = "Pay back a bond (%d owed)" % world.bonds
+	var raise := world.price * float(world.rules.shares.issue_discount)
+	_share_button.text = "Sell share\n%s" % money(raise)
+	_share_button.disabled = world.shares >= int(world.rules.shares.limit) or world.state != "playing"
+	_share_button.tooltip_text = "Issue a new share: cash for the railroad, but your own stake shrinks (you own %d of %d shares, %d%%)" % [world.player_shares, world.shares, roundi(world.stake() * 100.0)]
+
+
+func _update_info() -> void:
+	if _refusal_left > 0.0:
+		_info.text = _refusal
+		_info.add_theme_color_override("font_color", Style.BAD)
+		return
+	_info.add_theme_color_override("font_color", Style.MUTED)
+	if _notice_left > 0.0:
+		_info.text = _notice
+		_info.add_theme_color_override("font_color", Style.GOLD)
+		return
+	if board.drag_from >= 0:
+		_info.text = "Let go on another city to lay track from %s. Right-click to cancel." % world.cities[board.drag_from].name
+	elif world.lines.is_empty():
+		_info.text = "Drag from one city to another to lay track. Hills cost more and rivers need bridges."
+	elif board.selected_line >= 0:
+		_info.text = "Buy a locomotive for this line; it runs back and forth by itself. Right-click to deselect."
+	elif world.trains.is_empty():
+		_info.text = "Click a line's track, then buy a locomotive to run on it."
+	else:
+		_info.text = "Click track to pick a line. Drag the map to look around; scroll to zoom."
+
+
+func _on_refused(reason: String) -> void:
+	_refusal = reason
+	_refusal_left = 2.5
+	_audio.play("error")
+
+
+func _say(text: String, seconds := 4.0) -> void:
+	_notice = text
+	_notice_left = seconds
+
+
+# --- actions ----------------------------------------------------------------------------------
+
+func buy_train(loco_id: String) -> void:
+	var result := world.add_train(board.selected_line, loco_id)
+	if result != "added":
+		_on_refused(result)
+	_update_bottom()
+
+
+func _finance(what: String) -> void:
+	var result := ""
+	match what:
+		"borrow":
+			result = world.sell_bond()
+		"repay":
+			result = world.repay_bond()
+		"share":
+			result = world.issue_share()
+	if not result in ["sold", "repaid", "issued"]:
+		_on_refused(result)
+	elif result == "repaid":
+		_audio.play("sold")
+	_update_hud()
+	_update_bottom()
+
+
+func set_speed(s: int) -> void:
+	if phase != "playing":
+		_label_speed()
+		return
+	speed = s
+	_label_speed()
+
+
+func _label_speed() -> void:
+	for s: int in _speed_buttons:
+		_speed_buttons[s].set_pressed_no_signal(s == speed)
+
+
+## Space: pause, or carry on at the speed before.
+func toggle_speed_pause() -> void:
+	if speed == 0:
+		set_speed(maxi(1, _speed_before_pause))
+	else:
+		_speed_before_pause = speed
+		set_speed(0)
+
+
+func _on_board_acted(what: String, detail: Dictionary) -> void:
+	match what:
+		"fixed":
+			_audio.play("fixed")
+			board.popup(board.train_tile(detail.train), "-%s" % money(float(world.rules.breakdowns.fix_cost)), Style.BAD)
+	_update_hud()
+	_update_bottom()
+
+
+# --- every frame --------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if world == null:
+		return
+	if phase == "playing":
+		if _live_bot != null:
+			_live_bot.act(world, delta * speed)
+		world.update(delta * speed)
+	_handle_events()
+	_refusal_left -= delta
+	_notice_left -= delta
+	if _report != null:
+		_report_left -= delta
+		if _report_left <= 0.0:
+			_report.queue_free()
+			_report = null
+	if _banner != null:
+		_banner_left -= delta
+		if _banner_left <= 0.0:
+			_banner.queue_free()
+			_banner = null
+	_update_hud()
+	_update_info()
+
+
+func _handle_events() -> void:
+	var changed := false
+	while _seen_events < world.events.size():
+		var e: Dictionary = world.events[_seen_events]
+		_seen_events += 1
+		changed = true
+		var sound := sound_for(e)
+		if sound != "":
+			_audio.play(sound)
+		match e.kind:
+			"delivered":
+				board.popup(Vector2(world.city_cell(int(e.city))), "+%s" % money(float(e.paid)), Style.GOOD)
+			"built":
+				_say("Track laid for %s." % money(float(e.cost)))
+			"breakdown":
+				_say("A train broke down! Click it to fix it.", 5.0)
+			"emergency_bond":
+				_say("Short of cash: the bank lent you %s as a bond to pay the bills." % money(float(world.rules.bonds.size)), 6.0)
+			"new_locomotive":
+				var loco := world.locomotive(str(e.loco))
+				_show_banner("New locomotive: %s" % loco.name, "Faster and bigger: %d passengers at %.1f tiles a second." % [int(loco.passengers), float(loco.speed)], 5.0)
+			"quarter":
+				_show_report(e.report)
+				if world.state == "playing":
+					_saves.save_railroad(world)
+			"region":
+				var region: Dictionary = world.map.regions[int(e.region)]
+				_show_banner("%s opens!" % region.name, str(region.intro), 8.0)
+				board.frame_open_cities()
+				_saves.save_railroad(world, true)
+			"bankrupt":
+				_show_bankrupt()
+	# The board's events list grows forever otherwise.
+	if _seen_events > 500:
+		world.events = world.events.slice(_seen_events)
+		_seen_events = 0
+	if changed:
+		_update_bottom()
+
+
+## The sound a world event makes ("" for none).
+static func sound_for(e: Dictionary) -> String:
+	return {"delivered": "cash", "built": "track", "train": "whistle", "breakdown": "clank", "bond_sold": "sold",
+		"share_issued": "sold", "quarter": "bell", "region": "win", "bankrupt": "bankrupt", "new_locomotive": "whistle"}.get(e.kind, "")
+
+
+# --- cards ------------------------------------------------------------------------------------
+
+## The quarterly report: revenue, costs, profit, share price. It stays for a few
+## seconds without stopping the game; a click closes it.
+func _show_report(report: Dictionary) -> void:
+	if _report != null:
+		_report.queue_free()
+	var card := Style.panel(Color(Style.PANEL, 0.96), 14, 18)
+	card.mouse_filter = MOUSE_FILTER_STOP
+	card.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed:
+			_report_left = 0.0)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	card.add_child(column)
+	column.add_child(Style.label("%d  Q%d report" % [int(report.year), int(report.quarter)], 24, Style.GOLD, true))
+	var profit := float(report.profit)
+	for row: Array in [["Revenue", money(float(report.revenue)), Style.TEXT], ["Costs", money(-float(report.costs)), Style.TEXT], ["Profit", money(profit), Style.GOOD if profit > 0.0 else Style.BAD], ["Share price", "%s to %s" % [_price_text(float(report.price_before)), _price_text(float(report.price))], Style.TEXT]]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 20)
+		var name := Style.label(row[0], 20, Style.MUTED)
+		name.custom_minimum_size = Vector2(130, 0)
+		line.add_child(name)
+		line.add_child(Style.label(row[1], 20, row[2], true))
+		column.add_child(line)
+	var verdict := "A profitable quarter." if profit > 0.0 else "A loss: watch your costs (trains that don't earn their keep, idle track, interest)."
+	var words := Style.label(verdict, 18, Style.MUTED)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size = Vector2(320, 0)
+	column.add_child(words)
+	add_child(card)
+	card.reset_size()
+	card.position = Vector2(size.x - card.size.x - 16.0, TOP_BAR + 16.0)
+	_report = card
+	_report_left = REPORT_SECONDS
+
+
+## A big message across the top of the map for a few seconds.
+func _show_banner(title: String, text: String, seconds: float) -> void:
+	if _banner != null:
+		_banner.queue_free()
+	var card := Style.panel(Color(Style.PANEL, 0.92), 14, 18)
+	card.mouse_filter = MOUSE_FILTER_IGNORE
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	card.add_child(column)
+	var heading := Style.label(title, 34, Style.GOLD, true)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	var words := Style.label(text, 20)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size = Vector2(560, 0)
+	column.add_child(words)
+	add_child(card)
+	card.reset_size()
+	card.position = Vector2((size.x - card.size.x) / 2.0, TOP_BAR + 24.0)
+	_banner = card
+	_banner_left = seconds
+
+
+func _card(title: String, colour := Style.GOLD) -> VBoxContainer:
+	if _overlay != null:
+		_overlay.queue_free()
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.04, 0.06, 0.6)
+	dim.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_STOP
+	add_child(dim)
+	_overlay = dim
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	dim.add_child(centre)
+	var card := Style.panel(Style.PANEL, 16, 28)
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	card.add_child(column)
+	var heading := Style.label(title, 44, colour, true)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	return column
+
+
+func toggle_pause() -> void:
+	if phase == "bankrupt":
+		return
+	if phase == "paused":
+		_close_overlay()
+		return
+	phase = "paused"
+	var column := _card("Paused")
+	var resume := Style.primary("Resume")
+	resume.pressed.connect(_close_overlay)
+	column.add_child(resume)
+	var settings := Style.button("Settings", Vector2(260, 56))
+	settings.pressed.connect(open_settings)
+	column.add_child(settings)
+	var leave := Style.button("Save and go to the title", Vector2(260, 56))
+	leave.pressed.connect(func() -> void:
+		_saves.save_railroad(world)
+		finished.emit("title"))
+	column.add_child(leave)
+
+
+func _close_overlay() -> void:
+	if _overlay != null:
+		_overlay.queue_free()
+		_overlay = null
+	phase = "playing"
+
+
+func open_settings() -> Control:
+	var panel := SettingsPanel.new()
+	add_child(panel)
+	panel.closed.connect(func(rebuild: bool) -> void:
+		if rebuild:
+			_rebuild_ui())
+	return panel
+
+
+## A new text size: rebuild the HUD and cards around the same railroad.
+func _rebuild_ui() -> void:
+	theme = Style.theme()
+	var selected := board.selected_line
+	var view := [board.zoom, board.pan]
+	_build()
+	board.zoom = view[0]
+	board.pan = view[1]
+	board._place()
+	board.select_line(selected)
+	if phase == "paused":
+		phase = "playing"
+		toggle_pause()
+
+
+func _show_bankrupt() -> void:
+	phase = "bankrupt"
+	var peak := world.peak_fortune
+	# Saving a bankrupt railroad keeps its peak in the best fortunes and puts the
+	# checkpoint back as the railroad to continue, so Continue on the title is the same
+	# as Try again here, never a railroad that's already bankrupt.
+	_saves.save_railroad(world)
+	var best: bool = _saves.last_rank == 1
+	var checkpoint: Variant = _saves.data.checkpoint
+	var column := _card("Bankrupt!", Style.BAD)
+	var words := Style.label("The railroad couldn't pay its bills at the end of %d Q%d, and the bank won't lend any more." % [world.history[-1].year, world.history[-1].quarter], 20)
+	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	words.custom_minimum_size = Vector2(520, 0)
+	column.add_child(words)
+	column.add_child(Style.label("Your fortune at its peak: %s%s" % [money(peak), "  (a new best!)" if best else ""], 22, Style.GOLD, true))
+	if checkpoint != null:
+		var again := Style.primary("Try again from %d" % int(checkpoint.year), Vector2(320, 60))
+		again.tooltip_text = "Go back to when your current region opened"
+		again.pressed.connect(func() -> void:
+			_close_overlay()
+			start(checkpoint.duplicate(true)))
+		column.add_child(again)
+	var leave := Style.button("Title screen", Vector2(320, 56))
+	leave.pressed.connect(func() -> void: finished.emit("title"))
+	column.add_child(leave)
+
+
+# --- demo -----------------------------------------------------------------------------------------
+
+## For recorded frames and benchmarks (scripts/main.gd): the bot plays `seconds` first,
+## instantly; then `screen` is shown.
+func demo(seconds: float, screen: String, select: int) -> void:
+	var bot := Bot.new()
+	var t := 0.0
+	while t < seconds and world.state == "playing":
+		bot.act(world, World.TICK)
+		world.update(World.TICK)
+		t += World.TICK
+	_seen_events = world.events.size()
+	if world.state == "bankrupt":
+		_show_bankrupt()
+	if select >= 0 and select < world.lines.size():
+		board.select_line(select)
+	board.frame_open_cities()
+	if _banner != null:
+		_banner.queue_free()
+		_banner = null
+	match screen:
+		"pause":
+			toggle_pause()
+		"settings":
+			toggle_pause()
+			open_settings()
+		"report":
+			if not world.history.is_empty():
+				_show_report(world.history[-1])
+				_report_left = 9999.0
+		"bankrupt":
+			world.state = "bankrupt"
+			world.history.append({"year": world.year, "quarter": world.quarter, "revenue": 0.0, "costs": 0.0, "profit": 0.0, "price": world.price, "price_before": world.price})
+			_show_bankrupt()
+		"live":
+			_live_bot = bot
+	_update_hud()
+	_update_bottom()
