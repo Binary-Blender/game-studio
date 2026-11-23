@@ -1,7 +1,7 @@
 {
-  "_comment": "Iron East's map: a stylised Delaware Valley, Chesapeake and New York. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens. major_lines: a one-time reward (in $1,000s) for joining towns a and b (ids) through the railroad's own lines.",
-  "size": [38, 20],
-  "terrain": [".......~.^^^^^^^^....~......^^.....~..", ".......~.^^^^^^^^....~......^^^....~..", ".......~.^^^^^^^^....~.......^^....~..", "^^.^...~..^^..^.^....~......^^.....~..", ".^^^...~.^^.^^.^^....~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^....~............~............~~..", "........~...........~~............~~~~", "........~...........~~............~~~~", "......~~~...........~~..........~~~~~~", "......~~~~.........~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", ".......~~~~.......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~"],
+  "_comment": "Iron East's map: a stylised Delaware Valley, Chesapeake, New York and Virginia. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens. major_lines: a one-time reward (in $1,000s) for joining towns a and b (ids) through the railroad's own lines.",
+  "size": [38, 32],
+  "terrain": [".......~.^^^^^^^^....~......^^.....~..", ".......~.^^^^^^^^....~......^^^....~..", ".......~.^^^^^^^^....~.......^^....~..", "^^.^...~..^^..^.^....~......^^.....~..", ".^^^...~.^^.^^.^^....~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^....~............~............~~..", "........~...........~~............~~~~", "........~...........~~............~~~~", "......~~~...........~~..........~~~~~~", "......~~~~.........~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", ".......~~~~.......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~", ".......~~~~~......~~~~~~~~~~~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~~~~~~~~~~~", ".......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~~...~~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", ".......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "...~~~~~....~~~~~~~~~~~~~~~~~~~~~~~~~~", "............~~~~~~~~~~~~~~~~~~~~~~~~~~"],
   "cities": [
     {"id": "philadelphia", "name": "Philadelphia", "cell": [19, 7], "size": 3, "region": 0, "makes": ["cloth"], "wants": ["coal", "grain", "fish"]},
     {"id": "trenton", "name": "Trenton", "cell": [23, 2], "size": 2, "region": 0, "makes": ["iron"], "wants": ["coal"]},
@@ -21,7 +21,13 @@
     {"id": "paterson", "name": "Paterson", "cell": [34, 2], "size": 2, "region": 2, "makes": ["cloth"], "wants": ["iron", "grain"]},
     {"id": "morristown", "name": "Morristown", "cell": [29, 4], "size": 1, "region": 2, "makes": ["coal"], "wants": ["cloth"]},
     {"id": "new_brunswick", "name": "New Brunswick", "cell": [29, 12], "size": 1, "region": 2, "makes": ["grain"], "wants": ["iron", "cloth"]},
-    {"id": "long_branch", "name": "Long Branch", "cell": [31, 16], "size": 1, "region": 2, "makes": ["fish"], "wants": ["grain"]}
+    {"id": "long_branch", "name": "Long Branch", "cell": [31, 16], "size": 1, "region": 2, "makes": ["fish"], "wants": ["grain"]},
+    {"id": "washington", "name": "Washington", "cell": [1, 22], "size": 3, "region": 3, "makes": ["cloth"], "wants": ["grain", "fish", "coal"]},
+    {"id": "fredericksburg", "name": "Fredericksburg", "cell": [2, 25], "size": 1, "region": 3, "makes": ["grain"], "wants": ["iron", "cloth"]},
+    {"id": "richmond", "name": "Richmond", "cell": [2, 29], "size": 2, "region": 3, "makes": ["iron"], "wants": ["coal", "grain"]},
+    {"id": "petersburg", "name": "Petersburg", "cell": [5, 31], "size": 1, "region": 3, "makes": ["coal"], "wants": ["cloth"]},
+    {"id": "norfolk", "name": "Norfolk", "cell": [10, 31], "size": 2, "region": 3, "makes": ["fish"], "wants": ["iron", "cloth", "grain"]},
+    {"id": "salisbury", "name": "Salisbury", "cell": [14, 23], "size": 1, "region": 3, "makes": ["grain"], "wants": ["cloth"]}
   ],
   "major_lines": [
     {"a": "trenton", "b": "dover", "reward": 40},
@@ -29,7 +35,9 @@
     {"a": "philadelphia", "b": "baltimore", "reward": 80},
     {"a": "harrisburg", "b": "annapolis", "reward": 60},
     {"a": "philadelphia", "b": "new_york", "reward": 100},
-    {"a": "baltimore", "b": "new_york", "reward": 150}
+    {"a": "baltimore", "b": "new_york", "reward": 150},
+    {"a": "washington", "b": "new_york", "reward": 200},
+    {"a": "richmond", "b": "philadelphia", "reward": 120}
   ],
   "regions": [
     {
@@ -55,6 +63,14 @@
       "goal": {"quarter_profit": 120, "quarters": 3},
       "investment": 150,
       "intro": "New York's bankers want your rails on the Hudson: $150,000 to cross New Jersey to the city."
+    },
+    {
+      "id": "virginia",
+      "name": "Virginia",
+      "rect": [0, 20, 38, 12],
+      "goal": {"quarter_profit": 150, "quarters": 3},
+      "investment": 200,
+      "intro": "Washington wants the capital joined to the North: $200,000 to build south into Virginia."
     }
   ]
 }

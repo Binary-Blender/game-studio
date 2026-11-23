@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.8.0
+
+A fourth region and a fourth locomotive.
+- **Virginia** opens once New York's goal is met ($120,000 a quarter, three in a row):
+  Washington, Fredericksburg, Richmond, Petersburg, Norfolk, and Salisbury down the
+  Delmarva shore, with $200,000 to build them. Washington sits across the Potomac
+  from the rest, and Norfolk across the James.
+- **Two new major lines**: Washington to New York (+$200,000) and Richmond to
+  Philadelphia (+$120,000).
+- **The Ten-Wheeler** (1845): four crates, 90 passengers, the fastest yet.
+- The American now comes in 1840 (was 1842), so it arrives in a normal game.
+- Saves from 0.7 load as they were, with Virginia waiting behind its goal.
+
 ## 0.7.2
 
 Town labels that keep to their towns.

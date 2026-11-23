@@ -143,9 +143,13 @@ A stylised East Coast on a tabletop, divided into regions that open one by one:
 3. **New York** (New York, Newark, Paterson, Morristown, New Brunswick, Long Branch),
    east across New Jersey; New York itself stands across the Hudson (a bridge). Opens
    with $150,000 (0.7).
-4. later: New England, the Appalachians (Pittsburgh), the Carolinas.
+4. **Virginia** (Washington, Fredericksburg, Richmond, Petersburg, Norfolk, and
+   Salisbury down the Delmarva shore), south across the Potomac. Opens with $200,000
+   (0.8).
+5. later: New England, the Appalachians (Pittsburgh), the Carolinas.
 
-Locomotives: the Grasshopper (1830), the Pioneer (1836) and the American (1842, 0.7).
+Locomotives: the Grasshopper (1830), the Pioneer (1836), the American (1840, 0.7) and
+the Ten-Wheeler (1845, 0.8).
 The bottom bar offers two: the newest built and the next to come.
 
 Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the years.

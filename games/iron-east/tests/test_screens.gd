@@ -92,9 +92,12 @@ func run(t) -> void:
 	t.check(game._loco_buttons.pioneer.disabled and game._loco_buttons.pioneer.text.contains("1836"), "a later locomotive says when it comes")
 	t.check(not game._loco_buttons.american.visible, "the bar offers two locomotives: the newest built and the next")
 	var year_then: int = world.year
-	world.year = 1843
+	world.year = 1841
 	game._update_bottom()
-	t.check(game._loco_buttons.pioneer.visible and game._loco_buttons.american.visible and not game._loco_buttons.grasshopper.visible and not game._loco_buttons.american.disabled, "once the American is built, the newest two")
+	t.check(game._loco_buttons.american.visible and game._loco_buttons.ten_wheeler.visible and not game._loco_buttons.pioneer.visible and not game._loco_buttons.american.disabled and game._loco_buttons.ten_wheeler.disabled, "once the American is built: it, and the Ten-Wheeler to come")
+	world.year = 1850
+	game._update_bottom()
+	t.check(game._loco_buttons.american.visible and game._loco_buttons.ten_wheeler.visible and not game._loco_buttons.ten_wheeler.disabled, "and once every one is built, the newest two")
 	world.year = year_then
 	game._update_bottom()
 	game._loco_buttons.grasshopper.pressed.emit()

@@ -38,7 +38,8 @@
   "locomotives": [
     {"id": "grasshopper", "name": "Grasshopper", "year": 1830, "cost": 20, "speed": 1.6, "passengers": 30, "running": 7, "crates": 1},
     {"id": "pioneer", "name": "Pioneer", "year": 1836, "cost": 32, "speed": 2.4, "passengers": 50, "running": 11, "crates": 2},
-    {"id": "american", "name": "American", "year": 1842, "cost": 46, "speed": 3.0, "passengers": 70, "running": 15, "crates": 3}
+    {"id": "american", "name": "American", "year": 1840, "cost": 46, "speed": 3.0, "passengers": 70, "running": 15, "crates": 3},
+    {"id": "ten_wheeler", "name": "Ten-Wheeler", "year": 1845, "cost": 62, "speed": 3.4, "passengers": 90, "running": 20, "crates": 4}
   ],
   "bonds": {"size": 50, "interest": 0.1, "limit": 2, "limit_per_region": 1},
   "shares": {"limit": 30, "issue_discount": 0.9},

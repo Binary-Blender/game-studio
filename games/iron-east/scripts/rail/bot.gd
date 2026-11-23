@@ -17,7 +17,7 @@ extends RefCounted
 
 const REACTION := 2.0      # seconds before it notices a breakdown
 const THINK := 3.0         # seconds between decisions
-const LOCO_PREF := ["american", "pioneer", "grasshopper"]
+const LOCO_PREF := ["ten_wheeler", "american", "pioneer", "grasshopper"]
 ## Events worth saving cash for, coming or under way.
 const BAD := ["strike", "winter", "panic"]
 ## Past this share of the takings going on costs, it stops adding trains and lines.
