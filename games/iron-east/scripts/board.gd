@@ -28,7 +28,7 @@ const MAX_ZOOM := 3.0
 ## Where a city's buildings stand, around its station (nearest first).
 const TOWN_CELLS := [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
 const TOWN_COUNT := [0, 2, 4, 6]
-const LOCO_COLOUR := {"grasshopper": Color("3f8f4a"), "pioneer": Color("c8453a")}
+const LOCO_COLOUR := {"grasshopper": Color("3f8f4a"), "pioneer": Color("c8453a"), "american": Color("2f5f9e")}
 ## Goods that put a works (Boomtown's factory) among a town's buildings.
 const WORKS := ["coal", "iron", "cloth"]
 ## Crates drawn on a platform at most (the label gives the count).

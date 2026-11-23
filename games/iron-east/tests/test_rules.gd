@@ -713,6 +713,20 @@ func run(t) -> void:
 					wanted[good] = true
 		t.check(made.keys().all(func(g: String) -> bool: return wanted.has(g)) and wanted.keys().all(func(g: String) -> bool: return made.has(g)), "%s: every good made has a buyer, and every good wanted a maker" % real.map.regions[region].name)
 	t.check(rules.goods.size() == 5, "five goods")
+	# A railroad saved by 0.6 (two regions, thirteen towns, four major lines) loads on the
+	# bigger map: its lines and towns as they were, New York's towns fresh and closed.
+	var before_ny := World.new()
+	before_ny.setup(DB.map(), rules, 1)
+	t.check(before_ny.build_line(before_ny.city_index("philadelphia"), before_ny.city_index("trenton")) == "built", "a line on the real map")
+	before_ny.unlocked = 2
+	var six_save := before_ny.to_dict()
+	six_save.cities = six_save.cities.slice(0, 13)
+	six_save.majors_done = []
+	var after_ny := World.new()
+	after_ny.from_dict(JSON.parse_string(JSON.stringify(six_save)), DB.map(), rules)
+	var ny := after_ny.city_index("new_york")
+	t.check(after_ny.lines.size() == 1 and after_ny.unlocked == 2 and after_ny.cities.size() == real.cities.size(), "a 0.6 save loads with its line, its regions and every town")
+	t.check(not after_ny.city_open(ny) and after_ny.goal().name == "New York" and is_equal_approx(after_ny.cities[ny].stock.cloth, after_ny.stock_cap(after_ny.cities[ny], "cloth")), "New York waits behind Chesapeake's goal, its stocks full")
 
 
 ## What one Beeville grain crate pays in Ayton (the test map's first line, ridden once).

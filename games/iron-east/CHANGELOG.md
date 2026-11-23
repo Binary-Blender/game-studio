@@ -3,6 +3,20 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.7.0
+
+A third region and a third locomotive.
+- **New York** opens once Chesapeake's goal is met: six towns across New Jersey to the
+  Hudson (New York, Newark, Paterson, Morristown, New Brunswick, Long Branch), with
+  $150,000 from New York's bankers. New York itself is across the river, so its line
+  needs a bridge.
+- **Two new major lines**: Philadelphia to New York (+$100,000) and Baltimore to New York
+  (+$150,000).
+- **The American** (1842): three crates, 70 passengers, the fastest yet. The bottom bar
+  offers two locomotives at a time, the newest built and the next to come, so it doesn't
+  get crowded.
+- Saves from 0.6 load as they were, with New York waiting behind its goal.
+
 ## 0.6.0
 
 A cleaner screen: everything but the map tucks away.
@@ -24,6 +38,8 @@ A cleaner screen: everything but the map tucks away.
 - Banners wait for the quarter's report card to close, so they never cover it.
 
 
+## 0.5.0
+
 Music, and a tidier screen.
 - **The theme, "Rail of Light"** (the owner's own, made in Suno), plays on a loop from
   the title on. The Music slider in Settings sets its volume.
@@ -37,6 +53,8 @@ Music, and a tidier screen.
 - Cards are a line shorter (the reward sits beside the title), and the major lines panel
   lists only the ones still to join.
 
+
+## 0.4.0
 
 Events, announced a quarter ahead, so you can get ready.
 - **Every quarter has an event**, and you always know the next one: the panel at the top
@@ -62,6 +80,8 @@ Events, announced a quarter ahead, so you can get ready.
 **Bench** (Iris Xe, fullscreen, from source): busy railroad at 3x, 60 fps, 2 dropped in 901,
 board draw 4.8 ms.
 
+
+## 0.3.0
 
 Opportunities, borrowed from a favourite board game's operations cards (mechanics only).
 - **A column of cards** down the right of the map, up to four, a new one each quarter

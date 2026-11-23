@@ -140,7 +140,13 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 A stylised East Coast on a tabletop, divided into regions that open one by one:
 1. **Delaware Valley** (Philadelphia, Trenton, Wilmington, Reading, Lancaster, Camden, Burlington, Dover)
 2. **Chesapeake** (Baltimore, York, Havre de Grace, Annapolis, Harrisburg)
-3. later: New York, New England, the Appalachians (Pittsburgh), the Carolinas.
+3. **New York** (New York, Newark, Paterson, Morristown, New Brunswick, Long Branch),
+   east across New Jersey; New York itself stands across the Hudson (a bridge). Opens
+   with $150,000 (0.7).
+4. later: New England, the Appalachians (Pittsburgh), the Carolinas.
+
+Locomotives: the Grasshopper (1830), the Pioneer (1836) and the American (1842, 0.7).
+The bottom bar offers two: the newest built and the next to come.
 
 Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the years.
 

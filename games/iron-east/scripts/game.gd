@@ -644,6 +644,19 @@ static func _price_text(price: float) -> String:
 	return money(price)
 
 
+## The two locomotives the bottom bar offers: the newest built and the next to come (or,
+## once every one is built, the newest two), so the bar never grows with the roster.
+func _offered_locos() -> Array:
+	var all: Array = world.rules.locomotives
+	var next := all.size()
+	for i in all.size():
+		if int(all[i].year) > world.year:
+			next = i
+			break
+	var first := clampi(next - 1, 0, maxi(0, all.size() - 2))
+	return all.slice(first, first + 2).map(func(loco: Dictionary) -> String: return str(loco.id))
+
+
 ## The bottom bar: the selected line and its locomotives, the money buttons, and a hint.
 func _update_bottom() -> void:
 	var line := board.selected_line
@@ -661,10 +674,11 @@ func _update_bottom() -> void:
 		_line_label.text = "%s to %s: %d %s, earned %s" % [world.cities[l.a].name, world.cities[l.b].name, count, "train" if count == 1 else "trains", money(earned)]
 	else:
 		_line_label.text = "%d %s, %d %s" % [world.lines.size(), "line" if world.lines.size() == 1 else "lines", world.trains.size(), "train" if world.trains.size() == 1 else "trains"]
+	var offered := _offered_locos()
 	for id: String in _loco_buttons:
 		var loco: Dictionary = world.locomotive(id)
 		var b: Button = _loco_buttons[id]
-		b.visible = town < 0   # always offered, except while a town's trade is showing
+		b.visible = town < 0 and id in offered   # always offered, except while a town's trade is showing
 		var built := int(loco.year) <= world.year
 		b.text = "Buy %s\n%s" % [loco.name, money(float(loco.cost)) if built else "from %d" % int(loco.year)]
 		b.disabled = not built or world.state != "playing"

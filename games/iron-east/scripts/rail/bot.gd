@@ -9,7 +9,7 @@ extends RefCounted
 ## passengers pile up, or buy longer hauls once the network has junctions, or start an
 ## industry that has a buyer on the network, or build the line whose trade pays best for
 ## what it costs (a town that makes something to one that wants it); repay bonds when
-## flush.
+## flush. Once a quarter's costs eat most of its takings, it adds no more trains or lines.
 ##
 ## With `naive`, it plays like someone who hasn't noticed the goods: it joins the nearest
 ## unconnected pairs of towns and puts a train on each (the 0.1 way to play), so the
@@ -17,9 +17,11 @@ extends RefCounted
 
 const REACTION := 2.0      # seconds before it notices a breakdown
 const THINK := 3.0         # seconds between decisions
-const LOCO_PREF := ["pioneer", "grasshopper"]
+const LOCO_PREF := ["american", "pioneer", "grasshopper"]
 ## Events worth saving cash for, coming or under way.
 const BAD := ["strike", "winter", "panic"]
+## Past this share of the takings going on costs, it stops adding trains and lines.
+const SATURATED := 0.75
 ## How many of the best-looking pairs it routes when choosing a line.
 const SHORTLIST := 6
 
@@ -54,6 +56,9 @@ func act(world, dt: float) -> void:
 	if world.bonds > 0 and world.cash > float(world.rules.bonds.size) + bills * 3.0 + 40.0:
 		world.repay_bond()
 		return
+	# A sensible player stops adding trains and lines once the costs eat nearly all the
+	# takings (they'd only add to the bills), but still reaches farther and starts works.
+	var full := not naive and _saturated(world)
 	var spare: float = world.cash - bills - 5.0 - _reserve(world)
 	var loco := _loco(world)
 	if loco.is_empty():
@@ -65,7 +70,7 @@ func act(world, dt: float) -> void:
 			world.add_train(world.lines.size() - 1, loco.id)
 		return
 	var crowded := _crowded_line(world)
-	if crowded >= 0 and spare >= float(loco.cost) and (plan.is_empty() or _lines_with_trains(world) >= 2):
+	if crowded >= 0 and not full and spare >= float(loco.cost) and (plan.is_empty() or _lines_with_trains(world) >= 2):
 		world.add_train(crowded, loco.id)
 		return
 	# Once the network has junctions, reaching farther (and new sources) beats yet another
@@ -78,13 +83,24 @@ func act(world, dt: float) -> void:
 	if not industry.is_empty() and spare >= float(world.rules.industry.cost) + 5.0:
 		world.build_industry(industry.city, industry.good)
 		return
-	if not plan.is_empty() and spare >= float(plan.cost) + float(loco.cost):
+	if not plan.is_empty() and not full and spare >= float(plan.cost) + float(loco.cost):
 		world.build_line(plan.a, plan.b)
 		world.add_train(world.lines.size() - 1, loco.id)
+		return
+	if full:
 		return
 	# Nothing affordable: borrow to build if the business can carry it.
 	if not plan.is_empty() and world.bonds < world.bond_limit() and world.cash + float(world.rules.bonds.size) - bills - 5.0 >= float(plan.cost) + float(loco.cost) and world.history.size() >= 1 and world.history[-1].profit > 0.0:
 		world.sell_bond()
+
+
+## True when last quarter's costs ate most of its takings (the railroad has outgrown its
+## trade).
+func _saturated(world) -> bool:
+	if world.history.is_empty():
+		return false
+	var last: Dictionary = world.history[-1]
+	return float(last.costs) > float(last.revenue) * SATURATED
 
 
 ## Cash to put by when the forecast is bad (a strike, a winter or a panic next quarter):
