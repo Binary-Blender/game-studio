@@ -12,9 +12,9 @@ const DB := preload("res://scripts/db.gd")
 const SEEDS := [1, 2, 3, 17, 42]
 ## The first region should open within this many quarters for a sensible player.
 const FIRST_REGION_BY := 8
-## How long each sensible game runs: every region should open by then (the fifth
-## opens around quarter 18-29).
-const QUARTERS := 32
+## How long each sensible game runs: every region should open by then (the sixth
+## opens around quarter 22-32).
+const QUARTERS := 36
 
 
 func run(t) -> void:

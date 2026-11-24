@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.11.0
+
+The sixth region: the Carolinas.
+- **The Carolinas** open once the Appalachians' goal is met ($180,000 a quarter, three
+  in a row), with $300,000 from Charleston's merchants: Raleigh, Charlotte,
+  Greensboro, Fayetteville, New Bern and Charleston, down the coast south of Virginia.
+  Charlotte spins cloth, Greensboro digs coal and iron, and Charleston wants
+  everything.
+- **Two new major lines**: Charleston to New York (+$250,000) and Charlotte to
+  Pittsburgh (+$180,000).
+- Saves from 0.10 load as they were (the map grew south, so nothing moves).
+
 ## 0.10.0
 
 A fifth region: the Appalachians.
