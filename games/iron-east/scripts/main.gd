@@ -8,7 +8,7 @@ extends Node
 ## their own folder, never the player's.
 ##   --demo-play=SECONDS     start a railroad; the walkthrough bot plays that long first,
 ##                           instantly (0: a fresh railroad)
-##   --demo-screen=game|pause|settings|report|bankrupt|live|event|hidden|cards|books   what to show (default:
+##   --demo-screen=game|pause|settings|report|bankrupt|live|event|flood|hidden|cards|books   what to show (default:
 ##                           game; live: the bot keeps playing in real time); without
 ##                           --demo-play, "cover" shows the logo for the Arcade cover
 ##   --demo-select=N         select line N (0-based); with --demo-screen=industry, town N

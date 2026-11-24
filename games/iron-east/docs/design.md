@@ -62,7 +62,9 @@ game (mechanics only, never its names or art). Agreed, in this order:
   panic** (the share price falls 20% as it starts, bond interest doubles), a **firemen's
   strike** (trains cost 25% more to run), one good **in demand** (its crates pay double),
   **plenty** of one good (towns refill it twice as fast) or a **fair** in one town
-  (passengers turn up three times as fast). Never the same event twice running; the first one comes
+  (passengers turn up three times as fast) or **spring floods** (0.9: your busiest line
+  across water loses its bridge; its trains stop until you click the bridge's badge and
+  pay to rebuild it, a few thousand a bridge). Never the same event twice running; the first one comes
   in the third quarter. The forecast lets you get ready: save cash before a strike or a
   winter, repay bonds before a panic, lay track and trains toward a good in demand.
 

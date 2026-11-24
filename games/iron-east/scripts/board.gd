@@ -89,7 +89,7 @@ class Layer extends Node2D:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Art.warm()
-	for name: String in ["ground", "track", "towns", "cargo", "moving", "labels"]:
+	for name: String in ["ground", "track", "towns", "cargo", "moving", "labels", "top"]:
 		var layer := Layer.new()
 		layer.name = name
 		layer.paint = Callable(self, "_paint_" + name)
@@ -219,6 +219,23 @@ func train_at(p: Vector2) -> int:
 	return best
 
 
+## Where a washed-out line's badge goes: over the middle of its bridges.
+func washout_badge(index: int) -> Vector2:
+	var cells: Array = world.bridges(index)
+	if cells.is_empty():
+		return Vector2.INF
+	return tile_to_pos(Vector2(cells[cells.size() / 2])) + Vector2(0, -half.y * 0.9)
+
+
+## The washed-out line whose badge is under a screen point, or -1.
+func washout_at(p: Vector2) -> int:
+	var reach := maxf(20.0, half.x * 0.5)
+	for i in world.lines.size():
+		if world.washed_out(i) and p.distance_to(washout_badge(i)) <= reach:
+			return i
+	return -1
+
+
 ## The line whose track is under a screen point, or -1 (the newest, where lines share).
 func line_at(p: Vector2) -> int:
 	var t := pos_to_tile(p)
@@ -280,6 +297,15 @@ func move_to(p: Vector2) -> void:
 func press(p: Vector2) -> void:
 	move_to(p)
 	_press_at = p
+	var washed := washout_at(p)
+	if washed >= 0:
+		var cost := float(world.lines[washed].washed)
+		var result := world.rebuild_line(washed)
+		if result == "rebuilt":
+			acted.emit("rebuilt", {"line": washed, "cost": cost})
+		else:
+			refused.emit(result)
+		return
 	var train := train_at(p)
 	if train >= 0 and world.trains[train].broken > 0.0:
 		if world.click_train(train) == "fixed":
@@ -396,6 +422,7 @@ func _process(delta: float) -> void:
 			_keys[name] = wanted[name]
 			_layers[name].queue_redraw()
 	_layers.moving.queue_redraw()
+	_layers.top.queue_redraw()
 
 
 func popup(cell: Vector2, text: String, colour: Color) -> void:
@@ -706,6 +733,10 @@ func good_colour(id: String) -> Color:
 
 # --- moving parts ---------------------------------------------------------------------------------
 
+## Where the moving layer put this frame's badges (the top layer draws them).
+var _badge_spots := []
+
+
 func _paint_moving(cv: CanvasItem) -> void:
 	_timed(cv, _draw_moving)
 
@@ -717,8 +748,27 @@ func _draw_moving(cv: CanvasItem) -> void:
 		var badge := _draw_train(i)
 		if badge != Vector2.INF:
 			badges.append(badge)
+	# A washed-out bridge: a gap of churning water where it was, and a badge to click.
+	for i in world.lines.size():
+		if world.washed_out(i):
+			for cell: Vector2i in world.bridges(i):
+				var at := tile_to_pos(Vector2(cell))
+				_disc(at, half.x * 0.28, Color(Style.WATER.darkened(0.25), 0.95))
+				if not Style.calm():
+					_disc(at + Vector2(sin(_time * 3.0 + cell.x) * half.x * 0.1, 0), half.x * 0.12, Color(1, 1, 1, 0.5))
+			badges.append(washout_badge(i))
 	_flush(cv)
-	for at: Vector2 in badges:
+	_badge_spots = badges
+
+
+## Above the labels: the badges to click (broken trains, washed-out bridges) and the
+## money popping up, so a town's label never hides them.
+func _paint_top(cv: CanvasItem) -> void:
+	_timed(cv, _draw_top)
+
+
+func _draw_top(cv: CanvasItem) -> void:
+	for at: Vector2 in _badge_spots:
 		_badge(cv, at, "!")
 	for popup_item: Dictionary in popups:
 		var t: float = popup_item.age / 1.4

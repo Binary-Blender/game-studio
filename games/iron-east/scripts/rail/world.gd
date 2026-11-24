@@ -386,7 +386,8 @@ func _refresh_network() -> void:
 				_lines_at[end] = []
 			_lines_at[end].append(i)
 	for train: Dictionary in trains:
-		_running[int(train.line)] = true
+		if not washed_out(int(train.line)):
+			_running[int(train.line)] = true
 
 
 ## Crates on hand to ship from a city (whole crates of every good it makes).
@@ -719,7 +720,7 @@ func build_line(a: int, b: int) -> String:
 		track[path[i]] = true
 		if i > 0:
 			links[link_key(path[i - 1], path[i])] = true
-	lines.append({"a": a, "b": b, "path": path, "length": plan.length, "distance": distance(a, b)})
+	lines.append({"a": a, "b": b, "path": path, "length": plan.length, "distance": distance(a, b), "washed": 0.0})
 	version += 1
 	network_version += 1
 	for perk: String in plan.perks:
@@ -967,6 +968,8 @@ func _move(index: int, dt: float) -> void:
 		train.broken += dt
 		return
 	var line: Dictionary = lines[train.line]
+	if float(line.get("washed", 0.0)) > 0.0:
+		return   # the bridge is out: it waits where it is until it's rebuilt
 	if train.state == "loading":
 		train.timer -= dt
 		if train.timer <= 0.0:
@@ -1060,8 +1063,8 @@ func repair_bill(train: Dictionary) -> float:
 func _break_down() -> bool:
 	var candidates := []
 	for i in trains.size():
-		if trains[i].broken <= 0.0 and trains[i].state == "moving":
-			candidates.append(i)
+		if trains[i].broken <= 0.0 and trains[i].state == "moving" and not washed_out(int(trains[i].line)):
+			candidates.append(i)   # not one standing at a washed-out bridge
 	if candidates.is_empty():
 		return false
 	var index: int = candidates[rng.randi_range(0, candidates.size() - 1)]
@@ -1181,6 +1184,8 @@ func _turn_event() -> void:
 		_next_breakdown = _elapsed + (_next_breakdown - _elapsed) * was / effect("breakdowns")
 	if event.kind == "panic":
 		price = maxf(float(rules.market.min_price), price * float(event_info("panic").price))
+	if event.kind == "flood":
+		_wash_out()
 	version += 1
 	if event.kind != "calm":
 		events.append({"kind": "event", "event": event.duplicate()})
@@ -1233,6 +1238,66 @@ func _draw_event() -> Dictionary:
 	return {"kind": kind, "good": str(pick), "city": -1}
 
 
+## The cells of a line where it crosses water (its bridges).
+func bridges(index: int) -> Array:
+	return lines[index].path.filter(func(c: Vector2i) -> bool: return ground(c) == "~")
+
+
+## What rebuilding a line's washed-out bridges costs (or would, were they washed out).
+func rebuild_cost(index: int) -> float:
+	var info := event_info("flood")
+	if info.is_empty():
+		return 0.0
+	return maxf(float(info.get("rebuild_min", 8)), float(info.get("rebuild_per_bridge", 3)) * bridges(index).size())
+
+
+func washed_out(index: int) -> bool:
+	return index >= 0 and index < lines.size() and float(lines[index].get("washed", 0.0)) > 0.0
+
+
+## A flood: the busiest line with a bridge (most trains; a tie drawn at random) washes out.
+## Its trains stand until it's rebuilt (rebuild_line()). Nothing happens if no line
+## crosses water.
+func _wash_out() -> void:
+	var best := []
+	var most := -1
+	for i in lines.size():
+		if washed_out(i) or bridges(i).is_empty():
+			continue
+		var count := 0
+		for train: Dictionary in trains:
+			if int(train.line) == i:
+				count += 1
+		if count > most:
+			most = count
+			best = [i]
+		elif count == most:
+			best.append(i)
+	if best.is_empty():
+		return
+	var index: int = best[rng.randi_range(0, best.size() - 1)]
+	lines[index].washed = rebuild_cost(index)
+	version += 1
+	network_version += 1
+	events.append({"kind": "washout", "line": index, "cost": lines[index].washed})
+
+
+## Rebuilds a washed-out line's bridges, for rebuild_cost(). Returns "rebuilt" or a reason.
+func rebuild_line(index: int) -> String:
+	if state != "playing":
+		return "The railroad is bankrupt"
+	if not washed_out(index):
+		return "Nothing to rebuild"
+	var cost := float(lines[index].washed)
+	cash -= cost
+	repairs += cost
+	lines[index].washed = 0.0
+	version += 1
+	network_version += 1
+	events.append({"kind": "rebuilt", "line": index, "cost": cost})
+	return "rebuilt"
+
+
 ## A saved event, or calm if it's missing or names something this version doesn't have.
 func _event(saved: Variant) -> Dictionary:
 	if not saved is Dictionary:
@@ -1259,7 +1324,7 @@ func to_dict() -> Dictionary:
 		city_cargo.append({"passengers": city.passengers, "industry": city.industry, "stock": city.stock.duplicate(), "waiting": city.waiting.duplicate(true)})
 	var saved_lines := []
 	for line: Dictionary in lines:
-		saved_lines.append({"a": line.a, "b": line.b, "path": line.path.map(func(c: Vector2i) -> Array: return [c.x, c.y])})
+		saved_lines.append({"a": line.a, "b": line.b, "path": line.path.map(func(c: Vector2i) -> Array: return [c.x, c.y]), "washed": float(line.get("washed", 0.0))})
 	return {"version": 2, "unlocked": unlocked, "engine": engine, "cash": cash, "bonds": bonds, "shares": shares,
 		"player_shares": player_shares, "price": price, "assets": assets, "year": year, "quarter": quarter,
 		"quarter_time": quarter_time, "revenue": revenue, "freight": freight, "crates_delivered": crates_delivered, "history": history.duplicate(true), "state": state,
@@ -1478,6 +1543,10 @@ func from_dict(saved: Dictionary, map_data: Dictionary, rules_data: Dictionary) 
 				links[link_key(path[i - 1], path[i])] = true
 		line_index[saved_index] = lines.size()
 		lines.append({"a": int(line.a), "b": int(line.b), "path": path, "length": Routing.length_of(path), "distance": distance(int(line.a), int(line.b))})
+		# A washed-out bridge (from 0.9): what rebuilding it costs, never more than now.
+		var washed := maxf(0.0, _number(line, "washed", 0.0))
+		if washed > 0.0:
+			lines[-1].washed = minf(washed, rebuild_cost(lines.size() - 1))
 	for t: Dictionary in saved.trains:
 		if locomotive(str(t.loco)).is_empty() or not line_index.has(int(t.line)):
 			continue

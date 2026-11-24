@@ -31,7 +31,8 @@
       {"id": "strike", "weight": 1, "running": 1.25},
       {"id": "boom", "weight": 2, "pay": 2},
       {"id": "harvest", "weight": 2, "refill": 2},
-      {"id": "fair", "weight": 1, "passengers": 3}
+      {"id": "fair", "weight": 1, "passengers": 3},
+  {"id": "flood", "weight": 1, "rebuild_per_bridge": 3, "rebuild_min": 8}
     ]
   },
   "load_seconds": 1.5,

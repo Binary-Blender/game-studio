@@ -44,6 +44,11 @@ func act(world, dt: float) -> void:
 	if _think > 0.0:
 		return
 	_think = THINK
+	# A washed-out bridge: rebuild it as soon as the cash allows (a minute's thought).
+	for i in world.lines.size():
+		if world.washed_out(i) and world.cash >= float(world.lines[i].washed):
+			world.rebuild_line(i)
+			return
 	# A perk is free: take one whenever one may be taken (the naive player ignores them).
 	if not naive and world.perk_ready():
 		for card: Dictionary in world.opportunities.duplicate():
@@ -237,7 +242,7 @@ func _crowded_line(world) -> int:
 		for train: Dictionary in world.trains:
 			if int(train.line) == i:
 				count += 1
-		if count == 0 or count >= 3:
+		if count == 0 or count >= 3 or world.washed_out(i):
 			continue
 		var crates := 0.0
 		for end: int in [int(line.a), int(line.b)]:

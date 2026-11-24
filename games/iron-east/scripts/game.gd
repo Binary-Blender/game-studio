@@ -595,7 +595,17 @@ func event_text(e: Dictionary) -> Array:
 		"fair":
 			var town: String = world.cities[int(e.city)].name if int(e.city) >= 0 else ""
 			return ["Fair in %s" % town, "Passengers turn up in %s %s as fast" % [town, _times(float(info.passengers))]]
+		"flood":
+			return ["Spring floods", "Your busiest line across water loses its bridge, and its trains stop until you rebuild it"]
 	return ["Calm", "Nothing out of the ordinary"]
+
+
+## An event's words for its banner, as it starts.
+func banner_text(e: Dictionary) -> String:
+	var words := event_text(e)
+	if str(e.kind) == "flood":
+		return "%s." % words[1]   # it happens now, not over the quarter
+	return "%s this quarter." % words[1]
 
 
 static func _lower_first(text: String) -> String:
@@ -741,6 +751,9 @@ func _update_info() -> void:
 		_info.text = ("Pick one of its lines (above) to buy trains. " if _town_lines != null else "Drag from here to a town that wants what it makes. ") + reach
 	elif world.lines.is_empty():
 		_info.text = "Drag from a town to one that wants what it makes (the crates under each name). Click a town for its trade."
+	elif world.washed_out(board.selected_line):
+		_info.text = "Its bridge is washed out and its trains have stopped: click the bridge (the gold badge) to rebuild it for %s." % money(float(world.lines[board.selected_line].washed))
+		_info.add_theme_color_override("font_color", Style.BAD)
 	elif board.selected_line >= 0:
 		_info.text = "Buy a train for this line (the Buy buttons); it runs back and forth by itself. Right-click to deselect."
 	elif world.trains.is_empty():
@@ -1073,6 +1086,12 @@ func _on_board_acted(what: String, detail: Dictionary) -> void:
 		"fixed":
 			_audio.play("fixed")
 			board.popup(board.train_tile(detail.train), "-%s" % money(float(detail.cost)), Style.BAD)
+		"rebuilt":
+			_audio.play("fixed")
+			var cells: Array = world.bridges(int(detail.line))
+			if not cells.is_empty():
+				board.popup(Vector2(cells[cells.size() / 2]), "-%s" % money(float(detail.cost)), Style.BAD)
+			_say("Bridge rebuilt: the trains are running again.", 4.0)
 	_update_hud()
 	_update_bottom()
 
@@ -1127,6 +1146,9 @@ func _handle_events() -> void:
 				_say("Track laid for %s." % money(float(e.cost)))
 			"breakdown":
 				_say("A train broke down! Click it to fix it (%s)." % money(float(e.get("cost", 0.0))), 5.0)
+			"washout":
+				var washed: Dictionary = world.lines[int(e.line)]
+				_say("Floods washed out the bridge between %s and %s! Click its gold badge to rebuild it (%s)." % [world.cities[washed.a].name, world.cities[washed.b].name, money(float(e.cost))], 8.0)
 			"engines":
 				_say("Longer hauls: crates can now ride up to %d lines to a buyer." % int(e.range), 5.0)
 			"industry":
@@ -1152,7 +1174,7 @@ func _handle_events() -> void:
 				_say("%s: %s" % card_text(e.card), 5.0)
 			"event":
 				var words := event_text(e.event)
-				_queue_banner("%s!" % words[0], "%s this quarter." % words[1], 6.0, true)
+				_queue_banner("%s!" % words[0], banner_text(e.event), 6.0, true)
 			"region":
 				var region: Dictionary = world.map.regions[int(e.region)]
 				_queue_banner("%s opens!" % region.name, str(region.intro), 8.0)
@@ -1170,7 +1192,7 @@ func _handle_events() -> void:
 
 ## The sound a world event makes ("" for none).
 static func sound_for(e: Dictionary) -> String:
-	return {"delivered": "cash", "built": "track", "train": "whistle", "breakdown": "clank", "bond_sold": "sold",
+	return {"delivered": "cash", "built": "track", "train": "whistle", "breakdown": "clank", "washout": "clank", "bond_sold": "sold",
 		"share_issued": "sold", "quarter": "bell", "region": "win", "bankrupt": "bankrupt", "new_locomotive": "whistle",
 		"engines": "star", "industry": "track", "claimed": "star", "major": "win", "perk": "sold"}.get(e.kind, "")
 
@@ -1431,6 +1453,14 @@ func demo(seconds: float, screen: String, select: int) -> void:
 			world.event = {"kind": "winter", "good": "", "city": -1}
 			world.next_event = {"kind": "boom", "good": "coal", "city": -1}
 			var words := event_text(world.event)
-			_show_banner("%s!" % words[0], "%s this quarter." % words[1], 9999.0)
+			_show_banner("%s!" % words[0], banner_text(world.event), 9999.0)
+		"flood":
+			# Spring floods wash out the busiest bridge (for the screenshots).
+			world.next_event = {"kind": "flood", "good": "", "city": -1}
+			world._turn_event()
+			for i in world.lines.size():
+				if world.washed_out(i):
+					board.select_line(i)
+					board.look_at_cell(Vector2(world.bridges(i)[0]))
 	_update_hud()
 	_update_bottom()

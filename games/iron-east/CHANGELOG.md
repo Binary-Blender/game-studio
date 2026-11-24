@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.9.0
+
+A new kind of trouble: spring floods.
+- **Spring floods** come in the forecast like any event. When they arrive, your
+  busiest line across water (the one with the most trains) loses its bridge: churning
+  water where the bridge was, and its trains stop where they are.
+- **Click the gold badge on the bridge** to rebuild it ($3,000 a bridge tile, at least
+  $8,000; it counts toward the quarter's repairs). Picking the line says so too.
+- Crates don't plan routes over a washed-out line until it's rebuilt.
+- The gold badges (broken trains, washed-out bridges) and money popups now draw above
+  the towns' labels, so a label never hides one.
+- Saves from 0.8 load as they were.
+
 ## 0.8.0
 
 A fourth region and a fourth locomotive.

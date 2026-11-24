@@ -548,6 +548,47 @@ func run(t) -> void:
 	fair._step(World.TICK)
 	t.check(is_equal_approx(fair.cities[1].passengers, float(rules.city.passengers[2]) * 3.0 * World.TICK) and is_equal_approx(fair.cities[0].passengers, float(rules.city.passengers[3]) * World.TICK), "a fair brings three times the passengers to its town only")
 
+	# Spring floods: the busiest line across water washes out; its trains stand until it's
+	# rebuilt, for a price by its bridges.
+	var flood := make()
+	flood.build_line(0, 1)
+	flood.build_line(1, 2)
+	t.check(flood.bridges(0).is_empty() and not flood.bridges(1).is_empty(), "the test map's second line crosses the river")
+	flood.add_train(0, "grasshopper")
+	flood.add_train(0, "grasshopper")
+	flood.add_train(1, "grasshopper")
+	flood.next_event = {"kind": "flood", "good": "", "city": -1}
+	flood._turn_event()
+	var flood_info: Dictionary = flood.event_info("flood")
+	var bill: float = maxf(float(flood_info.rebuild_min), float(flood_info.rebuild_per_bridge) * flood.bridges(1).size())
+	t.check(flood.washed_out(1) and not flood.washed_out(0) and is_equal_approx(float(flood.lines[1].washed), bill), "a flood washes out the busiest line with a bridge (not a busier one on dry land)")
+	t.check(flood.events.any(func(e: Dictionary) -> bool: return e.kind == "washout" and int(e.line) == 1), "and says so")
+	var stuck: Dictionary = flood.trains[2]
+	var stuck_at := [stuck.pos, stuck.state, stuck.timer]
+	for k in 200:
+		flood.update(World.TICK)
+	t.check([stuck.pos, stuck.state, stuck.timer] == stuck_at, "its trains stand still")
+	for k in 20:
+		flood._break_down()
+	t.check(stuck.broken <= 0.0, "and a train standing at the washed-out bridge never breaks down")
+	var flood_save: Dictionary = JSON.parse_string(JSON.stringify(flood.to_dict()))
+	t.check(World.valid_save(flood_save), "a washed-out line saves")
+	var flood_loaded := World.new()
+	flood_loaded.from_dict(flood_save, TEST_MAP, rules)
+	t.check(flood_loaded.washed_out(1) and is_equal_approx(float(flood_loaded.lines[1].washed), bill) and not flood_loaded.washed_out(0), "and loads still washed out")
+	var cash_before_rebuild := flood.cash
+	t.check(flood.rebuild_line(0) == "Nothing to rebuild", "a sound line has nothing to rebuild")
+	t.check(flood.rebuild_line(1) == "rebuilt" and not flood.washed_out(1) and is_equal_approx(cash_before_rebuild - flood.cash, bill), "rebuilding pays the bill and the line runs again")
+	for k in 200:
+		flood.update(World.TICK)
+	t.check([stuck.pos, stuck.state, stuck.timer] != stuck_at, "and its trains move again")
+	var unbridged := make()
+	unbridged.build_line(0, 1)
+	unbridged.add_train(0, "grasshopper")
+	unbridged.next_event = {"kind": "flood", "good": "", "city": -1}
+	unbridged._turn_event()
+	t.check(not unbridged.washed_out(0) and unbridged.event.kind == "flood", "with no bridges, a flood washes nothing out")
+
 	var strike := make()
 	strike.build_line(0, 1)
 	strike.add_train(0, "grasshopper")

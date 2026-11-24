@@ -89,7 +89,10 @@ play the real rules without a window.
   city}. `_end_quarter()` closes the books with the old event still in force, then
   `_turn_event()` makes the forecast current (a panic cuts the price then) and
   `_draw_event()` draws the next by weight from `rules.events`, never the same kind twice
-  running. `effect(key, good, city)` is the multiplier the rules apply: `speed` in
+  running. A flood (`_wash_out()`) sets `washed` (the rebuild bill) on the busiest line
+  with bridges (`bridges()`): its trains stand in `_move()`, routes skip it, and
+  `rebuild_line()` (the board's badge, `washout_at()`) pays and clears it.
+  `effect(key, good, city)` is the multiplier the rules apply: `speed` in
   `_move()`, `breakdowns` to the gap after a breakdown, `interest`, `running` (the
   trains' part of the running costs), `pay` in `_unload()`, `refill` in `refill()`,
   `passengers` in `_step()`. The board snows on the ground layer in a winter
@@ -106,7 +109,8 @@ waiting}`, trains with `crates`, `engine`; a version-1 railroad from 0.1 still l
 full stocks and empty trains). Floats are written at full precision, so a loaded railroad
 carries on exactly. The railroad also keeps its cards, perks, goods delivered, major
 lines done and `perk_quarter` (a 0.2 save gets a fresh row), and `event` / `next_event`
-(a 0.3 save, or an event naming something this version lacks, loads as calm). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
+(a 0.3 save, or an event naming something this version lacks, loads as calm), and each
+line's `washed` bill (missing before 0.9: sound). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
 region opens), `top` (best fortunes). Written as `.tmp`, renamed into place, the previous
 kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 - The railroad autosaves every quarter, on leaving to the title, and when the window closes.
@@ -126,6 +130,7 @@ kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 | `--demo-screen=pause\|settings\|report\|bankrupt\|live` | That card; `live` keeps the bot playing in real time. |
 | `--demo-screen=industry` | With `--demo-select=N`: town N picked, its New industry choices showing. |
 | `--demo-screen=hidden\|cards\|books` | The sidebar and bottom bar hidden; or the sidebar on its Cards or Books tab. |
+| `--demo-screen=flood` | Spring floods: the busiest bridge washed out, its line picked. |
 | `--demo-screen=event` | A hard winter, with a coal boom forecast (snow, banner, forecast). |
 | `--demo-select=N`, `--demo-speed=N`, `--demo-text=large` | Select line N; speed 0-3; large text. |
 | `--demo-bench=SECONDS` | Frame times, board draw time (each layer's share), the rules' time (average and worst frame), first-screen time, memory; then quit. |

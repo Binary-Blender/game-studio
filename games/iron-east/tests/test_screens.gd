@@ -395,6 +395,30 @@ func run(t) -> void:
 	main.queue_free()
 	await t.get_tree().process_frame
 
+	# Spring floods on screen: the notice, the badge on the bridge, and a click on it.
+	var wet: Control = Game.new()
+	t.add_child(wet)
+	wet.start({}, 5)
+	await t.get_tree().process_frame
+	var ww: World = wet.world
+	ww.build_line(ww.city_index("philadelphia"), ww.city_index("camden"))
+	ww.add_train(0, "grasshopper")
+	t.check(not ww.bridges(0).is_empty(), "Philadelphia to Camden crosses the Delaware")
+	t.check(wet.event_text({"kind": "flood", "good": "", "city": -1})[0] == "Spring floods", "a flood's forecast")
+	ww.next_event = {"kind": "flood", "good": "", "city": -1}
+	ww._turn_event()
+	wet._process(0.01)
+	t.check(ww.washed_out(0) and wet._notice.contains("washed out the bridge between Philadelphia and Camden"), "a washed-out bridge is announced")
+	wet._notice_left = 0.0
+	wet.board.select_line(0)
+	wet._update_info()
+	t.check(wet._info.text.contains("rebuild it for"), "the washed-out line says how to get it running")
+	var wet_cash: float = ww.cash
+	wet.board.press(wet.board.washout_badge(0))
+	t.check(not ww.washed_out(0) and ww.cash < wet_cash, "a click on the bridge's badge rebuilds it")
+	wet.queue_free()
+	await t.get_tree().process_frame
+
 	t.check(Main.parse_args(PackedStringArray(["--demo-play=60", "--demo-screen=report", "--demo-play=x", "--other"])) == {"play": "60", "screen": "report"}, "demo arguments parse; bad ones are ignored")
 	_clean()
 	saves.path = real_path
