@@ -1,0 +1,11 @@
+{
+  "id": "rustline",
+  "title": "Rustline",
+  "tagline": "Command salvaged war machines across a ruined frontier.",
+  "description": "",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "icon.svg",
+  "exe": "Rustline.exe",
+  "accent": "#e0812f"
+}
