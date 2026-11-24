@@ -133,7 +133,7 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Cancel / deselect | Right-click | Esc |
 | Speed | The Pause, 1x, 2x, 3x buttons | Space, 1, 2, 3 |
 | Bonds and shares | The Finance buttons | |
-| Sidebar (Status, Cards, Books) | Its tabs; the Info button shows or hides it | |
+| Sidebar (Status, Goals, Books) | Its tabs; the Info button shows or hides it | |
 | Bottom bar | The Tools button shows or hides it (it still shows while a line or town is picked) | |
 | Pause menu | The menu button | Esc |
 | Fullscreen | The title screen's button | F11 |

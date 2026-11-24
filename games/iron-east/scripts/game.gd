@@ -2,7 +2,7 @@ extends Control
 ## The railroad, being played: the HUD (cash, the date and the quarter's progress, share
 ## price, score, speed, and the Info and Tools buttons that show or hide the sidebar and
 ## the bottom bar), the sidebar at the right with three tabs (Railroad: the next region's
-## goal, the cash after the bills, the events now and next, the goods' key; Cards: goals,
+## goal, the cash after the bills, the events now and next, the goods' key; Goals: goals,
 ## perks to take, major lines; Books: the last report and recent quarters), the bottom bar (the selected line and its locomotives, or the selected town's trade and
 ## a new industry; engines, bonds and shares), the quarterly report card, and the pause,
 ## region-opened and bankruptcy cards. Rules are in scripts/rail/world.gd and the map is
@@ -265,7 +265,7 @@ func _build_side() -> void:
 	column.add_child(tabs)
 	var group := ButtonGroup.new()
 	for tab: String in TABS:
-		var b := Style.button({"railroad": "Status", "cards": "Cards", "books": "Books"}[tab], Vector2(0, 40), 16)
+		var b := Style.button({"railroad": "Status", "cards": "Goals", "books": "Books"}[tab], Vector2(0, 40), 16)
 		b.toggle_mode = true
 		b.button_group = group
 		b.clip_text = true
@@ -374,6 +374,10 @@ func toggle_side() -> void:
 ## Shows or hides the bottom bar (picking a line or a town still shows it).
 func toggle_bar() -> void:
 	bar_hidden = not bar_hidden
+	if bar_hidden:
+		# A picked line or town keeps the bar up: let go of it, so the bar does hide.
+		board.select_line(-1)
+		board.select_city(-1)
 	_place_side()
 	_fit_board()
 	_update_bottom()
@@ -388,7 +392,7 @@ func _place_side() -> void:
 	_side.size = Vector2(SIDE_W, size.y - TOP_BAR - bottom_height() - 16.0)
 
 
-## The Cards tab's count (gold when a perk can be taken), and the Info and Tools buttons:
+## The Goals tab's count (gold when a perk can be taken), and the Info and Tools buttons:
 ## Info lights up while the sidebar is hidden and there's a perk to take or the bills
 ## look like trouble.
 func _label_side() -> void:
@@ -401,7 +405,7 @@ func _label_side() -> void:
 		return
 	_side_key = key
 	var cards: Button = _tab_buttons.cards
-	cards.text = "Cards %d" % world.opportunities.size()
+	cards.text = "Goals %d" % world.opportunities.size()
 	if perk:
 		cards.add_theme_color_override("font_color", Style.GOLD)
 	else:

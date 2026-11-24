@@ -120,7 +120,7 @@ func run(t) -> void:
 	t.check(waiting_perk.size() == 1 and waiting_perk[0].disabled, "and other perks wait for next quarter")
 	t.check(labels.has("Major lines"), "the major lines are listed")
 	# The sidebar: tabs, and hiding it (the map widens; Info says when there's news).
-	t.check(game._tab_buttons.cards.text == "Cards %d" % world.opportunities.size(), "the Cards tab counts the cards")
+	t.check(game._tab_buttons.cards.text == "Goals %d" % world.opportunities.size(), "the Goals tab counts the cards")
 	game.set_tab("books")
 	t.check(game._pages.books.visible and not game._pages.cards.visible and Game.side_tab == "books", "a tab shows its page")
 	game.set_tab("railroad")
@@ -152,6 +152,12 @@ func run(t) -> void:
 	game.toggle_bar()
 	game._process(0.0)
 	t.check(not Game.bar_hidden and game._bottom.visible and not game._toast.visible, "shown again, notices are back in the bar")
+	# Tools with a line picked: the bar still hides (it lets go of the line).
+	game.board.select_line(0)
+	game._update_bottom()
+	game.toggle_bar()
+	t.check(Game.bar_hidden and not game._bottom.visible and game.board.selected_line == -1, "Tools hides the bar even with a line picked")
+	game.toggle_bar()
 	world.perks.land_grant = false
 	world.opportunities = world.opportunities.filter(func(c: Dictionary) -> bool: return int(c.id) != 901)
 	world.opportunities.append({"id": 902, "kind": "connect", "city": 2, "good": "", "need": 0, "have": 0, "reward": 20.0})
@@ -320,6 +326,15 @@ func run(t) -> void:
 	world.trains[0].broken = 0.5
 	game.board.press(game.board.tile_to_pos(game.board.train_tile(1)) + Vector2(0, -game.board.half.y * 0.3))
 	t.check(world.trains[0].broken == 0.0, "a broken train wins the click over a working one")
+	# Its badge (drawn above the towns' labels) can be clicked, even when a label hides
+	# the train itself.
+	world.trains[0].broken = 0.5
+	game.board._layers.moving.queue_redraw()
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+	t.check(game.board._train_badges.has(0), "a broken train has a badge")
+	game.board.press(game.board._train_badges[0])
+	t.check(world.trains[0].broken == 0.0, "clicking its badge fixes it")
 
 	# Speed and pause.
 	game.set_speed(3)

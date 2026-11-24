@@ -3,6 +3,14 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.12.1
+
+- The Cards tab is now called **Goals**.
+- **Tools hides the bottom bar every time**: with a line or town picked, it used to stay
+  up while the map jumped. Now it lets go of the pick and hides.
+- **A broken train's gold "!" badge can be clicked to fix it**, so a train hidden behind
+  a town's label can still be repaired.
+
 ## 0.12.0
 
 Blender trains and stations.

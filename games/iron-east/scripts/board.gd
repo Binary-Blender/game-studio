@@ -214,6 +214,12 @@ func train_at(p: Vector2) -> int:
 	var best := -1
 	var best_d := INF
 	var reach := maxf(18.0, half.x * 0.6)
+	# A broken train's badge sits above the labels, so it can be clicked when a town's
+	# label hides the train itself.
+	var badge_reach := maxf(14.0, half.x * 0.36)
+	for i: int in _train_badges:
+		if i < world.trains.size() and world.trains[i].broken > 0.0 and p.distance_to(_train_badges[i]) <= badge_reach:
+			return i
 	for i in world.trains.size():
 		var d := p.distance_to(tile_to_pos(train_tile(i)) + Vector2(0, -half.y * 0.3))
 		if d > reach:
@@ -783,8 +789,10 @@ var _plate_boxes := {}
 var _text_widths := {}
 
 
-## Where the moving layer put this frame's badges (the top layer draws them).
+## Where the moving layer put this frame's badges (the top layer draws them), and the
+## broken trains' badges by train index (a click on one fixes it).
 var _badge_spots := []
+var _train_badges := {}
 
 
 func _paint_moving(cv: CanvasItem) -> void:
@@ -794,6 +802,7 @@ func _paint_moving(cv: CanvasItem) -> void:
 func _draw_moving(cv: CanvasItem) -> void:
 	_draw_preview(cv)
 	var badges := []
+	var train_badges := {}
 	_sprite_keys.clear()
 	_sprite_textures.clear()
 	_sprite_rects.clear()
@@ -807,6 +816,7 @@ func _draw_moving(cv: CanvasItem) -> void:
 		var badge := _draw_train_art(i) if art else _draw_train(i)
 		if badge != Vector2.INF:
 			badges.append(badge)
+			train_badges[i] = badge
 	# The Blender trains, back to front (a native sort of depth-and-index keys); then the
 	# batch (their smoke and crates) on top.
 	_sprite_keys.sort()
@@ -824,6 +834,7 @@ func _draw_moving(cv: CanvasItem) -> void:
 			badges.append(washout_badge(i))
 	_flush(cv)
 	_badge_spots = badges
+	_train_badges = train_badges
 
 
 ## Above the labels: the badges to click (broken trains, washed-out bridges) and the
