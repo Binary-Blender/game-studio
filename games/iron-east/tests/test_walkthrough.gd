@@ -12,6 +12,9 @@ const DB := preload("res://scripts/db.gd")
 const SEEDS := [1, 2, 3, 17, 42]
 ## The first region should open within this many quarters for a sensible player.
 const FIRST_REGION_BY := 8
+## How long each sensible game runs: every region should open by then (the fifth
+## opens around quarter 18-29).
+const QUARTERS := 32
 
 
 func run(t) -> void:
@@ -21,12 +24,12 @@ func run(t) -> void:
 		world.setup(DB.map(), DB.rules(), seed_value)
 		var bot := Bot.new()
 		var opened_at := {}
-		while world.history.size() < 24 and world.state == "playing":
+		while world.history.size() < QUARTERS and world.state == "playing":
 			bot.act(world, World.TICK)
 			world.update(World.TICK)
 			if not opened_at.has(world.unlocked):
 				opened_at[world.unlocked] = world.history.size()
-		t.check(world.state == "playing", "seed %d: the bot never goes bankrupt (24 quarters)" % seed_value)
+		t.check(world.state == "playing", "seed %d: the bot never goes bankrupt (%d quarters)" % [seed_value, QUARTERS])
 		t.check(world.unlocked == regions, "seed %d: the bot opens every region (%d of %d)" % [seed_value, world.unlocked, regions])
 		t.check(int(opened_at.get(2, 99)) <= FIRST_REGION_BY, "seed %d: the second region opens by quarter %d (took %d)" % [seed_value, FIRST_REGION_BY, int(opened_at.get(2, 99))])
 		t.check(int(opened_at.get(2, 0)) >= 3, "seed %d: but not straight away (took %d quarters)" % [seed_value, int(opened_at.get(2, 0))])

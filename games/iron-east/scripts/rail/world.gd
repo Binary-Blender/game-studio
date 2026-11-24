@@ -1325,7 +1325,7 @@ func to_dict() -> Dictionary:
 	var saved_lines := []
 	for line: Dictionary in lines:
 		saved_lines.append({"a": line.a, "b": line.b, "path": line.path.map(func(c: Vector2i) -> Array: return [c.x, c.y]), "washed": float(line.get("washed", 0.0))})
-	return {"version": 2, "unlocked": unlocked, "engine": engine, "cash": cash, "bonds": bonds, "shares": shares,
+	return {"version": 2, "layout": int(map.get("layout", 1)), "unlocked": unlocked, "engine": engine, "cash": cash, "bonds": bonds, "shares": shares,
 		"player_shares": player_shares, "price": price, "assets": assets, "year": year, "quarter": quarter,
 		"quarter_time": quarter_time, "revenue": revenue, "freight": freight, "crates_delivered": crates_delivered, "history": history.duplicate(true), "state": state,
 		"cities": city_cargo, "lines": saved_lines, "trains": trains.duplicate(true), "elapsed": _elapsed,
@@ -1478,6 +1478,17 @@ func _load_opportunities(saved: Dictionary) -> void:
 	bonuses = clampf(_number(saved, "bonuses", 0.0), 0.0, revenue)
 
 
+## How far track saved on map layout `from` must move to sit on this map (the map grew
+## to the west or north since): the sum of map.layout_shifts from that layout on.
+func layout_shift(from: int) -> Vector2i:
+	var shift := Vector2i.ZERO
+	var shifts: Array = map.get("layout_shifts", [])
+	for k in range(maxi(1, from), int(map.get("layout", 1))):
+		if k - 1 < shifts.size():
+			shift += Vector2i(int(shifts[k - 1][0]), int(shifts[k - 1][1]))
+	return shift
+
+
 ## An optional number from a save, or the default.
 static func _number(saved: Dictionary, key: String, default: float) -> float:
 	return float(saved[key]) if typeof(saved.get(key)) in [TYPE_INT, TYPE_FLOAT] else default
@@ -1529,12 +1540,13 @@ func from_dict(saved: Dictionary, map_data: Dictionary, rules_data: Dictionary) 
 			var crate: Variant = _crate(saved_crate)
 			if crate != null:
 				city.waiting.append(crate)
+	var shift := layout_shift(int(_number(saved, "layout", 1)))
 	var line_index := {}   # saved line -> loaded line (a dropped line shifts the rest)
 	for saved_index in saved.lines.size():
 		var line: Dictionary = saved.lines[saved_index]
 		if int(line.a) < 0 or int(line.b) < 0 or int(line.a) >= cities.size() or int(line.b) >= cities.size():
 			continue   # a city this version doesn't have: drop the line (and its trains, below)
-		var path: Array = line.path.map(func(p: Array) -> Vector2i: return Vector2i(int(p[0]), int(p[1])))
+		var path: Array = line.path.map(func(p: Array) -> Vector2i: return Vector2i(int(p[0]), int(p[1])) + shift)
 		if not _path_ok(path, int(line.a), int(line.b)):
 			continue   # damaged, or the map changed under it
 		for i in path.size():

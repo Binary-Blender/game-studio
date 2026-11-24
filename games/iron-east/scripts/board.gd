@@ -24,7 +24,7 @@ const Style := preload("res://scripts/ui/style.gd")
 const Art := preload("res://scripts/art.gd")
 const NO_CELL := Vector2i(-99, -99)
 const MIN_ZOOM := 1.0
-const MAX_ZOOM := 3.0
+const MAX_ZOOM := 3.5
 ## Town labels are full size once a tile's half-width is at least this many pixels
 ## (zoomed in); zoomed out, they shrink with the map.
 const LABEL_FULL_HALF := 32.0

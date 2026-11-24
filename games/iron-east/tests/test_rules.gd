@@ -768,6 +768,18 @@ func run(t) -> void:
 	var ny := after_ny.city_index("new_york")
 	t.check(after_ny.lines.size() == 1 and after_ny.unlocked == 2 and after_ny.cities.size() == real.cities.size(), "a 0.6 save loads with its line, its regions and every town")
 	t.check(not after_ny.city_open(ny) and after_ny.goal().name == "New York" and is_equal_approx(after_ny.cities[ny].stock.cloth, after_ny.stock_cap(after_ny.cities[ny], "cloth")), "New York waits behind Chesapeake's goal, its stocks full")
+	# A railroad saved before the map grew west (0.9 and before: no layout) has its track
+	# moved over, onto the same towns.
+	var pre_west := before_ny.to_dict()
+	pre_west.erase("layout")
+	var shift: Vector2i = before_ny.layout_shift(1)
+	t.check(shift == Vector2i(12, 0), "the map grew twelve columns west in layout 2")
+	for saved_line: Dictionary in pre_west.lines:
+		saved_line.path = saved_line.path.map(func(c: Array) -> Array: return [c[0] - shift.x, c[1] - shift.y])
+	var moved := World.new()
+	moved.from_dict(JSON.parse_string(JSON.stringify(pre_west)), DB.map(), rules)
+	t.check(moved.lines.size() == 1 and moved.lines[0].path == before_ny.lines[0].path and moved.track.size() == before_ny.track.size(), "an old railroad's track moves with the map, onto its towns")
+	t.check(before_ny.to_dict().layout == 2 and before_ny.layout_shift(2) == Vector2i.ZERO, "a new save records the layout, and needs no move")
 
 
 ## What one Beeville grain crate pays in Ayton (the test map's first line, ridden once).

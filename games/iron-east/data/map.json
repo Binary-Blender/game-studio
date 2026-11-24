@@ -1,33 +1,43 @@
 {
-  "_comment": "Iron East's map: a stylised Delaware Valley, Chesapeake, New York and Virginia. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens. major_lines: a one-time reward (in $1,000s) for joining towns a and b (ids) through the railroad's own lines.",
-  "size": [38, 32],
-  "terrain": [".......~.^^^^^^^^....~......^^.....~..", ".......~.^^^^^^^^....~......^^^....~..", ".......~.^^^^^^^^....~.......^^....~..", "^^.^...~..^^..^.^....~......^^.....~..", ".^^^...~.^^.^^.^^....~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^...~.............~.............~..", ".^^^...~.............~.............~..", "^^.^....~............~............~~..", "........~...........~~............~~~~", "........~...........~~............~~~~", "......~~~...........~~..........~~~~~~", "......~~~~.........~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", "......~~~~~.......~~~~~~~~~~.....~~~~~", ".......~~~~.......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~....~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~", ".......~~~~~......~~~~~~~~~~...~~~~~~~", ".......~~~~~......~~~~~~~~~~~~~~~~~~~~", ".......~~~~~......~~~~~~~~~~~~~~~~~~~~", ".......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~~...~~~~~~~~~~~~~~~~~~~~~~", "^......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", ".......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "...~~~~~....~~~~~~~~~~~~~~~~~~~~~~~~~~", "............~~~~~~~~~~~~~~~~~~~~~~~~~~"],
+  "_comment": "Iron East's map: a stylised Delaware Valley, Chesapeake, New York, Virginia and the Appalachians. terrain: one row per tile row, x runs east and y south; '.' land, '~' water (track crosses as a bridge), '^' hills. cities: cell [x, y], size 1-3 (more passengers and bigger stocks), makes (goods it ships: a stock of crates that refills slowly), wants (goods it buys; never one it makes), region (index into regions). regions: rect [x, y, width, height] of the map they open; goal to open the NEXT one (a profit of at least quarter_profit, in $1,000s, in each of that many quarters in a row); investment: cash investors add when it opens. major_lines: a one-time reward (in $1,000s) for joining towns a and b (ids) through the railroad's own lines. layout: bumped when the map's cells move; layout_shifts[k - 1] is how far a save made on layout k must shift its track to sit on layout k + 1.",
+  "size": [50, 32],
+  "layout": 2,
+  "layout_shifts": [[12, 0]],
+  "terrain": ["..~....^^..........~.^^^^^^^^....~......^^.....~..", "..~..^^............~.^^^^^^^^....~......^^^....~..", "..~.^......^.......~.^^^^^^^^....~.......^^....~..", "..~.....^...^^.^...~..^^..^.^....~......^^.....~..", "..~...^^.....^^^...~.^^.^^.^^....~.............~..", "~~~..^.....^^^.^...~.............~.............~..", "..~......^^..^^^...~.............~.............~..", "..~.........^^.^...~.............~.............~..", "..~..^^......^^^...~.............~.............~..", "..~.^.....^^^^.^....~............~............~~..", "..~.....^^..........~...........~~............~~~~", "......^^............~...........~~............~~~~", "....^^.....^......~~~...........~~..........~~~~~~", "^^.......^^.......~~~~.........~~~~~~~~~.....~~~~~", "^^.....^^.........~~~~~.......~~~~~~~~~~.....~~~~~", "^^................~~~~~.......~~~~~~~~~~.....~~~~~", "....^......^.......~~~~.......~~~~~~~~~~....~~~~~~", "........^..........~~~~~......~~~~~~~~~~....~~~~~~", "......^^...........~~~~~......~~~~~~~~~~...~~~~~~~", "....^^.....^.......~~~~~......~~~~~~~~~~...~~~~~~~", ".........^^........~~~~~......~~~~~~~~~~~~~~~~~~~~", ".......^^..........~~~~~......~~~~~~~~~~~~~~~~~~~~", ".....^^............~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "....^....~~~~~~~~~~~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "........^^..^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "............^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", "....^^.....^^......~~~~~.....~~~~~~~~~~~~~~~~~~~~~", ".........^^.^......~~~~~~...~~~~~~~~~~~~~~~~~~~~~~", "............^......~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "...................~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~", "...............~~~~~....~~~~~~~~~~~~~~~~~~~~~~~~~~", "........................~~~~~~~~~~~~~~~~~~~~~~~~~~"],
   "cities": [
-    {"id": "philadelphia", "name": "Philadelphia", "cell": [19, 7], "size": 3, "region": 0, "makes": ["cloth"], "wants": ["coal", "grain", "fish"]},
-    {"id": "trenton", "name": "Trenton", "cell": [23, 2], "size": 2, "region": 0, "makes": ["iron"], "wants": ["coal"]},
-    {"id": "wilmington", "name": "Wilmington", "cell": [16, 12], "size": 2, "region": 0, "makes": ["grain"], "wants": ["iron"]},
-    {"id": "reading", "name": "Reading", "cell": [13, 3], "size": 1, "region": 0, "makes": ["coal", "iron"], "wants": ["grain"]},
-    {"id": "lancaster", "name": "Lancaster", "cell": [11, 8], "size": 1, "region": 0, "makes": ["grain"], "wants": ["cloth", "iron"]},
-    {"id": "camden", "name": "Camden", "cell": [23, 9], "size": 2, "region": 0, "makes": ["fish"], "wants": ["cloth"]},
-    {"id": "burlington", "name": "Burlington", "cell": [25, 5], "size": 1, "region": 0, "makes": ["grain"], "wants": ["cloth", "fish"]},
-    {"id": "dover", "name": "Dover", "cell": [14, 18], "size": 1, "region": 0, "makes": ["fish", "grain"], "wants": ["cloth"]},
-    {"id": "baltimore", "name": "Baltimore", "cell": [3, 16], "size": 3, "region": 1, "makes": ["iron"], "wants": ["coal", "grain", "fish"]},
-    {"id": "york", "name": "York", "cell": [5, 7], "size": 1, "region": 1, "makes": ["grain"], "wants": ["iron"]},
-    {"id": "havre_de_grace", "name": "Havre de Grace", "cell": [9, 11], "size": 1, "region": 1, "makes": ["fish"], "wants": ["grain"]},
-    {"id": "annapolis", "name": "Annapolis", "cell": [4, 19], "size": 1, "region": 1, "makes": ["fish"], "wants": ["cloth"]},
-    {"id": "harrisburg", "name": "Harrisburg", "cell": [5, 2], "size": 2, "region": 1, "makes": ["coal"], "wants": ["fish", "cloth"]},
-    {"id": "new_york", "name": "New York", "cell": [36, 8], "size": 3, "region": 2, "makes": ["cloth"], "wants": ["coal", "grain", "fish"]},
-    {"id": "newark", "name": "Newark", "cell": [32, 8], "size": 2, "region": 2, "makes": ["iron"], "wants": ["coal", "cloth"]},
-    {"id": "paterson", "name": "Paterson", "cell": [34, 2], "size": 2, "region": 2, "makes": ["cloth"], "wants": ["iron", "grain"]},
-    {"id": "morristown", "name": "Morristown", "cell": [29, 4], "size": 1, "region": 2, "makes": ["coal"], "wants": ["cloth"]},
-    {"id": "new_brunswick", "name": "New Brunswick", "cell": [29, 12], "size": 1, "region": 2, "makes": ["grain"], "wants": ["iron", "cloth"]},
-    {"id": "long_branch", "name": "Long Branch", "cell": [31, 16], "size": 1, "region": 2, "makes": ["fish"], "wants": ["grain"]},
-    {"id": "washington", "name": "Washington", "cell": [1, 22], "size": 3, "region": 3, "makes": ["cloth"], "wants": ["grain", "fish", "coal"]},
-    {"id": "fredericksburg", "name": "Fredericksburg", "cell": [2, 25], "size": 1, "region": 3, "makes": ["grain"], "wants": ["iron", "cloth"]},
-    {"id": "richmond", "name": "Richmond", "cell": [2, 29], "size": 2, "region": 3, "makes": ["iron"], "wants": ["coal", "grain"]},
-    {"id": "petersburg", "name": "Petersburg", "cell": [5, 31], "size": 1, "region": 3, "makes": ["coal"], "wants": ["cloth"]},
-    {"id": "norfolk", "name": "Norfolk", "cell": [10, 31], "size": 2, "region": 3, "makes": ["fish"], "wants": ["iron", "cloth", "grain"]},
-    {"id": "salisbury", "name": "Salisbury", "cell": [14, 23], "size": 1, "region": 3, "makes": ["grain"], "wants": ["cloth"]}
+    {"id": "philadelphia", "name": "Philadelphia", "cell": [31, 7], "size": 3, "region": 0, "makes": ["cloth"], "wants": ["coal", "grain", "fish"]},
+    {"id": "trenton", "name": "Trenton", "cell": [35, 2], "size": 2, "region": 0, "makes": ["iron"], "wants": ["coal"]},
+    {"id": "wilmington", "name": "Wilmington", "cell": [28, 12], "size": 2, "region": 0, "makes": ["grain"], "wants": ["iron"]},
+    {"id": "reading", "name": "Reading", "cell": [25, 3], "size": 1, "region": 0, "makes": ["coal", "iron"], "wants": ["grain"]},
+    {"id": "lancaster", "name": "Lancaster", "cell": [23, 8], "size": 1, "region": 0, "makes": ["grain"], "wants": ["cloth", "iron"]},
+    {"id": "camden", "name": "Camden", "cell": [35, 9], "size": 2, "region": 0, "makes": ["fish"], "wants": ["cloth"]},
+    {"id": "burlington", "name": "Burlington", "cell": [37, 5], "size": 1, "region": 0, "makes": ["grain"], "wants": ["cloth", "fish"]},
+    {"id": "dover", "name": "Dover", "cell": [26, 18], "size": 1, "region": 0, "makes": ["fish", "grain"], "wants": ["cloth"]},
+    {"id": "baltimore", "name": "Baltimore", "cell": [15, 16], "size": 3, "region": 1, "makes": ["iron"], "wants": ["coal", "grain", "fish"]},
+    {"id": "york", "name": "York", "cell": [17, 7], "size": 1, "region": 1, "makes": ["grain"], "wants": ["iron"]},
+    {"id": "havre_de_grace", "name": "Havre de Grace", "cell": [21, 11], "size": 1, "region": 1, "makes": ["fish"], "wants": ["grain"]},
+    {"id": "annapolis", "name": "Annapolis", "cell": [16, 19], "size": 1, "region": 1, "makes": ["fish"], "wants": ["cloth"]},
+    {"id": "harrisburg", "name": "Harrisburg", "cell": [17, 2], "size": 2, "region": 1, "makes": ["coal"], "wants": ["fish", "cloth"]},
+    {"id": "new_york", "name": "New York", "cell": [48, 8], "size": 3, "region": 2, "makes": ["cloth"], "wants": ["coal", "grain", "fish"]},
+    {"id": "newark", "name": "Newark", "cell": [44, 8], "size": 2, "region": 2, "makes": ["iron"], "wants": ["coal", "cloth"]},
+    {"id": "paterson", "name": "Paterson", "cell": [46, 2], "size": 2, "region": 2, "makes": ["cloth"], "wants": ["iron", "grain"]},
+    {"id": "morristown", "name": "Morristown", "cell": [41, 4], "size": 1, "region": 2, "makes": ["coal"], "wants": ["cloth"]},
+    {"id": "new_brunswick", "name": "New Brunswick", "cell": [41, 12], "size": 1, "region": 2, "makes": ["grain"], "wants": ["iron", "cloth"]},
+    {"id": "long_branch", "name": "Long Branch", "cell": [43, 16], "size": 1, "region": 2, "makes": ["fish"], "wants": ["grain"]},
+    {"id": "washington", "name": "Washington", "cell": [13, 22], "size": 3, "region": 3, "makes": ["cloth"], "wants": ["grain", "fish", "coal"]},
+    {"id": "fredericksburg", "name": "Fredericksburg", "cell": [14, 25], "size": 1, "region": 3, "makes": ["grain"], "wants": ["iron", "cloth"]},
+    {"id": "richmond", "name": "Richmond", "cell": [14, 29], "size": 2, "region": 3, "makes": ["iron"], "wants": ["coal", "grain"]},
+    {"id": "petersburg", "name": "Petersburg", "cell": [17, 31], "size": 1, "region": 3, "makes": ["coal"], "wants": ["cloth"]},
+    {"id": "norfolk", "name": "Norfolk", "cell": [22, 31], "size": 2, "region": 3, "makes": ["fish"], "wants": ["iron", "cloth", "grain"]},
+    {"id": "salisbury", "name": "Salisbury", "cell": [26, 23], "size": 1, "region": 3, "makes": ["grain"], "wants": ["cloth"]},
+    {"id": "pittsburgh", "name": "Pittsburgh", "cell": [3, 5], "size": 3, "region": 4, "makes": ["iron"], "wants": ["coal", "grain", "cloth"]},
+    {"id": "altoona", "name": "Altoona", "cell": [10, 3], "size": 1, "region": 4, "makes": ["coal"], "wants": ["iron", "fish"]},
+    {"id": "johnstown", "name": "Johnstown", "cell": [7, 7], "size": 1, "region": 4, "makes": ["coal"], "wants": ["grain"]},
+    {"id": "wheeling", "name": "Wheeling", "cell": [0, 11], "size": 2, "region": 4, "makes": ["grain"], "wants": ["iron", "coal"]},
+    {"id": "cumberland", "name": "Cumberland", "cell": [6, 15], "size": 2, "region": 4, "makes": ["coal"], "wants": ["fish", "cloth"]},
+    {"id": "hagerstown", "name": "Hagerstown", "cell": [10, 17], "size": 1, "region": 4, "makes": ["grain"], "wants": ["coal", "iron"]},
+    {"id": "winchester", "name": "Winchester", "cell": [7, 25], "size": 1, "region": 4, "makes": ["grain"], "wants": ["cloth"]},
+    {"id": "staunton", "name": "Staunton", "cell": [4, 29], "size": 1, "region": 4, "makes": ["cloth"], "wants": ["coal", "grain"]}
   ],
   "major_lines": [
     {"a": "trenton", "b": "dover", "reward": 40},
@@ -37,13 +47,15 @@
     {"a": "philadelphia", "b": "new_york", "reward": 100},
     {"a": "baltimore", "b": "new_york", "reward": 150},
     {"a": "washington", "b": "new_york", "reward": 200},
-    {"a": "richmond", "b": "philadelphia", "reward": 120}
+    {"a": "richmond", "b": "philadelphia", "reward": 120},
+    {"a": "pittsburgh", "b": "philadelphia", "reward": 150},
+    {"a": "wheeling", "b": "baltimore", "reward": 120}
   ],
   "regions": [
     {
       "id": "delaware_valley",
       "name": "Delaware Valley",
-      "rect": [10, 0, 18, 20],
+      "rect": [22, 0, 18, 20],
       "goal": {"quarter_profit": 60, "quarters": 3},
       "investment": 0,
       "intro": "Philadelphia's merchants have backed your railroad. Connect the valley's towns and turn a profit."
@@ -51,7 +63,7 @@
     {
       "id": "chesapeake",
       "name": "Chesapeake",
-      "rect": [0, 0, 10, 20],
+      "rect": [12, 0, 10, 20],
       "goal": {"quarter_profit": 90, "quarters": 3},
       "investment": 100,
       "intro": "Investors like what they see: $100,000 to push west across the Susquehanna to Baltimore and the Bay."
@@ -59,7 +71,7 @@
     {
       "id": "new_york",
       "name": "New York",
-      "rect": [28, 0, 10, 20],
+      "rect": [40, 0, 10, 20],
       "goal": {"quarter_profit": 120, "quarters": 3},
       "investment": 150,
       "intro": "New York's bankers want your rails on the Hudson: $150,000 to cross New Jersey to the city."
@@ -67,10 +79,18 @@
     {
       "id": "virginia",
       "name": "Virginia",
-      "rect": [0, 20, 38, 12],
+      "rect": [12, 20, 38, 12],
       "goal": {"quarter_profit": 150, "quarters": 3},
       "investment": 200,
       "intro": "Washington wants the capital joined to the North: $200,000 to build south into Virginia."
+    },
+    {
+      "id": "appalachians",
+      "name": "Appalachians",
+      "rect": [0, 0, 12, 32],
+      "goal": {"quarter_profit": 180, "quarters": 3},
+      "investment": 250,
+      "intro": "Pittsburgh's ironmasters want a railroad over the mountains: $250,000 to climb the Alleghenies to the Ohio."
     }
   ]
 }

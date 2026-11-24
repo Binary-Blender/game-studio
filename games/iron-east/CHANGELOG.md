@@ -3,6 +3,20 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.10.0
+
+A fifth region: the Appalachians.
+- **The Appalachians** open once Virginia's goal is met ($150,000 a quarter, three in a
+  row), with $250,000 from Pittsburgh's ironmasters: eight towns in the mountains to
+  the west (Pittsburgh, Altoona, Johnstown, Wheeling, Cumberland, Hagerstown,
+  Winchester, Staunton). Coal and iron country; the ridges make track dear, and
+  Pittsburgh sits where the rivers meet.
+- **Two new major lines**: Pittsburgh to Philadelphia (+$150,000) and Wheeling to
+  Baltimore (+$120,000).
+- The map grew to the west, so a saved railroad's track moves over with it as it
+  loads: saves from 0.9 and before load as they were.
+- You can zoom in a little further (the map is bigger).
+
 ## 0.9.0
 
 A new kind of trouble: spring floods.

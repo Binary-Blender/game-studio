@@ -56,6 +56,12 @@ func run(t) -> void:
 	raw.close()
 	saves.load_saves()
 	t.check(saves.data.railroad.state == "playing" and saves.data.railroad.lines.is_empty(), "a bankrupt railroad in an old file loads as its checkpoint")
+	var future: Dictionary = saves.data.duplicate(true)
+	future.railroad.layout = 99
+	var future_file := FileAccess.open(PATH, FileAccess.WRITE)
+	future_file.store_string(JSON.stringify(future))
+	future_file.close()
+	t.check(saves._read(PATH) == null, "a railroad saved on a newer map layout (a downgrade) isn't loaded without its track")
 
 	saves.forget_railroad()
 	saves.load_saves()

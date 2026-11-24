@@ -110,7 +110,9 @@ full stocks and empty trains). Floats are written at full precision, so a loaded
 carries on exactly. The railroad also keeps its cards, perks, goods delivered, major
 lines done and `perk_quarter` (a 0.2 save gets a fresh row), and `event` / `next_event`
 (a 0.3 save, or an event naming something this version lacks, loads as calm), and each
-line's `washed` bill (missing before 0.9: sound). Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
+line's `washed` bill (missing before 0.9: sound). Saves record the map's `layout`; one
+made on an older layout has its line paths moved by `layout_shift()` (the map's
+`layout_shifts`) as it loads, since 0.10's map grew west. Inside: `railroad` (the world's `to_dict()`), `checkpoint` (taken when a railroad starts and when a
 region opens), `top` (best fortunes). Written as `.tmp`, renamed into place, the previous
 kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 - The railroad autosaves every quarter, on leaving to the title, and when the window closes.

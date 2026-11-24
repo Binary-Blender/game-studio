@@ -17,6 +17,7 @@ extends Node
 const VERSION := 1
 const TOP_SIZE := 5
 const World := preload("res://scripts/rail/world.gd")
+const DB := preload("res://scripts/db.gd")
 
 var path := "user://saves/railroad.json"
 ## {"version", "railroad": world dict or null, "checkpoint": world dict or null,
@@ -62,6 +63,10 @@ func _read(file_path: String) -> Variant:
 		if saved == null:
 			continue
 		if not (saved is Dictionary and World.valid_save(saved)):
+			return null
+		# Made by a newer version on a map that has since moved (a downgrade): its track
+		# wouldn't fit this map, so it isn't loaded rather than loaded without its lines.
+		if typeof(saved.get("layout")) in [TYPE_INT, TYPE_FLOAT] and int(saved.layout) > int(DB.map().get("layout", 1)):
 			return null
 		out[key] = saved
 	if out.railroad != null and out.railroad.state == "bankrupt":

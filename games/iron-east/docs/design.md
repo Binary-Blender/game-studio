@@ -148,7 +148,10 @@ A stylised East Coast on a tabletop, divided into regions that open one by one:
 4. **Virginia** (Washington, Fredericksburg, Richmond, Petersburg, Norfolk, and
    Salisbury down the Delmarva shore), south across the Potomac. Opens with $200,000
    (0.8).
-5. later: New England, the Appalachians (Pittsburgh), the Carolinas.
+5. **The Appalachians** (Pittsburgh, Altoona, Johnstown, Wheeling, Cumberland,
+   Hagerstown, Winchester, Staunton), the mountains to the west: coal and iron, ridges
+   that make track dear, the Ohio at Pittsburgh. Opens with $250,000 (0.10).
+6. later: New England, the Carolinas.
 
 Locomotives: the Grasshopper (1830), the Pioneer (1836), the American (1840, 0.7) and
 the Ten-Wheeler (1845, 0.8).
