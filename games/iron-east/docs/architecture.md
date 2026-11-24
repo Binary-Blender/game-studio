@@ -22,6 +22,7 @@ play the real rules without a window.
 | `scripts/rail/routing.gd` | A* over the grid (8 directions, a binary heap, integer keys); steps along existing track cost a small fee; other cities' stations are blocked. |
 | `scripts/rail/bot.gd` | The walkthrough bot: fixes breakdowns after 2 s; keeps cash for the bills (borrowing if it must); adds a train where crates or passengers pile up, builds the line whose trade pays best for its cost (from a shortlist of 6 routed pairs), starts an industry with a buyer on the network, buys engines as the network grows; repays bonds when flush. `naive` joins the nearest towns regardless of trade (the 0.1 way to play), to prove that choice matters. |
 | `scripts/art.gd`, `art/buildings/` | Boomtown's Blender buildings (homes, brick shops, mills), placed around each station. |
+| `scripts/rolling_stock.gd`, `art/trains/`, `art_src/rolling_stock.py` | The Blender trains (each locomotive, the coach, the goods wagon, at eight headings; `heading()` picks one from the track's direction) and the station house (four sides, at a corner of the town's tile with no track). The board reads them once into `_stock` and draws every car as a sprite, back to front by a native sort; without the art it draws the code trains. Re-render with Blender: see the script's header. |
 | `scripts/db.gd` | Loads `data/*.json` once. |
 | `scripts/ui/style.gd`, `settings_panel.gd` | Palette, fonts, theme, builders; the Settings card (volumes, fullscreen, text size, calm effects). From Boomtown. |
 | `Settings`, `Controls`, `Audio` (`autoload/`) | As in Boomtown. `Audio` refuses new sounds once quitting and lets go of every sound when it leaves the tree. |
@@ -133,6 +134,7 @@ kept as `.bak`; a damaged main file is set aside as `.damaged-<time>`.
 | `--demo-screen=industry` | With `--demo-select=N`: town N picked, its New industry choices showing. |
 | `--demo-screen=hidden\|cards\|books` | The sidebar and bottom bar hidden; or the sidebar on its Cards or Books tab. |
 | `--demo-screen=flood` | Spring floods: the busiest bridge washed out, its line picked. |
+| `--demo-zoom=N` | Zoom to N (1 to 5), centred on Philadelphia, to look at the art up close. |
 | `--demo-screen=event` | A hard winter, with a coal boom forecast (snow, banner, forecast). |
 | `--demo-select=N`, `--demo-speed=N`, `--demo-text=large` | Select line N; speed 0-3; large text. |
 | `--demo-bench=SECONDS` | Frame times, board draw time (each layer's share), the rules' time (average and worst frame), first-screen time, memory; then quit. |

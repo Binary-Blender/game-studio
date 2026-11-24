@@ -22,9 +22,15 @@ signal city_selected(index: int)
 const World := preload("res://scripts/rail/world.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const Art := preload("res://scripts/art.gd")
+const RollingStock := preload("res://scripts/rolling_stock.gd")
 const NO_CELL := Vector2i(-99, -99)
 const MIN_ZOOM := 1.0
-const MAX_ZOOM := 3.5
+const MAX_ZOOM := 5.0
+## How far toward a corner of its tile a station house stands (in tiles).
+const STATION_OFFSET := 0.3
+## The station house is modelled small (it shares its tile with the platform); drawn this
+## much bigger it stands up beside the town's houses.
+const STATION_SCALE := 1.5
 ## Town labels are full size once a tile's half-width is at least this many pixels
 ## (zoomed in); zoomed out, they shrink with the map.
 const LABEL_FULL_HALF := 32.0
@@ -89,6 +95,7 @@ class Layer extends Node2D:
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	Art.warm()
+	RollingStock.warm()
 	for name: String in ["ground", "track", "towns", "cargo", "moving", "labels", "top"]:
 		var layer := Layer.new()
 		layer.name = name
@@ -415,7 +422,7 @@ func _process(delta: float) -> void:
 		"track": "%s|%d|%d" % [placed, world.version, selected_line],
 		"towns": "%s|%d|%d" % [placed, world.version, world.unlocked],
 		"cargo": "%s|%s" % [placed, _cargo_signature()],
-		"labels": "%s|%s" % [placed, _label_signature()],
+		"labels": "%s|%s" % [placed, _throttled_labels(delta)],
 	}
 	for name: String in wanted:
 		if _keys.get(name) != wanted[name]:
@@ -588,6 +595,9 @@ func _draw_towns(cv: CanvasItem) -> void:
 		_draw_station(cv, i)
 	for item: Array in _towns:
 		var cell: Vector2i = item[0]
+		if item[1] == "station":
+			_draw_station_house(cv, cell, item[2])
+			continue
 		var art := Art.sprite(item[1], item[2], cell, 0)
 		if art.is_empty():
 			continue
@@ -620,8 +630,38 @@ func _town_layout() -> Array:
 				stage = mini(2, int(city.size))
 			out.append([cell, zone, stage])
 			placed += 1
-	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0].x + a[0].y < b[0].x + b[0].y)
+		if RollingStock.station(0) != null:
+			out.append([centre, "station", _station_corner(centre)])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return _depth(a) < _depth(b))
 	return out
+
+
+## Where a town-layout item stands, for drawing back to front (a station house sits
+## toward a corner of its town's tile).
+static func _depth(item: Array) -> float:
+	var cell: Vector2i = item[0]
+	var d := float(cell.x + cell.y)
+	if item[1] == "station":
+		var corner: Vector2 = item[2]
+		d += (corner.x + corner.y) * STATION_OFFSET
+	return d
+
+
+## The station house goes toward a corner of the town's tile that no track leaves by: the
+## back corners first, so the crates on the platform stay in front of it.
+func _station_corner(cell: Vector2i) -> Vector2:
+	for corner: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+		if not world.has_link(cell, cell + corner) and not (world.has_link(cell, cell + Vector2i(corner.x, 0)) and world.has_link(cell, cell + Vector2i(0, corner.y))):
+			return Vector2(corner)
+	return Vector2(-1, -1)
+
+
+func _draw_station_house(cv: CanvasItem, cell: Vector2i, corner: Vector2) -> void:
+	var texture := RollingStock.station(Art.pick_for(cell))
+	var k := half.x / RollingStock.half_tile_px() * STATION_SCALE
+	var at := tile_to_pos(Vector2(cell) + corner * STATION_OFFSET)
+	var tint := Color.WHITE if world.is_open(cell) else Color(0.75, 0.75, 0.72, 0.55)
+	cv.draw_texture_rect(texture, Rect2(at - RollingStock.anchor() * k, RollingStock.canvas() * k), false, tint)
 
 
 ## The station: a platform with a little roof, in the town's centre.
@@ -733,6 +773,16 @@ func good_colour(id: String) -> Color:
 
 # --- moving parts ---------------------------------------------------------------------------------
 
+## The labels' throttle (see _throttled_labels()).
+const LABEL_HZ := 4.0
+var _label_age := 0.0
+var _label_pick := ""
+var _label_sig := ""
+## Plates' style boxes and text widths, made once (labels redraw often).
+var _plate_boxes := {}
+var _text_widths := {}
+
+
 ## Where the moving layer put this frame's badges (the top layer draws them).
 var _badge_spots := []
 
@@ -744,10 +794,25 @@ func _paint_moving(cv: CanvasItem) -> void:
 func _draw_moving(cv: CanvasItem) -> void:
 	_draw_preview(cv)
 	var badges := []
+	_sprite_keys.clear()
+	_sprite_textures.clear()
+	_sprite_rects.clear()
+	if _stock.is_empty() and RollingStock.available(world.rules.locomotives):
+		_load_stock()
+	var art := not _stock.is_empty()
+	var view := get_viewport_rect().grow(half.x * 2.0)
 	for i in world.trains.size():
-		var badge := _draw_train(i)
+		if not view.has_point(tile_to_pos(train_tile(i))):
+			continue   # off screen: nothing to draw (and no badge to click)
+		var badge := _draw_train_art(i) if art else _draw_train(i)
 		if badge != Vector2.INF:
 			badges.append(badge)
+	# The Blender trains, back to front (a native sort of depth-and-index keys); then the
+	# batch (their smoke and crates) on top.
+	_sprite_keys.sort()
+	for key: int in _sprite_keys:
+		var i := key & 0xFFFF
+		cv.draw_texture_rect(_sprite_textures[i], _sprite_rects[i], false)
 	# A washed-out bridge: a gap of churning water where it was, and a badge to click.
 	for i in world.lines.size():
 		if world.washed_out(i):
@@ -806,7 +871,107 @@ func _draw_preview(cv: CanvasItem) -> void:
 	_chip(cv, end + Vector2(0, -half.y * 2.2), text, colour)
 
 
-## A little toy train: locomotive (its colour by type) and two cars behind, following
+## Zoomed out past this (a tile's half-width in px), trains draw no smoke: a few pixels of
+## it cost a late game, with hundreds of trains, a good part of its frame.
+const SMOKE_MIN_HALF := 22.0
+## This frame's train sprites, drawn back to front: keys (depth << 16 | index) and, by
+## index, each one's texture and rectangle.
+var _sprite_keys := PackedInt64Array()
+var _sprite_textures: Array[Texture2D] = []
+var _sprite_rects: Array[Rect2] = []
+
+
+## A Blender train: the locomotive at its heading, a coach and a goods wagon behind (the
+## wagon's crates stacked on its deck), following the track; smoke from the stack while
+## it runs, steam and a "!" when it's broken. Returns where a broken train's badge goes.
+## Late games run hundreds of trains, so this keeps to one path lookup a car and reads
+## textures from flat arrays (see _stock).
+func _draw_train_art(index: int) -> Vector2:
+	var train: Dictionary = world.trains[index]
+	var dir := float(train.dir)
+	var moving: bool = train.state == "moving" and train.broken <= 0.0
+	var bob := sin(_time * 18.0 + index) * 0.6 if moving and not Style.calm() else 0.0
+	var k: float = half.x / float(_stock.half_tile_px)
+	var anchor: Vector2 = _stock.anchor * k
+	var size: Vector2 = _stock.canvas * k
+	var data := _points(int(train.line))
+	var badge := Vector2.INF
+	for car in 3:
+		var along: float = float(train.pos) - dir * car * 0.48
+		var place := _place_along(data, along)
+		var mid: Vector2 = place[0]
+		var ahead: Vector2 = place[1] * dir
+		var heading := posmod(roundi(atan2(ahead.y, ahead.x) / (PI / 4.0)), 8)
+		var at := origin + Vector2((mid.x - mid.y) * half.x, (mid.x + mid.y) * half.y + bob)
+		var textures: Array = _stock.textures[train.loco] if car == 0 else (_stock.coach if car == 1 else _stock.wagon)
+		_sprite_keys.append((int((mid.x + mid.y) * 64.0 + 8.0 * car) + (1 << 20)) << 16 | _sprite_textures.size())
+		_sprite_textures.append(textures[heading])
+		_sprite_rects.append(Rect2(at - anchor, size))
+		if car == 2 and not train.crates.is_empty():
+			var goods := []
+			for crate: Dictionary in train.crates:
+				if not crate.good in goods:
+					goods.append(crate.good)
+			var deck := Vector2(0, -_stock.deck * half.x)
+			var n := mini(goods.size(), 3)
+			for g in n:
+				var t := (g + 1.0) / (n + 1.0) - 0.5
+				_cube(tile_to_pos(mid + ahead * t * 0.3) + Vector2(0, bob) + deck, half.x * 0.07, good_colour(goods[g]))
+		elif car == 0:
+			var puff: Vector2 = _stock.smoke[train.loco][heading]
+			var stack: Vector2 = at + puff * k
+			if train.broken > 0.0:
+				_steam(stack, index)
+				badge = stack + Vector2(0, -half.y * 1.2)
+			elif moving and not Style.calm() and half.x > SMOKE_MIN_HALF:
+				for p in 2:
+					var phase := fmod(_time * 1.6 + p / 2.0 + index * 0.13, 1.0)
+					_disc(stack + Vector2(-dir * phase * half.x * 0.3, -half.y * (0.1 + phase * 0.9)), half.x * (0.06 + phase * 0.08), Color(1, 1, 1, 0.55 * (1.0 - phase)))
+	return badge
+
+
+## A point `along` a line and the direction of the track there (both in tiles), from
+## _points() data.
+static func _place_along(data: Array, along: float) -> Array:
+	var points: PackedVector2Array = data[0]
+	var dist: PackedFloat32Array = data[1]
+	var last := points.size() - 1
+	if along <= 0.0:
+		var out := (points[0] - points[1]).normalized()
+		return [points[0] + out * -along, -out]
+	if along >= dist[last]:
+		var on := (points[last] - points[last - 1]).normalized()
+		return [points[last] + on * (along - dist[last]), on]
+	var i := dist.bsearch(along)
+	var span := dist[i] - dist[i - 1]
+	return [points[i - 1].lerp(points[i], (along - dist[i - 1]) / span if span > 0.0 else 0.0), (points[i] - points[i - 1]).normalized()]
+
+
+## The Blender trains, read once: textures per vehicle per heading, smoke points, and the
+## sizes to place them ({} without the art).
+var _stock := {}
+
+
+func _load_stock() -> void:
+	_stock = {}
+	if not RollingStock.available(world.rules.locomotives):
+		return
+	var textures := {}
+	var smoke := {}
+	for loco: Dictionary in world.rules.locomotives:
+		var id := str(loco.id)
+		textures[id] = range(8).map(func(h: int) -> Texture2D: return RollingStock.vehicle(id, h))
+		smoke[id] = range(8).map(func(h: int) -> Vector2:
+			var at := RollingStock.smoke(id, h)
+			return at if at != Vector2.INF else Vector2(0, -60))
+	_stock = {"textures": textures, "smoke": smoke,
+		"coach": range(8).map(func(h: int) -> Texture2D: return RollingStock.vehicle("coach", h)),
+		"wagon": range(8).map(func(h: int) -> Texture2D: return RollingStock.vehicle("wagon", h)),
+		"anchor": RollingStock.anchor(), "canvas": RollingStock.canvas(), "half_tile_px": RollingStock.half_tile_px(),
+		"deck": RollingStock.deck_z() * RollingStock.Z_PER_HALF}
+
+
+## A little toy train (when there's no Blender art): locomotive (its colour by type) and two cars behind, following
 ## the track; smoke when it runs; a breakdown shows steam and a "!" to click. Batched;
 ## returns where a broken train's badge goes (Vector2.INF when it runs).
 func _draw_train(index: int) -> Vector2:
@@ -893,6 +1058,18 @@ func _paint_labels(cv: CanvasItem) -> void:
 			_draw_city_label(c, i))
 
 
+## The labels' signature, re-read at most LABEL_HZ times a second (at 3x the passenger
+## counts change nearly every frame), but at once when the highlight changes.
+func _throttled_labels(delta: float) -> String:
+	_label_age += delta
+	var pick := "%d|%d|%d|%s" % [hover_city, drag_from, selected_city, interactive]
+	if _label_age >= 1.0 / LABEL_HZ or pick != _label_pick or _label_sig == "":
+		_label_age = 0.0
+		_label_pick = pick
+		_label_sig = _label_signature()
+	return _label_sig
+
+
 ## What the labels show: they redraw only when a number on them (or the highlight) changes.
 func _label_signature() -> String:
 	var parts := PackedStringArray([str(hover_city), str(drag_from), str(selected_city), str(world.unlocked), str(world.lines.size()), str(world.version), str(interactive)])
@@ -956,7 +1133,10 @@ func _plate(cv: CanvasItem, at: Vector2, pieces: Array, alpha: float, highlight:
 	var rect := Rect2(at + Vector2(-width / 2.0 - pad, -height / 2.0), Vector2(width + pad * 2.0, height))
 	if pieces.is_empty():
 		return rect
-	Style.box(Color(Style.PANEL, alpha), int(height / 2.0), Style.GOLD if highlight else Color.TRANSPARENT, 2 if highlight else 0, 0).draw(cv.get_canvas_item(), rect)
+	var box_key := "%.2f|%d|%s" % [alpha, int(height / 2.0), highlight]
+	if not _plate_boxes.has(box_key):
+		_plate_boxes[box_key] = Style.box(Color(Style.PANEL, alpha), int(height / 2.0), Style.GOLD if highlight else Color.TRANSPARENT, 2 if highlight else 0, 0)
+	_plate_boxes[box_key].draw(cv.get_canvas_item(), rect)
 	var x := rect.position.x + pad
 	var mid := rect.position.y + height / 2.0
 	var thin := maxf(1.0, k)
@@ -989,12 +1169,21 @@ func _plate(cv: CanvasItem, at: Vector2, pieces: Array, alpha: float, highlight:
 func _piece_width(piece: Array, font: Font, size: int, name_size: int, box: float) -> float:
 	match piece[0]:
 		"name":
-			return font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x
+			return _text_width(font, piece[2], name_size)
 		"made", "people":
-			return box * 1.2 + font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			return box * 1.2 + _text_width(font, piece[2], size)
 		"word":
-			return font.get_string_size(piece[2], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			return _text_width(font, piece[2], size)
 	return box
+
+
+func _text_width(font: Font, text: String, size: int) -> float:
+	var key := "%d|%s" % [size, text]
+	if not _text_widths.has(key):
+		if _text_widths.size() > 4000:
+			_text_widths.clear()
+		_text_widths[key] = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return _text_widths[key]
 
 
 ## True when a line runs from this city.
@@ -1020,7 +1209,9 @@ func _chip(cv: CanvasItem, at: Vector2, text: String, colour: Color, highlight :
 
 ## The line's cell centres and the distance along it to each, cached per line.
 func _points(line: int) -> Array:
-	if not _path_points.has(line) or _path_points[line][2] != world.lines[line].path:
+	# The same path array, not an equal one: comparing whole paths every call cost a
+	# late game most of its frame.
+	if not _path_points.has(line) or not is_same(_path_points[line][2], world.lines[line].path):
 		var path: Array = world.lines[line].path
 		var points := PackedVector2Array()
 		var dist := PackedFloat32Array()

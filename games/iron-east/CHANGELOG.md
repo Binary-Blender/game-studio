@@ -3,6 +3,20 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.12.0
+
+Blender trains and stations.
+- **Every train is now a little Blender model**: the Grasshopper's upright boiler, the
+  Pioneer, the American with its balloon stack and cowcatcher, the long Ten-Wheeler,
+  each in its colour, with a yellow coach and an open goods wagon (its crates stacked
+  on the deck). They turn with the track, eight ways.
+- **Each town has a station house** by its platform, with a canopy and a chimney.
+- **Faster late games**: with hundreds of trains on the map, a frame takes a quarter of
+  the drawing time it did (57 frames a second at 3x with 280 trains on this laptop,
+  where it managed 25). Off-screen trains aren't drawn, the towns' labels refresh four
+  times a second, and smoke is left off when zoomed far out.
+- You can zoom in further (5x), to see the trains up close.
+
 ## 0.11.0
 
 The sixth region: the Carolinas.

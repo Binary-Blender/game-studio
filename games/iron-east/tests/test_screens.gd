@@ -273,6 +273,13 @@ func run(t) -> void:
 	t.check(game.board.zoom > zoom_before, "scrolling zooms in")
 	game.board.zoom_at(game.size / 2.0, 0.01)
 	t.check(game.board.zoom == game.board.MIN_ZOOM, "zoom stops at its limits")
+	# The Blender trains and stations.
+	var Stock := preload("res://scripts/rolling_stock.gd")
+	t.check(Stock.available(world.rules.locomotives) and Stock.station(0) != null, "there's Blender art for every locomotive, the coach, the wagon and the station")
+	t.check([Stock.heading(Vector2(1, 0)), Stock.heading(Vector2(1, 1)), Stock.heading(Vector2(0, 1)), Stock.heading(Vector2(-1, 0)), Stock.heading(Vector2(0, -1))] == [0, 1, 2, 4, 6], "a direction on the board picks the sprite's heading")
+	t.check(game.board._towns.any(func(item: Array) -> bool: return item[1] == "station"), "each town has a station house")
+	await t.get_tree().process_frame
+	t.check(not game.board._stock.is_empty() and game.board._sprite_keys.size() == 3 * world.trains.size(), "trains are drawn with the Blender sprites, three cars each")
 	var label_out: float = game.board.label_scale()
 	game.board.zoom_at(game.size / 2.0, 100.0)
 	t.check(game.board.label_scale() == 1.0 and label_out < 1.0, "town labels are full size zoomed in and shrink with the map zoomed out (%.2f)" % label_out)

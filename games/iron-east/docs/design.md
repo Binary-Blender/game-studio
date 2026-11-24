@@ -167,7 +167,8 @@ Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the year
 - Quarterly reports, bonds, issuing shares, share price, score.
 - Bankruptcy (back to the last region checkpoint) and unlocking the second region.
 - Autosave and Continue.
-- Placeholder art: Boomtown's Blender buildings for the towns, code-drawn toy trains.
+- Placeholder art: Boomtown's Blender buildings for the towns, code-drawn toy trains
+  (Blender trains and station houses from 0.12).
   The owner's Suno theme, "Rail of Light" (0.5).
 
 ## First release (1.0) scope

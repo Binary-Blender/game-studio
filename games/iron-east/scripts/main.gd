@@ -14,6 +14,7 @@ extends Node
 ##   --demo-select=N         select line N (0-based); with --demo-screen=industry, town N
 ##   --demo-speed=N          0 (paused) to 3
 ##   --demo-text=large       large text for this run (not saved)
+##   --demo-zoom=N           zoom to N (1 to 5), centred on the first town
 ##   --demo-bench=SECONDS    measure frame times for that long, print them, quit
 
 const Title := preload("res://scripts/ui/title.gd")
@@ -47,6 +48,12 @@ func _ready() -> void:
 		screen.speed = clampi(int(args.get("speed", "1")), 0, 3)
 		screen._label_speed()
 		screen.demo(float(args.play), str(args.get("screen", "game")), int(args.get("select", "-1")))
+		if args.has("zoom"):
+			# Close up on the busiest town (Philadelphia), for looking at the art.
+			screen.board.zoom = clampf(float(args.zoom), screen.board.MIN_ZOOM, screen.board.MAX_ZOOM)
+			screen.board.pan = Vector2.ZERO
+			screen.board._place()
+			screen.board.look_at_cell(Vector2(screen.world.city_cell(0)))
 	else:
 		show_title()
 		if args.get("screen", "") == "cover":
@@ -164,7 +171,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"play", "bench", "select", "speed":
+			"play", "bench", "select", "speed", "zoom":
 				if value.is_valid_float():
 					out[key] = value
 			"screen", "text":

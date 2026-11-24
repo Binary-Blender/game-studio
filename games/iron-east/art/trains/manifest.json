@@ -1,0 +1,251 @@
+{
+ "_comment": "Made by art_src/rolling_stock.py. canvas/anchor/half_tile_px place each sprite on the board (the anchor is the point under the vehicle's centre, on the rails). vehicles[id].files[k] faces heading k (k x 45 degrees from board +x toward board +y); smoke[k] is where a locomotive's smoke leaves its stack (px from the anchor). deck_z: the goods wagon's floor height in tile units. station.files: the station house from four sides.",
+ "canvas": [
+  192,
+  192
+ ],
+ "anchor": [
+  96,
+  124
+ ],
+ "half_tile_px": 128,
+ "deck_z": 0.075,
+ "vehicles": {
+  "american": {
+   "files": [
+    "american_0.png",
+    "american_1.png",
+    "american_2.png",
+    "american_3.png",
+    "american_4.png",
+    "american_5.png",
+    "american_6.png",
+    "american_7.png"
+   ],
+   "smoke": [
+    [
+     19.2,
+     -33.7
+    ],
+    [
+     0.0,
+     -29.7
+    ],
+    [
+     -19.2,
+     -33.7
+    ],
+    [
+     -27.2,
+     -43.3
+    ],
+    [
+     -19.2,
+     -52.9
+    ],
+    [
+     0.0,
+     -56.8
+    ],
+    [
+     19.2,
+     -52.9
+    ],
+    [
+     27.2,
+     -43.3
+    ]
+   ]
+  },
+  "grasshopper": {
+   "files": [
+    "grasshopper_0.png",
+    "grasshopper_1.png",
+    "grasshopper_2.png",
+    "grasshopper_3.png",
+    "grasshopper_4.png",
+    "grasshopper_5.png",
+    "grasshopper_6.png",
+    "grasshopper_7.png"
+   ],
+   "smoke": [
+    [
+     3.8,
+     -56.1
+    ],
+    [
+     0.0,
+     -55.3
+    ],
+    [
+     -3.8,
+     -56.1
+    ],
+    [
+     -5.4,
+     -58.0
+    ],
+    [
+     -3.8,
+     -59.9
+    ],
+    [
+     0.0,
+     -60.7
+    ],
+    [
+     3.8,
+     -59.9
+    ],
+    [
+     5.4,
+     -58.0
+    ]
+   ]
+  },
+  "pioneer": {
+   "files": [
+    "pioneer_0.png",
+    "pioneer_1.png",
+    "pioneer_2.png",
+    "pioneer_3.png",
+    "pioneer_4.png",
+    "pioneer_5.png",
+    "pioneer_6.png",
+    "pioneer_7.png"
+   ],
+   "smoke": [
+    [
+     19.2,
+     -28.5
+    ],
+    [
+     0.0,
+     -24.5
+    ],
+    [
+     -19.2,
+     -28.5
+    ],
+    [
+     -27.2,
+     -38.1
+    ],
+    [
+     -19.2,
+     -47.7
+    ],
+    [
+     0.0,
+     -51.7
+    ],
+    [
+     19.2,
+     -47.7
+    ],
+    [
+     27.2,
+     -38.1
+    ]
+   ]
+  },
+  "ten_wheeler": {
+   "files": [
+    "ten_wheeler_0.png",
+    "ten_wheeler_1.png",
+    "ten_wheeler_2.png",
+    "ten_wheeler_3.png",
+    "ten_wheeler_4.png",
+    "ten_wheeler_5.png",
+    "ten_wheeler_6.png",
+    "ten_wheeler_7.png"
+   ],
+   "smoke": [
+    [
+     19.2,
+     -32.0
+    ],
+    [
+     0.0,
+     -28.1
+    ],
+    [
+     -19.2,
+     -32.0
+    ],
+    [
+     -27.2,
+     -41.6
+    ],
+    [
+     -19.2,
+     -51.2
+    ],
+    [
+     0.0,
+     -55.2
+    ],
+    [
+     19.2,
+     -51.2
+    ],
+    [
+     27.2,
+     -41.6
+    ]
+   ]
+  },
+  "coach": {
+   "files": [
+    "coach_0.png",
+    "coach_1.png",
+    "coach_2.png",
+    "coach_3.png",
+    "coach_4.png",
+    "coach_5.png",
+    "coach_6.png",
+    "coach_7.png"
+   ],
+   "smoke": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "wagon": {
+   "files": [
+    "wagon_0.png",
+    "wagon_1.png",
+    "wagon_2.png",
+    "wagon_3.png",
+    "wagon_4.png",
+    "wagon_5.png",
+    "wagon_6.png",
+    "wagon_7.png"
+   ],
+   "smoke": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ },
+ "station": {
+  "files": [
+   "station_0.png",
+   "station_1.png",
+   "station_2.png",
+   "station_3.png"
+  ]
+ }
+}
