@@ -172,7 +172,7 @@ Years pass (a quarter is 45 seconds at 1x); new locomotives arrive with the year
   The owner's Suno theme, "Rail of Light" (0.5).
 
 ## First release (1.0) scope
-About six regions; coal and ports; four locomotive eras; three kinds of trouble
+About six regions; coal; four locomotive eras; three kinds of trouble
 (breakdowns, washed-out bridges, strikes) plus market panics and booms; Blender trains
 and stations; the owner's theme; local high scores (best score).
 
@@ -189,11 +189,11 @@ new region, a sad horn for bankruptcy.
 
 ## Targets
 - Platform: Windows 10/11, launched from Arcade. Mouse only.
-- Performance: the budgets in [stack/05](../../../stack/05-performance.md), on the Iris Xe laptop.
+- Performance: the budgets in [stack/05](../../../stack/05-performance.md), on the Iris Xe laptop. Accepted by the owner for 1.0: a very late game (about 300 trains) at 3x may hitch on about 6% of frames.
 - Save and settings: `%APPDATA%\BinaryBlender\IronEast\`.
 
 ## Out of scope
-Rival railroads and takeovers (maybe after 1.0); laying track tile by tile; per-train
+Rival railroads and takeovers, and ports as a mechanic (both maybe after 1.0; the owner dropped ports from 1.0 on 2026-11-24 to keep the game simple); laying track tile by tile; per-train
 schedules; anything that needs the keyboard; online anything.
 
 ## Risks and open questions

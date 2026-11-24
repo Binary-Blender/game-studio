@@ -3,6 +3,45 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.0.0
+
+Iron East 1.0: the same game as 0.12.1, signed off by the owner after playing it from
+Arcade (2026-11-24), which completes the 1.0 checklist below.
+- Six regions and 39 towns along the East Coast, from the Delaware Valley to the
+  Carolinas; five goods carried as crates, with transfers between lines and longer
+  hauls; opportunity cards and major lines; events announced a quarter ahead
+  (winter, bank panics, strikes, demand, plenty, fairs, spring floods); breakdowns and
+  washed-out bridges; four locomotives from the Grasshopper to the Ten-Wheeler, built
+  in Blender with their coaches, wagons and station houses; dated top-five scores; the
+  owner's theme, "Rail of Light".
+- From here on, saves keep loading in every 1.x release (stack/10-release.md).
+
+**The 1.0 checklist** (stack/10), measured on the Iris Xe laptop with the installed exe,
+fullscreen:
+- [x] The design's scope exists: six regions, coal, four locomotives, breakdowns,
+  washed-out bridges and strikes, panics and booms, Blender trains and stations, the
+  owner's theme, local high scores. Ports were dropped from 1.0 by the owner
+  (2026-11-24: the game has the right amount of complexity); they're under "Out of
+  scope" as a possible later update.
+- [x] The walkthrough bot plays 36 quarters and opens every region without going
+  bankrupt (and the naive bot shows that choosing towns for their trade matters).
+- [x] Budgets: 60 fps from the first quarter through mid-game, at 1x and 3x (95th
+  percentile 17.1 ms, 1-5 dropped frames in 600); first screen in 0.9 s; RAM at most
+  531 MB in a late game (budget 1.5 GB); video memory 69 MB (budget 1 GB); install
+  111 MB. The one miss: a very late game (all six regions, about 300 trains) at 3x
+  runs at 59 fps with a 95th percentile of 21 ms (about 6% of frames over 20 ms). The
+  owner accepted that figure for 1.0 (2026-11-24); at 1x it's smooth.
+- [x] The trust and accessibility baseline (stack/11): offline, saves written safely
+  and backed up, mouse only with keyboard shortcuts as extras, every cost previewed
+  before a drag is let go (let go off a town to cancel), pause anywhere, text size and
+  calm effects, never colour alone. The towns' labels shrink with the map when zoomed
+  out, below 18 px: the owner's choice (0.7.2), so they keep their size against the
+  map; zoomed in they're full size.
+- [x] A save from the previous release loads: saves from 0.2 onward upgrade (tested),
+  including old track shifting when the map grew west, and the owner's own railroad.
+- [x] docs/credits.md is complete: the owner's theme; everything else made in this repo.
+- [x] The owner played it from Arcade and said yes (2026-11-24).
+
 ## 0.12.1
 
 - The Cards tab is now called **Goals**.
