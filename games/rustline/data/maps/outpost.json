@@ -1,0 +1,225 @@
+{
+ "_comment": "Outpost: the first battle. tiles: one character a cell (rules.json terrain); heights: 0-3 a cell; buildings: owner 0 (you), 1 (the enemy) or -1 (neutral); units start where listed. 180-degree symmetric: you start bottom-left, the enemy top-right.",
+ "id": "outpost",
+ "name": "Outpost",
+ "commanders": [
+  "vell",
+  "grist"
+ ],
+ "tiles": [
+  "..............",
+  ".:..#Y..:.F.H.",
+  "..:.......===.",
+  "#..========..:",
+  ".Y.=..:#..=#..",
+  "...=:..Y..=.Y.",
+  "~~~b~~~~~~b~~~",
+  "~~~b~~~~~~b~~~",
+  ".Y.=..Y..:=...",
+  "..#=..#:..=.Y.",
+  ":..========..#",
+  ".===.......:..",
+  ".H.F.:..Y#..:.",
+  ".............."
+ ],
+ "heights": [
+  "11000000000000",
+  "11100000000000",
+  "00000000000000",
+  "00000000000000",
+  "00100012100000",
+  "00000010100000",
+  "00000000000000",
+  "00000000000000",
+  "00000101000000",
+  "00000121000100",
+  "00000000000000",
+  "00000000000000",
+  "00000000000111",
+  "00000000000011"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    5,
+    1
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    10,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    12,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    1,
+    4
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    7,
+    5
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    12,
+    5
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    8
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    6,
+    8
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    12,
+    9
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    12
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    3,
+    12
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    8,
+    12
+   ],
+   "owner": -1
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    2,
+    12
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    11,
+    1
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    1,
+    10
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    12,
+    3
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    4,
+    11
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    9,
+    2
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    3,
+    11
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 1,
+   "cell": [
+    10,
+    2
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 0,
+   "cell": [
+    2,
+    11
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 1,
+   "cell": [
+    11,
+    2
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    2,
+    13
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    11,
+    0
+   ]
+  }
+ ]
+}

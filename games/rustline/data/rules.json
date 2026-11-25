@@ -1,0 +1,45 @@
+{
+  "_comment": "Rustline's rules as data (scripts/rules/battle.gd reads them). damage[attacker][defender]: hit points a full-health attacker takes off a defender on open ground (out of 10). Terrain cost per move class (0: can't enter) and defence (a share of the damage stopped). Height: climbing a level costs one more move point; a step of more than one level is a cliff. A defender higher than its attacker gets height_defence per level (up to two); a ranged attacker higher than its target reaches one tile further.",
+  "hp": 10,
+  "max_defence": 0.6,
+  "height_defence": 0.1,
+  "capture_points": 20,
+  "starting_scrap": 20,
+  "units": [
+    {"id": "scavenger", "name": "Scavenger", "cost": 10, "move": 3, "class": "foot", "range": [1, 1], "captures": true,
+     "about": "Cheap salvage crew. Captures buildings; holds ground in ruins."},
+    {"id": "scout", "name": "Scout", "cost": 40, "move": 6, "class": "wheels", "range": [1, 1], "captures": false,
+     "about": "Fast buggy. Hunts artillery and scavengers; keep it away from brawlers."},
+    {"id": "brawler", "name": "Brawler", "cost": 70, "move": 4, "class": "treads", "range": [1, 1], "captures": false,
+     "about": "Heavy walker for the front line. Crushes scouts; artillery is its bane."},
+    {"id": "artillery", "name": "Artillery", "cost": 60, "move": 4, "class": "treads", "range": [2, 3], "captures": false, "ranged": true,
+     "about": "Fires 2-3 tiles (one more from high ground), but not after moving. Can't fight back up close."},
+    {"id": "commander", "name": "Commander", "cost": 0, "move": 4, "class": "foot", "range": [1, 1], "captures": true, "commander": true,
+     "about": "Your commander. Tough, and captures too, but if it falls, the battle is lost."}
+  ],
+  "buildable": ["scavenger", "scout", "brawler", "artillery"],
+  "damage": {
+    "scavenger": {"scavenger": 5.5, "scout": 1.5, "brawler": 0.5, "artillery": 1.5, "commander": 1.0},
+    "scout":     {"scavenger": 7.5, "scout": 4.0, "brawler": 1.0, "artillery": 7.0, "commander": 2.5},
+    "brawler":   {"scavenger": 8.0, "scout": 8.5, "brawler": 5.5, "artillery": 7.0, "commander": 4.5},
+    "artillery": {"scavenger": 9.0, "scout": 8.0, "brawler": 7.0, "artillery": 7.5, "commander": 5.0},
+    "commander": {"scavenger": 6.5, "scout": 5.5, "brawler": 3.0, "artillery": 6.0, "commander": 4.0}
+  },
+  "terrain": {
+    ".": {"name": "Open ground", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.1},
+    "=": {"name": "Road", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.0},
+    ":": {"name": "Rubble", "cost": {"foot": 1, "wheels": 3, "treads": 2}, "defence": 0.2},
+    "#": {"name": "Ruins", "cost": {"foot": 2, "wheels": 0, "treads": 3}, "defence": 0.35},
+    "~": {"name": "Water", "cost": {"foot": 0, "wheels": 0, "treads": 0}, "defence": 0.0},
+    "b": {"name": "Bridge", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.0},
+    "H": {"name": "Headquarters", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.4, "building": "hq"},
+    "F": {"name": "Factory", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.3, "building": "factory"},
+    "Y": {"name": "Salvage yard", "cost": {"foot": 1, "wheels": 1, "treads": 1}, "defence": 0.3, "building": "yard"}
+  },
+  "income": {"hq": 10, "factory": 10, "yard": 10},
+  "commanders": {
+    "vell": {"name": "Vell", "ability": "overclock", "ability_name": "Overclock", "charge": 20, "bonus_move": 2,
+             "about": "Every unit that hasn't moved gets 2 more move points this turn."},
+    "grist": {"name": "Grist", "ability": "", "ability_name": "", "charge": 0}
+  }
+}

@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 Settings="*res://autoload/settings.gd"
 Controls="*res://autoload/controls.gd"
+Saves="*res://autoload/saves.gd"
 
 [display]
 

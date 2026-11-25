@@ -1,77 +1,157 @@
-extends Node2D
-## The starting scene of a new Binary Blender game: a placeholder card that glides to
-## wherever you click, and on-screen Fullscreen and Quit buttons (F11 and Esc are
-## shortcuts for them). Everything works with the mouse alone. Replace it with the game.
+extends Node
+## Rustline's screens: the title (scripts/ui/title.gd) and the battle (scripts/game.gd),
+## and the keyboard shortcuts (Esc: step back, the menu, or quit from the title; F11:
+## fullscreen; Space: end turn; Z: undo a move; Q and E: turn the view). Each shortcut has
+## an on-screen button.
 ##
-## Demo arguments put the scene in a known state for recorded frames
-## (stack/07-testing-and-qa.md), after the `--` on the command line:
-##   --demo-at=640,360   place the hero
+## Demo arguments put the game in a known state for recorded frames
+## (stack/07-testing-and-qa.md), after the `--` on the command line. Demo runs save to
+## their own folder, never the player's.
+##   --demo-play=ROUNDS     start a battle; the AI plays both sides that many rounds first
+##                          (0: a fresh battle)
+##   --demo-screen=game|select|forecast|build|pause|settings|over|live   what to show
+##                          (live: the AI plays both sides in real time); without
+##                          --demo-play, "cover" shows the logo for the Arcade cover
+##   --demo-turn=N          turn the view N quarters
+##   --demo-zoom=Z          zoom (1 to 3)
+##   --demo-text=large      large text for this run (not saved)
+##   --demo-bench=SECONDS   measure frame times for that long, print them, quit
 
-const SPEED := 480.0
-const HERO_SIZE := Vector2(72, 96)
+const Title := preload("res://scripts/ui/title.gd")
+const Game := preload("res://scripts/game.gd")
 
-@onready var hero: ColorRect = $Hero
-@onready var title: Label = $Title
-
-## Where the hero is gliding to (its top-left corner).
-var target := Vector2.ZERO
+var screen: Control
+## --bench: seconds left to measure, and what's been measured (stack/05-performance.md).
+var _bench_left := 0.0
+var _bench_warmup := 1.0
+var _frames: Array = []
+var _last_usec := 0
+var _startup_ms := -1
 
 
 func _ready() -> void:
-	title.text = ProjectSettings.get_setting("application/config/name", "My Game")
-	hero.size = HERO_SIZE
-	hero.position = (get_viewport_rect().size - HERO_SIZE) / 2.0
-	target = hero.position
-	_add_buttons()
-	apply_args(OS.get_cmdline_user_args())
+	var args := parse_args(OS.get_cmdline_user_args())
+	if args.get("text", "") == "large":
+		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved
+	if args.has("play"):
+		var saves: Node = get_tree().root.get_node("Saves")
+		saves.path = "user://demo_saves/battle.json"
+		saves.load_saves()
+		show_game({})
+		screen.demo(int(float(args.play)), str(args.get("screen", "game")))
+		if args.has("turn"):
+			screen.board.turn_view(int(float(args.turn)))
+		if args.has("zoom"):
+			screen.board.set_zoom(float(args.zoom))
+	else:
+		show_title()
+		if args.get("screen", "") == "cover":
+			screen.cover_mode()
+	_bench_left = float(args.get("bench", "0"))
 
 
 func _process(delta: float) -> void:
-	hero.position = hero.position.move_toward(target, SPEED * delta)
+	if _startup_ms < 0:
+		_startup_ms = Time.get_ticks_msec()   # the first frame of the first screen
+	if _bench_left <= 0.0:
+		return
+	var now := Time.get_ticks_usec()
+	if _bench_warmup > 0.0:
+		_bench_warmup -= delta
+	elif _last_usec > 0:
+		_frames.append((now - _last_usec) / 1000.0)
+		_bench_left -= delta
+		if _bench_left <= 0.0:
+			_report_bench()
+	_last_usec = now
+
+
+## Average and 95th-percentile frame time, then quit.
+func _report_bench() -> void:
+	_frames.sort()
+	var avg := 0.0
+	for f: float in _frames:
+		avg += f
+	avg /= _frames.size()
+	# With vsync on, frames land on 16.7 ms ticks; a frame over 20 ms is a dropped one.
+	var dropped := _frames.filter(func(f: float) -> bool: return f > 20.0).size()
+	var memory := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var memory_text := "%.0f MB" % memory if memory > 0.0 else "n/a in a release build"
+	print("BENCH %d frames: average %.2f ms (%.0f fps), 95th percentile %.2f ms, %d dropped (over 20 ms); first screen after %d ms; memory %s, video memory %.0f MB" % [_frames.size(), avg, 1000.0 / avg, _frames[int(_frames.size() * 0.95)], dropped, _startup_ms, memory_text, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	get_tree().quit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		click_at(event.position)
-	elif event.is_action_pressed("toggle_fullscreen"):
-		Settings.toggle_fullscreen()
+	if event.is_action_pressed("toggle_fullscreen"):
+		get_tree().root.get_node("Settings").toggle_fullscreen()
+	elif screen is Game and event.is_action_pressed("end_turn"):
+		screen.end_turn_pressed()
+	elif screen is Game and event.is_action_pressed("undo"):
+		screen.undo_pressed()
+	elif screen is Game and event.is_action_pressed("turn_left"):
+		screen.board.turn_view(-1)
+	elif screen is Game and event.is_action_pressed("turn_right"):
+		screen.board.turn_view(1)
 	elif event.is_action_pressed("back"):
-		get_tree().quit()
+		if screen is Game:
+			if screen.mode in ["move", "act", "build"]:
+				screen.cancel()
+			else:
+				screen.toggle_pause()
+		else:
+			get_tree().quit()
 
 
-## Sends the hero to a clicked point (its centre lands there), kept on the screen.
-func click_at(point: Vector2) -> void:
-	target = _clamped(point - HERO_SIZE / 2.0)
+func _notification(what: int) -> void:
+	# Leaving by closing the window still keeps the battle.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and screen is Game and screen.battle != null and screen.auto_player == null:
+		get_tree().root.get_node("Saves").save_battle(screen.battle)
 
 
-func _clamped(top_left: Vector2) -> Vector2:
-	return top_left.clamp(Vector2.ZERO, get_viewport_rect().size - HERO_SIZE)
+func show_title() -> void:
+	_swap(Title.new())
+	screen.chosen.connect(_on_title_choice)
+	screen.rebuild_requested.connect(show_title)
 
 
-## Applies demo arguments; unknown ones are ignored so the launcher's own can pass through.
-func apply_args(args: PackedStringArray) -> void:
+func _on_title_choice(action: String) -> void:
+	var saves: Node = get_tree().root.get_node("Saves")
+	if action == "continue" and saves.has_battle():
+		show_game(saves.data.battle.duplicate(true))
+	else:
+		show_game({})
+
+
+func show_game(saved: Dictionary) -> void:
+	_swap(Game.new())
+	screen.start(saved)
+	screen.finished.connect(func(action: String) -> void:
+		if action == "restart":
+			get_tree().root.get_node("Saves").forget_battle()
+			show_game({})
+		else:
+			show_title())
+
+
+func _swap(next: Control) -> void:
+	if screen != null:
+		screen.queue_free()
+	screen = next
+	add_child(screen)
+
+
+## Reads --demo-* arguments; anything else (or malformed) is ignored.
+static func parse_args(args: PackedStringArray) -> Dictionary:
+	var out := {}
 	for arg in args:
-		if arg.begins_with("--demo-at="):
-			var xy := arg.trim_prefix("--demo-at=").split(",")
-			if xy.size() == 2 and xy[0].is_valid_float() and xy[1].is_valid_float():
-				hero.position = _clamped(Vector2(xy[0].to_float(), xy[1].to_float()))
-				target = hero.position
-
-
-func _add_buttons() -> void:
-	var bar := HBoxContainer.new()
-	bar.position = Vector2(get_viewport_rect().size.x - 300, 32)
-	bar.add_theme_constant_override("separation", 12)
-	add_child(bar)
-	var fullscreen := Button.new()
-	fullscreen.text = "Fullscreen"
-	fullscreen.custom_minimum_size = Vector2(130, 48)
-	fullscreen.set_meta("shortcut", "toggle_fullscreen")
-	fullscreen.pressed.connect(Settings.toggle_fullscreen)
-	bar.add_child(fullscreen)
-	var quit := Button.new()
-	quit.text = "Quit"
-	quit.custom_minimum_size = Vector2(130, 48)
-	quit.set_meta("shortcut", "back")
-	quit.pressed.connect(get_tree().quit)
-	bar.add_child(quit)
+		if not arg.begins_with("--demo-") or not "=" in arg:
+			continue
+		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
+		var value := arg.get_slice("=", 1)
+		match key:
+			"play", "bench", "turn", "zoom":
+				if value.is_valid_float():
+					out[key] = value
+			"screen", "text":
+				out[key] = value
+	return out

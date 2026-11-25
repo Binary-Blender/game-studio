@@ -1,0 +1,956 @@
+extends Control
+## A battle being played: the board, the top bar (round and whose turn, scrap, the
+## commander's ability, view and turn buttons, Menu), the info card (what's under the
+## mouse), the forecast (what an attack will do, both ways), the unit's actions after a
+## move (Capture, Wait, Undo), the build card at a factory, banners, the pause card and
+## the end card.
+##
+## Your turn: click a unit (its reach lights blue, what it can attack red), click a blue
+## tile to move there or a red enemy to move next to it and attack, then act. The enemy's
+## turn plays itself, one action at a time, each one animated.
+
+## "title" when the player leaves for the title screen.
+signal finished(action: String)
+
+const Battle := preload("res://scripts/rules/battle.gd")
+const AI := preload("res://scripts/rules/ai.gd")
+const Board := preload("res://scripts/board.gd")
+const DB := preload("res://scripts/db.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+
+const TOP_BAR := 64.0
+const MAP := "outpost"
+## Seconds between the enemy's actions, at normal speed.
+const ENEMY_PAUSE := 0.35
+## How long the AI may think in one frame (it carries on next frame), so a frame never
+## stalls (stack/05).
+const THINK_MS := 3.0
+
+var battle: Battle
+var board: Board
+var enemy_ai := AI.new()
+## The AI playing the player's side too (--demo-screen=live), or null.
+var auto_player: AI
+## "idle" (nothing picked), "move" (a unit picked), "act" (it has moved), "build" (the
+## factory card is open), "enemy" (the enemy's turn), "over".
+var mode := "idle"
+var picked := -1                  # the picked unit's id
+var build_at := -1                # the factory whose card is open
+## The enemy plays fast (the speed button).
+static var fast_enemy := false
+
+var _seen_events := 0
+## A move under way, and what to do when it lands: {unit: id, then: "act"|"attack", target: id}.
+var _pending := {}
+var _enemy_wait := 0.0
+var _confirm_end := false
+var _round_label: Label
+var _scrap_label: Label
+var _power_bar: ProgressBar
+var _ability_button: Button
+var _commander_label: Label
+var _end_button: Button
+var _undo_button: Button
+var _speed_button: Button
+var _info: PanelContainer
+var _info_label: Label
+var _forecast: PanelContainer
+var _forecast_label: Label
+var _actions: HBoxContainer
+var _capture_button: Button
+var _wait_button: Button
+var _cancel_button: Button
+var _build_card: PanelContainer
+var _banner: Label
+var _banner_left := 0.0
+var _pause_card: Control
+var _end_card: Control
+var _toast: Label
+var _toast_left := 0.0
+## Recorded frames hold their forecast (a stray hover would hide it).
+var _hold_hover := false
+
+
+func start(saved: Dictionary) -> void:
+	battle = Battle.new()
+	battle.setup(DB.map(MAP), DB.rules())
+	if not saved.is_empty():
+		battle.from_dict(saved)
+	_seen_events = battle.events.size()
+	_build()
+	_after_change()
+	_show_info(Board.NO_CELL)
+	if battle.side == 0:
+		_show_banner("Your turn" if battle.round_number > 1 else "Take the outpost", Style.TEAM[0])
+		_save()
+	else:
+		_begin_enemy_turn()
+
+
+func _build() -> void:
+	theme = Style.theme()
+	set_anchors_preset(PRESET_FULL_RECT)
+	size = get_viewport_rect().size
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var table := ColorRect.new()
+	table.color = Style.TABLE
+	table.set_anchors_preset(PRESET_FULL_RECT)
+	table.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(table)
+	board = Board.new()
+	board.battle = battle
+	add_child(board)
+	board.clicked.connect(click_cell)
+	board.hovered.connect(hover_cell)
+	board.cancelled.connect(cancel)
+	_build_top_bar()
+	_build_info()
+	_build_forecast()
+	_build_actions()
+	_banner = Style.label("", 44, Style.TEXT, true)
+	_banner.add_theme_constant_override("outline_size", 10)
+	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_banner)
+	_toast = Style.label("", 20, Style.TEXT, true)
+	_toast.add_theme_constant_override("outline_size", 6)
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_toast)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func _layout() -> void:
+	size = get_viewport_rect().size
+	board.fit(Rect2(0, TOP_BAR, size.x, size.y - TOP_BAR))
+	_banner.position = Vector2(0, size.y * 0.3)
+	_banner.size = Vector2(size.x, 80)
+	_toast.position = Vector2(0, size.y - 150)
+	_toast.size = Vector2(size.x, 40)
+	_info.position = Vector2(12, size.y - _info.size.y - 12)
+	_actions.position = Vector2((size.x - _actions.size.x) / 2.0, size.y - 84)
+
+
+func _build_top_bar() -> void:
+	var bar := Style.panel(Style.PANEL, 0, 10)
+	bar.position = Vector2.ZERO
+	bar.custom_minimum_size = Vector2(get_viewport_rect().size.x, TOP_BAR)
+	bar.set_anchors_preset(PRESET_TOP_WIDE)
+	add_child(bar)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	bar.add_child(row)
+	_round_label = Style.label("", 20, Style.TEXT, true)
+	_round_label.custom_minimum_size = Vector2(100, 0)
+	row.add_child(_round_label)
+	_scrap_label = Style.label("", 20, Style.GOLD, true)
+	_scrap_label.mouse_filter = MOUSE_FILTER_PASS
+	_scrap_label.tooltip_text = "Scrap builds units at your factories. Every building you hold pays 10 at the start of your turn."
+	_scrap_label.custom_minimum_size = Vector2(150, 0)
+	row.add_child(_scrap_label)
+	_commander_label = Style.label("", 18, Style.TEXT)
+	row.add_child(_commander_label)
+	_power_bar = ProgressBar.new()
+	_power_bar.show_percentage = false
+	_power_bar.custom_minimum_size = Vector2(90, 18)
+	_power_bar.size_flags_vertical = SIZE_SHRINK_CENTER
+	_power_bar.add_theme_stylebox_override("background", Style.box(Style.PANEL_DARK, 6, Color.TRANSPARENT, 0, 0))
+	_power_bar.add_theme_stylebox_override("fill", Style.box(Style.GOLD, 6, Color.TRANSPARENT, 0, 0))
+	_power_bar.mouse_filter = MOUSE_FILTER_PASS
+	row.add_child(_power_bar)
+	_ability_button = Style.button("", Vector2(124, 44), 18)
+	_ability_button.pressed.connect(ability_pressed)
+	row.add_child(_ability_button)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+	spacer.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(spacer)
+	var left := Style.button("⟲", Vector2(44, 44), 22)
+	left.tooltip_text = "Turn the view (Q)"
+	left.set_meta("shortcut", "turn_left")
+	left.pressed.connect(func() -> void: board.turn_view(-1))
+	row.add_child(left)
+	var right := Style.button("⟳", Vector2(44, 44), 22)
+	right.tooltip_text = "Turn the view (E)"
+	right.set_meta("shortcut", "turn_right")
+	right.pressed.connect(func() -> void: board.turn_view(1))
+	row.add_child(right)
+	var zoom_out := Style.button("−", Vector2(44, 44), 22)
+	zoom_out.tooltip_text = "Zoom out (or the mouse wheel)"
+	zoom_out.pressed.connect(func() -> void: board.set_zoom(board.zoom / 1.25))
+	row.add_child(zoom_out)
+	var zoom_in := Style.button("+", Vector2(44, 44), 22)
+	zoom_in.tooltip_text = "Zoom in (or the mouse wheel)"
+	zoom_in.pressed.connect(func() -> void: board.set_zoom(board.zoom * 1.25))
+	row.add_child(zoom_in)
+	_speed_button = Style.button("", Vector2(120, 44), 18)
+	_speed_button.tooltip_text = "How fast the enemy's turn plays: calm (easy to follow) or fast"
+	_speed_button.pressed.connect(func() -> void:
+		fast_enemy = not fast_enemy
+		_label_speed())
+	row.add_child(_speed_button)
+	_undo_button = Style.button("Undo", Vector2(80, 44), 18)
+	_undo_button.tooltip_text = "Take back the last move (Z), until the unit acts"
+	_undo_button.set_meta("shortcut", "undo")
+	_undo_button.pressed.connect(undo_pressed)
+	row.add_child(_undo_button)
+	_end_button = Style.primary("End turn", Vector2(136, 44))
+	_end_button.tooltip_text = "End your turn (Space)"
+	_end_button.set_meta("shortcut", "end_turn")
+	_end_button.pressed.connect(end_turn_pressed)
+	row.add_child(_end_button)
+	var menu := Style.button("Menu", Vector2(84, 44), 18)
+	menu.tooltip_text = "Pause, settings, leave (Esc)"
+	menu.set_meta("shortcut", "back")
+	menu.pressed.connect(toggle_pause)
+	row.add_child(menu)
+	_label_speed()
+
+
+func _build_info() -> void:
+	_info = Style.panel(Color(Style.PANEL, 0.92), 12, 12)
+	_info.custom_minimum_size = Vector2(380, 0)
+	_info.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_info)
+	_info_label = Style.label("", 18)
+	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info_label.custom_minimum_size = Vector2(356, 0)
+	_info.add_child(_info_label)
+	_info.resized.connect(_layout)
+
+
+func _build_forecast() -> void:
+	_forecast = Style.panel(Color(Style.PANEL_DARK, 0.95), 12, 12)
+	_forecast.mouse_filter = MOUSE_FILTER_IGNORE
+	_forecast.visible = false
+	add_child(_forecast)
+	_forecast_label = Style.label("", 18)
+	_forecast.add_child(_forecast_label)
+
+
+func _build_actions() -> void:
+	_actions = HBoxContainer.new()
+	_actions.add_theme_constant_override("separation", 12)
+	add_child(_actions)
+	_capture_button = Style.primary("Capture", Vector2(150, 56))
+	_capture_button.tooltip_text = "Work on taking this building: it falls when its points run out"
+	_capture_button.pressed.connect(capture_pressed)
+	_actions.add_child(_capture_button)
+	_wait_button = Style.button("Wait", Vector2(130, 56))
+	_wait_button.tooltip_text = "End this unit's turn here (or click it again)"
+	_wait_button.pressed.connect(wait_pressed)
+	_actions.add_child(_wait_button)
+	_cancel_button = Style.button("Undo move", Vector2(150, 56))
+	_cancel_button.tooltip_text = "Put it back where it was (or right-click)"
+	_cancel_button.pressed.connect(undo_pressed)
+	_actions.add_child(_cancel_button)
+	_actions.visible = false
+
+
+# --- clicks -----------------------------------------------------------------------------------
+
+func _player_turn() -> bool:
+	return battle.state == "playing" and battle.side == 0 and mode != "enemy" and mode != "over" and auto_player == null and _pause_card == null
+
+
+func click_cell(cell: Vector2i) -> void:
+	if not _player_turn() or board.busy() or not _pending.is_empty() or _pause_card != null:
+		return
+	_confirm_end = false
+	var at := battle.unit_at(cell)
+	var me := _picked_index()
+	match mode:
+		"move":
+			if me >= 0 and board.lit_attack.has(cell) and at >= 0:
+				_move_and_attack(me, at)
+				return
+			if me >= 0 and board.lit_move.has(cell):
+				_move_picked(cell)
+				return
+		"act":
+			if me >= 0 and at >= 0 and board.lit_attack.has(cell):
+				_attack(me, at)
+				return
+			if me >= 0 and at == me:
+				wait_pressed()
+				return
+			if me >= 0:
+				# Clicking elsewhere after a move: take the move back first.
+				undo_pressed()
+				return
+		"build":
+			_close_build()
+	if at >= 0 and battle.can_move(at):
+		_pick(at)
+		return
+	var b := battle.building_at(cell)
+	if b >= 0 and battle.can_build_at(b):
+		_open_build(b)
+		return
+	_unpick()
+
+
+func hover_cell(cell: Vector2i) -> void:
+	if _hold_hover:
+		return
+	_show_info(cell)
+	_forecast.visible = false
+	board.path = []
+	var me := _picked_index()
+	if me < 0 or not _player_turn():
+		return
+	var at := battle.unit_at(cell)
+	if mode == "move":
+		if board.lit_attack.has(cell) and at >= 0:
+			var from := _attack_cell(me, at)
+			if from != Board.NO_CELL:
+				board.path = battle.path_to(me, from)
+				_show_forecast(me, at, from)
+		elif board.lit_move.has(cell):
+			board.path = battle.path_to(me, cell)
+	elif mode == "act" and board.lit_attack.has(cell) and at >= 0:
+		_show_forecast(me, at, battle.units[me].cell)
+
+
+## Right-click or Esc: back a step (an open card, a move, then the pick).
+func cancel() -> void:
+	if mode == "build":
+		_close_build()
+	elif mode == "act":
+		undo_pressed()
+	elif mode == "move":
+		_unpick()
+
+
+func _picked_index() -> int:
+	return battle.unit_by_id(picked) if picked >= 0 else -1
+
+
+func _pick(index: int) -> void:
+	picked = int(battle.units[index].id)
+	mode = "move"
+	_light()
+
+
+func _unpick() -> void:
+	picked = -1
+	mode = "idle" if battle.side == 0 else mode
+	_light()
+
+
+## Lights the picked unit's reach and what it can attack (from anywhere it can reach, or
+## from where it stands once it has moved).
+func _light() -> void:
+	board.lit_move = {}
+	board.lit_attack = {}
+	board.path = []
+	board.selected = Board.NO_CELL
+	_forecast.visible = false
+	var me := _picked_index()
+	if me >= 0:
+		var u: Dictionary = battle.units[me]
+		board.selected = u.cell
+		if mode == "move":
+			var reached := battle.reach(me)
+			board.lit_move = reached
+			for cell: Vector2i in reached:
+				for t: int in battle.targets_from(me, cell):
+					board.lit_attack[battle.units[t].cell] = true
+		elif mode == "act":
+			for t: int in battle.targets_from(me, u.cell):
+				board.lit_attack[battle.units[t].cell] = true
+	_label_actions()
+	board.refresh()
+
+
+## The best cell to attack `target` from: where it can already fire, else the reachable
+## cell in range with the most cover (then the nearest).
+func _attack_cell(me: int, target: int) -> Vector2i:
+	var u: Dictionary = battle.units[me]
+	if battle.targets_from(me, u.cell).has(target):
+		return u.cell
+	var best := Board.NO_CELL
+	var best_score := -INF
+	var reached := battle.reach(me)
+	for cell: Vector2i in reached:
+		if not battle.targets_from(me, cell).has(target):
+			continue
+		var score := battle.defence(cell, battle.units[target].cell) * 10.0 - float(reached[cell][0]) * 0.1
+		if score > best_score:
+			best_score = score
+			best = cell
+	return best
+
+
+func _move_picked(cell: Vector2i) -> void:
+	var me := _picked_index()
+	var result := battle.move_unit(me, cell)
+	if result != "moved":
+		_say(result)
+		return
+	_pending = {"unit": picked, "then": "act"}
+	_after_change()
+
+
+func _move_and_attack(me: int, target: int) -> void:
+	var from := _attack_cell(me, target)
+	if from == Board.NO_CELL:
+		return
+	var target_id := int(battle.units[target].id)
+	battle.move_unit(me, from)
+	_pending = {"unit": picked, "then": "attack", "target": target_id}
+	_after_change()
+
+
+func _attack(me: int, target: int) -> void:
+	var result := battle.attack(me, target)
+	if result != "attacked":
+		_say(result)
+		return
+	picked = -1
+	mode = "idle"
+	_after_change()
+
+
+func wait_pressed() -> void:
+	var me := _picked_index()
+	if me < 0 or mode != "act":
+		return
+	battle.wait(me)
+	picked = -1
+	mode = "idle"
+	_after_change()
+
+
+func capture_pressed() -> void:
+	var me := _picked_index()
+	if me < 0 or mode != "act" or not battle.can_capture(me):
+		return
+	battle.capture(me)
+	picked = -1
+	mode = "idle"
+	_after_change()
+
+
+## Takes back the picked unit's move (Undo, or a right-click after moving).
+func undo_pressed() -> void:
+	if not _player_turn() or board.busy():
+		return
+	var me := _picked_index()
+	if me < 0 or mode != "act":
+		return
+	if battle.undo_move(me) == "undone":
+		mode = "move"
+		_after_change()
+
+
+func ability_pressed() -> void:
+	if not _player_turn():
+		return
+	if battle.use_ability(0) == "used":
+		var a := battle.ability(0)
+		_show_banner("%s: %s!" % [str(a.name), str(a.ability_name)], Style.GOLD)
+		_after_change()
+
+
+## End turn: once there are no units left to act; otherwise the button asks once.
+func end_turn_pressed() -> void:
+	if not _player_turn() or board.busy() or not _pending.is_empty():
+		return
+	var waiting := battle.ready_units().filter(func(i: int) -> bool: return not battle.units[i].moved).size()
+	if waiting > 0 and not _confirm_end:
+		_confirm_end = true
+		_end_button.text = "End? %d ready" % waiting
+		return
+	_confirm_end = false
+	picked = -1
+	_close_build()
+	battle.end_turn()
+	_after_change()
+	_begin_enemy_turn()
+
+
+# --- building ---------------------------------------------------------------------------------
+
+func _open_build(b: int) -> void:
+	_close_build()
+	build_at = b
+	mode = "build"
+	board.selected = battle.buildings[b].cell
+	_build_card = Style.panel(Color(Style.PANEL, 0.96), 14, 16)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_build_card.add_child(column)
+	column.add_child(Style.label("Build at the factory  ·  scrap %d" % battle.scrap[0], 22, Style.GOLD, true))
+	for type: String in battle.rules.buildable:
+		var unit := battle.info(type)
+		var button := Style.button("%s   %d" % [str(unit.name), int(unit.cost)], Vector2(360, 50), 20)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.disabled = battle.scrap[0] < int(unit.cost)
+		button.tooltip_text = "%s Moves %d, range %s." % [str(unit.about), int(unit.move), _range_text(unit.range)]
+		button.pressed.connect(build_pressed.bind(type))
+		column.add_child(button)
+	var close := Style.button("Close", Vector2(360, 46), 18)
+	close.pressed.connect(_close_build)
+	column.add_child(close)
+	add_child(_build_card)
+	await get_tree().process_frame
+	if _build_card != null:
+		_build_card.position = Vector2(size.x - _build_card.size.x - 16, TOP_BAR + 16)
+	board.refresh()
+
+
+func build_pressed(type: String) -> void:
+	if build_at < 0:
+		return
+	var result := battle.build(build_at, type)
+	if result != "built":
+		_say(result)
+		return
+	_close_build()
+	_after_change()
+
+
+func _close_build() -> void:
+	if _build_card != null:
+		_build_card.queue_free()
+		_build_card = null
+	build_at = -1
+	if mode == "build":
+		mode = "idle"
+	board.selected = Board.NO_CELL
+	board.refresh()
+
+
+func _range_text(r: Array) -> String:
+	return str(int(r[0])) if int(r[0]) == int(r[1]) else "%d-%d" % [int(r[0]), int(r[1])]
+
+
+# --- the enemy's turn -------------------------------------------------------------------------
+
+func _begin_enemy_turn() -> void:
+	if battle.state != "playing":
+		return
+	mode = "enemy"
+	_light()
+	_show_banner("Enemy turn", Style.TEAM[1])
+	_enemy_wait = 0.9
+	board.speed = 2.5 if fast_enemy else 1.0
+
+
+## Plays the rest of the enemy's turn at once (tests, and nothing else).
+func finish_enemy_turn() -> void:
+	while battle.state == "playing" and battle.side == 1:
+		AI.apply(battle, enemy_ai.next_action(battle))
+	_pending = {}
+	board.skip_animations()
+	_after_change()
+	_start_player_turn()
+
+
+func _start_player_turn() -> void:
+	board.speed = 1.0
+	if battle.state != "playing":
+		return
+	mode = "idle"
+	picked = -1
+	_light()
+	_show_banner("Your turn", Style.TEAM[0])
+	_save()
+
+
+## One enemy action, once the last one has finished playing.
+func _enemy_step() -> void:
+	var action := enemy_ai.think(battle, THINK_MS)
+	if action.is_empty():
+		return   # still thinking: more next frame
+	match str(action.kind):
+		"act":
+			var index := battle.unit_by_id(int(action.unit))
+			if battle.move_unit(index, action.cell) == "moved":
+				_pending = {"unit": int(action.unit), "then": str(action.action), "target": int(action.target), "enemy": true}
+			else:
+				battle.wait(index)   # never leave a unit the AI can't finish with
+		"end":
+			battle.end_turn()
+			_after_change()
+			_start_player_turn()
+			return
+		_:
+			AI.apply(battle, action)
+	_after_change()
+	_enemy_wait = ENEMY_PAUSE * (0.35 if fast_enemy else 1.0)
+
+
+## A move has landed: do what was meant to follow it.
+func _land(pending: Dictionary) -> void:
+	var index := battle.unit_by_id(int(pending.unit))
+	if index < 0:
+		return
+	match str(pending.then):
+		"act":
+			mode = "act"
+			_light()
+			return
+		"attack":
+			var target := battle.unit_by_id(int(pending.get("target", -1)))
+			if target < 0 or battle.attack(index, target) != "attacked":
+				battle.wait(index)
+		"capture":
+			if not battle.capture(index) in ["captured", "capturing"]:
+				battle.wait(index)
+		_:
+			battle.wait(index)
+	if not pending.get("enemy", false):
+		picked = -1
+		mode = "idle"
+	_after_change()
+
+
+func _process(delta: float) -> void:
+	if battle == null:
+		return
+	_banner_left -= delta
+	_banner.modulate.a = clampf(_banner_left / 0.4, 0.0, 1.0)
+	_toast_left -= delta
+	_toast.visible = _toast_left > 0.0
+	if _pause_card != null:
+		return
+	if not _pending.is_empty() and not board.busy():
+		var pending := _pending
+		_pending = {}
+		_land(pending)
+		return
+	if auto_player != null and battle.state == "playing" and _pending.is_empty() and not board.busy():
+		_enemy_wait -= delta
+		if _enemy_wait <= 0.0:
+			_auto_step()
+		return
+	if mode == "enemy" and battle.state == "playing" and battle.side == 1 and _pending.is_empty() and not board.busy():
+		_enemy_wait -= delta
+		if _enemy_wait <= 0.0:
+			_enemy_step()
+
+
+## --demo-screen=live: the AI plays both sides in real time (for the bench).
+func _auto_step() -> void:
+	var ai := auto_player if battle.side == 0 else enemy_ai
+	var action := ai.think(battle, THINK_MS)
+	if action.is_empty():
+		return
+	if str(action.kind) == "act":
+		var index := battle.unit_by_id(int(action.unit))
+		if battle.move_unit(index, action.cell) == "moved":
+			_pending = {"unit": int(action.unit), "then": str(action.action), "target": int(action.target), "enemy": true}
+		else:
+			battle.wait(index)
+	else:
+		AI.apply(battle, action)
+	_after_change()
+	_enemy_wait = 0.15
+	if battle.state != "playing":
+		battle.setup(DB.map(MAP), DB.rules())
+		_seen_events = 0
+		_after_change()
+
+
+# --- after every change -------------------------------------------------------------------------
+
+func _after_change() -> void:
+	_play_events()
+	_label_top()
+	if mode == "act" or mode == "move":
+		_light()
+	else:
+		_label_actions()
+	board.refresh()
+	if battle.state == "over" and mode != "over" and auto_player == null:
+		mode = "over"
+		_light()
+		get_tree().create_timer(1.0).timeout.connect(_show_end)
+
+
+## Turns the battle's new events into animations and words.
+func _play_events() -> void:
+	while _seen_events < battle.events.size():
+		var e: Dictionary = battle.events[_seen_events]
+		_seen_events += 1
+		match str(e.kind):
+			"move":
+				board.animate_move(int(e.unit), e.path)
+			"attack":
+				board.animate_attack(int(e.unit), e.to, e.to, int(e.damage), int(e.counter), e.at)
+			"destroyed":
+				board.animate_wreck(e.cell)
+			"captured":
+				board.popup(e.cell, "Captured!", Style.GOLD)
+			"capturing":
+				board.popup(e.cell, "%d left" % int(e.left), Style.TEXT)
+			"built":
+				board.popup(e.cell, "+%s" % str(battle.info(str(e.type)).name), Style.TEXT)
+			"ability":
+				if int(e.side) == 1:
+					_show_banner("The enemy powers up!", Style.TEAM[1])
+
+
+func _label_top() -> void:
+	_round_label.text = "Round %d" % battle.round_number
+	_round_label.add_theme_color_override("font_color", Style.TEAM[0] if battle.side == 0 else Style.TEAM[1])
+	_round_label.tooltip_text = "Your turn" if battle.side == 0 else "The enemy's turn"
+	_scrap_label.text = "Scrap %d +%d" % [battle.scrap[0], battle.income(0)]
+	var a := battle.ability(0)
+	_commander_label.text = str(a.name)
+	var charge := maxi(1, int(a.get("charge", 1)))
+	_power_bar.max_value = charge
+	_power_bar.value = battle.power[0]
+	_power_bar.tooltip_text = "%s's %s: %s It charges as your units deal and take damage (%d of %d)." % [str(a.name), str(a.ability_name), str(a.about), battle.power[0], charge]
+	_ability_button.text = str(a.ability_name) if not battle.boosted[0] else "%s on" % str(a.ability_name)
+	_ability_button.disabled = not battle.ability_ready(0) or not _player_turn()
+	_ability_button.tooltip_text = str(a.about)
+	if battle.ability_ready(0) and _player_turn():
+		_ability_button.add_theme_color_override("font_color", Style.GOLD)
+	else:
+		_ability_button.remove_theme_color_override("font_color")
+	if not _confirm_end:
+		_end_button.text = "End turn"
+	_end_button.disabled = not _player_turn()
+	var me := _picked_index()
+	_undo_button.disabled = not (_player_turn() and me >= 0 and mode == "act")
+
+
+func _label_actions() -> void:
+	var me := _picked_index()
+	_actions.visible = mode == "act" and me >= 0 and _player_turn()
+	if _actions.visible:
+		_capture_button.visible = battle.can_capture(me)
+		var b := battle.building_at(battle.units[me].cell)
+		if _capture_button.visible and b >= 0:
+			var building: Dictionary = battle.buildings[b]
+			var left := int(building.capture) if int(building.capturer) == picked else int(battle.rules.capture_points)
+			_capture_button.text = "Capture  %d → %d" % [left, maxi(0, left - int(battle.units[me].hp))]
+		_actions.reset_size()
+		_actions.position = Vector2((size.x - _actions.size.x) / 2.0, size.y - 84)
+	_label_top()
+
+
+func _label_speed() -> void:
+	_speed_button.text = "Fast enemy" if fast_enemy else "Calm enemy"
+
+
+# --- words ------------------------------------------------------------------------------------
+
+## The info card: the unit under the mouse (or picked), and the ground there.
+func _show_info(cell: Vector2i) -> void:
+	if cell == Board.NO_CELL:
+		cell = battle.units[_picked_index()].cell if _picked_index() >= 0 else Board.NO_CELL
+	if cell == Board.NO_CELL:
+		_info_label.text = "Click one of your units to move it. Right-click to step back."
+		return
+	var lines := PackedStringArray()
+	var at := battle.unit_at(cell)
+	if at >= 0:
+		var u: Dictionary = battle.units[at]
+		var unit := battle.unit_info(at)
+		lines.append("%s  (%s)  ·  %d/%d" % [battle.unit_name(at), "yours" if int(u.side) == 0 else "enemy", int(u.hp), int(battle.rules.hp)])
+		lines.append("Moves %d  ·  range %s%s" % [battle.move_points(at), _range_text(unit.range), "  ·  captures" if bool(unit.get("captures", false)) else ""])
+		lines.append(str(unit.about))
+	var t := battle.terrain(cell)
+	var ground := "%s  ·  height %d  ·  cover %d%%" % [str(t.name), battle.level(cell), roundi(float(t.defence) * 100.0)]
+	var b := battle.building_at(cell)
+	if b >= 0:
+		var owner := int(battle.buildings[b].owner)
+		ground += "  ·  %s, pays %d" % ["yours" if owner == 0 else ("the enemy's" if owner == 1 else "nobody's"), int(battle.rules.income.get(str(battle.buildings[b].kind), 0))]
+	lines.append(ground)
+	_info_label.text = "\n".join(lines)
+
+
+## The forecast card by the mouse: the hit, and the hit back.
+func _show_forecast(me: int, target: int, from: Vector2i) -> void:
+	_forecast_label.text = forecast_text(me, target, from)
+	_forecast.visible = true
+	_forecast.reset_size()
+	var at := get_local_mouse_position() + Vector2(24, 16)
+	at.x = minf(at.x, size.x - _forecast.size.x - 8)
+	at.y = minf(at.y, size.y - _forecast.size.y - 8)
+	_forecast.position = at
+
+
+func forecast_text(me: int, target: int, from: Vector2i) -> String:
+	var f := battle.forecast(me, target, from)
+	var a: Dictionary = battle.units[me]
+	var t: Dictionary = battle.units[target]
+	var lines := PackedStringArray()
+	lines.append("%s hits %s:  %d → %d%s" % [battle.unit_name(me), battle.unit_name(target), int(t.hp), int(f.target_hp), "  destroyed!" if bool(f.kills) else ""])
+	if int(f.counter) > 0:
+		lines.append("%s hits back:  %d → %d%s" % [battle.unit_name(target), int(a.hp), int(f.attacker_hp), "  destroyed!" if bool(f.dies) else ""])
+	elif not bool(f.kills):
+		if battle.is_ranged(me):
+			lines.append("Fired from range: no hit back.")
+		elif battle.is_ranged(target):
+			lines.append("Artillery can't hit back up close.")
+		else:
+			lines.append("No hit back.")
+	if float(f.defence) > 0.0:
+		var why := str(battle.terrain(t.cell).name).to_lower()
+		if int(f.height) > 0:
+			why += ", high ground"
+		lines.append("Their cover: %d%% (%s)" % [roundi(float(f.defence) * 100.0), why])
+	if battle.is_ranged(me) and battle.level(from) > battle.level(t.cell):
+		lines.append("High ground: +1 range")
+	return "\n".join(lines)
+
+
+func _show_banner(text: String, colour: Color) -> void:
+	_banner.text = text
+	_banner.add_theme_color_override("font_color", colour)
+	_banner_left = 1.6
+
+
+func _say(text: String) -> void:
+	_toast.text = text
+	_toast_left = 2.5
+
+
+func _save() -> void:
+	if auto_player == null:
+		get_tree().root.get_node("Saves").save_battle(battle)
+
+
+# --- pause and the end --------------------------------------------------------------------------
+
+func toggle_pause() -> void:
+	if _end_card != null:
+		return
+	if _pause_card != null:
+		_pause_card.queue_free()
+		_pause_card = null
+		return
+	var veil := ColorRect.new()
+	veil.color = Color(0.03, 0.04, 0.06, 0.6)
+	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.mouse_filter = MOUSE_FILTER_STOP
+	add_child(veil)
+	_pause_card = veil
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.add_child(centre)
+	var card := Style.panel(Style.PANEL, 16, 28)
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	card.add_child(column)
+	column.add_child(Style.label("Paused", 36, Style.TEXT, true))
+	var resume := Style.primary("Resume", Vector2(320, 60))
+	resume.pressed.connect(toggle_pause)
+	column.add_child(resume)
+	var settings := Style.button("Settings", Vector2(320, 52))
+	settings.pressed.connect(func() -> void:
+		var panel := SettingsPanel.new()
+		add_child(panel)
+		panel.closed.connect(func(_rebuild: bool) -> void: pass))
+	column.add_child(settings)
+	var restart := Style.button("Restart the battle", Vector2(320, 52))
+	restart.pressed.connect(func() -> void:
+		if restart.text != "Yes, start over":
+			restart.text = "Yes, start over"
+			return
+		finished.emit("restart"))
+	column.add_child(restart)
+	var leave := Style.button("Save and quit to title", Vector2(320, 52))
+	leave.pressed.connect(func() -> void:
+		_save()
+		finished.emit("title"))
+	column.add_child(leave)
+
+
+func _show_end() -> void:
+	if _end_card != null:
+		return
+	get_tree().root.get_node("Saves").forget_battle()
+	var won := battle.winner == 0
+	var veil := ColorRect.new()
+	veil.color = Color(0.03, 0.04, 0.06, 0.55)
+	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.mouse_filter = MOUSE_FILTER_STOP
+	add_child(veil)
+	_end_card = veil
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.add_child(centre)
+	var card := Style.panel(Style.PANEL, 16, 30)
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	card.add_child(column)
+	column.add_child(Style.label("Victory" if won else "Defeat", 52, Style.GOLD if won else Style.BAD, true))
+	column.add_child(Style.label(end_reason(), 22))
+	column.add_child(Style.label("Rounds: %d  ·  units lost: %d  ·  enemy destroyed: %d" % [battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
+	var again := Style.primary("Fight again", Vector2(320, 60))
+	again.pressed.connect(func() -> void: finished.emit("restart"))
+	column.add_child(again)
+	var title := Style.button("Title screen", Vector2(320, 52))
+	title.pressed.connect(func() -> void: finished.emit("title"))
+	column.add_child(title)
+
+
+func end_reason() -> String:
+	var won := battle.winner == 0
+	match battle.reason:
+		"commander":
+			return "Grist has fallen. The outpost is yours." if won else "Vell has fallen."
+		"hq":
+			return "You took their headquarters." if won else "They took your headquarters."
+		"routed":
+			return "Not one of their machines is left." if won else "Not one of your machines is left."
+	return ""
+
+
+## For recorded frames: what --demo-screen asks to show.
+func demo(rounds: int, screen: String) -> void:
+	var bot := AI.new()
+	while battle.state == "playing" and battle.round_number <= rounds:
+		(bot if battle.side == 0 else enemy_ai).play_turn(battle)
+	_seen_events = battle.events.size()
+	if battle.side == 1 and battle.state == "playing":
+		enemy_ai.play_turn(battle)
+		_seen_events = battle.events.size()
+	mode = "idle"
+	_after_change()
+	match screen:
+		"select", "forecast":
+			for i in battle.units.size():
+				if battle.can_move(i) and not battle.is_ranged(i):
+					_pick(i)
+					if screen == "forecast" and not board.lit_attack.is_empty():
+						var cell: Vector2i = board.lit_attack.keys()[0]
+						board.hover = cell
+						var target := battle.unit_at(cell)
+						var from := _attack_cell(i, target)
+						board.path = battle.path_to(i, from)
+						_forecast.visible = true
+						_forecast_label.text = forecast_text(i, target, from)
+						_forecast.reset_size()
+						_forecast.position = board.position + board.cell_top(cell) + Vector2(30, -20)
+						_hold_hover = true
+					if screen == "select" or not board.lit_attack.is_empty():
+						break
+		"build":
+			for b in battle.buildings.size():
+				if battle.can_build_at(b):
+					_open_build(b)
+					break
+		"pause":
+			toggle_pause()
+		"settings":
+			toggle_pause()
+			add_child(SettingsPanel.new())
+		"over":
+			battle._finish(0, "commander")
+			_after_change()
+			_show_end()
+		"live":
+			auto_player = AI.new()
+			mode = "idle"
+	_banner_left = 0.0
