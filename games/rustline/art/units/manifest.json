@@ -159,6 +159,126 @@
      118
     ]
    }
+  ],
+  "lancer": [
+   {
+    "files": [
+     "lancer_0_0.png",
+     "lancer_0_1.png",
+     "lancer_0_2.png",
+     "lancer_0_3.png"
+    ],
+    "top": [
+     69,
+     69,
+     75,
+     88
+    ]
+   },
+   {
+    "files": [
+     "lancer_1_0.png",
+     "lancer_1_1.png",
+     "lancer_1_2.png",
+     "lancer_1_3.png"
+    ],
+    "top": [
+     69,
+     69,
+     75,
+     88
+    ]
+   }
+  ],
+  "flyer": [
+   {
+    "files": [
+     "flyer_0_0.png",
+     "flyer_0_1.png",
+     "flyer_0_2.png",
+     "flyer_0_3.png"
+    ],
+    "top": [
+     89,
+     89,
+     89,
+     89
+    ]
+   },
+   {
+    "files": [
+     "flyer_1_0.png",
+     "flyer_1_1.png",
+     "flyer_1_2.png",
+     "flyer_1_3.png"
+    ],
+    "top": [
+     89,
+     89,
+     89,
+     89
+    ]
+   }
+  ],
+  "mender": [
+   {
+    "files": [
+     "mender_0_0.png",
+     "mender_0_1.png",
+     "mender_0_2.png",
+     "mender_0_3.png"
+    ],
+    "top": [
+     83,
+     81,
+     74,
+     77
+    ]
+   },
+   {
+    "files": [
+     "mender_1_0.png",
+     "mender_1_1.png",
+     "mender_1_2.png",
+     "mender_1_3.png"
+    ],
+    "top": [
+     83,
+     81,
+     74,
+     77
+    ]
+   }
+  ],
+  "siege": [
+   {
+    "files": [
+     "siege_0_0.png",
+     "siege_0_1.png",
+     "siege_0_2.png",
+     "siege_0_3.png"
+    ],
+    "top": [
+     88,
+     88,
+     133,
+     133
+    ]
+   },
+   {
+    "files": [
+     "siege_1_0.png",
+     "siege_1_1.png",
+     "siege_1_2.png",
+     "siege_1_3.png"
+    ],
+    "top": [
+     88,
+     88,
+     133,
+     133
+    ]
+   }
   ]
  }
 }

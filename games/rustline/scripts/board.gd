@@ -744,7 +744,9 @@ func _draw_unit_shape(u: Dictionary, at: Vector2, spent: bool) -> void:
 	# Shadow.
 	_cv.draw_colored_polygon(_diamond(at + Vector2(0, s * 0.05), 0.42), Color(0, 0, 0, 0.3))
 	var facing := 1.0 if side == 0 else -1.0
-	match str(u.type):
+	# Without art the later units borrow the nearest of the first four shapes.
+	var shape: String = {"lancer": "scavenger", "mender": "scavenger", "flyer": "scout", "siege": "artillery"}.get(str(u.type), str(u.type))
+	match shape:
 		"scavenger":
 			_cv.draw_line(at + Vector2(-s * 0.1, 0), at + Vector2(-s * 0.12, -s * 0.25), Style.METAL, maxf(2.0, s * 0.07))
 			_cv.draw_line(at + Vector2(s * 0.1, 0), at + Vector2(s * 0.12, -s * 0.25), Style.METAL, maxf(2.0, s * 0.07))

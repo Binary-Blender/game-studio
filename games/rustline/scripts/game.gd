@@ -15,6 +15,7 @@ signal finished(action: String)
 const Battle := preload("res://scripts/rules/battle.gd")
 const AI := preload("res://scripts/rules/ai.gd")
 const Board := preload("res://scripts/board.gd")
+const Art := preload("res://scripts/art.gd")
 const DB := preload("res://scripts/db.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
@@ -486,15 +487,27 @@ func _open_build(b: int) -> void:
 	column.add_theme_constant_override("separation", 8)
 	_build_card.add_child(column)
 	column.add_child(Style.label("Build at the factory  ·  scrap %d" % battle.scrap[0], 22, Style.GOLD, true))
+	# Two columns of buttons, each with the robot's picture, its name and its cost.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	column.add_child(grid)
 	for type: String in battle.rules.buildable:
 		var unit := battle.info(type)
-		var button := Style.button("%s   %d" % [str(unit.name), int(unit.cost)], Vector2(360, 50), 20)
+		var button := Style.button("%s\n%d scrap" % [str(unit.name), int(unit.cost)], Vector2(250, 62), 18)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var icon := Art.unit_icon(type, 0)
+		if icon != null:
+			button.icon = icon
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", 48)
 		button.disabled = battle.scrap[0] < int(unit.cost)
-		button.tooltip_text = "%s Moves %d, range %s." % [str(unit.about), int(unit.move), _range_text(unit.range)]
+		button.tooltip_text = "%s Moves %d, %s." % [str(unit.about), int(unit.move), _attack_text(type)]
 		button.pressed.connect(build_pressed.bind(type))
-		column.add_child(button)
-	var close := Style.button("Close", Vector2(360, 46), 18)
+		grid.add_child(button)
+	var close := Style.button("Close", Vector2(250, 46), 18)
+	close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close.pressed.connect(_close_build)
 	column.add_child(close)
 	add_child(_build_card)
@@ -528,6 +541,14 @@ func _close_build() -> void:
 
 func _range_text(r: Array) -> String:
 	return str(int(r[0])) if int(r[0]) == int(r[1]) else "%d-%d" % [int(r[0]), int(r[1])]
+
+
+## "range 1", "range 3-5", or "can't attack" for a unit that hits nothing (a mender).
+func _attack_text(type: String) -> String:
+	for other: String in battle.rules.damage[type]:
+		if battle.can_hit(type, other):
+			return "range " + _range_text(battle.info(type).range)
+	return "can't attack"
 
 
 # --- the enemy's turn -------------------------------------------------------------------------
@@ -706,6 +727,9 @@ func _play_events() -> void:
 			"capturing":
 				board.popup(e.cell, "%d left" % int(e.left), Style.TEXT)
 				sound("capture_tick")
+			"repaired":
+				board.popup(e.cell, "+%d" % int(e.amount), Style.GOOD)
+				sound("repair")
 			"built":
 				board.popup(e.cell, "+%s" % str(battle.info(str(e.type)).name), Style.TEXT)
 				sound("build")
@@ -774,7 +798,7 @@ func _show_info(cell: Vector2i) -> void:
 		var u: Dictionary = battle.units[at]
 		var unit := battle.unit_info(at)
 		lines.append("%s  (%s)  ·  %d/%d" % [battle.unit_name(at), "yours" if int(u.side) == 0 else "enemy", int(u.hp), int(battle.rules.hp)])
-		lines.append("Moves %d  ·  range %s%s" % [battle.move_points(at), _range_text(unit.range), "  ·  captures" if bool(unit.get("captures", false)) else ""])
+		lines.append("Moves %d  ·  %s%s%s" % [battle.move_points(at), _attack_text(str(u.type)), "  ·  flies" if battle.is_air(at) else "", "  ·  captures" if bool(unit.get("captures", false)) else ""])
 		if str(u.type) == "commander" and int(u.side) == 1:
 			lines.append("The enemy commander. Destroy it to win.")
 		else:
@@ -814,10 +838,14 @@ func forecast_text(me: int, target: int, from: Vector2i) -> String:
 		if battle.is_ranged(me):
 			lines.append("Fired from range: no hit back.")
 		elif battle.is_ranged(target):
-			lines.append("Artillery can't hit back up close.")
+			lines.append("%s can't hit back up close." % battle.unit_name(target))
+		elif not battle.can_hit(str(t.type), str(a.type)):
+			lines.append("%s can't hit back." % battle.unit_name(target))
 		else:
 			lines.append("No hit back.")
-	if float(f.defence) > 0.0:
+	if battle.is_air(target):
+		lines.append("In the air: no cover.")
+	elif float(f.defence) > 0.0:
 		var why := str(battle.terrain(t.cell).name).to_lower()
 		if int(f.height) > 0:
 			why += ", high ground"

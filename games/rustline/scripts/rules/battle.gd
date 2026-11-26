@@ -164,6 +164,8 @@ func step_cost(type: String, from: Vector2i, to: Vector2i) -> int:
 	var cost := int(terrain(to).cost.get(str(info(type)["class"]), 0))
 	if cost <= 0:
 		return 0
+	if is_air_type(type):
+		return cost   # flying: height and cliffs don't matter
 	var climb := level(to) - level(from)
 	if absi(climb) > 1:
 		return 0   # a cliff
@@ -304,6 +306,25 @@ func is_ranged(index: int) -> bool:
 	return bool(unit_info(index).get("ranged", false))
 
 
+func is_air_type(type: String) -> bool:
+	return str(info(type)["class"]) == "air"
+
+
+func is_air(index: int) -> bool:
+	return is_air_type(str(units[index].type))
+
+
+## Whether a unit of type `attacker` can attack one of type `defender` at all.
+func can_hit(attacker: String, defender: String) -> bool:
+	return float(rules.damage[attacker][defender]) > 0.0
+
+
+## The defence `defender` (an index) gets at `at` against an attacker at `from`: its
+## ground's and height's, or none in the air.
+func cover(defender: int, at: Vector2i, from: Vector2i) -> float:
+	return 0.0 if is_air(defender) else defence(at, from)
+
+
 ## The defence a unit at `cell` gets against an attacker at `from`: its ground's, plus
 ## height above the attacker; capped.
 func defence(cell: Vector2i, from: Vector2i) -> float:
@@ -331,7 +352,7 @@ func in_range(index: int, from: Vector2i, to: Vector2i) -> bool:
 ## Hit points `attacker` (at `hp`, standing at `from`) takes off `defender` at `at`.
 func damage(attacker: int, hp: int, from: Vector2i, defender: int, at: Vector2i) -> int:
 	var base := float(rules.damage[str(units[attacker].type)][str(units[defender].type)])
-	var raw := base * float(hp) / float(rules.hp) * (1.0 - defence(at, from))
+	var raw := base * float(hp) / float(rules.hp) * (1.0 - cover(defender, at, from))
 	return mini(floori(raw + 0.5), int(units[defender].hp))
 
 
@@ -344,7 +365,7 @@ func targets_from(index: int, from: Vector2i) -> Array:
 	if is_ranged(index) and from != (u.from if u.moved else u.cell):
 		return out
 	for i in units.size():
-		if int(units[i].side) != int(u.side) and in_range(index, from, units[i].cell):
+		if int(units[i].side) != int(u.side) and can_hit(str(u.type), str(units[i].type)) and in_range(index, from, units[i].cell):
 			out.append(i)
 	return out
 
@@ -358,18 +379,18 @@ func forecast(index: int, target: int, from: Vector2i) -> Dictionary:
 	var left := int(t.hp) - dealt
 	var counter := 0
 	# A survivor hits back if it can reach the attacker; ranged units never trade blows.
-	if left > 0 and not is_ranged(index) and not is_ranged(target) and in_range(target, t.cell, from):
+	if left > 0 and not is_ranged(index) and not is_ranged(target) and can_hit(str(t.type), str(a.type)) and in_range(target, t.cell, from):
 		counter = mini(_damage_at(target, left, t.cell, index, from), int(a.hp))
 	return {
 		"damage": dealt, "target_hp": left, "counter": counter, "attacker_hp": int(a.hp) - counter,
-		"defence": defence(t.cell, from), "counter_defence": defence(from, t.cell),
+		"defence": cover(target, t.cell, from), "counter_defence": cover(index, from, t.cell),
 		"height": level(t.cell) - level(from), "kills": left <= 0, "dies": int(a.hp) - counter <= 0,
 	}
 
 
 func _damage_at(attacker: int, hp: int, from: Vector2i, defender: int, at: Vector2i) -> int:
 	var base := float(rules.damage[str(units[attacker].type)][str(units[defender].type)])
-	return floori(base * float(hp) / float(rules.hp) * (1.0 - defence(at, from)) + 0.5)
+	return floori(base * float(hp) / float(rules.hp) * (1.0 - cover(defender, at, from)) + 0.5)
 
 
 ## Attacks from where the unit stands (after its move). "attacked" or why not.
@@ -553,6 +574,23 @@ func _start_turn() -> void:
 	var pay := income(side)
 	scrap[side] += pay
 	events.append({"kind": "turn", "side": side, "round": round_number, "income": pay})
+	_repair(side)
+
+
+## Menders mend each of their side's units beside them (not themselves), up to full health.
+func _repair(owner: int) -> void:
+	for m: Dictionary in units.duplicate():
+		var heals := int(info(str(m.type)).get("heals", 0))
+		if int(m.side) != owner or heals <= 0:
+			continue
+		for d: Vector2i in DIRS:
+			var i := unit_at(m.cell + d)
+			if i < 0 or int(units[i].side) != owner:
+				continue
+			var mended := mini(heals, int(rules.hp) - int(units[i].hp))
+			if mended > 0:
+				units[i].hp = int(units[i].hp) + mended
+				events.append({"kind": "repaired", "unit": int(units[i].id), "cell": units[i].cell, "amount": mended})
 
 
 ## Scrap a side's buildings pay at the start of its turn.

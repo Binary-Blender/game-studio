@@ -3,6 +3,28 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.3.0
+
+The full army: four new machines, and a smarter enemy to use them.
+- **Lancer** (35): infantry with a shaped-charge lance. Breaks brawlers and siege walkers,
+  captures, and is the flak that brings down flyers.
+- **Flyer** (60): a gun drone that flies over water, ruins and cliffs and hunts artillery.
+  It gets no cover, and only lancers, flyers and commanders can hit it.
+- **Mender** (40): a repair drone that mends 2 hit points on each of your units beside it
+  at the start of your turn. It can't attack.
+- **Siege walker** (100): a huge gun on four legs that fires 3-5 tiles (one more from high
+  ground), but not after moving, and is helpless up close.
+- **The build card** shows all eight machines in two columns, each with its picture.
+- **Outpost** has two more factories, one on each side of the river, so holding the middle
+  lets you build faster.
+- **The enemy** builds a mixed army that answers yours, keeps its guns where they can
+  fire, goes round by the bridges, pulls hurt units back, guards its headquarters and
+  presses home when it's ahead. Battles are shorter and more decisive.
+- The info card says what a unit can't attack, and the forecast when a target is in the air.
+- New sounds: the flyer's rotors and the mender's repairs.
+- A battle saved in 0.2 still loads; if either side had taken one of the two middle salvage
+  yards, it's now a factory.
+
 ## 0.2.0
 
 The robots arrive, and the battlefield gets its sound.

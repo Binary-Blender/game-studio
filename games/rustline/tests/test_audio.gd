@@ -7,7 +7,7 @@ extends RefCounted
 
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 ## Every sound the game has; game.gd and board.gd play them by these ids.
-const IDS := ["click", "error", "select", "move_foot", "move_wheels", "move_treads", "hit", "artillery", "wreck", "capture_tick", "captured", "income", "build", "ability", "your_turn", "enemy_turn", "win", "lose"]
+const IDS := ["click", "error", "select", "move_foot", "move_wheels", "move_treads", "move_air", "hit", "artillery", "wreck", "capture_tick", "captured", "income", "build", "ability", "repair", "your_turn", "enemy_turn", "win", "lose"]
 const SETTINGS_PATH := "user://test_saves/audio_settings.cfg"
 
 

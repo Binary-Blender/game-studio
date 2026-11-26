@@ -2,7 +2,10 @@ extends RefCounted
 ## The battle's rules (scripts/rules/battle.gd) on the Outpost map and on small test
 ## setups: moving (costs, cliffs, other units), damage and the forecast, counters, ranged
 ## units and high ground, capturing, income, building, the commander's ability, undo, the
-## ways a battle ends, and saves.
+## ways a battle ends, and saves. Then the 1.0 units on small hand-built maps: flyers
+## (air movement, no cover), who can hit whom (a 0 in the damage table) and counters,
+## the forecast for every pairing, the siege walker's range, menders' repairs, and saves
+## with all of them.
 
 const Battle := preload("res://scripts/rules/battle.gd")
 const DB := preload("res://scripts/db.gd")
@@ -29,6 +32,40 @@ func with_units(list: Array) -> Battle:
 	if not has[1]:
 		b._add_unit("commander", 1, Vector2i(13, 0))
 	return b
+
+
+## A battle on a small hand-built map: `tiles` and `heights` rows, and [[type, side, cell],
+## ...] (commanders added in the bottom corners if not given). No buildings.
+func tiny(tiles: Array, heights: Array, list: Array) -> Battle:
+	var b := Battle.new()
+	b.setup({"id": "tiny", "tiles": tiles, "heights": heights, "buildings": [], "units": [], "commanders": ["vell", "grist"]}, DB.rules())
+	var has := [false, false]
+	for item: Array in list:
+		b._add_unit(item[0], item[1], item[2])
+		if item[0] == "commander":
+			has[item[1]] = true
+	if not has[0]:
+		b._add_unit("commander", 0, Vector2i(0, tiles.size() - 1))
+	if not has[1]:
+		b._add_unit("commander", 1, Vector2i(str(tiles[0]).length() - 1, tiles.size() - 1))
+	return b
+
+
+## A flat open map, w by h, all at level 0.
+func flat(w: int, h: int, list: Array) -> Battle:
+	var rows := []
+	var levels := []
+	for y in h:
+		rows.append(".".repeat(w))
+		levels.append("0".repeat(w))
+	return tiny(rows, levels, list)
+
+
+func unit_types() -> Array:
+	var out := []
+	for u: Dictionary in DB.rules().units:
+		out.append(str(u.id))
+	return out
 
 
 func run(t) -> void:
@@ -215,3 +252,250 @@ func run(t) -> void:
 	t.check(back >= 0 and half_loaded.can_move(back), "a unit saved mid-move is back where it started, free to move")
 	saved.version = 99
 	t.check(not Battle.valid_save(saved), "a save from a newer version is refused")
+
+	new_units(t)
+
+
+## The 1.0 units: lancer, flyer, mender and siege walker.
+func new_units(t) -> void:
+	# Flyers: every tile costs 1, water too, and height and cliffs don't matter.
+	# x:          0123456
+	var sky_tiles := ["..~~.#.", "...:...", "......."]
+	var sky_hills := ["0000020", "0300000", "0000000"]
+	var sky := tiny(sky_tiles, sky_hills, [["flyer", 0, Vector2i(0, 0)], ["scavenger", 0, Vector2i(1, 0)]])
+	var fly := sky.unit_at(Vector2i(0, 0))
+	t.check(sky.is_air(fly) and not sky.is_air(sky.unit_at(Vector2i(1, 0))), "a flyer is an air unit; a scavenger isn't")
+	t.check(sky.step_cost("flyer", Vector2i(1, 0), Vector2i(2, 0)) == 1 and sky.step_cost("scavenger", Vector2i(1, 0), Vector2i(2, 0)) == 0, "a flyer crosses water for 1; a scavenger can't")
+	t.check(sky.step_cost("flyer", Vector2i(0, 1), Vector2i(1, 1)) == 1 and sky.step_cost("scavenger", Vector2i(0, 1), Vector2i(1, 1)) == 0, "a flyer goes up a three-level cliff for 1; a scavenger can't")
+	t.check(sky.step_cost("flyer", Vector2i(1, 1), Vector2i(2, 1)) == 1, "and down it for 1")
+	t.check(sky.step_cost("flyer", Vector2i(2, 1), Vector2i(3, 1)) == 1 and sky.step_cost("scout", Vector2i(2, 1), Vector2i(3, 1)) == 3, "rubble costs a flyer 1 (wheels 3)")
+	t.check(sky.step_cost("flyer", Vector2i(4, 0), Vector2i(5, 0)) == 1 and sky.step_cost("scout", Vector2i(4, 1), Vector2i(5, 1)) == 1 and sky.step_cost("brawler", Vector2i(4, 0), Vector2i(5, 0)) == 0, "a flyer enters raised ruins for 1, where treads can't")
+	var fly_reach := sky.reach(fly)
+	t.check(fly_reach.has(Vector2i(2, 0)) and int(fly_reach[Vector2i(2, 0)][0]) == 2 and fly_reach.has(Vector2i(3, 0)), "a flyer can stop over water")
+	t.check(fly_reach.has(Vector2i(4, 0)) and int(fly_reach[Vector2i(4, 0)][0]) == 4, "it crosses the water in a straight line for 4")
+	t.check(fly_reach.has(Vector2i(5, 0)) and int(fly_reach[Vector2i(5, 0)][0]) == 5, "and lands on ruins two levels up for 5")
+	t.check(fly_reach.values().all(func(v: Array) -> bool: return int(v[0]) <= 6) and not fly_reach.has(Vector2i(6, 2)), "no further than its 6 points")
+	var walk_reach := sky.reach(sky.unit_at(Vector2i(1, 0)))
+	t.check(not walk_reach.keys().any(func(c: Vector2i) -> bool: return sky.tile(c) == "~"), "the scavenger beside it still can't walk on water")
+	var cliff := tiny(sky_tiles, sky_hills, [["flyer", 0, Vector2i(0, 1)], ["scavenger", 0, Vector2i(0, 0)]])
+	var c_fly := cliff.unit_at(Vector2i(0, 1))
+	t.check(int(cliff.reach(c_fly)[Vector2i(2, 1)][0]) == 2, "a flyer goes straight over the hill for 2")
+	t.check(not cliff.reach(cliff.unit_at(Vector2i(0, 0))).has(Vector2i(1, 1)), "where a scavenger can't climb")
+	t.check(cliff.move_unit(c_fly, Vector2i(2, 0)) == "moved" and cliff.units[c_fly].cell == Vector2i(2, 0) and cliff.tile(Vector2i(2, 0)) == "~", "a flyer moves out over the water")
+	t.check(cliff.undo_move(c_fly) == "undone" and cliff.units[c_fly].cell == Vector2i(0, 1), "and the move can be taken back")
+	var blocked := flat(5, 3, [["flyer", 0, Vector2i(0, 0)], ["scavenger", 1, Vector2i(1, 0)], ["scavenger", 1, Vector2i(0, 1)]])
+	t.check(blocked.reach(blocked.unit_at(Vector2i(0, 0))).size() == 1, "enemies still block a flyer's way")
+
+	# Flyers get no cover or height defence; ground units still do, flyers or not.
+	var perch := tiny(sky_tiles, sky_hills, [["lancer", 0, Vector2i(4, 0)], ["flyer", 1, Vector2i(5, 0)]])
+	var lance := perch.unit_at(Vector2i(4, 0))
+	var perched := perch.unit_at(Vector2i(5, 0))
+	t.check(perch.tile(Vector2i(5, 0)) == "#" and perch.level(Vector2i(5, 0)) == 2, "(the perch is ruins two levels up)")
+	t.check(perch.cover(perched, Vector2i(5, 0), Vector2i(4, 0)) == 0.0 and is_equal_approx(perch.defence(Vector2i(5, 0), Vector2i(4, 0)), 0.55), "a flyer in high ruins gets no cover, where the ground there gives 55%")
+	var pf2 := perch.forecast(lance, perched, Vector2i(4, 0))
+	t.check(int(pf2.damage) == 7 and float(pf2.defence) == 0.0, "a lancer takes its full 7 off a flyer in high ruins")
+	var dug := tiny(sky_tiles, sky_hills, [["lancer", 0, Vector2i(4, 0)], ["scavenger", 1, Vector2i(5, 0)]])
+	var df := dug.forecast(dug.unit_at(Vector2i(4, 0)), dug.unit_at(Vector2i(5, 0)), Vector2i(4, 0))
+	t.check(int(df.damage) == roundi(4.5 * 0.45) and is_equal_approx(float(df.defence), 0.55), "a scavenger there gets 55%: the lancer takes only 2")
+	var strafe := tiny(sky_tiles, sky_hills, [["flyer", 0, Vector2i(4, 0)], ["scavenger", 1, Vector2i(5, 0)]])
+	var sf := strafe.forecast(strafe.unit_at(Vector2i(4, 0)), strafe.unit_at(Vector2i(5, 0)), Vector2i(4, 0))
+	t.check(is_equal_approx(float(sf.defence), 0.55) and int(sf.damage) == roundi(6.0 * 0.45), "a ground unit keeps its cover and height against a flyer")
+	var low := flat(5, 3, [["commander", 0, Vector2i(1, 1)], ["flyer", 1, Vector2i(2, 1)]])
+	var lf := low.forecast(low.unit_at(Vector2i(1, 1)), low.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(lf.damage) == 3 and float(lf.defence) == 0.0, "a flyer on open ground gets no 10% either (commander takes its full 3)")
+	t.check(int(lf.counter) == roundi(3.0 * 0.7 * 0.9) and is_equal_approx(float(lf.counter_defence), 0.1), "and the flyer at 7 hits back at the grounded commander through its 10%")
+
+	# Who can hit a flyer: lancers (flak), flyers and commanders; nobody else.
+	for type: String in unit_types():
+		var ranged := bool(DB.rules().units.filter(func(u: Dictionary) -> bool: return str(u.id) == type)[0].get("ranged", false))
+		var at := Vector2i(4, 1) if ranged else Vector2i(2, 1)
+		var air := flat(7, 3, [[type, 0, Vector2i(1, 1)], ["flyer", 1, at]])
+		var shooter := air.unit_at(Vector2i(1, 1))
+		var can := ["lancer", "flyer", "commander"].has(type)
+		t.check(air.can_hit(type, "flyer") == can and air.targets_from(shooter, Vector2i(1, 1)).has(air.unit_at(at)) == can, "a %s %s target a flyer" % [type, "can" if can else "can't"])
+		if not can:
+			air.move_unit(shooter, Vector2i(1, 1))
+			t.check(air.attack(shooter, air.unit_at(at)) != "attacked" and air.units[air.unit_at(at)].hp == 10, "and a %s's attack on one is refused" % type)
+	# Who can hit a mender: everyone but another mender; a mender hits nobody.
+	for type: String in unit_types():
+		var ranged := bool(DB.rules().units.filter(func(u: Dictionary) -> bool: return str(u.id) == type)[0].get("ranged", false))
+		var at := Vector2i(4, 1) if ranged else Vector2i(2, 1)
+		var med := flat(7, 3, [[type, 0, Vector2i(1, 1)], ["mender", 1, at]])
+		var can := type != "mender"
+		t.check(med.targets_from(med.unit_at(Vector2i(1, 1)), Vector2i(1, 1)).has(med.unit_at(at)) == can, "a %s %s target a mender" % [type, "can" if can else "can't"])
+	for type: String in unit_types():
+		t.check(not flat(3, 3, []).can_hit("mender", type), "a mender can't attack a %s" % type)
+	var pacifist := flat(5, 3, [["mender", 0, Vector2i(1, 1)], ["scavenger", 1, Vector2i(2, 1)], ["artillery", 1, Vector2i(1, 0)]])
+	var pac := pacifist.unit_at(Vector2i(1, 1))
+	t.check(pacifist.targets_from(pac, Vector2i(1, 1)).is_empty(), "a mender has no targets even with enemies beside it")
+	pacifist.move_unit(pac, Vector2i(1, 1))
+	t.check(pacifist.attack(pac, pacifist.unit_at(Vector2i(2, 1))) != "attacked" and pacifist.units[pacifist.unit_at(Vector2i(2, 1))].hp == 10, "and its attack is refused")
+
+	# Counters respect can_hit.
+	var nip := flat(5, 3, [["flyer", 0, Vector2i(1, 1)], ["scout", 1, Vector2i(2, 1)]])
+	var nf := nip.forecast(nip.unit_at(Vector2i(1, 1)), nip.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(nf.damage) == 5 and int(nf.target_hp) == 5 and int(nf.counter) == 0, "a scout hit by a flyer (for 5) can't hit back")
+	var flak := flat(5, 3, [["flyer", 0, Vector2i(1, 1)], ["lancer", 1, Vector2i(2, 1)]])
+	var ff := flak.forecast(flak.unit_at(Vector2i(1, 1)), flak.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(ff.damage) == 3 and int(ff.counter) == roundi(7.0 * 0.7) and int(ff.attacker_hp) == 5, "a lancer hit by a flyer (for 3) hits back at 7 for 5, no cover for the flyer")
+	flak.move_unit(flak.unit_at(Vector2i(1, 1)), Vector2i(1, 1))
+	t.check(flak.attack(flak.unit_at(Vector2i(1, 1)), flak.unit_at(Vector2i(2, 1))) == "attacked" and flak.units[flak.unit_at(Vector2i(1, 1))].hp == 5 and flak.units[flak.unit_at(Vector2i(2, 1))].hp == 7, "and that's what happens")
+	var heavy := flat(5, 3, [["flyer", 0, Vector2i(1, 1)], ["brawler", 1, Vector2i(2, 1)]])
+	t.check(int(heavy.forecast(heavy.unit_at(Vector2i(1, 1)), heavy.unit_at(Vector2i(2, 1)), Vector2i(1, 1)).counter) == 0, "a brawler can't hit back at a flyer either")
+	var dogfight := flat(5, 3, [["flyer", 0, Vector2i(1, 1)], ["flyer", 1, Vector2i(2, 1)]])
+	var dff := dogfight.forecast(dogfight.unit_at(Vector2i(1, 1)), dogfight.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(dff.damage) == 5 and int(dff.counter) == roundi(5.0 * 0.5), "flyers fight flyers with no cover on either side")
+	var mug := flat(5, 3, [["scout", 0, Vector2i(1, 1)], ["mender", 1, Vector2i(2, 1)]])
+	var mf := mug.forecast(mug.unit_at(Vector2i(1, 1)), mug.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(mf.damage) == roundi(6.0 * 0.9) and int(mf.counter) == 0 and int(mf.attacker_hp) == 10, "a mender never hits back")
+	var stab := flat(5, 3, [["lancer", 0, Vector2i(1, 1)], ["brawler", 1, Vector2i(2, 1)]])
+	var stf := stab.forecast(stab.unit_at(Vector2i(1, 1)), stab.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(stf.damage) == roundi(7.5 * 0.9) and int(stf.counter) == roundi(6.0 * 0.3 * 0.9), "a lancer breaks a brawler (7) and takes 2 back")
+
+	# The forecast is exactly what attack() does, for every pairing that can fight, with a
+	# hurt attacker against a defender in raised ruins (the ranged ones from 3 away).
+	var ring_tiles := [".........", "..#.#....", "........."]
+	var ring_hills := ["000000000", "001010000", "000000000"]
+	var pairs := 0
+	for a_type: String in unit_types():
+		var ranged := bool(DB.rules().units.filter(func(u: Dictionary) -> bool: return str(u.id) == a_type)[0].get("ranged", false))
+		var at := Vector2i(4, 1) if ranged else Vector2i(2, 1)
+		for d_type: String in unit_types():
+			var arena := tiny(ring_tiles, ring_hills, [[a_type, 0, Vector2i(1, 1)], [d_type, 1, at]])
+			var ai_ := arena.unit_at(Vector2i(1, 1))
+			var di := arena.unit_at(at)
+			if not arena.can_hit(a_type, d_type):
+				t.check(not arena.targets_from(ai_, Vector2i(1, 1)).has(di), "a %s can't target a %s (0 damage)" % [a_type, d_type])
+				continue
+			pairs += 1
+			arena.units[ai_].hp = 7
+			arena.units[di].hp = 8
+			var fc := arena.forecast(ai_, di, Vector2i(1, 1))
+			var no_counter := ranged or arena.is_ranged(di) or not arena.can_hit(d_type, a_type)
+			if no_counter and int(fc.counter) != 0:
+				t.check(false, "a %s attacking a %s takes no counter" % [a_type, d_type])
+			if arena.is_air(di) and float(fc.defence) != 0.0:
+				t.check(false, "a flyer defending gets no cover (against a %s)" % a_type)
+			arena.move_unit(ai_, Vector2i(1, 1))
+			var res := arena.attack(ai_, di)
+			var a_now := arena.unit_at(Vector2i(1, 1))
+			var d_now := arena.unit_at(at)
+			var ok := res == "attacked" \
+				and (d_now < 0 if bool(fc.kills) else (d_now >= 0 and int(arena.units[d_now].hp) == int(fc.target_hp))) \
+				and (a_now < 0 if bool(fc.dies) else (a_now >= 0 and int(arena.units[a_now].hp) == int(fc.attacker_hp)))
+			if not ok:
+				t.check(false, "the forecast is exactly what happens: %s attacking %s" % [a_type, d_type])
+	t.check(pairs == 9 * 9 - 9 - 5, "every pairing that can fight was tried (all but the mender's 9 and 5 more against flyers)")
+
+	# Siege walker: 3-5 tiles, 6 from high ground, not after moving, never trades blows.
+	var line := flat(10, 3, [["siege", 0, Vector2i(0, 0)], ["scout", 1, Vector2i(1, 0)], ["scout", 1, Vector2i(2, 0)], ["scout", 1, Vector2i(3, 0)], ["scout", 1, Vector2i(5, 0)], ["scout", 1, Vector2i(6, 0)]])
+	var siege := line.unit_at(Vector2i(0, 0))
+	var st := line.targets_from(siege, Vector2i(0, 0))
+	t.check(not st.has(line.unit_at(Vector2i(1, 0))) and not st.has(line.unit_at(Vector2i(2, 0))), "a siege walker can't hit 1 or 2 away")
+	t.check(st.has(line.unit_at(Vector2i(3, 0))) and st.has(line.unit_at(Vector2i(5, 0))), "it hits 3 and 5 away")
+	t.check(not st.has(line.unit_at(Vector2i(6, 0))), "but not 6 on level ground")
+	var sfc := line.forecast(siege, line.unit_at(Vector2i(5, 0)), Vector2i(0, 0))
+	t.check(int(sfc.damage) == roundi(7.0 * 0.9) and int(sfc.counter) == 0, "it takes 6 off a scout 5 away, and nobody hits back")
+	var tower := tiny([".........", ".........", "........."], ["000000000", "100000000", "000000000"],
+		[["siege", 0, Vector2i(0, 1)], ["scout", 1, Vector2i(2, 1)], ["scout", 1, Vector2i(3, 1)], ["scout", 1, Vector2i(6, 1)], ["scout", 1, Vector2i(7, 1)]])
+	var tw := tower.unit_at(Vector2i(0, 1))
+	var tt := tower.targets_from(tw, Vector2i(0, 1))
+	t.check(tt.has(tower.unit_at(Vector2i(6, 1))) and not tt.has(tower.unit_at(Vector2i(7, 1))), "from high ground it reaches 6, not 7")
+	t.check(tt.has(tower.unit_at(Vector2i(3, 1))) and not tt.has(tower.unit_at(Vector2i(2, 1))), "and still not closer than 3")
+	var walk := flat(10, 3, [["siege", 0, Vector2i(0, 0)], ["brawler", 1, Vector2i(4, 0)]])
+	var sw := walk.unit_at(Vector2i(0, 0))
+	t.check(walk.move_unit(sw, Vector2i(1, 0)) == "moved" and walk.targets_from(sw, Vector2i(1, 0)).is_empty(), "a siege walker can't fire after moving")
+	t.check(walk.attack(sw, walk.unit_at(Vector2i(4, 0))) != "attacked" and walk.units[walk.unit_at(Vector2i(4, 0))].hp == 10, "its attack is refused")
+	t.check(walk.undo_move(sw) == "undone" and walk.move_unit(sw, Vector2i(0, 0)) == "moved" and walk.attack(sw, walk.unit_at(Vector2i(4, 0))) == "attacked", "taken back and staying put, it fires")
+	var rush := flat(5, 3, [["brawler", 0, Vector2i(1, 1)], ["siege", 1, Vector2i(2, 1)]])
+	var rf := rush.forecast(rush.unit_at(Vector2i(1, 1)), rush.unit_at(Vector2i(2, 1)), Vector2i(1, 1))
+	t.check(int(rf.damage) == roundi(7.5 * 0.9) and int(rf.counter) == 0, "a siege walker caught up close can't hit back")
+	var skyward := flat(10, 3, [["siege", 0, Vector2i(0, 0)], ["flyer", 1, Vector2i(4, 0)]])
+	t.check(skyward.targets_from(skyward.unit_at(Vector2i(0, 0)), Vector2i(0, 0)).is_empty(), "nor can it shoot at a flyer")
+
+	# Menders: at the start of their side's turn, +2 to each friend beside them.
+	#   (0,1) our scav    (2,1) our scav
+	#   (0,2) THEIR mender (1,2) their scav (2,2) OUR mender (3,2) our brawler
+	#                                       (2,3) our scout    (3,3) our scav (diagonal)
+	#                                       (2,4) our scav (two away)
+	var ward := flat(7, 5, [["mender", 0, Vector2i(2, 2)], ["scavenger", 0, Vector2i(2, 1)], ["brawler", 0, Vector2i(3, 2)],
+		["scout", 0, Vector2i(2, 3)], ["scavenger", 0, Vector2i(3, 3)], ["scavenger", 0, Vector2i(2, 4)], ["scavenger", 0, Vector2i(0, 1)],
+		["scavenger", 1, Vector2i(1, 2)], ["mender", 1, Vector2i(0, 2)]])
+	var hp_at := func(c: Vector2i) -> int: return int(ward.units[ward.unit_at(c)].hp)
+	for c: Vector2i in [Vector2i(2, 2), Vector2i(2, 1), Vector2i(3, 3), Vector2i(2, 4), Vector2i(0, 1), Vector2i(1, 2)]:
+		ward.units[ward.unit_at(c)].hp = 5
+	ward.units[ward.unit_at(Vector2i(3, 2))].hp = 9
+	ward.events = []
+	ward.end_turn()
+	var their_repairs := ward.events.filter(func(e: Dictionary) -> bool: return e.kind == "repaired")
+	t.check(hp_at.call(Vector2i(1, 2)) == 7 and their_repairs.size() == 1, "their mender mends their scavenger at the start of their turn")
+	t.check(hp_at.call(Vector2i(0, 1)) == 5, "but not our unit beside it")
+	t.check(hp_at.call(Vector2i(2, 1)) == 5 and hp_at.call(Vector2i(3, 2)) == 9, "and ours mend nothing on their turn")
+	ward.events = []
+	ward.end_turn()
+	t.check(hp_at.call(Vector2i(2, 1)) == 7, "our mender mends a unit beside it by 2 at the start of our turn")
+	t.check(hp_at.call(Vector2i(3, 2)) == 10, "up to full health, no more")
+	t.check(hp_at.call(Vector2i(2, 3)) == 10, "a unit at full health stays at 10")
+	t.check(hp_at.call(Vector2i(2, 2)) == 5, "a mender doesn't mend itself")
+	t.check(hp_at.call(Vector2i(3, 3)) == 5 and hp_at.call(Vector2i(2, 4)) == 5, "diagonal or two away isn't beside it")
+	t.check(hp_at.call(Vector2i(1, 2)) == 7, "an enemy beside our mender isn't mended")
+	t.check(hp_at.call(Vector2i(0, 1)) == 5, "and theirs did nothing on our turn")
+	var repairs := ward.events.filter(func(e: Dictionary) -> bool: return e.kind == "repaired")
+	var by_id := {}
+	for e: Dictionary in repairs:
+		by_id[int(e.unit)] = e
+	var scav_id := int(ward.units[ward.unit_at(Vector2i(2, 1))].id)
+	var brawler_id := int(ward.units[ward.unit_at(Vector2i(3, 2))].id)
+	t.check(repairs.size() == 2 and by_id.has(scav_id) and by_id.has(brawler_id), "one \"repaired\" event for each unit mended, none for the rest")
+	t.check(by_id.has(scav_id) and int(by_id[scav_id].amount) == 2 and by_id[scav_id].cell == Vector2i(2, 1), "the event says who, where and how much (2)")
+	t.check(by_id.has(brawler_id) and int(by_id[brawler_id].amount) == 1, "a mend capped at full health says 1")
+	var turn_at := ward.events.find_custom(func(e: Dictionary) -> bool: return e.kind == "turn")
+	t.check(turn_at >= 0 and ward.events.find_custom(func(e: Dictionary) -> bool: return e.kind == "repaired") > turn_at, "repairs come after the turn starts")
+	# Two menders stack, and mend each other.
+	var pair := flat(7, 5, [["mender", 0, Vector2i(1, 0)], ["mender", 0, Vector2i(3, 0)], ["scavenger", 0, Vector2i(2, 0)],
+		["mender", 0, Vector2i(1, 2)], ["mender", 0, Vector2i(2, 2)]])
+	pair.units[pair.unit_at(Vector2i(2, 0))].hp = 3
+	pair.units[pair.unit_at(Vector2i(1, 2))].hp = 5
+	pair.units[pair.unit_at(Vector2i(2, 2))].hp = 5
+	pair.end_turn()
+	pair.end_turn()
+	t.check(int(pair.units[pair.unit_at(Vector2i(2, 0))].hp) == 7, "a unit between two menders gets 4")
+	t.check(int(pair.units[pair.unit_at(Vector2i(1, 2))].hp) == 7 and int(pair.units[pair.unit_at(Vector2i(2, 2))].hp) == 7, "two menders side by side mend each other")
+	pair.units[pair.unit_at(Vector2i(2, 0))].hp = 9
+	pair.end_turn()
+	pair.end_turn()
+	t.check(int(pair.units[pair.unit_at(Vector2i(2, 0))].hp) == 10, "two menders together still stop at 10")
+	# A mender mends a flyer too, and nothing happens once the battle is over.
+	var tend := flat(5, 3, [["mender", 0, Vector2i(1, 1)], ["flyer", 0, Vector2i(2, 1)]])
+	tend.units[tend.unit_at(Vector2i(2, 1))].hp = 4
+	tend.end_turn()
+	tend.end_turn()
+	t.check(int(tend.units[tend.unit_at(Vector2i(2, 1))].hp) == 6, "a mender mends a flyer beside it")
+
+	# Saves with the new units: a flyer over water, a hurt lancer beside a mender, a siege walker.
+	var kit := with_units([["flyer", 0, Vector2i(0, 6)], ["mender", 0, Vector2i(5, 5)], ["lancer", 0, Vector2i(5, 4)],
+		["siege", 1, Vector2i(8, 2)], ["mender", 1, Vector2i(9, 2)], ["lancer", 1, Vector2i(10, 2)]])
+	t.check(kit.tile(Vector2i(0, 6)) == "~", "(the flyer is over Outpost's river)")
+	kit.units[kit.unit_at(Vector2i(0, 6))].hp = 6
+	kit.units[kit.unit_at(Vector2i(5, 4))].hp = 4
+	kit.units[kit.unit_at(Vector2i(10, 2))].hp = 3
+	kit.wait(kit.unit_at(Vector2i(5, 5)))
+	var kit_saved: Dictionary = JSON.parse_string(JSON.stringify(kit.to_dict()))
+	t.check(Battle.valid_save(kit_saved), "a save with flyers, menders, lancers and siege walkers is valid")
+	var kit_loaded := fresh()
+	kit_loaded.from_dict(kit_saved)
+	t.check(JSON.stringify(kit_loaded.to_dict()) == JSON.stringify(kit.to_dict()), "and loads exactly as it was")
+	var k_fly := kit_loaded.unit_at(Vector2i(0, 6))
+	t.check(k_fly >= 0 and str(kit_loaded.units[k_fly].type) == "flyer" and kit_loaded.is_air(k_fly) and kit_loaded.units[k_fly].hp == 6, "the flyer is still over the water, hurt")
+	t.check(kit_loaded.reach(k_fly).keys().any(func(c: Vector2i) -> bool: return c != Vector2i(0, 6) and kit_loaded.tile(c) == "~"), "and still flies over it")
+	t.check(kit_loaded.unit_at(Vector2i(8, 2)) >= 0 and kit_loaded.is_ranged(kit_loaded.unit_at(Vector2i(8, 2))), "the siege walker loads as a ranged unit")
+	kit_loaded.end_turn()
+	t.check(int(kit_loaded.units[kit_loaded.unit_at(Vector2i(10, 2))].hp) == 5, "their mender keeps mending after loading")
+	kit_loaded.end_turn()
+	t.check(int(kit_loaded.units[kit_loaded.unit_at(Vector2i(5, 4))].hp) == 6, "and so does ours")
+	var odd: Dictionary = kit_saved.duplicate(true)
+	odd.units[0].type = "zeppelin"
+	t.check(Battle.valid_save(odd), "a unit of an unknown type doesn't spoil the save")
+	var odd_loaded := fresh()
+	odd_loaded.from_dict(odd)
+	t.check(odd_loaded.units.size() == kit.units.size() - 1, "it is left out on loading")

@@ -30,6 +30,21 @@ static func unit(type: String, side: int, heading: int) -> Dictionary:
 	return _sprite(UNITS, m, str(entry.files[k]), float(entry.top[k]))
 
 
+## A robot's picture for a button: its sprite cropped to the robot (heading 1, three-
+## quarters on), or null without art.
+static func unit_icon(type: String, side: int) -> Texture2D:
+	var sprite := unit(type, side, 1)
+	if sprite.is_empty():
+		return null
+	var top := float(sprite.top)
+	var anchor: Vector2 = sprite.anchor
+	var icon := AtlasTexture.new()
+	icon.atlas = sprite.texture
+	var h := top + 34.0
+	icon.region = Rect2(anchor.x - h * 0.5, anchor.y - top - 8.0, h, h)
+	return icon
+
+
 ## A structure's sprite (a building, ruins) seen from view turn `turn`, or {}:
 ## {"texture", "top", "anchor", "half_tile_px", "flag", "star"}. `pick` chooses among
 ## its designs.

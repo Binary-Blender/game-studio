@@ -31,6 +31,11 @@
       "volume_db": 0,
       "min_gap_ms": 150
     },
+    "move_air": {
+      "file": "sfx/move_air.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
     "hit": {
       "file": "sfx/hit.wav",
       "volume_db": 0,
@@ -70,6 +75,11 @@
       "file": "sfx/ability.wav",
       "volume_db": 0,
       "min_gap_ms": 500
+    },
+    "repair": {
+      "file": "sfx/repair.wav",
+      "volume_db": 0,
+      "min_gap_ms": 250
     },
     "your_turn": {
       "file": "sfx/your_turn.wav",

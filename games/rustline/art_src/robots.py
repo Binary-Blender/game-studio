@@ -40,6 +40,7 @@ METAL = "#5a5e66"
 LIGHT = "#8d929b"
 DARK = "#2a2c30"
 RUST = "#8e4f2c"
+RUST_LIGHT = "#a8653a"
 OLIVE = "#6b6247"
 EYE = "#ffd25a"
 GOLD = "#ffc93c"
@@ -213,12 +214,83 @@ def commander(side):
         box((0.16, 0.02, 0.06), (0.2, 0.15, 0.26), mat(LIGHT, 0.3), 0.004, name="cleaver")
 
 
+def lancer(side):
+    """Anti-armour infantry: a lean walker shouldering a long shaped-charge lance."""
+    leg(-0.05, 0.18, 0.03, (0.08, 0.05, 0.025), 0.017, mat(METAL))
+    leg(0.05, 0.18, 0.03, (0.08, 0.05, 0.025), 0.017, mat(METAL))
+    box((0.12, 0.15, 0.15), (0.0, 0, 0.17), team(side), 0.02, name="torso")
+    wear((0.0, 0, 0.17), (0.12, 0.15, 0.15), 3, 61 + side)
+    box((0.09, 0.13, 0.03), (0.0, 0, 0.32), mat(METAL), name="collar")
+    box((0.08, 0.08, 0.07), (0.01, 0, 0.35), mat(LIGHT, 0.45), 0.015, name="head")
+    box((0.01, 0.06, 0.014), (0.051, 0, 0.385), glow(EYE), name="visor")
+    # The lance on its right shoulder, pointing forward and a little up, with a warhead.
+    rod((-0.16, 0.1, 0.3), (0.22, 0.1, 0.38), 0.016, mat(OLIVE, 0.7), name="lance")
+    sphere(0.03, (0.24, 0.1, 0.385), mat(RUST_LIGHT, 0.6), name="warhead")
+    rod((-0.18, 0.1, 0.296), (-0.13, 0.1, 0.306), 0.024, mat(DARK), name="vent")
+    rod((0.0, 0.1, 0.28), (0.07, 0.1, 0.3), 0.014, mat(METAL), name="arm")
+    rod((0.0, -0.1, 0.28), (0.05, -0.1, 0.17), 0.014, mat(METAL), name="arm")
+    box((0.05, 0.1, 0.1), (-0.09, 0, 0.18), mat(RUST, 0.8), 0.01, name="pack")
+
+
+def flyer(side):
+    """A gun drone: a body slung between four rotors, hovering, a gun underneath."""
+    z = 0.3
+    box((0.24, 0.18, 0.09), (0, 0, z), team(side), 0.03, name="body")
+    wear((0, 0, z), (0.24, 0.18, 0.09), 2, 71 + side)
+    box((0.09, 0.11, 0.04), (0.07, 0, z + 0.08), mat(LIGHT, 0.45), 0.012, name="dome")
+    sphere(0.022, (0.125, 0, z + 0.045), glow(EYE, 4.0), name="eye")
+    for x in (-0.15, 0.15):
+        for y in (-0.15, 0.15):
+            rod((0, 0, z + 0.06), (x, y, z + 0.08), 0.012, mat(METAL), name="strut")
+            cylinder(0.024, 0.035, (x, y, z + 0.065), team(side), name="motor")
+            cylinder(0.065, 0.005, (x, y, z + 0.1), mat("#3a3d42", 0.4), name="rotor")
+    rod((0.02, 0, z - 0.02), (0.18, 0, z - 0.05), 0.014, mat(DARK), name="gun")
+    box((0.06, 0.05, 0.03), (0.0, 0, z - 0.04), mat(METAL), name="mount")
+
+
+def mender(side):
+    """A repair drone: a round hovering body with two tool arms and a green work light."""
+    z = 0.14
+    sphere(0.115, (0, 0, z + 0.09), team(side), name="body")
+    cylinder(0.12, 0.03, (0, 0, z + 0.05), mat(METAL), name="skirt")
+    cylinder(0.065, 0.02, (0, 0, z + 0.01), glow("#7dffb0", 1.5), name="thruster")
+    sphere(0.036, (0.095, 0, z + 0.12), glow("#7dffb0", 3.0), name="lens")
+    box((0.08, 0.07, 0.05), (-0.09, 0, z + 0.15), mat(RUST, 0.8), 0.01, name="parts")
+    for y in (-0.12, 0.12):
+        rod((0.0, y * 0.8, z + 0.1), (0.15, y, z + 0.06), 0.014, mat(METAL), name="arm")
+        rod((0.15, y, z + 0.06), (0.2, y, z + 0.0), 0.011, mat(DARK), name="tool")
+    rod((-0.02, 0, z + 0.2), (-0.05, 0.02, z + 0.34), 0.006, mat(DARK), name="aerial")
+    sphere(0.013, (-0.05, 0.02, z + 0.345), glow("#7dffb0", 3.0), name="tip")
+
+
+def siege(side):
+    """A siege walker: a gun platform on four heavy legs, a very long barrel."""
+    for x in (-0.13, 0.13):
+        for y in (-0.13, 0.13):
+            rod((x * 0.6, y * 0.6, 0.27), (x * 1.3, y * 1.3, 0.2), 0.028, mat(METAL), name="thigh")
+            rod((x * 1.3, y * 1.3, 0.2), (x * 1.25, y * 1.25, 0.03), 0.026, mat(METAL), name="shin")
+            sphere(0.034, (x * 1.3, y * 1.3, 0.2), mat(DARK), name="knee")
+            box((0.08, 0.08, 0.03), (x * 1.25, y * 1.25, 0.0), mat(DARK, 0.7), name="foot")
+    box((0.34, 0.26, 0.13), (0, 0, 0.24), team(side), 0.03, name="hull")
+    wear((0, 0, 0.24), (0.34, 0.26, 0.13), 5, 81 + side)
+    box((0.22, 0.2, 0.1), (-0.04, 0, 0.37), mat(METAL), 0.02, name="turret")
+    box((0.06, 0.22, 0.04), (-0.16, 0, 0.4), mat(RUST, 0.8), name="ammo")
+    sphere(0.02, (0.075, -0.07, 0.43), glow(EYE, 3.0), name="sight")
+    rod((0.0, 0, 0.42), (0.2, 0, 0.5), 0.045, mat(METAL), name="sleeve")
+    rod((0.0, 0, 0.42), (0.46, 0, 0.6), 0.028, mat(LIGHT, 0.45), name="barrel")
+    rod((0.43, 0, 0.59), (0.49, 0, 0.615), 0.04, mat(DARK), name="muzzle")
+
+
 MODELS = {
     "scavenger": scavenger,
     "scout": scout,
     "brawler": brawler,
     "artillery": artillery,
     "commander": commander,
+    "lancer": lancer,
+    "flyer": flyer,
+    "mender": mender,
+    "siege": siege,
 }
 
 

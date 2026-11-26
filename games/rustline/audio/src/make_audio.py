@@ -197,6 +197,23 @@ def move_treads():
     return out * swell(length, 0.06, 1.2, 0.12)
 
 
+def move_air():
+    """A gun drone flies: four rotors buzzing a little out of step, swelling as it passes."""
+    length = 0.7
+    tt = t(length)
+    doppler = 1 + 0.035 * np.tanh((tt - 0.35) / 0.12) * -1   # a touch higher coming in, lower going away
+    out = np.zeros(len(tt))
+    for i, (f, phase) in enumerate([(176, 0.0), (181, 0.3), (186, 0.55), (191, 0.8)]):
+        rotor = tone(f * doppler, length, "saw")
+        chop = 0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(f * doppler / 6) / RATE + phase * 2 * np.pi) ** 2
+        out += rotor * chop
+    out = lowpass(out, 1800) * 0.4
+    hum = tone(88 * doppler, length) * 0.5
+    wash = band(noise(length, 260), 600, 3500) * 0.18
+    env = swell(length, 0.18, 1.0, 0.15) * (0.55 + 0.45 * np.exp(-((tt - 0.33) / 0.17) ** 2))
+    return (out + hum + wash) * env
+
+
 def hit():
     """A shot lands: a cannon thump and the clang of metal struck."""
     length = 0.6
@@ -290,6 +307,24 @@ def ability():
     return at(0, charge * 0.7, length) + 0.6 * at(0.7, spark, length) + 0.5 * at(0.7, zap, length)
 
 
+def repair():
+    """A repair drone mends a unit: a crackling weld sizzle, a zap, then a soft rising tone."""
+    length = 0.6
+    sl = 0.34
+    ts = t(sl)
+    rng = np.random.default_rng(271)
+    crackle = np.repeat(rng.uniform(0.2, 1.0, int(sl * 200) + 1) ** 3, RATE // 200 + 1)[: len(ts)]
+    sizzle = band(noise(sl, 270), 2500, 7000) * crackle * swell(sl, 0.01, 0.4, 0.05)
+    zap_f = 900 + 1600 * np.exp(-t(0.06) / 0.015)
+    zap = tone(zap_f, 0.06, "square") * decay(0.02, 0.06, attack=0.0008) * 0.5
+    zl = 0.3
+    tz = t(zl)
+    rise = note("C6") * 2 ** (7 / 12 * np.minimum(tz / 0.12, 1))   # C6 sliding up to G6
+    confirm = (tone(rise, zl) + 0.25 * tone(rise * 2, zl)) * swell(zl, 0.03, 0.25, 0.08) * 0.45
+    out = at(0, sizzle, length) + at(0.02, zap, length) + at(0.16, zap * 0.7, length)
+    return lowpass(out, 6000) + at(0.28, confirm, length)
+
+
 def your_turn():
     """Your turn: a short, friendly two-tone horn that rises."""
     length = 0.75
@@ -351,6 +386,7 @@ SOUNDS = {
     "move_foot": (move_foot, -12),
     "move_wheels": (move_wheels, -14),
     "move_treads": (move_treads, -14),
+    "move_air": (move_air, -14),
     "hit": (hit, -6),
     "artillery": (artillery, -7),
     "wreck": (wreck, -5),
@@ -359,6 +395,7 @@ SOUNDS = {
     "income": (income, -11),
     "build": (build, -9),
     "ability": (ability, -8),
+    "repair": (repair, -13),
     "your_turn": (your_turn, -12),
     "enemy_turn": (enemy_turn, -11),
     "win": (win, -4),

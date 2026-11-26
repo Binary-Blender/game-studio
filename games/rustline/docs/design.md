@@ -83,7 +83,7 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Rotate the view | Rotate button (quarter turns) | Q / E |
 | Pause, settings | Menu button | Esc |
 
-## Units (1.0: 8 types; 0.1 has the first 4)
+## Units (all 8 since 0.3)
 A counter web, not a ladder: each unit has a job and a natural prey.
 
 | Unit | Role | Strong against | Weak against |
@@ -93,9 +93,9 @@ A counter web, not a ladder: each unit has a job and a natural prey.
 | Brawler | Heavy walker; front line | Scouts, scavengers | Artillery, lancers |
 | Artillery | Ranged (2-3, +1 from high ground) | Brawlers, everything slow | Scouts |
 | Lancer | Anti-armour infantry; captures | Brawlers | Scouts, scavengers |
-| Flyer | Drone; ignores terrain | Artillery | Flak (lancers) |
-| Mender | Repair drone; heals adjacent units | — | Everything |
-| Siege walker | Long-range artillery (3-5) | Buildings, slow units | Everything up close |
+| Flyer | Drone; ignores terrain, no cover; only lancers, flyers and commanders can hit it | Artillery, siege walkers | Lancers (flak) |
+| Mender | Repair drone; mends 2 hp on each unit beside it at your turn's start; can't attack | — | Everything |
+| Siege walker | Long-range artillery (3-5) | Slow units | Everything up close |
 
 ## Commanders (1.0: 4; 0.1 has 1)
 Each is a unit on the board with one ability. In the campaign they gain ranks (more
@@ -126,7 +126,8 @@ health, a stronger ability). A destroyed commander loses the mission.
   enemy AI, the forecast, undo, the walkthrough bot. Code-drawn placeholder units.
   Answers "is it fun?"
 - **0.2:** Blender robots and terrain; sound.
-- **0.3-0.5:** the remaining units, commanders, the campaign's first act.
+- **0.3:** the remaining four units (lancer, flyer, mender, siege walker), modelled.
+- **0.4-0.5:** the other commanders, the campaign's structure and its first act.
 - **0.6-0.8:** acts two and three, skirmish.
 - **0.9:** polish, accessibility pass.
 
