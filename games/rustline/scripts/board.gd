@@ -496,6 +496,8 @@ func _draw_building(b: int) -> void:
 			prism(top + Vector2(0, half * 0.08), 0.55, half * 0.45, Style.METAL)
 			prism(top + Vector2(0, -half * 0.05), 0.3, half * 1.0, Style.METAL_LIGHT)
 			_flag(top + Vector2(0, -half * 1.0), owner, 1.3)
+			# The gold star: what wins or loses the battle (as on each commander).
+			_cv.draw_colored_polygon(Style.star_points(top + Vector2(0, -half * 0.55), half * 0.13), Style.GOLD)
 		"factory":
 			prism(top + Vector2(0, half * 0.05), 0.6, half * 0.5, Style.METAL)
 			prism(top + Vector2(half * 0.25, -half * 0.05), 0.14, half * 0.95, Style.METAL_LIGHT)

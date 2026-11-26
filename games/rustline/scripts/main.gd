@@ -9,7 +9,7 @@ extends Node
 ## their own folder, never the player's.
 ##   --demo-play=ROUNDS     start a battle; the AI plays both sides that many rounds first
 ##                          (0: a fresh battle)
-##   --demo-screen=game|select|forecast|build|pause|settings|over|live   what to show
+##   --demo-screen=game|select|forecast|build|pause|briefing|settings|over|live   what to show
 ##                          (live: the AI plays both sides in real time); without
 ##                          --demo-play, "cover" shows the logo for the Arcade cover
 ##   --demo-turn=N          turn the view N quarters
@@ -37,7 +37,7 @@ func _ready() -> void:
 		var saves: Node = get_tree().root.get_node("Saves")
 		saves.path = "user://demo_saves/battle.json"
 		saves.load_saves()
-		show_game({})
+		show_game({}, false)
 		screen.demo(int(float(args.play)), str(args.get("screen", "game")))
 		if args.has("turn"):
 			screen.board.turn_view(int(float(args.turn)))
@@ -122,13 +122,16 @@ func _on_title_choice(action: String) -> void:
 		show_game({})
 
 
-func show_game(saved: Dictionary) -> void:
+## A new battle (not a restart) opens with the briefing: what to do to win.
+func show_game(saved: Dictionary, brief := true) -> void:
 	_swap(Game.new())
 	screen.start(saved)
+	if saved.is_empty() and brief:
+		screen.show_briefing()
 	screen.finished.connect(func(action: String) -> void:
 		if action == "restart":
 			get_tree().root.get_node("Saves").forget_battle()
-			show_game({})
+			show_game({}, false)
 		else:
 			show_title())
 

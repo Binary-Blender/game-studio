@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.1.1
+
+From the first playtest: what you're fighting for is now clear.
+- **A briefing opens each new battle**: defeat Grist's raiders by destroying Grist,
+  capturing their headquarters, or destroying every enemy machine; you lose if Vell
+  falls, your headquarters is taken, or your army is gone. It also explains the Outpost
+  (the battlefield's name), the flags, and scrap.
+- **Menu repeats how to win**, so you can check at any time.
+- **Headquarters carry a gold star**, like the commanders: the star marks what wins or
+  loses the battle.
+- **Pointing at Grist or their headquarters** says that destroying or capturing it wins
+  (Grist used to be described as "your commander").
+
 ## 0.1.0
 
 The first playable battle, to answer "is it fun?" (placeholder art, no sound yet).

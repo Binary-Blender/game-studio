@@ -82,7 +82,7 @@ func start(saved: Dictionary) -> void:
 	_after_change()
 	_show_info(Board.NO_CELL)
 	if battle.side == 0:
-		_show_banner("Your turn" if battle.round_number > 1 else "Take the outpost", Style.TEAM[0])
+		_show_banner("Your turn", Style.TEAM[0])
 		_save()
 	else:
 		_begin_enemy_turn()
@@ -755,7 +755,10 @@ func _show_info(cell: Vector2i) -> void:
 		var unit := battle.unit_info(at)
 		lines.append("%s  (%s)  ·  %d/%d" % [battle.unit_name(at), "yours" if int(u.side) == 0 else "enemy", int(u.hp), int(battle.rules.hp)])
 		lines.append("Moves %d  ·  range %s%s" % [battle.move_points(at), _range_text(unit.range), "  ·  captures" if bool(unit.get("captures", false)) else ""])
-		lines.append(str(unit.about))
+		if str(u.type) == "commander" and int(u.side) == 1:
+			lines.append("The enemy commander. Destroy it to win.")
+		else:
+			lines.append(str(unit.about))
 	var t := battle.terrain(cell)
 	var ground := "%s  ·  height %d  ·  cover %d%%" % [str(t.name), battle.level(cell), roundi(float(t.defence) * 100.0)]
 	var b := battle.building_at(cell)
@@ -763,6 +766,8 @@ func _show_info(cell: Vector2i) -> void:
 		var owner := int(battle.buildings[b].owner)
 		ground += "  ·  %s, pays %d" % ["yours" if owner == 0 else ("the enemy's" if owner == 1 else "nobody's"), int(battle.rules.income.get(str(battle.buildings[b].kind), 0))]
 	lines.append(ground)
+	if b >= 0 and str(battle.buildings[b].kind) == "hq":
+		lines.append("Capture it to win." if int(battle.buildings[b].owner) == 1 else "If it's captured, you lose.")
 	_info_label.text = "\n".join(lines)
 
 
@@ -842,14 +847,17 @@ func toggle_pause() -> void:
 	column.add_theme_constant_override("separation", 14)
 	card.add_child(column)
 	column.add_child(Style.label("Paused", 36, Style.TEXT, true))
+	_goal_lines(column, 0.8, false)
 	var resume := Style.primary("Resume", Vector2(320, 60))
 	resume.pressed.connect(toggle_pause)
+	resume.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(resume)
 	var settings := Style.button("Settings", Vector2(320, 52))
 	settings.pressed.connect(func() -> void:
 		var panel := SettingsPanel.new()
 		add_child(panel)
 		panel.closed.connect(func(_rebuild: bool) -> void: pass))
+	settings.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(settings)
 	var restart := Style.button("Restart the battle", Vector2(320, 52))
 	restart.pressed.connect(func() -> void:
@@ -857,12 +865,83 @@ func toggle_pause() -> void:
 			restart.text = "Yes, start over"
 			return
 		finished.emit("restart"))
+	restart.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(restart)
 	var leave := Style.button("Save and quit to title", Vector2(320, 52))
 	leave.pressed.connect(func() -> void:
 		_save()
 		finished.emit("title"))
+	leave.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(leave)
+
+
+## How a battle is won and lost, in the briefing and the pause card.
+const GOALS := [
+	"Win by any one of these:",
+	"   •  Destroy Grist, the enemy commander",
+	"   •  Capture their headquarters",
+	"   •  Destroy every enemy machine",
+	"You lose if Vell falls, your headquarters is taken, or your army is gone.",
+]
+const GOAL_TIPS := [
+	"Commanders and headquarters carry a gold star.",
+	"Every building you hold pays 10 scrap a turn: take the salvage yards with scavengers,",
+	"then spend the scrap at your factory to build more machines.",
+]
+
+
+## The goals (and, in the briefing, the tips) into a column.
+func _goal_lines(column: VBoxContainer, size_k: float, tips: bool) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	column.add_child(box)
+	for line: String in GOALS:
+		var bullet := line.begins_with(" ")
+		if line.begins_with("You lose"):
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 6)
+			box.add_child(gap)
+		box.add_child(Style.label(line, roundi(22 * size_k), Style.TEXT if bullet else Style.GOLD, not bullet))
+	if tips:
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 6)
+		box.add_child(gap)
+		for line: String in GOAL_TIPS:
+			box.add_child(Style.label(line, roundi(19 * size_k), Style.MUTED))
+
+
+## A new battle opens with what to do. It holds the battle like the pause card (Esc or
+## Begin closes it).
+func show_briefing() -> void:
+	if _pause_card != null:
+		return
+	var veil := ColorRect.new()
+	veil.color = Color(0.03, 0.04, 0.06, 0.6)
+	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.mouse_filter = MOUSE_FILTER_STOP
+	add_child(veil)
+	_pause_card = veil
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	veil.add_child(centre)
+	var card := Style.panel(Style.PANEL, 16, 30)
+	centre.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	card.add_child(column)
+	column.add_child(Style.label("Defeat Grist's raiders", 40, Style.TEAM[0], true))
+	column.add_child(Style.label("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.", 20, Style.MUTED))
+	column.add_child(Style.label("You are Vell's salvage crew (teal, square flags). Grist's raiders fly red, pointed flags.", 20, Style.MUTED))
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	column.add_child(gap)
+	_goal_lines(column, 1.0, true)
+	var begin := Style.primary("Begin", Vector2(320, 60))
+	begin.pressed.connect(toggle_pause)
+	var row := CenterContainer.new()
+	row.custom_minimum_size = Vector2(0, 76)
+	row.add_child(begin)
+	column.add_child(row)
 
 
 func _show_end() -> void:
@@ -899,7 +978,7 @@ func end_reason() -> String:
 	var won := battle.winner == 0
 	match battle.reason:
 		"commander":
-			return "Grist has fallen. The outpost is yours." if won else "Vell has fallen."
+			return "Grist has fallen. The raiders scatter." if won else "Vell has fallen."
 		"hq":
 			return "You took their headquarters." if won else "They took your headquarters."
 		"routed":
@@ -943,6 +1022,8 @@ func demo(rounds: int, screen: String) -> void:
 					break
 		"pause":
 			toggle_pause()
+		"briefing":
+			show_briefing()
 		"settings":
 			toggle_pause()
 			add_child(SettingsPanel.new())

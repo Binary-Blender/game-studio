@@ -25,6 +25,29 @@ func run(t) -> void:
 	var battle = game.battle
 	var board: Board = game.board
 
+	# The briefing: how to win, holding the battle until Begin.
+	t.check(game._pause_card != null and _has_text(game._pause_card, "Destroy Grist") and _has_text(game._pause_card, "Capture their headquarters"), "a new battle opens with how to win")
+	game.click_cell(Vector2i(2, 11))
+	t.check(game.mode == "idle", "the battle waits behind the briefing")
+	_press(game._pause_card, "Begin")
+	t.check(game._pause_card == null, "Begin closes it")
+	game.toggle_pause()
+	t.check(_has_text(game._pause_card, "Win by"), "the menu repeats how to win")
+	game.toggle_pause()
+	var grist := -1
+	var their_hq := -1
+	for i in battle.units.size():
+		if str(battle.units[i].type) == "commander" and int(battle.units[i].side) == 1:
+			grist = i
+	for b in battle.buildings.size():
+		if str(battle.buildings[b].kind) == "hq" and int(battle.buildings[b].owner) == 1:
+			their_hq = b
+	game._show_info(battle.units[grist].cell)
+	t.check(game._info_label.text.contains("Destroy it to win"), "pointing at Grist says destroying it wins")
+	game._show_info(battle.buildings[their_hq].cell)
+	t.check(game._info_label.text.contains("Capture it to win"), "pointing at their headquarters says capturing it wins")
+	game._show_info(Board.NO_CELL)
+
 	# Every cell's top is where a click there lands.
 	var miss := 0
 	for y in battle.height:
@@ -157,3 +180,17 @@ func run(t) -> void:
 	saves.forget_battle()
 	saves.path = real_path
 	saves.load_saves()
+
+
+static func _has_text(root: Node, text: String) -> bool:
+	for node: Node in root.find_children("*", "Label", true, false):
+		if (node as Label).text.contains(text):
+			return true
+	return false
+
+
+static func _press(root: Node, text: String) -> void:
+	for node: Node in root.find_children("*", "Button", true, false):
+		if (node as Button).text == text:
+			(node as Button).pressed.emit()
+			return
