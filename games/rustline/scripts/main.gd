@@ -19,6 +19,7 @@ extends Node
 
 const Title := preload("res://scripts/ui/title.gd")
 const Game := preload("res://scripts/game.gd")
+const Art := preload("res://scripts/art.gd")
 
 var screen: Control
 ## --bench: seconds left to measure, and what's been measured (stack/05-performance.md).
@@ -30,6 +31,7 @@ var _startup_ms := -1
 
 
 func _ready() -> void:
+	Art.warm()   # every sprite loaded up front, so none loads mid-battle
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.get("text", "") == "large":
 		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved
@@ -99,7 +101,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				screen.toggle_pause()
 		else:
-			get_tree().quit()
+			get_tree().root.get_node("Audio").quit_game()
 
 
 func _notification(what: int) -> void:
@@ -110,6 +112,7 @@ func _notification(what: int) -> void:
 
 func show_title() -> void:
 	_swap(Title.new())
+	get_tree().root.get_node("Audio").play_music("theme")
 	screen.chosen.connect(_on_title_choice)
 	screen.rebuild_requested.connect(show_title)
 
@@ -125,6 +128,7 @@ func _on_title_choice(action: String) -> void:
 ## A new battle (not a restart) opens with the briefing: what to do to win.
 func show_game(saved: Dictionary, brief := true) -> void:
 	_swap(Game.new())
+	get_tree().root.get_node("Audio").play_music("battle")
 	screen.start(saved)
 	if saved.is_empty() and brief:
 		screen.show_briefing()

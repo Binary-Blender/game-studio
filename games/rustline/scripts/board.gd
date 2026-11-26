@@ -1,7 +1,7 @@
 extends Control
 ## The battlefield: the map as isometric blocks at their heights (turned a quarter at a
-## time with turn_view()), the buildings, the units (code-drawn placeholders until the
-## Blender robots), the lit tiles for moves and attacks, the path, and the effects
+## time with turn_view()), the buildings, the units (Blender-rendered robots from
+## art/units/, facing the way they last moved or attacked), the lit tiles for moves and attacks, the path, and the effects
 ## (moves glide along their path, hits flash and pop their damage, wrecks smoke).
 ##
 ## Mouse: left-click a tile or unit (emits `clicked`), hover (emits `hovered`), right-click
@@ -14,6 +14,11 @@ signal cancelled
 
 const Battle := preload("res://scripts/rules/battle.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Art := preload("res://scripts/art.gd")
+## Board directions, in the order the robot sprites are rendered (art_src/robots.py).
+const DIRS := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+## Robots are drawn a little larger than modelled, so they read at the widest zoom.
+const UNIT_SCALE := 1.3
 
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 3.0
@@ -41,6 +46,12 @@ var hover := NO_CELL
 ## Speeds every animation up (the enemy's turn on Fast).
 var speed := 1.0
 
+## unit id -> the board direction (an index into DIRS) it faces; units not in it face
+## the enemy's side of the map.
+var facing := {}
+## unit id -> its facing before its last move (-1: none), so Undo can turn it back.
+var _facing_before := {}
+
 var _area := Rect2()
 ## unit id -> {path, t}: units gliding along a move.
 var _moves := {}
@@ -48,10 +59,13 @@ var _moves := {}
 var _lunges := {}
 ## {cell, text, colour, t}
 var _popups: Array = []
-## {cell, t}: smoke where a unit was destroyed.
+## {cell, t, ghost}: smoke where a unit was destroyed. While t < 0 (a shell still in the
+## air) the unit it was is still drawn: `ghost` is a copy of it.
 var _wrecks: Array = []
-## {cell, t}: a flash where a hit landed.
+## {cell, t}: a flash and sparks where a hit landed.
 var _flashes: Array = []
+## {from, to, t, ranged}: a muzzle flash at the shooter; for artillery, a shell's arc too.
+var _shots: Array = []
 var _dragging := false
 var _press_at := Vector2.ZERO
 var _moved := 0.0
@@ -75,6 +89,7 @@ var _order_turn := -1
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
 	_marks = _layer(_draw_marks)
 	_live = _layer(_draw_live)
@@ -197,13 +212,22 @@ func cell_at(p: Vector2) -> Vector2i:
 	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _depth(a.cell) > _depth(b.cell))
 	for u: Dictionary in order:
 		var at := unit_point(u)
-		if Rect2(at + Vector2(-half * 0.42, -half * 1.05), Vector2(half * 0.84, half * 1.2)).has_point(p):
+		var tall := unit_height(u)
+		if Rect2(at + Vector2(-half * 0.42, -tall), Vector2(half * 0.84, tall + half * 0.15)).has_point(p):
 			return u.cell
 	var cells := _cells_in_order()
 	for k in range(cells.size() - 1, -1, -1):
 		if Geometry2D.is_point_in_polygon(p, _diamond(cell_top(cells[k]))):
 			return cells[k]
 	return NO_CELL
+
+
+## How far above its tile a unit's drawing reaches (its click box), in pixels.
+func unit_height(u: Dictionary) -> float:
+	var sprite := Art.unit(str(u.type), int(u.side), posmod(facing_of(u) + rotation_steps, 4))
+	if sprite.is_empty():
+		return half * 1.05
+	return maxf(half * 0.7, float(sprite.top) * half / float(sprite.half_tile_px) * UNIT_SCALE)
 
 
 ## Where a unit is drawn: its cell's top, or along its move while it glides.
@@ -230,27 +254,88 @@ func unit_point(u: Dictionary) -> Vector2:
 ## True while a move or a lunge is still playing (the game waits for it; popups don't
 ## hold anything up).
 func busy() -> bool:
-	return not _moves.is_empty() or not _lunges.is_empty()
+	return not _moves.is_empty() or not _lunges.is_empty() or _shots.any(func(shot: Dictionary) -> bool: return bool(shot.ranged))
 
 
 func animate_move(id: int, steps: Array) -> void:
 	if steps.size() >= 2:
+		_facing_before[id] = facing.get(id, -1)
+		facing[id] = dir_index(steps[steps.size() - 1] - steps[steps.size() - 2])
 		_moves[id] = {"path": steps, "t": 0.0}
 		_animating = true
 
 
-func animate_attack(attacker_id: int, toward: Vector2i, target_cell: Vector2i, damage: int, counter: int, from: Vector2i) -> void:
-	_lunges[attacker_id] = {"toward": toward, "t": 0.0}
-	_animating = true
-	_flashes.append({"cell": target_cell, "t": 0.0})
-	_popups.append({"cell": target_cell, "text": "-%d" % damage if damage > 0 else "0", "colour": Style.BAD, "t": 0.0})
+## Seconds an artillery shell takes to land.
+const SHELL_TIME := 0.5
+
+
+func animate_attack(attacker_id: int, toward: Vector2i, target_cell: Vector2i, damage: int, counter: int, from: Vector2i, ranged := false) -> void:
+	# They turn to face each other.
+	facing[attacker_id] = dir_index(target_cell - from)
+	var defender := battle.unit_at(target_cell)
+	if defender >= 0:
+		facing[int(battle.units[defender].id)] = dir_index(from - target_cell)
+	_shots.append({"from": from, "to": target_cell, "t": 0.0, "ranged": ranged})
+	# The shell is in the air before it lands; a melee hit lands with the lunge.
+	var lands := -SHELL_TIME if ranged else 0.0
+	if not ranged:
+		_lunges[attacker_id] = {"toward": toward, "t": 0.0}
+		_animating = true
+	_flashes.append({"cell": target_cell, "t": lands})
+	_popups.append({"cell": target_cell, "text": "-%d" % damage if damage > 0 else "0", "colour": Style.BAD, "t": lands})
 	if counter > 0:
 		_flashes.append({"cell": from, "t": -0.25})
 		_popups.append({"cell": from, "text": "-%d" % counter, "colour": Style.BAD, "t": -0.25})
 
 
-func animate_wreck(cell: Vector2i) -> void:
-	_wrecks.append({"cell": cell, "t": 0.0})
+## Undo: the unit faces the way it did before its move.
+func undo_facing(id: int) -> void:
+	if int(_facing_before.get(id, -1)) >= 0:
+		facing[id] = _facing_before[id]
+	else:
+		facing.erase(id)
+
+
+## A new battle on this board: nobody faces anywhere yet, nothing is playing.
+func reset_battle() -> void:
+	facing.clear()
+	_facing_before.clear()
+	_wrecks.clear()
+	skip_animations()
+
+
+## The board direction nearest to `d` (the longer axis wins; a tie goes to x).
+static func dir_index(d: Vector2i) -> int:
+	if absi(d.x) >= absi(d.y):
+		return 0 if d.x >= 0 else 2
+	return 1 if d.y > 0 else 3
+
+
+## Which way a unit faces: its last move or attack, else toward the enemy's HQ.
+func facing_of(u: Dictionary) -> int:
+	var id := int(u.id)
+	if _moves.has(id):
+		var m: Dictionary = _moves[id]
+		var steps: Array = m.path
+		var i := clampi(floori(float(m.t) / STEP_TIME), 0, steps.size() - 2)
+		return dir_index(steps[i + 1] - steps[i])
+	if facing.has(id):
+		return int(facing[id])
+	for b: Dictionary in battle.buildings:
+		if str(b.kind) == "hq" and int(b.owner) != int(u.side) and int(b.owner) >= 0:
+			return dir_index(b.cell - u.cell)
+	return 0 if int(u.side) == 0 else 2
+
+
+func animate_wreck(cell: Vector2i, ghost := {}) -> void:
+	# Hit by a shell still in the air: it stays standing until the shell lands.
+	var t := 0.0
+	for shot: Dictionary in _shots:
+		if bool(shot.ranged) and shot.to == cell:
+			t = minf(t, float(shot.t) - SHELL_TIME)
+	_wrecks.append({"cell": cell, "t": t, "ghost": ghost if t < 0.0 else {}})
+	if t < 0.0 and not ghost.is_empty():
+		_animating = true
 
 
 func popup(cell: Vector2i, text: String, colour: Color) -> void:
@@ -271,6 +356,7 @@ func skip_animations() -> void:
 	_lunges.clear()
 	_popups.clear()
 	_flashes.clear()
+	_shots.clear()
 	refresh()
 
 
@@ -285,18 +371,19 @@ func _process(delta: float) -> void:
 		_lunges[id].t = float(_lunges[id].t) + dt
 		if float(_lunges[id].t) >= 0.3:
 			_lunges.erase(id)
-	for list: Array in [_popups, _flashes, _wrecks]:
+	for list: Array in [_popups, _flashes, _wrecks, _shots]:
 		for item: Dictionary in list:
 			item.t = float(item.t) + dt
-	var had_fx := not (_popups.is_empty() and _flashes.is_empty() and _wrecks.is_empty())
+	var had_fx := not (_popups.is_empty() and _flashes.is_empty() and _wrecks.is_empty() and _shots.is_empty())
 	_popups = _popups.filter(func(p: Dictionary) -> bool: return float(p.t) < 1.1)
-	_flashes = _flashes.filter(func(p: Dictionary) -> bool: return float(p.t) < 0.25)
+	_flashes = _flashes.filter(func(p: Dictionary) -> bool: return float(p.t) < 0.35)
+	_shots = _shots.filter(func(p: Dictionary) -> bool: return float(p.t) < (SHELL_TIME if bool(p.ranged) else 0.15))
 	_wrecks = _wrecks.filter(func(p: Dictionary) -> bool: return float(p.t) < 1.4)
 	if had_fx:
 		_fx.queue_redraw()   # once more after the last one ends, to clear it
 	if _animating:
 		_live.queue_redraw()
-	_animating = not _moves.is_empty() or not _lunges.is_empty()
+	_animating = not _moves.is_empty() or not _lunges.is_empty() or _wrecks.any(func(w: Dictionary) -> bool: return float(w.t) < 0.0 and not w.ghost.is_empty())
 
 
 # --- input ---------------------------------------------------------------------------------
@@ -385,6 +472,9 @@ func _draw_live() -> void:
 		order.append([cell_top(battle.buildings[i].cell).y - 0.5, i, true])
 	for u: Dictionary in battle.units:
 		order.append([unit_point(u).y, u, false])
+	for w: Dictionary in _wrecks:
+		if float(w.t) < 0.0 and not w.ghost.is_empty():
+			order.append([cell_top(w.cell).y, w.ghost, false])
 	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for item: Array in order:
 		if item[2]:
@@ -426,6 +516,13 @@ func _draw_block(cell: Vector2i) -> void:
 	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(half, 0)]), edge, 1.0)
 	if battle.level(cell) > 0:
 		_cv.draw_line(top + Vector2(0, hy), top + Vector2(0, hy + drop), Color(0, 0, 0, 0.2), 1.0)
+		# Rock layers in the cliff faces, one per level.
+		for level in battle.level(cell):
+			var y := hy * 0.6 + lift() * (float(level) + 0.5)
+			_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), Color(0, 0, 0, 0.12), maxf(1.0, half * 0.03))
+			_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), Color(0, 0, 0, 0.12), maxf(1.0, half * 0.03))
+	if ch == ".":
+		_draw_dirt(cell, top)
 	match ch:
 		"=", "b", "H", "F", "Y":
 			_draw_road(cell, top, ch)
@@ -462,6 +559,24 @@ func _rand(cell: Vector2i, k: int) -> float:
 	return fposmod(sin(float(cell.x * 127 + cell.y * 311 + k * 74)) * 43758.5453, 1.0)
 
 
+## Open ground: a few pebbles and, on some tiles, a dry crack or a tuft of scrub.
+func _draw_dirt(cell: Vector2i, top: Vector2) -> void:
+	for k in 4:
+		var at := top + Vector2((_rand(cell, k + 20) - 0.5) * half * 1.1, (_rand(cell, k + 30) - 0.5) * half * 0.5)
+		_cv.draw_circle(at, maxf(1.0, half * 0.025), Color(0.3, 0.2, 0.12, 0.35))
+	var r := _rand(cell, 40)
+	if r < 0.3:
+		var a := top + Vector2((_rand(cell, 41) - 0.5) * half * 0.6, (_rand(cell, 42) - 0.5) * half * 0.25)
+		var b := a + Vector2(half * 0.22, half * 0.06)
+		var c := b + Vector2(half * 0.12, -half * 0.1)
+		_cv.draw_polyline(PackedVector2Array([a, b, c]), Color(0.25, 0.16, 0.1, 0.4), maxf(1.0, half * 0.025))
+	elif r < 0.45:
+		var at := top + Vector2((_rand(cell, 43) - 0.5) * half * 0.7, (_rand(cell, 44) - 0.5) * half * 0.3)
+		for blade in 4:
+			var lean := (float(blade) - 1.5) * half * 0.05
+			_cv.draw_line(at, at + Vector2(lean, -half * 0.12), Color(0.45, 0.42, 0.22, 0.8), maxf(1.0, half * 0.025))
+
+
 func _draw_rubble(cell: Vector2i, top: Vector2) -> void:
 	for k in 5:
 		var at := top + Vector2((_rand(cell, k) - 0.5) * half * 1.0, (_rand(cell, k + 9) - 0.5) * half * 0.5)
@@ -481,9 +596,23 @@ func prism(at: Vector2, w: float, h: float, colour: Color) -> void:
 
 
 func _draw_ruins(cell: Vector2i, top: Vector2) -> void:
+	if not _draw_structure("ruins", cell, top).is_empty():
+		return
 	for k in 3:
 		var at := top + Vector2((_rand(cell, k) - 0.5) * half * 0.8, (_rand(cell, k + 5) - 0.5) * half * 0.35)
 		prism(at, 0.16 + 0.08 * _rand(cell, k + 2), half * (0.2 + 0.35 * _rand(cell, k + 7)), Style.RUINS)
+
+
+## Draws a structure sprite on its tile; returns it ({} if there's no art).
+func _draw_structure(kind: String, cell: Vector2i, top: Vector2) -> Dictionary:
+	var sprite := Art.structure(kind, rotation_steps, absi(cell.x * 7 + cell.y * 13))
+	if sprite.is_empty():
+		return {}
+	var k := half / float(sprite.half_tile_px)
+	var tex: Texture2D = sprite.texture
+	_cv.draw_texture_rect(tex, Rect2(top - sprite.anchor * k, tex.get_size() * k), false)
+	sprite["k"] = k
+	return sprite
 
 
 func _draw_building(b: int) -> void:
@@ -491,6 +620,20 @@ func _draw_building(b: int) -> void:
 	var top := cell_top(building.cell)
 	var owner := int(building.owner)
 	var colour: Color = Style.TEAM[owner] if owner >= 0 else Style.NEUTRAL
+	var sprite := _draw_structure(str(building.kind), building.cell, top)
+	if not sprite.is_empty():
+		var k: float = sprite.k
+		if sprite.flag != Vector2.INF:
+			_flag(top + sprite.flag * k, owner, 1.3 if str(building.kind) == "hq" else 1.1)
+		if sprite.star != Vector2.INF:
+			# The gold star: what wins or loses the battle (as on each commander).
+			_cv.draw_colored_polygon(Style.star_points(top + sprite.star * k, half * 0.13), Style.GOLD)
+	else:
+		_draw_building_shape(building, top, owner, colour)
+	_draw_capture_bar(building, top, colour)
+
+
+func _draw_building_shape(building: Dictionary, top: Vector2, owner: int, colour: Color) -> void:
 	match str(building.kind):
 		"hq":
 			prism(top + Vector2(0, half * 0.08), 0.55, half * 0.45, Style.METAL)
@@ -508,7 +651,10 @@ func _draw_building(b: int) -> void:
 				var at := top + Vector2((float(k) - 1.0) * half * 0.28, (float(k % 2)) * half * 0.12)
 				_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 0.22, 0), at + Vector2(0, -half * 0.32), at + Vector2(half * 0.22, 0)]), Style.RUBBLE.lightened(0.15 * k))
 			_flag(top + Vector2(half * 0.3, -half * 0.25), owner, 0.9)
-	# Capture under way: a bar of what's left to take.
+
+
+## Capture under way: a bar of what's left to take.
+func _draw_capture_bar(building: Dictionary, top: Vector2, colour: Color) -> void:
 	if int(building.capture) < int(battle.rules.capture_points):
 		var k := float(building.capture) / float(battle.rules.capture_points)
 		var bar := Rect2(top + Vector2(-half * 0.45, half * 0.2), Vector2(half * 0.9, maxf(4.0, half * 0.1)))
@@ -564,9 +710,34 @@ func _draw_path() -> void:
 func _draw_unit(u: Dictionary) -> void:
 	var at := unit_point(u)
 	var side := int(u.side)
+	var spent: bool = u.done and side == battle.side and battle.state == "playing"
+	var sprite := Art.unit(str(u.type), side, posmod(facing_of(u) + rotation_steps, 4))
+	if sprite.is_empty():
+		_draw_unit_shape(u, at, spent)
+	else:
+		var k := half / float(sprite.half_tile_px) * UNIT_SCALE
+		var tex: Texture2D = sprite.texture
+		# A unit that has acted is greyed, so what's left to move stands out.
+		_cv.draw_texture_rect(tex, Rect2(at - sprite.anchor * k, tex.get_size() * k), false, Color(0.5, 0.5, 0.52) if spent else Color.WHITE)
+		var facing_x := 1.0 if side == 0 else -1.0
+		_flag(at + Vector2(-half * 0.32 * facing_x, -half * 0.12), side, 0.85)
+	_draw_hp(u, at)
+
+
+func _draw_hp(u: Dictionary, at: Vector2) -> void:
+	if int(u.hp) < int(battle.rules.hp):
+		var size := maxi(12, roundi(half * 0.34))
+		var box := Rect2(at + Vector2(half * 0.12, -half * 0.12), Vector2(size * 1.05, size * 1.05))
+		_cv.draw_rect(box, Color(0, 0, 0, 0.8))
+		_cv.draw_string(Style.font(true), box.position + Vector2(size * 0.22, size * 0.88), str(int(u.hp)), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
+
+
+## The code-drawn robot, when there's no rendered art.
+func _draw_unit_shape(u: Dictionary, at: Vector2, spent: bool) -> void:
+	var side := int(u.side)
 	var team: Color = Style.TEAM[side]
 	var body := Style.METAL_LIGHT
-	if u.done and side == battle.side and battle.state == "playing":
+	if spent:
 		team = team.lerp(Color(0.35, 0.35, 0.35), 0.6)
 		body = body.darkened(0.35)
 	var s := half
@@ -605,22 +776,45 @@ func _draw_unit(u: Dictionary) -> void:
 			_cv.draw_circle(at + Vector2(0, -s * 0.8), s * 0.12, body)
 			_cv.draw_colored_polygon(Style.star_points(at + Vector2(0, -s * 0.45), s * 0.1), Style.GOLD)
 	_flag(at + Vector2(-s * 0.3 * facing, -s * 0.45), side, 0.8)
-	if int(u.hp) < int(battle.rules.hp):
-		var size := maxi(12, roundi(s * 0.34))
-		var box := Rect2(at + Vector2(s * 0.12, -s * 0.12), Vector2(size * 1.05, size * 1.05))
-		_cv.draw_rect(box, Color(0, 0, 0, 0.8))
-		_cv.draw_string(Style.font(true), box.position + Vector2(size * 0.22, size * 0.88), str(int(u.hp)), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
 
 
 func _draw_effects() -> void:
+	var calm := Style.calm()
+	for shot: Dictionary in _shots:
+		var t := float(shot.t)
+		var from := cell_top(shot.from) + Vector2(0, -half * 0.45)
+		var to := cell_top(shot.to) + Vector2(0, -half * 0.3)
+		# The muzzle flash: a burst toward the target.
+		if t < 0.12 and not calm:
+			var k := 1.0 - t / 0.12
+			var dir := (to - from).normalized()
+			var tip := from + dir * half * 0.45
+			_cv.draw_colored_polygon(PackedVector2Array([from + dir.orthogonal() * half * 0.12, tip, from - dir.orthogonal() * half * 0.12]), Color(1, 0.9, 0.5, 0.9 * k))
+			_cv.draw_circle(from, half * 0.14 * (0.6 + k * 0.4), Color(1, 0.95, 0.7, k))
+		# The shell: a high arc, with a short trail.
+		if bool(shot.ranged):
+			for trail in 4:
+				var a := clampf(t / SHELL_TIME - trail * 0.04, 0.0, 1.0)
+				var p := from.lerp(to, a) + Vector2(0, -sin(a * PI) * half * 2.2)
+				_cv.draw_circle(p, maxf(2.0, half * (0.07 - trail * 0.012)), Color(0.15, 0.14, 0.13, 1.0 - trail * 0.22) if trail == 0 else Color(0.8, 0.78, 0.72, 0.5 - trail * 0.1))
 	for f: Dictionary in _flashes:
 		if float(f.t) < 0.0:
 			continue
-		var k := 1.0 - float(f.t) / 0.25
 		var at := cell_top(f.cell) + Vector2(0, -half * 0.35)
-		_cv.draw_circle(at, half * (0.25 + 0.3 * (1.0 - k)), Color(1, 0.85, 0.45, 0.8 * k))
+		if float(f.t) < 0.25 and not calm:
+			var k := 1.0 - float(f.t) / 0.25
+			_cv.draw_circle(at, half * (0.25 + 0.3 * (1.0 - k)), Color(1, 0.85, 0.45, 0.8 * k))
+		# Sparks flying out and falling (fewer with calm effects).
+		var st := float(f.t) / 0.35
+		for n in (3 if calm else 7):
+			var ang := TAU * float(n) / 7.0 + float(f.cell.x * 3 + f.cell.y)
+			var dir := Vector2(cos(ang), sin(ang) * 0.6 - 0.5)
+			var p := at + dir * half * 0.7 * st + Vector2(0, half * 0.6 * st * st)
+			_cv.draw_line(p, p - dir * half * 0.12, Color(1, 0.8, 0.35, 1.0 - st), maxf(1.5, half * 0.035))
 	for w: Dictionary in _wrecks:
 		var t := float(w.t)
+		if t < 0.0:
+			continue
 		var at := cell_top(w.cell)
 		for k in 4:
 			var rise := t * half * (0.5 + k * 0.15)

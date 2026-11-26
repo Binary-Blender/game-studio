@@ -1,0 +1,96 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up when many things happen at once (the enemy's moves, a round of income). music: the owner's Suno tracks (stack/04, docs/music-brief.md), none yet; looping set in each .import, played on the Music bus (Audio.play_music(id)).",
+  "sounds": {
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "error": {
+      "file": "sfx/error.wav",
+      "volume_db": 0,
+      "min_gap_ms": 120
+    },
+    "select": {
+      "file": "sfx/select.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "move_foot": {
+      "file": "sfx/move_foot.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
+    "move_wheels": {
+      "file": "sfx/move_wheels.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
+    "move_treads": {
+      "file": "sfx/move_treads.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
+    "hit": {
+      "file": "sfx/hit.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "artillery": {
+      "file": "sfx/artillery.wav",
+      "volume_db": 0,
+      "min_gap_ms": 200
+    },
+    "wreck": {
+      "file": "sfx/wreck.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
+    "capture_tick": {
+      "file": "sfx/capture_tick.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "captured": {
+      "file": "sfx/captured.wav",
+      "volume_db": 0,
+      "min_gap_ms": 300
+    },
+    "income": {
+      "file": "sfx/income.wav",
+      "volume_db": 0,
+      "min_gap_ms": 90
+    },
+    "build": {
+      "file": "sfx/build.wav",
+      "volume_db": 0,
+      "min_gap_ms": 300
+    },
+    "ability": {
+      "file": "sfx/ability.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "your_turn": {
+      "file": "sfx/your_turn.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "enemy_turn": {
+      "file": "sfx/enemy_turn.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "win": {
+      "file": "sfx/win.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "lose": {
+      "file": "sfx/lose.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    }
+  },
+  "music": {}
+}

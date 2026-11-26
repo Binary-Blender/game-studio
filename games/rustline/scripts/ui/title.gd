@@ -19,6 +19,7 @@ var _board: Board
 var _confirming := false
 var _logo: Label
 var _tagline: Label
+var _veil: ColorRect
 
 
 func _ready() -> void:
@@ -40,11 +41,11 @@ func _ready() -> void:
 	_board.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_board)
 	_fit()
-	var veil := ColorRect.new()
-	veil.color = Color(0.04, 0.04, 0.05, 0.55)
-	veil.set_anchors_preset(PRESET_FULL_RECT)
-	veil.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(veil)
+	_veil = ColorRect.new()
+	_veil.color = Color(0.04, 0.04, 0.05, 0.55)
+	_veil.set_anchors_preset(PRESET_FULL_RECT)
+	_veil.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_veil)
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(PRESET_FULL_RECT)
 	centre.mouse_filter = MOUSE_FILTER_IGNORE
@@ -86,7 +87,8 @@ func _ready() -> void:
 	var quit := Style.button("Quit", Vector2(184, 52))
 	quit.tooltip_text = "Quit (Esc)"
 	quit.set_meta("shortcut", "back")
-	quit.pressed.connect(func() -> void: get_tree().quit())
+	# Through Audio, which lets go of every sound first (autoload/audio.gd).
+	quit.pressed.connect(func() -> void: get_tree().root.get_node("Audio").quit_game())
 	small.add_child(quit)
 
 
@@ -124,4 +126,39 @@ func cover_mode() -> void:
 	_logo.text = "RUST\nLINE"
 	_logo.add_theme_font_size_override("font_size", 150)
 	_logo.add_theme_constant_override("line_spacing", -30)
-	_board.set_zoom(1.8)
+	_veil.color.a = 0.2
+	var column := _logo.get_parent() as Control
+	column.get_parent().set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
+	column.get_parent().offset_top = 30
+	_stage_standoff()
+	_board.set_zoom(2.2)
+	# Once the window has its size: the standoff's bridge centred, below the logo.
+	for i in 2:
+		await get_tree().process_frame
+	_board.pan += _board.size / 2.0 - _board.cell_top(Vector2i(3, 7)) + Vector2(_board.half * 0.35, _board.half * 1.0)
+	_board._clamp_pan()
+	_board._place()
+	_board.refresh()
+
+
+## The cover's scene: the two sides facing off across the western bridge.
+func _stage_standoff() -> void:
+	var battle := _board.battle
+	var cast := [
+		["commander", 0, Vector2i(3, 9)], ["brawler", 0, Vector2i(3, 8)], ["scavenger", 0, Vector2i(2, 8)],
+		["artillery", 0, Vector2i(4, 9)], ["scout", 0, Vector2i(1, 9)],
+		["brawler", 1, Vector2i(3, 5)], ["scout", 1, Vector2i(4, 5)], ["artillery", 1, Vector2i(2, 4)],
+		["commander", 1, Vector2i(3, 4)], ["scavenger", 1, Vector2i(4, 4)],
+	]
+	var template: Dictionary = battle.units[0]
+	battle.units.clear()
+	for i in cast.size():
+		var u := template.duplicate()
+		u.id = 900 + i
+		u.type = cast[i][0]
+		u.side = cast[i][1]
+		u.cell = cast[i][2]
+		u.hp = int(battle.rules.hp)
+		u.done = false
+		battle.units.append(u)
+		_board.facing[u.id] = 3 if int(u.side) == 0 else 1

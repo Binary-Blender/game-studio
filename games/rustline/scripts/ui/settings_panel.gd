@@ -1,6 +1,6 @@
 extends ColorRect
-## The Settings card: fullscreen, text size and calm effects (the volume sliders come with
-## the sound, in 0.2). Opened from the title and from the pause menu; it dims what's behind it
+## The Settings card: Master, Music and Effects volume sliders, fullscreen, text size and
+## calm effects. Opened from the title and from the pause menu; it dims what's behind it
 ## and closes with Done. Changes are heard at once and saved on close; a new text size
 ## rebuilds the screen behind.
 
@@ -8,8 +8,8 @@ extends ColorRect
 signal closed(rebuild: bool)
 
 const Style := preload("res://scripts/ui/style.gd")
-## [setting, label] for each volume slider (none until the game has sound).
-const ROWS := []
+## [setting, label] for each volume slider (Settings.BUSES).
+const ROWS := [["volume", "Master volume"], ["music", "Music"], ["effects", "Sound effects"]]
 
 var sliders := {}
 var fullscreen_button: Button

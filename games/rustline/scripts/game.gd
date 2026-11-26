@@ -329,6 +329,8 @@ func _picked_index() -> int:
 
 
 func _pick(index: int) -> void:
+	if picked != int(battle.units[index].id):
+		sound("select")
 	picked = int(battle.units[index].id)
 	mode = "move"
 	_light()
@@ -536,6 +538,7 @@ func _begin_enemy_turn() -> void:
 	mode = "enemy"
 	_light()
 	_show_banner("Enemy turn", Style.TEAM[1])
+	sound("enemy_turn")
 	_enemy_wait = 0.9
 	board.speed = 2.5 if fast_enemy else 1.0
 
@@ -558,6 +561,9 @@ func _start_player_turn() -> void:
 	picked = -1
 	_light()
 	_show_banner("Your turn", Style.TEAM[0])
+	sound("your_turn")
+	# The scrap from your buildings comes in just after the horn.
+	sound("income", 1.0, 0.6)
 	_save()
 
 
@@ -652,6 +658,7 @@ func _auto_step() -> void:
 	_enemy_wait = 0.15
 	if battle.state != "playing":
 		battle.setup(DB.map(MAP), DB.rules())
+		board.reset_battle()
 		_seen_events = 0
 		_after_change()
 
@@ -678,19 +685,32 @@ func _play_events() -> void:
 		var e: Dictionary = battle.events[_seen_events]
 		_seen_events += 1
 		match str(e.kind):
+			"undo":
+				board.undo_facing(int(e.unit))
 			"move":
 				board.animate_move(int(e.unit), e.path)
+				var mover := battle.unit_by_id(int(e.unit))
+				if mover >= 0:
+					sound("move_" + str(battle.unit_info(mover).get("class", "foot")), randf_range(0.95, 1.05))
 			"attack":
-				board.animate_attack(int(e.unit), e.to, e.to, int(e.damage), int(e.counter), e.at)
+				var shooter := battle.unit_by_id(int(e.unit))
+				var ranged := shooter >= 0 and battle.is_ranged(shooter)
+				board.animate_attack(int(e.unit), e.to, e.to, int(e.damage), int(e.counter), e.at, ranged)
+				sound("artillery" if ranged else "hit", randf_range(0.93, 1.07))
 			"destroyed":
-				board.animate_wreck(e.cell)
+				board.animate_wreck(e.cell, {"id": -1 - int(e.unit), "type": str(e.type), "side": int(e.side), "cell": e.cell, "hp": int(battle.rules.hp), "done": false})
+				sound("wreck")
 			"captured":
 				board.popup(e.cell, "Captured!", Style.GOLD)
+				sound("captured")
 			"capturing":
 				board.popup(e.cell, "%d left" % int(e.left), Style.TEXT)
+				sound("capture_tick")
 			"built":
 				board.popup(e.cell, "+%s" % str(battle.info(str(e.type)).name), Style.TEXT)
+				sound("build")
 			"ability":
+				sound("ability")
 				if int(e.side) == 1:
 					_show_banner("The enemy powers up!", Style.TEAM[1])
 
@@ -813,7 +833,20 @@ func _show_banner(text: String, colour: Color) -> void:
 	_banner_left = 1.6
 
 
+## Plays a sound effect by id (audio/manifest.json), if the Audio autoload is there;
+## `delay` seconds from now (it still plays if the battle closes meanwhile).
+func sound(id: String, pitch := 1.0, delay := 0.0) -> void:
+	var audio := get_tree().root.get_node_or_null("Audio") if is_inside_tree() else null
+	if audio == null:
+		return
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(audio.play.bind(id, pitch))
+	else:
+		audio.play(id, pitch)
+
+
 func _say(text: String) -> void:
+	sound("error")
 	_toast.text = text
 	_toast_left = 2.5
 
@@ -949,6 +982,7 @@ func _show_end() -> void:
 		return
 	get_tree().root.get_node("Saves").forget_battle()
 	var won := battle.winner == 0
+	sound("win" if won else "lose")
 	var veil := ColorRect.new()
 	veil.color = Color(0.03, 0.04, 0.06, 0.55)
 	veil.set_anchors_and_offsets_preset(PRESET_FULL_RECT)

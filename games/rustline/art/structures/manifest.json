@@ -1,0 +1,210 @@
+{
+ "_comment": "Made by art_src/structures.py. canvas/anchor/half_tile_px place each sprite on its tile (the anchor is the tile top's centre). structures[kind] is a list of designs; files[t] is the view turn t; top[t] is how far above the anchor the highest pixel is; flag[t] and star[t] are where the board draws the owner's flag and the HQ star (px from the anchor).",
+ "canvas": [
+  272,
+  352
+ ],
+ "anchor": [
+  136,
+  256
+ ],
+ "half_tile_px": 128,
+ "structures": {
+  "hq": [
+   {
+    "files": [
+     "hq_0_0.png",
+     "hq_0_1.png",
+     "hq_0_2.png",
+     "hq_0_3.png"
+    ],
+    "top": [
+     175,
+     160,
+     142,
+     158
+    ],
+    "flag": [
+     [
+      41.0,
+      -45.9
+     ],
+     [
+      10.2,
+      -20.3
+     ],
+     [
+      -41.0,
+      -35.6
+     ],
+     [
+      -10.2,
+      -61.2
+     ]
+    ],
+    "star": [
+     [
+      -5.1,
+      -78.2
+     ],
+     [
+      15.4,
+      -73.1
+     ],
+     [
+      5.1,
+      -62.9
+     ],
+     [
+      -15.4,
+      -68.0
+     ]
+    ]
+   }
+  ],
+  "factory": [
+   {
+    "files": [
+     "factory_0_0.png",
+     "factory_0_1.png",
+     "factory_0_2.png",
+     "factory_0_3.png"
+    ],
+    "top": [
+     136,
+     110,
+     113,
+     105
+    ],
+    "flag": [
+     [
+      5.1,
+      21.9
+     ],
+     [
+      -56.3,
+      -3.7
+     ],
+     [
+      -5.1,
+      -34.4
+     ],
+     [
+      56.3,
+      -8.8
+     ]
+    ]
+   }
+  ],
+  "yard": [
+   {
+    "files": [
+     "yard_0_0.png",
+     "yard_0_1.png",
+     "yard_0_2.png",
+     "yard_0_3.png"
+    ],
+    "top": [
+     56,
+     64,
+     58,
+     69
+    ],
+    "flag": [
+     [
+      -2.6,
+      34.0
+     ],
+     [
+      -74.2,
+      -4.4
+     ],
+     [
+      2.6,
+      -40.3
+     ],
+     [
+      74.2,
+      -1.9
+     ]
+    ]
+   },
+   {
+    "files": [
+     "yard_1_0.png",
+     "yard_1_1.png",
+     "yard_1_2.png",
+     "yard_1_3.png"
+    ],
+    "top": [
+     77,
+     107,
+     77,
+     62
+    ],
+    "flag": [
+     [
+      -2.6,
+      34.0
+     ],
+     [
+      -74.2,
+      -4.4
+     ],
+     [
+      2.6,
+      -40.3
+     ],
+     [
+      74.2,
+      -1.9
+     ]
+    ]
+   }
+  ],
+  "ruins": [
+   {
+    "files": [
+     "ruins_0_0.png",
+     "ruins_0_1.png",
+     "ruins_0_2.png",
+     "ruins_0_3.png"
+    ],
+    "top": [
+     99,
+     78,
+     102,
+     77
+    ]
+   },
+   {
+    "files": [
+     "ruins_1_0.png",
+     "ruins_1_1.png",
+     "ruins_1_2.png",
+     "ruins_1_3.png"
+    ],
+    "top": [
+     83,
+     66,
+     75,
+     83
+    ]
+   },
+   {
+    "files": [
+     "ruins_2_0.png",
+     "ruins_2_1.png",
+     "ruins_2_2.png",
+     "ruins_2_3.png"
+    ],
+    "top": [
+     77,
+     102,
+     88,
+     85
+    ]
+   }
+  ]
+ }
+}

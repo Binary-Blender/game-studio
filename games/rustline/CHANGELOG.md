@@ -3,6 +3,26 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.0
+
+The robots arrive, and the battlefield gets its sound.
+- **Modelled robots**: scavengers with scrap packs and grabbing claws, scout buggies,
+  heavy brawlers with big fists, tracked artillery, and the two commanders (Vell with a
+  crest and shoulder cannon, Grist with horns and a cleaver). Worn team paint, rust and
+  glowing eyes. They turn to face where they move and whom they fight.
+- **Modelled buildings**: the command bunker, the salvage works with its stack and crane,
+  scrap-heaped salvage yards and broken ruins, each seen from all four sides as you turn
+  the view. Flags and the headquarters' gold star show who holds what.
+- **Effects**: muzzle flashes, sparks, and artillery shells that arc across the map and
+  land before their target blows up. The ground has pebbles, cracks, scrub and rock
+  layers in the cliffs.
+- **Sound**: servo footsteps, buggy engines and grinding treads; cannon hits, artillery
+  whistles and explosions; capture ratchets and chimes, scrap clinks when your income
+  comes in, the factory building, Overclock powering up, a horn for each side's turn, and
+  victory and defeat. Volume sliders for master, music and effects are in Settings.
+  Music comes later (the owner's).
+- **A new Arcade cover**: the two sides facing off at the river.
+
 ## 0.1.1
 
 From the first playtest: what you're fighting for is now clear.

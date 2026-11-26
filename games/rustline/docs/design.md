@@ -132,7 +132,8 @@ health, a stronger ability). A destroyed commander loses the mission.
 
 ## Art direction
 A miniature wargame table: chunky Blender robots at about a tile's size, rendered from
-eight headings (as Iron East's trains); isometric terrain blocks with visible height
+the four headings a unit can move along (a grid has no diagonals, so eight would never
+show); worn team paint with rust patches; isometric terrain blocks with visible height
 steps; a rust, ochre and slate palette with your units in teal and the enemy in red-orange
 (always also told apart by shape: a team flag on each unit). Effects in code: a lunge,
 muzzle flashes, sparks, smoke, a damage number. Inspired by miniature wargames and

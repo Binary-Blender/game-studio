@@ -1,0 +1,164 @@
+{
+ "_comment": "Made by art_src/robots.py. canvas/anchor/half_tile_px place each sprite on the board (the anchor is the point under the robot's centre, on the tile top). units[type][side].files[k] faces heading k (k x 90 degrees from board +x toward board +y); top[k] is how far above the anchor the highest pixel is.",
+ "canvas": [
+  240,
+  288
+ ],
+ "anchor": [
+  120,
+  216
+ ],
+ "half_tile_px": 128,
+ "units": {
+  "scavenger": [
+   {
+    "files": [
+     "scavenger_0_0.png",
+     "scavenger_0_1.png",
+     "scavenger_0_2.png",
+     "scavenger_0_3.png"
+    ],
+    "top": [
+     71,
+     78,
+     70,
+     69
+    ]
+   },
+   {
+    "files": [
+     "scavenger_1_0.png",
+     "scavenger_1_1.png",
+     "scavenger_1_2.png",
+     "scavenger_1_3.png"
+    ],
+    "top": [
+     71,
+     78,
+     70,
+     69
+    ]
+   }
+  ],
+  "scout": [
+   {
+    "files": [
+     "scout_0_0.png",
+     "scout_0_1.png",
+     "scout_0_2.png",
+     "scout_0_3.png"
+    ],
+    "top": [
+     72,
+     65,
+     56,
+     56
+    ]
+   },
+   {
+    "files": [
+     "scout_1_0.png",
+     "scout_1_1.png",
+     "scout_1_2.png",
+     "scout_1_3.png"
+    ],
+    "top": [
+     72,
+     65,
+     56,
+     56
+    ]
+   }
+  ],
+  "brawler": [
+   {
+    "files": [
+     "brawler_0_0.png",
+     "brawler_0_1.png",
+     "brawler_0_2.png",
+     "brawler_0_3.png"
+    ],
+    "top": [
+     100,
+     100,
+     94,
+     94
+    ]
+   },
+   {
+    "files": [
+     "brawler_1_0.png",
+     "brawler_1_1.png",
+     "brawler_1_2.png",
+     "brawler_1_3.png"
+    ],
+    "top": [
+     100,
+     100,
+     94,
+     94
+    ]
+   }
+  ],
+  "artillery": [
+   {
+    "files": [
+     "artillery_0_0.png",
+     "artillery_0_1.png",
+     "artillery_0_2.png",
+     "artillery_0_3.png"
+    ],
+    "top": [
+     56,
+     56,
+     96,
+     96
+    ]
+   },
+   {
+    "files": [
+     "artillery_1_0.png",
+     "artillery_1_1.png",
+     "artillery_1_2.png",
+     "artillery_1_3.png"
+    ],
+    "top": [
+     56,
+     56,
+     96,
+     96
+    ]
+   }
+  ],
+  "commander": [
+   {
+    "files": [
+     "commander_0_0.png",
+     "commander_0_1.png",
+     "commander_0_2.png",
+     "commander_0_3.png"
+    ],
+    "top": [
+     128,
+     120,
+     112,
+     119
+    ]
+   },
+   {
+    "files": [
+     "commander_1_0.png",
+     "commander_1_1.png",
+     "commander_1_2.png",
+     "commander_1_3.png"
+    ],
+    "top": [
+     123,
+     123,
+     118,
+     118
+    ]
+   }
+  ]
+ }
+}
