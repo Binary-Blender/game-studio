@@ -37,6 +37,7 @@ func run(t) -> void:
 	t.check(not audio.play("income"), "the same sound again straight away is skipped (its min gap)")
 	OS.delay_msec(120)
 	t.check(audio.play("income"), "after its gap it plays again")
+	OS.delay_msec(200)   # past move_treads' gap, in case an earlier test just played it
 	t.check(audio.play("move_treads", 0.9), "a sound can be pitched")
 
 	# Volume settings drive the buses; 0 mutes.
