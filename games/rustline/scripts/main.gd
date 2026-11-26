@@ -1,6 +1,6 @@
 extends Node
-## Rustline's screens: the title (scripts/ui/title.gd), the campaign (scripts/ui/campaign.gd)
-## and the battle (scripts/game.gd), and the keyboard shortcuts (Esc: step back, the menu,
+## Rustline's screens: the title (scripts/ui/title.gd), the campaign (scripts/ui/campaign.gd),
+## the skirmish screen (scripts/ui/skirmish.gd) and the battle (scripts/game.gd), and the keyboard shortcuts (Esc: step back, the menu,
 ## back to the title, or quit from the title; F11: fullscreen; Space: end turn; Z: undo a
 ## move; Q and E: turn the view). Each shortcut has an on-screen button.
 ##
@@ -9,11 +9,15 @@ extends Node
 ## their own folder, never the player's.
 ##   --demo-play=ROUNDS     start a battle; the AI plays both sides that many rounds first
 ##                          (0: a fresh battle)
-##   --demo-mission=ID      that battle is this campaign mission (else the skirmish)
+##   --demo-mission=ID      that battle is this campaign mission (else a skirmish)
+##   --demo-size=SIZE       a skirmish on small|medium|large|outpost (else Outpost), with
+##   --demo-style=STYLE     river|ridges|ruins|mixed, --demo-seed=N and
+##   --demo-difficulty=D    calm|standard|hard; the demo's top fives get sample scores
 ##   --demo-screen=game|select|forecast|build|pause|briefing|settings|over|lost|live
 ##                          what to show (live: the AI plays both sides in real time);
 ##                          without --demo-play, "cover" shows the logo for the Arcade cover
-##                          and "campaign" the campaign screen
+##                          and "campaign" the campaign screen, "skirmish" the skirmish
+##                          screen
 ##   --demo-won=N           the campaign with its first N missions won (demo saves only)
 ##   --demo-turn=N          turn the view N quarters
 ##   --demo-zoom=Z          zoom (1 to 3)
@@ -22,11 +26,14 @@ extends Node
 
 const Title := preload("res://scripts/ui/title.gd")
 const Campaign := preload("res://scripts/ui/campaign.gd")
+const Skirmish := preload("res://scripts/ui/skirmish.gd")
 const Game := preload("res://scripts/game.gd")
 const Art := preload("res://scripts/art.gd")
 const DB := preload("res://scripts/db.gd")
 
 var screen: Control
+## The skirmish screen's last choices, so it comes back as it was left.
+var skirmish_choices := {}
 ## --bench: seconds left to measure, and what's been measured (stack/05-performance.md).
 var _bench_left := 0.0
 var _bench_warmup := 1.0
@@ -40,12 +47,16 @@ func _ready() -> void:
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.get("text", "") == "large":
 		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved
-	if args.has("play") or args.has("won") or args.get("screen", "") == "campaign":
+	if args.has("play") or args.has("won") or args.get("screen", "") in ["campaign", "skirmish"]:
 		var saves: Node = get_tree().root.get_node("Saves")
 		saves.path = "user://demo_saves/battle.json"
 		saves.campaign_path = "user://demo_saves/campaign.json"
+		saves.skirmish_path = "user://demo_saves/skirmish.json"
 		saves.load_saves()
 		saves.reset_campaign()
+		saves.reset_scores()
+		if args.has("size"):
+			_demo_scores(str(args.size))
 		var all := DB.missions()
 		for i in mini(int(float(args.get("won", "0"))), all.size()):
 			var m: Dictionary = all[i].mission
@@ -55,7 +66,7 @@ func _ready() -> void:
 		if mission != "" and not DB.mission(mission).is_empty():
 			start_mission(mission, _commander_for(mission), false)
 		else:
-			show_game({}, false)
+			start_skirmish(_demo_skirmish(args), false)
 		screen.demo(int(float(args.play)), str(args.get("screen", "game")))
 		if args.has("turn"):
 			screen.board.turn_view(int(float(args.turn)))
@@ -67,6 +78,9 @@ func _ready() -> void:
 			screen.cover_mode()
 		elif args.get("screen", "") == "campaign":
 			show_campaign(str(args.get("mission", "")))
+		elif args.get("screen", "") == "skirmish":
+			skirmish_choices = _demo_skirmish(args)
+			show_skirmish()
 	_bench_left = float(args.get("bench", "0"))
 
 
@@ -118,6 +132,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				screen.cancel()
 			else:
 				screen.toggle_pause()
+		elif screen is Skirmish:
+			skirmish_choices = screen.settings()   # as Back does
+			show_title()
 		elif screen is Campaign:
 			show_title()
 		else:
@@ -145,8 +162,8 @@ func _on_title_choice(action: String) -> void:
 				show_game(saves.data.battle.duplicate(true))
 		"campaign":
 			show_campaign()
-		_:
-			show_game({})
+		"skirmish":
+			show_skirmish()
 
 
 ## The campaign screen, with `mission` picked (else the furthest one open).
@@ -157,6 +174,36 @@ func show_campaign(mission := "") -> void:
 		screen.select(mission)
 	screen.start_requested.connect(start_mission.bind(true))
 	screen.back_requested.connect(show_title)
+
+
+## The skirmish screen, with the choices it was left with.
+func show_skirmish() -> void:
+	var next := Skirmish.new()
+	next.configure(skirmish_choices)
+	_swap(next)
+	get_tree().root.get_node("Audio").play_music("theme")
+	screen.start_requested.connect(start_skirmish.bind(true))
+	screen.back_requested.connect(func() -> void:
+		skirmish_choices = screen.settings()
+		show_title())
+
+
+## A skirmish afresh (docs/skirmish.md): `settings` {"seed", "size" (or "outpost"), "style",
+## "difficulty", "commander"}; the map made from the seed (Outpost from its file), the
+## player's commander at the rank the campaign gave them, Grist at the difficulty's rank.
+func start_skirmish(settings: Dictionary, brief := true) -> void:
+	skirmish_choices = settings.duplicate()
+	var commander := str(settings.get("commander", "vell"))
+	var difficulty := str(settings.get("difficulty", "standard"))
+	if not difficulty in DB.DIFFICULTIES:
+		difficulty = "standard"
+	var size := str(settings.get("size", "outpost"))
+	var outpost := not size in DB.SKIRMISH_SIZES or size == "outpost"
+	var kept := {"seed": 0 if outpost else int(settings.get("seed", 0)), "size": "outpost" if outpost else size,
+		"style": "" if outpost else str(settings.get("style", "mixed")), "difficulty": difficulty}
+	var rank: int = get_tree().root.get_node("Saves").rank(commander)
+	var options := {"commanders": [commander, "grist"], "ranks": [rank, int(DB.difficulty(difficulty).rank)], "skirmish": kept}
+	show_game({}, brief, DB.skirmish_map(int(kept.seed), str(kept.size), str(kept.style)), options)
 
 
 ## A campaign mission afresh: its map, `commander` at the rank they've earned, and the
@@ -181,8 +228,9 @@ func _commander_for(mission: String) -> String:
 
 
 ## A new battle (not a restart) opens with the briefing: what to do to win. A saved one
-## comes back with its map, commanders and mission.
-func show_game(saved: Dictionary, brief := true, map := Game.SKIRMISH_MAP, options := {}) -> void:
+## comes back with its map (a skirmish's made again from its seed), commanders and
+## mission. `map` is a map id or a map itself.
+func show_game(saved: Dictionary, brief := true, map: Variant = Game.SKIRMISH_MAP, options := {}) -> void:
 	_swap(Game.new())
 	get_tree().root.get_node("Audio").play_music("battle")
 	screen.start(saved, map, options)
@@ -199,7 +247,15 @@ func _on_game_finished(action: String, game: Game) -> void:
 			if mission != "" and not DB.mission(mission).is_empty():
 				start_mission(mission, str(game.battle.commanders[0]), false)
 			else:
-				show_game({}, false)
+				start_skirmish(game.skirmish_settings(), false)
+		"new_map":
+			# A skirmish with the same choices on another seed (Play again, New map).
+			get_tree().root.get_node("Saves").forget_battle()
+			var settings := game.skirmish_settings()
+			var before := int(settings.seed)
+			while int(settings.seed) == before and str(settings.size) != "outpost":
+				settings.seed = randi_range(1, Skirmish.MAX_SEED)
+			start_skirmish(settings)
 		"next":
 			var next := DB.next_mission(mission)
 			# A mission that lets the player choose a commander opens on the campaign screen.
@@ -220,6 +276,22 @@ func _swap(next: Control) -> void:
 	add_child(screen)
 
 
+## --demo-size and friends: a skirmish's settings (Outpost without --demo-size).
+func _demo_skirmish(args: Dictionary) -> Dictionary:
+	var out := {"seed": int(float(args.get("seed", "1"))), "size": str(args.get("size", "outpost")),
+		"style": str(args.get("style", "mixed")), "difficulty": str(args.get("difficulty", "standard")), "commander": "vell"}
+	return out
+
+
+## Sample scores in the demo's top five for `size`, so the end card's table has company.
+func _demo_scores(size: String) -> void:
+	var saves: Node = get_tree().root.get_node("Saves")
+	var samples := [[2150, 11, 2, "hard", "ridges"], [1480, 14, 4, "standard", "river"], [1215, 15, 5, "standard", "ruins"], [640, 19, 6, "calm", "mixed"]]
+	for s: Array in samples:
+		saves.record_skirmish(size, {"score": s[0], "rounds": s[1], "lost": s[2], "difficulty": s[3],
+			"style": "" if size == "outpost" else s[4], "seed": 1000 + int(s[0]), "commander": "vell", "date": "2026-11-20"})
+
+
 ## Reads --demo-* arguments; anything else (or malformed) is ignored.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out := {}
@@ -229,9 +301,9 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"play", "bench", "turn", "zoom", "won":
+			"play", "bench", "turn", "zoom", "won", "seed":
 				if value.is_valid_float():
 					out[key] = value
-			"screen", "text", "mission":
+			"screen", "text", "mission", "size", "style", "difficulty":
 				out[key] = value
 	return out

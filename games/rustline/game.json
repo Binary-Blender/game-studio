@@ -4,7 +4,7 @@
   "tagline": "Command salvaged war machines across a ruined frontier.",
   "description": "Turn-based tactics on a ruined frontier. Command a company of salvaged war machines against a rival warlord: move on an isometric battlefield where height and cover matter, see exactly what every attack will do before you make it, capture salvage yards for scrap and build new units at your factories. Lose your commander and the battle is lost. Played entirely with the mouse.",
   "developer": "Binary Blender",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "cover": "cover.png",
   "exe": "Rustline.exe",
   "accent": "#e0812f"

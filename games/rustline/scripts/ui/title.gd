@@ -1,7 +1,7 @@
 extends Control
 ## The title screen: the battlefield as a backdrop, the logo, Continue (when a battle is
-## in progress), Campaign, Skirmish (a battle on the Outpost; asks before replacing one in
-## progress), Settings, Fullscreen and Quit.
+## in progress), Campaign, Skirmish (the skirmish screen: a map from a seed, for a
+## score), Settings, Fullscreen and Quit.
 
 ## "continue", "campaign" or "skirmish"
 signal chosen(action: String)
@@ -18,7 +18,6 @@ var continue_button: Button
 var campaign_button: Button
 var skirmish_button: Button
 var _board: Board
-var _confirming := false
 var _logo: Label
 var _tagline: Label
 var _veil: ColorRect
@@ -77,8 +76,8 @@ func _ready() -> void:
 	campaign_button.pressed.connect(func() -> void: chosen.emit("campaign"))
 	column.add_child(campaign_button)
 	skirmish_button = Style.button("Skirmish", Vector2(380, 56))
-	skirmish_button.tooltip_text = "One battle on the Outpost, Vell against Grist"
-	skirmish_button.pressed.connect(_on_skirmish)
+	skirmish_button.tooltip_text = "One battle against the AI on a map made from a seed, for a score"
+	skirmish_button.pressed.connect(func() -> void: chosen.emit("skirmish"))
 	column.add_child(skirmish_button)
 	var settings := Style.button("Settings", Vector2(380, 56))
 	settings.pressed.connect(_open_settings)
@@ -106,27 +105,18 @@ func _fit() -> void:
 		_board.fit(Rect2(Vector2.ZERO, size))
 
 
-## "Continue  (round 3)", or for a mission "Continue Salvage Rights  (round 3)".
+## "Continue Medium river  (round 3)", or for a mission "Continue Salvage Rights
+## (round 3)".
 func _continue_text() -> String:
 	var saves: Node = get_tree().root.get_node("Saves")
 	var round_text := "(round %d)" % int(saves.data.battle.round)
 	var mission := DB.mission(saves.battle_mission())
-	if mission.is_empty():
-		return "Continue  " + round_text
-	return "Continue %s  %s" % [str(mission.get("title", "")), round_text]
-
-
-## Skirmish: straight away if there's no battle in progress; otherwise the button asks
-## once first.
-func _on_skirmish() -> void:
-	var saves: Node = get_tree().root.get_node("Saves")
-	if saves.has_battle() and not _confirming:
-		_confirming = true
-		skirmish_button.text = "Yes, start over"
-		skirmish_button.tooltip_text = "Your battle in progress will be replaced"
-		continue_button.text = "No, continue my battle"
-		return
-	chosen.emit("skirmish")
+	if not mission.is_empty():
+		return "Continue %s  %s" % [str(mission.get("title", "")), round_text]
+	var settings: Variant = saves.data.battle.get("skirmish", {})
+	if settings is Dictionary and not settings.is_empty():
+		return "Continue %s  %s" % [DB.skirmish_title(settings), round_text]
+	return "Continue  " + round_text
 
 
 func _open_settings() -> void:

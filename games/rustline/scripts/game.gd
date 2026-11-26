@@ -9,9 +9,10 @@ extends Control
 ## tile to move there or a red enemy to move next to it and attack, then act. The enemy's
 ## turn plays itself, one action at a time, each one animated.
 
-## What the player chose to do next: "title", "restart" (this battle afresh: Fight again,
-## Try again, the menu's Restart), "campaign" (the campaign screen) or "next" (the next
-## mission).
+## What the player chose to do next: "title", "restart" (this battle afresh: Same map,
+## Try again, the menu's Restart), "campaign" (the campaign screen), "next" (the next
+## mission) or "new_map" (a skirmish with the same choices on a new seed: Play again,
+## New map).
 signal finished(action: String)
 
 const Battle := preload("res://scripts/rules/battle.gd")
@@ -20,11 +21,14 @@ const Board := preload("res://scripts/board.gd")
 const Art := preload("res://scripts/art.gd")
 const DB := preload("res://scripts/db.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Skirmish := preload("res://scripts/ui/skirmish.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 
 const TOP_BAR := 64.0
-## The skirmish's map.
+## The classic skirmish's map.
 const SKIRMISH_MAP := "outpost"
+## A skirmish saved before 0.5 (or set up without settings): Outpost at Standard.
+const CLASSIC := {"seed": 0, "size": "outpost", "style": "", "difficulty": "standard"}
 ## Seconds between the enemy's actions, at normal speed.
 const ENEMY_PAUSE := 0.35
 ## How long the AI may think in one frame (it carries on next frame), so a frame never
@@ -36,8 +40,11 @@ var board: Board
 ## The map this battle is on (data/maps/<id>.json) and the options it was set up with
 ## (Battle.setup()), for --demo-screen=live's next battle.
 var map_id := SKIRMISH_MAP
+var _map := {}
 var _options := {}
-## A won mission's record (Saves.record_win()): its grade, unlocks and rank gained.
+## A won mission's record (Saves.record_win()): its grade, unlocks and rank gained. A won
+## skirmish's: {"score": Saves.skirmish_score()'s parts, "rank": its place in the top
+## five (0 if none), "key": the size or "outpost"}.
 var result := {}
 var enemy_ai := AI.new()
 ## The AI playing the player's side too (--demo-screen=live), or null.
@@ -82,15 +89,26 @@ var _toast_left := 0.0
 var _hold_hover := false
 
 
-## A new battle on `map` with Battle.setup()'s `options` (commanders, ranks, mission), or
-## a saved one (on the map it names) when `saved` isn't empty.
-func start(saved: Dictionary, map := SKIRMISH_MAP, options := {}) -> void:
-	map_id = str(saved.get("map", map)) if not saved.is_empty() else map
+## A new battle on `map` (an id, or a map itself) with Battle.setup()'s `options`
+## (commanders, ranks, mission, skirmish), or a saved one (on the map it names, or a
+## skirmish's made again from its seed) when `saved` isn't empty.
+func start(saved: Dictionary, map: Variant = SKIRMISH_MAP, options := {}) -> void:
+	if not saved.is_empty():
+		_map = saved_map(saved)
+	elif map is Dictionary:
+		_map = map
+	else:
+		_map = DB.map(str(map))
+	map_id = str(_map.get("id", SKIRMISH_MAP))
 	_options = options
 	battle = Battle.new()
-	battle.setup(DB.map(map_id), DB.rules(), options)
+	battle.setup(_map, DB.rules(), options)
 	if not saved.is_empty():
 		battle.from_dict(saved)
+	if battle.mission == "" and battle.skirmish.is_empty():
+		battle.skirmish = CLASSIC.duplicate()
+	if not battle.skirmish.is_empty():
+		enemy_ai.caution = float(DB.difficulty(str(battle.skirmish.get("difficulty", ""))).caution)
 	_seen_events = battle.events.size()
 	_build()
 	_after_change()
@@ -100,6 +118,24 @@ func start(saved: Dictionary, map := SKIRMISH_MAP, options := {}) -> void:
 		_save()
 	else:
 		_begin_enemy_turn()
+
+
+## The map a saved battle was on: a skirmish's made again from its seed, size and style
+## (the generator makes the same map every time), else data/maps/<id>.json.
+static func saved_map(saved: Dictionary) -> Dictionary:
+	var settings: Variant = saved.get("skirmish", {})
+	if str(saved.get("map", "")) == "skirmish" and settings is Dictionary and not settings.is_empty():
+		return DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")))
+	return DB.map(str(saved.get("map", SKIRMISH_MAP)))
+
+
+## This skirmish's choices, for playing it again: {"seed", "size", "style", "difficulty",
+## "commander"}.
+func skirmish_settings() -> Dictionary:
+	var out := CLASSIC.duplicate() if battle.skirmish.is_empty() else battle.skirmish.duplicate()
+	out.seed = int(out.get("seed", 0))
+	out.commander = str(battle.commanders[0])
+	return out
 
 
 func _build() -> void:
@@ -698,7 +734,7 @@ func _auto_step() -> void:
 	_after_change()
 	_enemy_wait = 0.15
 	if battle.state != "playing":
-		battle.setup(DB.map(map_id), DB.rules(), _options)
+		battle.setup(_map, DB.rules(), _options)
 		board.reset_battle()
 		_seen_events = 0
 		_after_change()
@@ -724,10 +760,20 @@ func _after_change() -> void:
 
 
 func _record_result() -> void:
-	get_tree().root.get_node("Saves").forget_battle()
+	var saves: Node = get_tree().root.get_node("Saves")
+	saves.forget_battle()
 	var m := mission_data()
-	if battle.winner == 0 and not m.is_empty() and result.is_empty():
-		result = get_tree().root.get_node("Saves").record_win(m, battle.commanders[0], battle.round_number, int(battle.lost[0]))
+	if battle.winner != 0 or not result.is_empty():
+		return
+	if not m.is_empty():
+		result = saves.record_win(m, battle.commanders[0], battle.round_number, int(battle.lost[0]))
+	elif not battle.skirmish.is_empty():
+		var key := str(battle.skirmish.get("size", "outpost"))
+		var difficulty := str(battle.skirmish.get("difficulty", "standard"))
+		var score: Dictionary = saves.skirmish_score(key, difficulty, battle.round_number, int(battle.lost[1]), int(battle.lost[0]), battle.buildings_of(0))
+		var place: int = saves.record_skirmish(key, {"score": int(score.score), "rounds": battle.round_number, "lost": int(battle.lost[0]),
+			"difficulty": difficulty, "style": str(battle.skirmish.get("style", "")), "seed": int(battle.skirmish.get("seed", 0)), "commander": str(battle.commanders[0])})
+		result = {"score": score, "rank": place, "key": key}
 
 
 ## Turns the battle's new events into animations and words.
@@ -815,7 +861,7 @@ func _label_actions() -> void:
 
 
 func _label_speed() -> void:
-	_speed_button.text = "Fast enemy" if fast_enemy else "Calm enemy"
+	_speed_button.text = "Fast enemy" if fast_enemy else "Steady enemy"
 
 
 # --- words ------------------------------------------------------------------------------------
@@ -1054,7 +1100,8 @@ func show_briefing() -> void:
 	var m := mission_data()
 	if m.is_empty():
 		column.add_child(Style.label("Defeat %s's raiders" % _name(1), 40, Style.TEAM[0], true))
-		column.add_child(Style.label("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.", 20, Style.MUTED))
+		for line: String in skirmish_lines():
+			column.add_child(Style.label(line, 20, Style.MUTED))
 	else:
 		column.add_child(Style.label(str(m.get("title", "")), 40, Style.TEAM[0], true))
 		column.add_child(_paragraph(str(m.get("briefing", "")), 20, Style.TEXT, 820))
@@ -1070,6 +1117,21 @@ func show_briefing() -> void:
 	row.custom_minimum_size = Vector2(0, 76)
 	row.add_child(begin)
 	column.add_child(row)
+
+
+## The skirmish's map, difficulty and how it scores, for the briefing.
+func skirmish_lines() -> Array:
+	var settings := skirmish_settings()
+	var size := str(settings.size)
+	var d := DB.difficulty(str(settings.difficulty))
+	var out := []
+	if size == "outpost":
+		out.append("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.")
+	else:
+		out.append("%s: a %s map, %d × %d, from seed %d." % [DB.skirmish_title(settings), size, battle.width, battle.height, int(settings.seed)])
+	out.append("Enemy: %s (%s at rank %d).   Par: %d rounds." % [str(d.name), _name(1), int(battle.ranks[1]), int(DB.SKIRMISH_PAR.get(size, 14))])
+	out.append("Score: win fast, destroy their machines, keep yours and hold buildings.")
+	return out
 
 
 func _show_end() -> void:
@@ -1096,13 +1158,7 @@ func _show_end() -> void:
 	column.add_child(Style.label("Victory" if won else "Defeat", 52, Style.GOLD if won else Style.BAD, true))
 	column.add_child(Style.label(end_reason(), 22))
 	if m.is_empty():
-		column.add_child(Style.label("Rounds: %d  ·  units lost: %d  ·  enemy destroyed: %d" % [battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
-		var again := Style.primary("Fight again", Vector2(320, 60))
-		again.pressed.connect(func() -> void: finished.emit("restart"))
-		column.add_child(again)
-		var title := Style.button("Title screen", Vector2(320, 52))
-		title.pressed.connect(func() -> void: finished.emit("title"))
-		column.add_child(title)
+		_skirmish_end(column, won)
 		return
 	var par: Dictionary = m.get("par", {})
 	if won:
@@ -1136,6 +1192,89 @@ func _show_end() -> void:
 	var back := Style.button("Campaign", Vector2(220, 60))
 	back.pressed.connect(func() -> void: finished.emit("campaign"))
 	buttons.add_child(back)
+
+
+## A skirmish's end card: on a win the score, its parts and the top five (the new entry
+## in gold), then Play again (a new seed), Same map and Title; on a loss Try again (the
+## same map), New map and Title. Outpost has one map: Play again and Try again replay it.
+func _skirmish_end(column: VBoxContainer, won: bool) -> void:
+	var settings := skirmish_settings()
+	var outpost := str(settings.size) == "outpost"
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	if not won:
+		column.add_child(Style.label("%s  ·  rounds %d  ·  units lost %d  ·  enemy destroyed %d" % [DB.skirmish_title(settings), battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
+		column.add_child(Style.label("A loss scores nothing.", 20, Style.MUTED))
+		column.add_child(buttons)
+		var again := Style.primary("Try again", Vector2(240, 60))
+		again.tooltip_text = "The same map again"
+		again.pressed.connect(func() -> void: finished.emit("restart"))
+		buttons.add_child(again)
+		if not outpost:
+			var other := Style.button("New map", Vector2(200, 60))
+			other.tooltip_text = "Same choices, another seed"
+			other.pressed.connect(func() -> void: finished.emit("new_map"))
+			buttons.add_child(other)
+		_title_button(buttons)
+		return
+	var score: Dictionary = result.get("score", {})
+	var place := int(result.get("rank", 0))
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	column.add_child(top)
+	top.add_child(Style.label("Score %s" % Style.thousands(int(score.get("score", 0))), 40, Style.GOLD, true))
+	var where := Style.label(("New best" if place == 1 else "%s in the top five" % _ordinal(place)) if place > 0 else "Not in the top five this time", 22, Style.GOOD if place > 0 else Style.MUTED, true)
+	where.size_flags_vertical = SIZE_SHRINK_CENTER
+	top.add_child(where)
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 32)
+	column.add_child(halves)
+	var parts := GridContainer.new()
+	parts.columns = 2
+	parts.add_theme_constant_override("h_separation", 24)
+	parts.add_theme_constant_override("v_separation", 2)
+	halves.add_child(parts)
+	var lines := [
+		["A win", int(score.get("base", 0))],
+		["Rounds %d (par %d)" % [battle.round_number, int(score.get("par", 0))], int(score.get("rounds", 0))],
+		["Enemy destroyed %d" % battle.lost[1], int(score.get("destroyed", 0))],
+		["Units lost %d" % battle.lost[0], int(score.get("lost", 0))],
+		["Buildings held %d" % battle.buildings_of(0), int(score.get("held", 0))],
+	]
+	for line: Array in lines:
+		parts.add_child(Style.label(str(line[0]), 20, Style.TEXT))
+		var points := Style.label(("+" if int(line[1]) > 0 else "") + Style.thousands(int(line[1])) if int(line[1]) != 0 else "0", 20, Style.BAD if int(line[1]) < 0 else Style.TEXT, true)
+		points.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		parts.add_child(points)
+	parts.add_child(Style.label("× %s (%s)" % [str(DB.difficulty(str(settings.difficulty)).name), str(score.get("factor", 1.0))], 20, Style.MUTED))
+	parts.add_child(Control.new())
+	var table := VBoxContainer.new()
+	table.add_theme_constant_override("separation", 4)
+	halves.add_child(table)
+	table.add_child(Style.label("Top five: %s" % ("Outpost" if outpost else str(settings.size).capitalize() + " maps"), 20, Style.GOLD, true))
+	table.add_child(Skirmish.top_table(get_tree().root.get_node("Saves").top_scores(str(result.get("key", settings.size))), place))
+	column.add_child(buttons)
+	var again := Style.primary("Play again", Vector2(240, 60))
+	again.tooltip_text = "The same choices on a new map" if not outpost else "The Outpost again"
+	again.pressed.connect(func() -> void: finished.emit("restart" if outpost else "new_map"))
+	buttons.add_child(again)
+	if not outpost:
+		var same := Style.button("Same map", Vector2(200, 60))
+		same.tooltip_text = "This map again (seed %d)" % int(settings.seed)
+		same.pressed.connect(func() -> void: finished.emit("restart"))
+		buttons.add_child(same)
+	_title_button(buttons)
+
+
+func _title_button(row: HBoxContainer) -> void:
+	var title := Style.button("Title", Vector2(180, 60))
+	title.pressed.connect(func() -> void: finished.emit("title"))
+	row.add_child(title)
+
+
+static func _ordinal(n: int) -> String:
+	return ["", "1st", "2nd", "3rd", "4th", "5th"][clampi(n, 0, 5)]
 
 
 func end_reason() -> String:

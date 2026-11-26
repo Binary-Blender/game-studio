@@ -3,6 +3,22 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.5.0
+
+Skirmish: endless battles on new maps, for a score.
+- **Skirmish screen**: pick a map size (small, medium, large) and style (river, ridges,
+  ruins or mixed), or the classic Outpost; your commander (Vell, or anyone the campaign
+  has unlocked, at their campaign rank); and the enemy: Calm, Standard or Hard. Every map
+  is made from a seed: roll a new one or type one in to share it. A preview shows the map
+  before you start.
+- **Fair maps**: each one mirrored so neither side has the better ground, with roads
+  between the bases, yards to fight over, and a middle factory pair on bigger maps.
+- **Scores**: a win scores for speed, enemy machines destroyed, your losses and the
+  buildings you hold, times the difficulty; each map size keeps a dated top five.
+  Then Play again, Same map, or Try again after a loss.
+- A skirmish in progress continues from the title like any battle.
+- The enemy-speed button now reads Steady / Fast enemy.
+
 ## 0.4.0
 
 The campaign begins: act one, The Rust Frontier, and four commanders.

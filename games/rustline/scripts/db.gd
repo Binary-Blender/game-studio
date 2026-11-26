@@ -1,9 +1,26 @@
 extends RefCounted
 ## Rustline's data: the rules (data/rules.json), the maps (data/maps/*.json) and the
-## campaign (data/campaign.json), read once. Tests may point `campaign_path` at a fixture
-## (then call forget_campaign()).
+## campaign (data/campaign.json), read once; the skirmish's choices (docs/skirmish.md) and
+## its maps, made from a seed by scripts/rules/mapgen.gd. Tests may point `campaign_path`
+## at a fixture (then call forget_campaign()).
 
 static var campaign_path := "res://data/campaign.json"
+const MAPGEN_PATH := "res://scripts/rules/mapgen.gd"
+const Mapgen := preload("res://scripts/rules/mapgen.gd")
+
+## The skirmish's map sizes (then the classic map, Outpost), in the order the screen shows
+## them, with their par rounds for the score.
+const SKIRMISH_SIZES := ["small", "medium", "large", "outpost"]
+const SKIRMISH_PAR := {"small": 12, "medium": 16, "large": 20, "outpost": 14}
+const SKIRMISH_DIMS := {"small": 12, "medium": 16, "large": 20, "outpost": 14}
+const SKIRMISH_STYLES := ["river", "ridges", "ruins", "mixed"]
+## The enemy's difficulty: the AI's caution, the enemy commander's rank, the score factor.
+const DIFFICULTIES := ["calm", "standard", "hard"]
+const DIFFICULTY := {
+	"calm": {"name": "Calm", "caution": 0.8, "rank": 1, "factor": 0.6},
+	"standard": {"name": "Standard", "caution": 0.6, "rank": 1, "factor": 1.0},
+	"hard": {"name": "Hard", "caution": 0.45, "rank": 2, "factor": 1.5},
+}
 static var _rules := {}
 static var _maps := {}
 static var _campaign := {}
@@ -75,6 +92,27 @@ static func next_mission(id: String) -> String:
 ## A commander's rules (name, ability, ability_name, charge, about), or {}.
 static func commander(id: String) -> Dictionary:
 	return rules().get("commanders", {}).get(id, {})
+
+
+## A skirmish's map: Outpost from its file, else made from the seed (the same seed, size
+## and style always make the same map).
+static func skirmish_map(map_seed: int, size: String, style: String) -> Dictionary:
+	if size == "outpost" or not size in SKIRMISH_SIZES:
+		return map("outpost")
+	return Mapgen.generate(map_seed, size, style)
+
+
+## "Medium river", "Outpost": a skirmish's map in words.
+static func skirmish_title(settings: Dictionary) -> String:
+	var size := str(settings.get("size", "outpost"))
+	if size == "outpost":
+		return "Outpost"
+	return "%s %s" % [size.capitalize(), str(settings.get("style", "")).to_lower()]
+
+
+## A difficulty's numbers (Standard's for one that isn't known).
+static func difficulty(id: String) -> Dictionary:
+	return DIFFICULTY.get(id, DIFFICULTY.standard)
 
 
 static func _read(path: String) -> Dictionary:

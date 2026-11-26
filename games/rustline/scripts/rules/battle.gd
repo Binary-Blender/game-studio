@@ -34,6 +34,11 @@ var commanders := ["", ""]
 var ranks := [1, 1]
 ## The campaign mission this battle is ("" in a skirmish).
 var mission := ""
+## A skirmish's settings ({} otherwise): {"seed", "size", "style", "difficulty"}
+## (docs/skirmish.md). Kept in the save, so Continue remakes the same map from them.
+var skirmish := {}
+## map_digest() of the map this battle is on.
+var ground := 0
 ## The unit types this battle's factories build (the map's, else the rules').
 var buildable_types: Array = []
 ## The scrap each side began with (the map's, else the rules').
@@ -61,7 +66,8 @@ var _left := {}
 
 ## Sets up a new battle on a map. `options` (all optional): `commanders` [player id, enemy
 ## id] (else the map's), `ranks` [player, enemy] (1-3, else [1, 1]), `mission` (the
-## campaign mission's id, kept in the save).
+## campaign mission's id, kept in the save), `skirmish` (a skirmish's settings, kept in
+## the save).
 func setup(map_data: Dictionary, rules_data: Dictionary, options := {}) -> void:
 	rules = rules_data
 	map = map_data
@@ -96,6 +102,11 @@ func setup(map_data: Dictionary, rules_data: Dictionary, options := {}) -> void:
 	if given_ranks is Array and given_ranks.size() >= 2:
 		ranks = [clampi(int(given_ranks[0]), 1, MAX_RANK), clampi(int(given_ranks[1]), 1, MAX_RANK)]
 	mission = str(options.get("mission", ""))
+	var given_skirmish: Variant = options.get("skirmish", null)
+	skirmish = given_skirmish.duplicate(true) if given_skirmish is Dictionary else {}
+	# A fingerprint of the ground, so a save can tell if a later generator would make a
+	# different map from the same seed.
+	ground = map_digest(map)
 	buildable_types = _known_types(map.get("buildable", rules.buildable))
 	var start: Variant = map.get("starting_scrap", null)
 	if start is Array and start.size() >= 2:
@@ -796,7 +807,7 @@ func to_dict() -> Dictionary:
 		"lost": lost.duplicate(), "next_id": next_id,
 		"commanders": commanders.duplicate(), "ranks": ranks.duplicate(), "mission": mission,
 		"buildable": buildable_types.duplicate(), "starting_scrap": starting_scrap.duplicate(),
-		"guarded": guarded.duplicate(),
+		"guarded": guarded.duplicate(), "skirmish": skirmish.duplicate(true), "ground": ground,
 	}
 
 
@@ -827,9 +838,28 @@ static func valid_save(data: Variant) -> bool:
 		return false
 	if data.has("mission") and not data.mission is String:
 		return false
+	# 0.5's skirmish settings: optional, well formed when there; a generated map needs them.
+	if data.has("skirmish") and not valid_skirmish(data.skirmish):
+		return false
+	if str(data.map) == "skirmish" and not (data.get("skirmish") is Dictionary and not data.skirmish.is_empty()):
+		return false
 	if data.has("buildable") and not (data.buildable is Array and data.buildable.all(func(v: Variant) -> bool: return v is String)):
 		return false
 	return _number(data.scrap[0]) and _number(data.scrap[1]) and _number(data.side) and _number(data.round)
+
+
+## A skirmish's saved settings: {} (not a skirmish) or seed, size, style and difficulty.
+## A short fingerprint of a map's ground (tiles and heights).
+static func map_digest(map_data: Dictionary) -> int:
+	return hash(str(map_data.get("tiles", [])) + "|" + str(map_data.get("heights", [])))
+
+
+static func valid_skirmish(v: Variant) -> bool:
+	if not v is Dictionary:
+		return false
+	if v.is_empty():
+		return true
+	return _number(v.get("seed")) and v.get("size") is String and v.get("style") is String and v.get("difficulty") is String
 
 
 static func _number(v: Variant) -> bool:
@@ -879,6 +909,8 @@ func from_dict(data: Dictionary) -> void:
 	if saved_ranks.size() >= 2:
 		ranks = [clampi(int(saved_ranks[0]), 1, MAX_RANK), clampi(int(saved_ranks[1]), 1, MAX_RANK)]
 	mission = str(data.get("mission", mission))
+	if data.get("skirmish") is Dictionary:
+		skirmish = data.skirmish.duplicate(true)
 	if data.has("buildable"):
 		buildable_types = _known_types(data.buildable)
 	var saved_start: Array = data.get("starting_scrap", [])

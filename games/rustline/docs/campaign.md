@@ -84,8 +84,8 @@ act's `enemy_rank`, else 1. "New best" shows when a replay beats the earlier gra
 same grade, fewer rounds (then fewer losses) quietly replaces the record.
 
 ## Screens
-- **Title:** Continue (a battle in progress, as now), **Campaign**, **Skirmish** (Outpost,
-  as New battle is now), Settings, Fullscreen, Quit.
+- **Title:** Continue (a battle in progress, as now), **Campaign**, **Skirmish** (its own screen
+  since 0.5, docs/skirmish.md), Settings, Fullscreen, Quit.
 - **Campaign:** the act's title and line; its missions in order as cards (locked, open,
   or won with the best grade and rounds); picking an open or won mission shows its title
   and briefing, the commander (or a choice of the unlocked ones, with portraits, rank and
@@ -93,7 +93,7 @@ same grade, fewer rounds (then fewer losses) quietly replaces the record.
 - **Battle:** the briefing card shows the mission's title and briefing above the goals.
 - **End card:** a won mission shows the grade (and "New best" when it is), anything
   unlocked or a rank gained, and **Next mission** (if there is one) and **Campaign**. A
-  lost one offers **Try again** and **Campaign**. Skirmish keeps today's end card.
+  lost one offers **Try again** and **Campaign**. (Skirmish has its own end card, docs/skirmish.md.)
 
 ## Act one: The Rust Frontier
 Vell's salvage crew pushes into Grist's raider country. Each mission adds units to the

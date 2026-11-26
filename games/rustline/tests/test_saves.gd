@@ -2,12 +2,16 @@ extends RefCounted
 ## Saves: a battle survives saving and loading (with its mission), a damaged file falls
 ## back to the backup and is set aside (never deleted), and a finished battle isn't kept to
 ## continue. Campaign progress: grades (the best kept), missions opening in order, unlocks,
-## ranks after every two missions won, and damaged files.
+## ranks after every two missions won, and damaged files. A skirmish's settings in the
+## battle save; the skirmish score and the top fives (best first, the place returned,
+## damaged files).
 
 const Battle := preload("res://scripts/rules/battle.gd")
 const DB := preload("res://scripts/db.gd")
 const PATH := "user://test_saves/battle.json"
 const CAMPAIGN_PATH := "user://test_saves/campaign.json"
+const SKIRMISH_PATH := "user://test_saves/skirmish.json"
+const Saves := preload("res://autoload/saves.gd")
 const Screens := preload("res://tests/test_campaign_screens.gd")
 
 
@@ -57,10 +61,102 @@ func run(t) -> void:
 	back.setup(DB.map("outpost"), DB.rules())
 	back.from_dict(saves.data.battle)
 	t.check(back.mission == "t02" and back.commanders[0] == "mira" and back.ranks[0] == 2, "and loads back with its commander and rank")
+	# A skirmish keeps its settings (not its map); older saves and malformed ones.
+	var sk := Battle.new()
+	var settings := {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard"}
+	sk.setup(DB.skirmish_map(4242, "small", "ridges"), DB.rules(), {"commanders": ["vell", "grist"], "skirmish": settings})
+	t.check(sk.skirmish == settings and sk.to_dict().skirmish == settings, "a skirmish's settings are in to_dict()")
+	saves.save_battle(sk)
+	saves.load_saves()
+	t.check(saves.has_battle() and str(saves.data.battle.map) == "skirmish" and int(saves.data.battle.skirmish.seed) == 4242, "and in the save, with the map named skirmish")
+	var sk_back := Battle.new()
+	sk_back.setup(DB.skirmish_map(4242, "small", "ridges"), DB.rules())
+	sk_back.from_dict(saves.data.battle)
+	t.check(sk_back.skirmish.size == "small" and int(sk_back.skirmish.seed) == 4242 and sk_back.skirmish.difficulty == "hard", "from_dict() restores them")
+	var plain := Battle.new()
+	plain.setup(DB.map("outpost"), DB.rules())
+	var old := plain.to_dict()
+	t.check(plain.skirmish.is_empty() and Battle.valid_save(old), "a battle without settings saves {}")
+	old.erase("skirmish")
+	t.check(Battle.valid_save(old), "a save from before 0.5 (no skirmish) is valid")
+	var restored := Battle.new()
+	restored.setup(DB.map("outpost"), DB.rules())
+	restored.from_dict(old)
+	t.check(restored.skirmish.is_empty(), "and loads without settings")
+	var bad := sk.to_dict()
+	bad.skirmish = {"seed": "x", "size": "small", "style": "ridges", "difficulty": "hard"}
+	t.check(not Battle.valid_save(bad), "a malformed skirmish setting isn't loaded")
+	bad.skirmish = [1, 2]
+	t.check(not Battle.valid_save(bad), "nor a skirmish that isn't a dictionary")
+	bad.skirmish = {}
+	t.check(not Battle.valid_save(bad), "nor a generated map without the settings to remake it")
 	_clean()
 	saves.path = real_path
 	saves.load_saves()
+	_score(t)
+	_scores(t, saves)
 	await _campaign(t, saves)
+
+
+## The skirmish score (docs/skirmish.md).
+func _score(t) -> void:
+	var even := Saves.skirmish_score("medium", "standard", 16, 0, 0, 0)
+	t.check(int(even.score) == 1000 and int(even.par) == 16, "at par with nothing else: 1000")
+	var s := Saves.skirmish_score("medium", "standard", 10, 8, 3, 9)
+	t.check(int(s.rounds) == 360 and int(s.destroyed) == 200 and int(s.lost) == -120 and int(s.held) == 135 and int(s.score) == 1575, "6 rounds under par +360, 8 destroyed +200, 3 lost -120, 9 held +135 (%s)" % s)
+	t.check(int(Saves.skirmish_score("medium", "hard", 10, 8, 3, 9).score) == 2363, "Hard × 1.5, rounded")
+	t.check(int(Saves.skirmish_score("medium", "calm", 10, 8, 3, 9).score) == 945, "Calm × 0.6")
+	t.check(int(Saves.skirmish_score("small", "standard", 14, 0, 0, 0).score) == 880, "over par costs 60 a round (small's par 12)")
+	t.check(int(Saves.skirmish_score("large", "standard", 20, 0, 0, 0).par) == 20 and int(Saves.skirmish_score("outpost", "standard", 14, 0, 0, 0).score) == 1000, "par: large 20, Outpost 14")
+	t.check(int(Saves.skirmish_score("large", "calm", 60, 0, 10, 0).score) == 100, "never below 100")
+	t.check(int(Saves.skirmish_score("medium", "nonsense", 16, 0, 0, 0).score) == 1000, "an unknown difficulty scores as Standard")
+
+
+## The top fives: best first, five a key, the place returned, safe files.
+func _scores(t, saves: Node) -> void:
+	var real: String = saves.skirmish_path
+	saves.skirmish_path = SKIRMISH_PATH
+	saves.load_scores()
+	t.check(saves.top_scores("small").is_empty(), "no scores at first")
+	var places := []
+	for score: int in [1200, 900, 1500, 1200, 300, 2000]:
+		places.append(saves.record_skirmish("small", {"score": score, "rounds": 10, "lost": 2, "difficulty": "standard", "style": "river", "seed": score, "commander": "vell"}))
+	t.check(places == [1, 2, 1, 3, 5, 1], "each record returns its place (%s)" % [places])
+	var list: Array = saves.top_scores("small")
+	t.check(list.map(func(e: Dictionary) -> int: return int(e.score)) == [2000, 1500, 1200, 1200, 900], "five kept, best first (%s)" % [list.map(func(e: Dictionary) -> int: return int(e.score))])
+	t.check(int(list[2].seed) == 1200 and str(list[0].date) != "", "an equal score goes below the one already there; entries are dated")
+	t.check(saves.record_skirmish("small", {"score": 500, "rounds": 20, "lost": 9, "difficulty": "calm", "style": "ruins", "seed": 1, "commander": "vell"}) == 0, "a score below the five returns 0")
+	t.check(saves.top_scores("small").size() == 5 and saves.top_scores("medium").is_empty(), "each size keeps its own")
+	saves.record_skirmish("outpost", {"score": 1000, "rounds": 14, "lost": 0, "difficulty": "hard", "style": "", "seed": 0, "commander": "mira"})
+	saves.load_scores()
+	t.check(int(saves.top_scores("small")[0].score) == 2000 and str(saves.top_scores("outpost")[0].commander) == "mira", "scores come back from the file")
+	var raw := JSON.parse_string(FileAccess.get_file_as_string(SKIRMISH_PATH)) as Dictionary
+	var e: Dictionary = raw.top.small[0]
+	t.check(int(raw.version) == 1 and raw.top is Dictionary and e.has_all(["score", "rounds", "lost", "difficulty", "style", "seed", "commander", "date"]), "the file is the contract's shape")
+	# Damaged: the backup loads, the damaged file is set aside.
+	var file := FileAccess.open(SKIRMISH_PATH, FileAccess.WRITE)
+	file.store_string("{\"version\": 1, \"top\": {")
+	file.close()
+	saves.load_scores()
+	t.check(saves.top_scores("small").size() == 5, "a damaged scores file falls back to the backup")
+	saves.record_skirmish("large", {"score": 100, "rounds": 40, "lost": 9, "difficulty": "calm", "style": "mixed", "seed": 9, "commander": "vell"})
+	var kept := Array(DirAccess.get_files_at(ProjectSettings.globalize_path(SKIRMISH_PATH.get_base_dir())))
+	t.check(kept.any(func(n: String) -> bool: return n.begins_with("skirmish.json.damaged-")), "the damaged scores file is set aside")
+	file = FileAccess.open(SKIRMISH_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 1, "top": {"small": [{"score": "lots"}]}}))
+	file.close()
+	saves.load_scores()
+	t.check(saves.top_scores("small").size() == 5, "an entry without a score number makes the file damaged too")
+	file = FileAccess.open(SKIRMISH_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 1, "top": {"small": [{"score": 5}, {"score": 50}, {"score": 1}, {"score": 7}, {"score": 9}, {"score": 3}]}}))
+	file.close()
+	saves.load_scores()
+	t.check(saves.top_scores("small").map(func(x: Dictionary) -> int: return int(x.score)) == [50, 9, 7, 5, 3], "a file out of order is sorted and cut to five")
+	_clean()
+	saves.load_scores()
+	t.check(saves.top_scores("small").is_empty(), "no files: no scores")
+	saves.skirmish_path = real
+	saves.load_scores()
 
 
 func _campaign(t, saves: Node) -> void:

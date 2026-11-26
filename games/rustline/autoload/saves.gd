@@ -8,9 +8,14 @@ extends Node
 ##   each of the player's turns and on leaving.
 ## - campaign.json: the campaign's progress (docs/campaign.md): missions won with their
 ##   best grade, commanders unlocked, their ranks and how many missions each has won.
+## - skirmish.json: the skirmish's top five scores for each map size and Outpost
+##   (docs/skirmish.md).
 
 const VERSION := 1
 const CAMPAIGN_VERSION := 1
+const SKIRMISH_VERSION := 1
+## Scores kept for each size (and Outpost).
+const TOP := 5
 const Battle := preload("res://scripts/rules/battle.gd")
 const DB := preload("res://scripts/db.gd")
 const MAX_RANK := 3
@@ -28,10 +33,17 @@ var campaign_path := "user://saves/campaign.json"
 var progress := {}
 var _campaign_ok := false
 
+var skirmish_path := "user://saves/skirmish.json"
+## {"version", "top": {size or "outpost": [{score, rounds, lost, difficulty, style, seed,
+## commander, date}, ...] best first}}
+var scores := {}
+var _scores_ok := false
+
 
 func _ready() -> void:
 	load_saves()
 	load_campaign()
+	load_scores()
 
 
 # --- the battle in progress -----------------------------------------------------------------
@@ -63,7 +75,17 @@ func _read(file_path: String) -> Variant:
 
 
 func has_battle() -> bool:
-	return data.battle != null and str(data.battle.get("state", "playing")) == "playing"
+	return data.battle != null and str(data.battle.get("state", "playing")) == "playing" and _ground_unchanged(data.battle)
+
+
+## A skirmish's map is made again from its seed on Continue; if this version would make
+## different ground (a changed generator), the battle can't continue on it.
+static func _ground_unchanged(battle: Dictionary) -> bool:
+	var settings: Variant = battle.get("skirmish", {})
+	if str(battle.get("map", "")) != "skirmish" or not settings is Dictionary or not battle.get("ground") is float and not battle.get("ground") is int:
+		return true
+	var map := DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")))
+	return Battle.map_digest(map) == int(battle.ground)
 
 
 ## The mission id of the battle in progress ("" for a skirmish or none).
@@ -227,6 +249,96 @@ func is_unlocked(commander: String) -> bool:
 
 func rank(commander: String) -> int:
 	return clampi(int(progress.ranks.get(commander, 1)), 1, MAX_RANK)
+
+
+# --- skirmish scores ---------------------------------------------------------------------------
+
+func _empty_scores() -> Dictionary:
+	return {"version": SKIRMISH_VERSION, "top": {}}
+
+
+func load_scores() -> void:
+	var loaded := _load_newest(skirmish_path, _read_scores)
+	scores = loaded[0] if loaded[0] != null else _empty_scores()
+	_scores_ok = loaded[1]
+
+
+## A scores file's contents, cleaned up (best first, five a key), or null when it's
+## missing or damaged.
+func _read_scores(file_path: String) -> Variant:
+	var parsed: Variant = _parse(file_path, SKIRMISH_VERSION)
+	if parsed == null or not parsed.get("top", {}) is Dictionary:
+		return null
+	var out := _empty_scores()
+	for key: String in parsed.get("top", {}):
+		var list: Variant = parsed.top[key]
+		if not list is Array:
+			return null
+		var clean := []
+		for e: Variant in list:
+			if not (e is Dictionary and Battle._number(e.get("score"))):
+				return null
+			clean.append({"score": int(e.score), "rounds": int(e.get("rounds", 0)), "lost": int(e.get("lost", 0)),
+				"difficulty": str(e.get("difficulty", "standard")), "style": str(e.get("style", "")),
+				"seed": int(e.get("seed", 0)), "commander": str(e.get("commander", "")), "date": str(e.get("date", ""))})
+		clean.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.score) > int(b.score))
+		out.top[key] = clean.slice(0, TOP)
+	return out
+
+
+func save_scores() -> void:
+	if _write(skirmish_path, scores, _scores_ok):
+		_scores_ok = true
+
+
+## Forgets every score (tests and demos; the game itself never does).
+func reset_scores() -> void:
+	scores = _empty_scores()
+	save_scores()
+
+
+## The top five for a size or "outpost", best first.
+func top_scores(key: String) -> Array:
+	return scores.top.get(key, [])
+
+
+## Records a won skirmish's `entry` ({score, rounds, lost, difficulty, style, seed,
+## commander}; the date is today's) under `key`; returns its place, 1-5, or 0 when it
+## didn't make the top five. An equal score goes below the ones already there.
+func record_skirmish(key: String, entry: Dictionary) -> int:
+	var e := entry.duplicate()
+	if not e.has("date"):
+		e.date = Time.get_date_string_from_system()
+	var list: Array = top_scores(key).duplicate()
+	var at := list.size()
+	for i in list.size():
+		if int(e.score) > int(list[i].score):
+			at = i
+			break
+	if at >= TOP:
+		return 0
+	list.insert(at, e)
+	scores.top[key] = list.slice(0, TOP)
+	save_scores()
+	return at + 1
+
+
+## A skirmish win's score and its parts (docs/skirmish.md): 1000, plus 60 a round under
+## par (less over it), 25 an enemy destroyed, minus 40 a unit lost, plus 15 a building
+## held at the end, times the difficulty's factor, at least 100, rounded. `size` is a
+## size or "outpost". {"score", "base", "rounds", "destroyed", "lost", "held" (each part's
+## points), "par", "factor"}.
+static func skirmish_score(size: String, difficulty: String, rounds: int, destroyed: int, lost: int, held: int) -> Dictionary:
+	var par := int(DB.SKIRMISH_PAR.get(size, DB.SKIRMISH_PAR.outpost))
+	var factor := float(DB.difficulty(difficulty).factor)
+	var parts := {"base": 1000, "rounds": 60 * (par - rounds), "destroyed": 25 * destroyed, "lost": -40 * lost, "held": 15 * held}
+	var raw := 0
+	for k: String in parts:
+		raw += int(parts[k])
+	parts.par = par
+	parts.factor = factor
+	parts.score = roundi(maxf(100.0, raw * factor))
+	return parts
 
 
 # --- reading and writing safely ---------------------------------------------------------------

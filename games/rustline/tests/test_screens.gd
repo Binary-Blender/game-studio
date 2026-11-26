@@ -19,8 +19,13 @@ func run(t) -> void:
 	t.check(main.screen.skirmish_button != null and main.screen.campaign_button != null and main.screen.continue_button == null, "the title offers the campaign and a skirmish (nothing to continue yet)")
 	main.screen.skirmish_button.pressed.emit()
 	await t.get_tree().process_frame
+	# The skirmish screen: the classic Outpost (this test's cells are on it), then Start.
+	t.check(main.screen.get("size_buttons") != null and main.screen.size_buttons.has("outpost"), "Skirmish opens the skirmish screen")
+	main.screen.size_buttons.outpost.pressed.emit()
+	main.screen.start_button.pressed.emit()
+	await t.get_tree().process_frame
 	var game: Game = main.screen
-	t.check(game is Game and game.battle.side == 0 and game.mode == "idle", "Skirmish starts on your turn")
+	t.check(game is Game and game.battle.side == 0 and game.mode == "idle", "Start on Outpost starts on your turn")
 	t.check(saves.has_battle(), "and saves it")
 	var battle = game.battle
 	var board: Board = game.board
