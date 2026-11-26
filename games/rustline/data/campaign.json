@@ -1,0 +1,77 @@
+{
+ "_comment": "Rustline's campaign (docs/campaign.md): acts of missions in order. A mission names its map (data/maps/<map>.json, which sets the enemy, the units and the buildings), the player's commander (null: the player picks among those unlocked), its par (an S grade: won within par rounds, losing no more than par units) and who joins when it's won. Par rounds are the walkthrough bot's (tests/test_campaign.gd) plus a little for a person's pace; par losses are about half the bot's, which spends units freely.",
+ "start_commanders": [
+  "vell"
+ ],
+ "acts": [
+  {
+   "id": "act1",
+   "title": "The Rust Frontier",
+   "about": "Vell's salvage crew pushes into Grist's raider country, one stripped yard at a time.",
+   "missions": [
+    {
+     "id": "m01",
+     "map": "m01",
+     "title": "Salvage Rights",
+     "briefing": "The yards out here belong to whoever can hold them, and Grist's scouts have staked a camp in the north-east. Send scavengers to claim the salvage yards and keep your buggies between them and the raiders. Take Grist's camp or drive him off. He has no factory here: every raider you scrap stays scrapped.",
+     "commander": "vell",
+     "par": {
+      "rounds": 10,
+      "lost": 4
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m02",
+     "map": "m02",
+     "title": "The Kessel Crossing",
+     "briefing": "The road north crosses the Kessel on one bridge, and Grist has dug artillery into the hill above it. Rush the bridge and you walk into those guns; the rubble ford to the east is out of their reach but slow for anything on wheels or treads. Get across, silence the guns and take his headquarters on the far bank. A mechanic called Mira is said to be holed up past the river.",
+     "commander": "vell",
+     "par": {
+      "rounds": 15,
+      "lost": 6
+     },
+     "unlocks": [
+      "mira"
+     ]
+    },
+    {
+     "id": "m03",
+     "map": "m03",
+     "title": "Mira's Workshop",
+     "briefing": "Mira's workshop sits inside an old walled town, and Grist's raiders have it ringed. From outside the walls are cliffs, so they can only come through the north and east gates: man the walls and hold the gates while the workshop builds you an army. Then break out and take Grist's headquarters in the north-east. Choose who leads: Vell, or Mira on her home ground.",
+     "commander": null,
+     "par": {
+      "rounds": 12,
+      "lost": 4
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m04",
+     "map": "m04",
+     "title": "The Ridge Line",
+     "briefing": "Two ridges stand between you and Grist's next camp, and he has a gun dug into the crag on the far one. Ground units can only climb at the ramps or squeeze through the passes, while his drones fly straight over. Keep lancers with your columns to bring the flyers down, take the heights, then take his headquarters.",
+     "commander": "vell",
+     "par": {
+      "rounds": 22,
+      "lost": 10
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m05",
+     "map": "m05",
+     "title": "Grist's Yard",
+     "briefing": "This is Grist's yard: a moat, walls two levels high and two factories turning out raiders. There are three ways in: the west gate, the south gate, and a breach over the ford in the far corner. Build up, pick your way in, and take his headquarters or scrap Grist himself. End this and the frontier is yours.",
+     "commander": "vell",
+     "par": {
+      "rounds": 20,
+      "lost": 12
+     },
+     "unlocks": []
+    }
+   ]
+  }
+ ]
+}

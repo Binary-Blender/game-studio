@@ -16,11 +16,11 @@ func run(t) -> void:
 	var main: Node = load("res://main.tscn").instantiate()
 	t.add_child(main)
 	await t.get_tree().process_frame
-	t.check(main.screen.new_button != null and main.screen.continue_button == null, "the title offers a new battle (nothing to continue yet)")
-	main.screen.new_button.pressed.emit()
+	t.check(main.screen.skirmish_button != null and main.screen.campaign_button != null and main.screen.continue_button == null, "the title offers the campaign and a skirmish (nothing to continue yet)")
+	main.screen.skirmish_button.pressed.emit()
 	await t.get_tree().process_frame
 	var game: Game = main.screen
-	t.check(game is Game and game.battle.side == 0 and game.mode == "idle", "New battle starts on your turn")
+	t.check(game is Game and game.battle.side == 0 and game.mode == "idle", "Skirmish starts on your turn")
 	t.check(saves.has_battle(), "and saves it")
 	var battle = game.battle
 	var board: Board = game.board
@@ -80,6 +80,12 @@ func run(t) -> void:
 	t.check(game.mode == "move" and battle.units[battle.unit_by_id(game.picked)].cell == unit_cell, "Undo puts it back, still picked")
 	game.cancel()
 	t.check(game.mode == "idle" and game.picked == -1, "right-click lets go")
+	battle.power[0] = 99
+	game.click_cell(unit_cell)
+	t.check(not game._ability_open(), "the ability waits while a unit is picked (its move could be taken back)")
+	game.cancel()
+	t.check(game._ability_open(), "and is there again once it's let go")
+	battle.power[0] = 0
 	game.click_cell(unit_cell)
 	game.click_cell(Vector2i(4, 9))
 	while board.busy():

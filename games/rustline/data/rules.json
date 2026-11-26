@@ -1,5 +1,5 @@
 {
-  "_comment": "Rustline's rules as data (scripts/rules/battle.gd reads them). damage[attacker][defender]: hit points a full-health attacker takes off a defender on open ground (out of 10); 0 means it can't attack that unit at all. Air units (class air) cross any tile at cost 1, ignore height and cliffs, and get no cover or height defence. A unit with \"heals\" mends that many hit points on each friendly unit beside it at the start of its side's turn. Terrain cost per move class (0: can't enter) and defence (a share of the damage stopped). Height: climbing a level costs one more move point; a step of more than one level is a cliff. A defender higher than its attacker gets height_defence per level (up to two); a ranged attacker higher than its target reaches one tile further.",
+  "_comment": "Rustline's rules as data (scripts/rules/battle.gd reads them). damage[attacker][defender]: hit points a full-health attacker takes off a defender on open ground (out of 10); 0 means it can't attack that unit at all. Air units (class air) cross any tile at cost 1, ignore height and cliffs, and get no cover or height defence. Commanders: ability (overclock, patchwork, barrage, bulwark), charge (meter points to fill at rank 1; 15% less per rank above 1), amount at rank 1 plus per_rank for each rank above 1 (overclock: move points; patchwork: hit points mended; barrage: damage within radius tiles, never below 1 hp; bulwark: share of damage stopped). A unit with \"heals\" mends that many hit points on each friendly unit beside it at the start of its side's turn. Terrain cost per move class (0: can't enter) and defence (a share of the damage stopped). Height: climbing a level costs one more move point; a step of more than one level is a cliff. A defender higher than its attacker gets height_defence per level (up to two); a ranged attacker higher than its target reaches one tile further.",
   "hp": 10,
   "max_defence": 0.6,
   "height_defence": 0.1,
@@ -50,8 +50,15 @@
   },
   "income": {"hq": 10, "factory": 10, "yard": 10},
   "commanders": {
-    "vell": {"name": "Vell", "ability": "overclock", "ability_name": "Overclock", "charge": 20, "bonus_move": 2,
-             "about": "Every unit that hasn't moved gets 2 more move points this turn."},
-    "grist": {"name": "Grist", "ability": "", "ability_name": "", "charge": 0}
+    "vell": {"name": "Vell", "ability": "overclock", "ability_name": "Overclock", "charge": 20, "amount": 2, "per_rank": 1,
+             "about": "Every unit that hasn't moved gets 2 more move points this turn (one more per rank above 1)."},
+    "mira": {"name": "Mira", "ability": "patchwork", "ability_name": "Patchwork", "charge": 18, "amount": 3, "per_rank": 1,
+             "about": "Every one of your units mends 3 hit points at once, up to full (one more per rank above 1)."},
+    "okon": {"name": "Okon", "ability": "barrage", "ability_name": "Barrage", "charge": 24, "amount": 2, "per_rank": 1, "radius": 3,
+             "about": "Every enemy within 3 tiles of Okon takes 2 damage (one more per rank above 1), but is never left below 1 hit point."},
+    "brann": {"name": "Brann", "ability": "bulwark", "ability_name": "Bulwark", "charge": 20, "amount": 0.3, "per_rank": 0.05,
+              "about": "Your units take 30% less damage until your next turn starts (5% more per rank above 1)."},
+    "grist": {"name": "Grist", "ability": "overclock", "ability_name": "Scrap Rush", "charge": 22, "amount": 2, "per_rank": 1,
+              "about": "Every raider that hasn't moved gets 2 more move points this turn (one more per rank above 1)."}
   }
 }

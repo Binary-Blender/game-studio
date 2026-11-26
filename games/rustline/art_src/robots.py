@@ -1,12 +1,13 @@
-"""Rustline's robots: the scavenger, scout, brawler, artillery and the two commanders
-(Vell and Grist), in each side's colours, rendered from four headings into art/units/,
+"""Rustline's robots: the nine unit types (the generic commander is Vell for the player
+and Grist for the enemy) and each commander's own model (commander_<id>: Vell, Mira,
+Okon, Brann, Grist), all in both sides' colours, rendered from four headings into art/units/,
 plus art/units/manifest.json for scripts/board.gd.
 
     B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
       -P 'C:\\dev\\game-studio\\games\\rustline\\art_src\\robots.py' [-- types...]
 
-With types, only those are rendered (the manifest keeps the others).
+With names (types, or commander_<id>), only those are rendered (the manifest keeps the others).
 
 A tile is 256 px wide here (HALF_TILE_PX 128); the board scales sprites to its tiles.
 A robot faces Blender +X, centred on the origin, feet on z = 0, and fits inside about
@@ -181,17 +182,16 @@ def artillery(side):
     sphere(0.016, (0.07, -0.07, 0.24), glow(EYE, 2.5), name="sight")
 
 
-def commander(side):
-    """The commander: tall, armoured, a gold star on the chest. Vell wears a crest and
-    a shoulder cannon; Grist is spikier, with horns and a cleaver arm."""
+def _officer(side, seed):
+    """The officers' shared frame (Vell's and Grist's): tall, armoured, a back plate like
+    a short cape, the gold star on the chest."""
     leg(-0.07, 0.25, 0.05, (0.1, 0.06, 0.03), 0.024, mat(METAL))
     leg(0.07, 0.25, 0.05, (0.1, 0.06, 0.03), 0.024, mat(METAL))
     box((0.1, 0.18, 0.05), (0, 0, 0.24), mat(DARK), name="hips")
     box((0.17, 0.22, 0.2), (0.0, 0, 0.28), team(side), 0.025, name="chest")
-    wear((0.0, 0, 0.28), (0.17, 0.22, 0.2), 4, 51 + side)
-    box((0.02, 0.07, 0.07), (0.088, 0, 0.36), glow(GOLD, 2.5), name="star")
+    wear((0.0, 0, 0.28), (0.17, 0.22, 0.2), 4, seed)
+    star(0.088, 0.36, 0.07)
     box((0.12, 0.2, 0.04), (-0.01, 0, 0.48), mat(METAL), 0.015, name="collar")
-    # A back plate, like a short cape.
     box((0.03, 0.22, 0.26), (-0.11, 0, 0.22), team(side), 0.01, name="cape")
     box((0.1, 0.11, 0.09), (0.02, 0, 0.53), mat(LIGHT, 0.45), 0.02, name="head")
     box((0.012, 0.08, 0.018), (0.072, 0, 0.575), glow(EYE), name="visor")
@@ -199,20 +199,186 @@ def commander(side):
         box((0.13, 0.08, 0.06), (0.0, y, 0.43), team(side), 0.02, name="pauldron")
         rod((0.0, y, 0.43), (0.05, y * 1.05, 0.31), 0.022, mat(METAL), name="arm")
         rod((0.05, y * 1.05, 0.31), (0.13, y, 0.27), 0.02, mat(METAL), name="forearm")
-    if side == 0:
-        # Vell: a swept crest, an antenna and a shoulder cannon.
-        box((0.14, 0.02, 0.05), (-0.01, 0, 0.62), team(side), 0.008, name="crest")
-        rod((-0.03, 0.05, 0.6), (-0.07, 0.06, 0.76), 0.006, mat(DARK), name="antenna")
-        rod((-0.02, 0.15, 0.48), (0.17, 0.15, 0.5), 0.022, mat(DARK), name="cannon")
-        box((0.1, 0.07, 0.06), (-0.03, 0.15, 0.46), mat(METAL), 0.01, name="cannon_body")
-    else:
-        # Grist: horns, a spiked back and a cleaver.
-        for y in (-0.045, 0.045):
-            rod((0.0, y, 0.61), (-0.05, y * 2.2, 0.72), 0.014, mat(DARK), name="horn")
-        for y in (-0.08, 0.0, 0.08):
-            rod((-0.12, y, 0.34), (-0.18, y, 0.5), 0.014, mat(DARK), name="spike")
-        box((0.16, 0.02, 0.06), (0.2, 0.15, 0.26), mat(LIGHT, 0.3), 0.004, name="cleaver")
 
+
+def star(x, z, size):
+    """The commander's gold star on the chest front (the board's star is the same gold)."""
+    box((0.02, size, size), (x, 0, z), glow(GOLD, 2.5), name="star")
+
+
+def placed(build, at, turn_deg):
+    """Builds a part around the origin with `build()`, then moves it to `at` and turns
+    it `turn_deg` about z (a shield held at an angle)."""
+    before = set(bpy.data.objects)
+    build()
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for obj in set(bpy.data.objects) - before:
+        if obj.parent is None and obj is not pivot:
+            obj.parent = pivot
+    pivot.location = at
+    pivot.rotation_euler = (0, 0, math.radians(turn_deg))
+
+
+def commander_vell(side):
+    """Vell: the officer with a swept crest, an antenna and a shoulder cannon."""
+    _officer(side, 51 + side)
+    box((0.14, 0.02, 0.05), (-0.01, 0, 0.62), team(side), 0.008, name="crest")
+    rod((-0.03, 0.05, 0.6), (-0.07, 0.06, 0.76), 0.006, mat(DARK), name="antenna")
+    rod((-0.02, 0.15, 0.48), (0.17, 0.15, 0.5), 0.022, mat(DARK), name="cannon")
+    box((0.1, 0.07, 0.06), (-0.03, 0.15, 0.46), mat(METAL), 0.01, name="cannon_body")
+
+
+def commander_grist(side):
+    """Grist: the officer gone feral, with horns, a spiked back and a cleaver."""
+    _officer(side, 51 + side)
+    for y in (-0.045, 0.045):
+        rod((0.0, y, 0.61), (-0.05, y * 2.2, 0.72), 0.014, mat(DARK), name="horn")
+    for y in (-0.08, 0.0, 0.08):
+        rod((-0.12, y, 0.34), (-0.18, y, 0.5), 0.014, mat(DARK), name="spike")
+    box((0.16, 0.02, 0.06), (0.2, 0.15, 0.26), mat(LIGHT, 0.3), 0.004, name="cleaver")
+
+
+def commander(side):
+    """The generic commander, for a commander without its own model: Vell's look for
+    the player, Grist's for the enemy."""
+    (commander_vell if side == 0 else commander_grist)(side)
+
+
+WORK_LIGHT = "#3ddc6e"
+
+
+def commander_mira(side):
+    """Mira, the field engineer: a light frame, gas tanks and a parts pack on her back,
+    a green work light on a boom over her head, a welding arm and a wrench."""
+    leg(-0.05, 0.25, 0.04, (0.08, 0.05, 0.025), 0.016, mat(METAL))
+    leg(0.05, 0.25, 0.04, (0.08, 0.05, 0.025), 0.016, mat(METAL))
+    box((0.08, 0.14, 0.04), (0, 0, 0.24), mat(DARK), name="hips")
+    # A tool belt with pouches.
+    for y in (-0.075, 0.075):
+        box((0.06, 0.03, 0.05), (0.02, y, 0.22), mat(OLIVE, 0.8), 0.006, name="pouch")
+    box((0.13, 0.16, 0.17), (0.0, 0, 0.27), team(side), 0.03, name="chest")
+    wear((0.0, 0, 0.27), (0.13, 0.16, 0.17), 3, 91 + side)
+    star(0.068, 0.35, 0.055)
+    box((0.09, 0.14, 0.03), (0.0, 0, 0.44), mat(METAL), 0.01, name="collar")
+    sphere(0.055, (0.015, 0, 0.52), mat(LIGHT, 0.45), name="head")
+    box((0.02, 0.075, 0.022), (0.06, 0, 0.52), glow(EYE), 0.006, name="goggles")
+    for y in (-0.1, 0.1):
+        box((0.07, 0.05, 0.035), (0.0, y, 0.415), team(side), 0.012, name="pauldron")
+    # The pack: a frame of salvaged parts and two gas tanks.
+    box((0.07, 0.15, 0.15), (-0.1, 0, 0.27), mat(RUST, 0.8), 0.012, name="pack")
+    box((0.05, 0.08, 0.04), (-0.105, -0.03, 0.42), mat(OLIVE, 0.8), 0.008, name="parts")
+    cylinder(0.03, 0.015, (-0.1, 0.045, 0.42), mat(DARK, 0.5), name="reel")
+    for y in (-0.06, 0.06):
+        cylinder(0.023, 0.19, (-0.15, y, 0.24), mat(RUST_LIGHT, 0.55), name="tank")
+        cylinder(0.011, 0.025, (-0.15, y, 0.43), mat(DARK), name="valve")
+    rod((-0.155, -0.06, 0.44), (0.0, -0.13, 0.4), 0.006, mat(DARK), name="hose")
+    # The work light on its boom, over her head and a little forward.
+    rod((-0.12, 0.06, 0.44), (-0.08, 0.07, 0.7), 0.011, mat(DARK), name="boom")
+    sphere(0.016, (-0.08, 0.07, 0.7), mat(METAL), name="boom_joint")
+    rod((-0.08, 0.07, 0.7), (0.06, 0.06, 0.73), 0.01, mat(DARK), name="boom")
+    box((0.05, 0.055, 0.045), (0.07, 0.06, 0.7), mat(METAL), 0.008, name="lamp")
+    sphere(0.028, (0.1, 0.06, 0.715), glow(WORK_LIGHT, 1.6), name="light")
+    rod((0.08, 0.06, 0.715), (0.098, 0.06, 0.715), 0.034, mat(DARK), name="hood")
+    # The welding arm (her right), forward, with the torch lit.
+    sphere(0.03, (0.0, -0.105, 0.41), mat(METAL), name="shoulder")
+    rod((0.0, -0.105, 0.41), (0.05, -0.12, 0.32), 0.017, mat(METAL), name="arm")
+    rod((0.05, -0.12, 0.32), (0.15, -0.12, 0.33), 0.024, team(side), name="welder")
+    rod((0.15, -0.12, 0.33), (0.22, -0.12, 0.3), 0.009, mat(DARK), name="torch")
+    sphere(0.02, (0.23, -0.12, 0.295), glow("#d8f4ff", 9.0), name="flame")
+    for dx, dz in ((0.03, 0.03), (0.04, -0.01), (0.015, -0.04)):
+        rod((0.23, -0.12, 0.295), (0.23 + dx, -0.12 - 0.01, 0.295 + dz), 0.003, glow(EYE, 6.0), name="spark")
+    # The other arm holds a big wrench.
+    sphere(0.03, (0.0, 0.105, 0.41), mat(METAL), name="shoulder")
+    rod((0.0, 0.105, 0.41), (0.04, 0.12, 0.31), 0.016, mat(METAL), name="arm")
+    rod((0.04, 0.12, 0.31), (0.1, 0.12, 0.25), 0.015, mat(METAL), name="forearm")
+    rod((0.08, 0.13, 0.2), (0.13, 0.13, 0.34), 0.01, mat(LIGHT, 0.35), name="wrench")
+    box((0.045, 0.02, 0.03), (0.135, 0.13, 0.34), mat(LIGHT, 0.35), 0.004, name="jaw")
+
+
+def commander_okon(side):
+    """Okon, the artillery chief: broad and heavy-shouldered, twin mortar tubes on his
+    back and a tall mast with a rangefinder."""
+    leg(-0.09, 0.24, 0.04, (0.12, 0.07, 0.03), 0.027, mat(METAL))
+    leg(0.09, 0.24, 0.04, (0.12, 0.07, 0.03), 0.027, mat(METAL))
+    box((0.12, 0.26, 0.05), (0, 0, 0.23), mat(DARK), name="hips")
+    box((0.2, 0.32, 0.2), (0.0, 0, 0.27), team(side), 0.03, name="chest")
+    wear((0.0, 0, 0.27), (0.2, 0.32, 0.2), 5, 101 + side)
+    star(0.103, 0.36, 0.07)
+    box((0.16, 0.3, 0.04), (-0.01, 0, 0.47), mat(METAL), 0.015, name="collar")
+    box((0.1, 0.13, 0.07), (0.04, 0, 0.5), mat(LIGHT, 0.45), 0.02, name="head")
+    # A big targeting lens over one eye.
+    rod((0.085, -0.03, 0.535), (0.105, -0.03, 0.535), 0.024, mat(DARK), name="lens_ring")
+    sphere(0.019, (0.105, -0.03, 0.535), glow(EYE, 5.0), name="lens")
+    box((0.012, 0.035, 0.012), (0.091, 0.035, 0.53), glow(EYE), name="eye")
+    # The mortars on his back: two fat tubes, near upright, on a cradle.
+    box((0.1, 0.3, 0.07), (-0.13, 0, 0.32), mat(DARK), 0.01, name="cradle")
+    for y in (-0.085, 0.085):
+        rod((-0.15, y, 0.34), (-0.1, y, 0.66), 0.045, mat(METAL), name="mortar")
+        rod((-0.105, y, 0.63), (-0.098, y, 0.68), 0.052, mat(DARK), name="muzzle")
+        rod((-0.155, y, 0.34), (-0.15, y, 0.38), 0.055, mat(RUST, 0.8), name="breech")
+    for y in (-0.03, 0.03):
+        rod((-0.2, y, 0.3), (-0.2, y, 0.42), 0.017, mat(RUST_LIGHT, 0.6), name="shell")
+    # The mast and the rangefinder.
+    rod((-0.14, 0.0, 0.39), (-0.14, 0.0, 0.9), 0.011, mat(DARK), name="mast")
+    rod((-0.14, -0.11, 0.9), (-0.14, 0.11, 0.9), 0.022, mat(LIGHT, 0.45), name="rangefinder")
+    box((0.06, 0.06, 0.05), (-0.14, 0.0, 0.875), team(side), 0.01, name="rf_body")
+    for y in (-0.11, 0.11):
+        rod((-0.14, y, 0.9), (-0.1, y, 0.9), 0.026, mat(DARK), name="rf_hood")
+        sphere(0.016, (-0.095, y, 0.9), glow(EYE, 3.5), name="rf_lens")
+    rod((-0.14, 0.03, 0.92), (-0.15, 0.03, 1.02), 0.004, mat(DARK), name="whip")
+    sphere(0.011, (-0.15, 0.03, 1.02), glow("#ff4a3a", 3.0), name="tip")
+    # Broad arms; one holds a range card (a slate).
+    for y in (-0.2, 0.2):
+        box((0.15, 0.1, 0.07), (0.0, y, 0.42), team(side), 0.02, name="pauldron")
+        rod((0.0, y, 0.42), (0.05, y * 1.04, 0.3), 0.028, mat(METAL), name="arm")
+        rod((0.05, y * 1.04, 0.3), (0.13, y, 0.26), 0.025, mat(METAL), name="forearm")
+        box((0.06, 0.07, 0.06), (0.15, y, 0.22), mat(DARK, 0.6), 0.015, name="fist")
+    box((0.09, 0.015, 0.07), (0.17, 0.235, 0.25), mat(OLIVE, 0.7), 0.004, name="slate")
+
+
+SHIELD = "#4a4e55"
+
+
+def commander_brann(side):
+    """Brann, the shield bearer: very heavy and squat, a tower shield on his right arm,
+    a piston maul on his left."""
+    leg(-0.11, 0.16, 0.03, (0.14, 0.09, 0.04), 0.038, mat(METAL))
+    leg(0.11, 0.16, 0.03, (0.14, 0.09, 0.04), 0.038, mat(METAL))
+    box((0.14, 0.3, 0.05), (0, 0, 0.15), mat(DARK), name="hips")
+    box((0.26, 0.36, 0.2), (0.0, 0, 0.18), team(side), 0.04, name="chest")
+    wear((0.0, 0, 0.18), (0.26, 0.36, 0.2), 6, 111 + side)
+    star(0.133, 0.27, 0.08)
+    box((0.22, 0.4, 0.06), (-0.01, 0, 0.38), mat(METAL), 0.02, name="shoulders")
+    # A helm sunk between raised collar plates.
+    box((0.1, 0.12, 0.08), (0.04, 0, 0.42), mat(LIGHT, 0.45), 0.02, name="head")
+    box((0.012, 0.09, 0.014), (0.092, 0, 0.47), glow(EYE), name="visor")
+    box((0.06, 0.02, 0.07), (0.03, 0, 0.5), team(side), 0.006, name="ridge")
+    for y in (-0.085, 0.085):
+        box((0.12, 0.03, 0.1), (0.0, y, 0.42), mat(METAL), 0.01, name="gorget")
+    for y in (-0.08, 0.08):
+        rod((-0.13, y, 0.22), (-0.14, y, 0.44), 0.022, mat(DARK), name="exhaust")
+    # The maul arm (his left).
+    sphere(0.06, (0.0, 0.22, 0.38), team(side), name="shoulder")
+    rod((0.0, 0.22, 0.38), (0.05, 0.24, 0.26), 0.034, mat(METAL), name="arm")
+    rod((0.05, 0.24, 0.26), (0.14, 0.24, 0.2), 0.03, mat(METAL), name="forearm")
+    rod((0.14, 0.24, 0.12), (0.14, 0.24, 0.3), 0.012, mat(DARK), name="haft")
+    box((0.08, 0.08, 0.07), (0.14, 0.24, 0.29), mat(DARK, 0.6), 0.015, name="maul")
+    # The shield arm (his right), and the tower shield turned to cover his front.
+    sphere(0.06, (0.0, -0.22, 0.38), team(side), name="shoulder")
+    rod((0.0, -0.22, 0.38), (0.06, -0.25, 0.27), 0.034, mat(METAL), name="arm")
+
+    def shield():
+        box((0.04, 0.3, 0.5), (0, 0, 0), mat(SHIELD, 0.55), 0.02, name="shield")
+        box((0.008, 0.07, 0.42), (0.022, 0, 0.04), team(side), 0.0, name="band")
+        box((0.01, 0.31, 0.03), (0.022, 0, 0.465), mat(DARK, 0.5), 0.004, name="rim")
+        box((0.01, 0.31, 0.03), (0.022, 0, 0.005), mat(DARK, 0.5), 0.004, name="rim")
+        for z in (0.12, 0.25, 0.38):
+            for y in (-0.11, 0.11):
+                sphere(0.01, (0.024, y, z), mat(LIGHT, 0.4), name="rivet")
+        box((0.006, 0.08, 0.1), (0.022, -0.09, 0.2), mat(RUST, 0.95), 0.0, name="rust")
+        box((0.006, 0.06, 0.07), (0.022, 0.1, 0.33), mat(RUST, 0.95), 0.0, name="rust")
+    placed(shield, (0.15, -0.27, 0.02), -35)
 
 def lancer(side):
     """Anti-armour infantry: a lean walker shouldering a long shaped-charge lance."""
@@ -291,6 +457,12 @@ MODELS = {
     "flyer": flyer,
     "mender": mender,
     "siege": siege,
+    # Each commander's own model, in both sides' colours (units["commander_<id>"]).
+    "commander_vell": commander_vell,
+    "commander_mira": commander_mira,
+    "commander_okon": commander_okon,
+    "commander_brann": commander_brann,
+    "commander_grist": commander_grist,
 }
 
 

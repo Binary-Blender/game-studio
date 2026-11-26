@@ -12,7 +12,10 @@ extends RefCounted
 ## bumps `version` (so cached plans know to refresh).
 
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-const SAVE_VERSION := 1
+## 2: commanders, ranks, mission, buildable, starting_scrap and guarded (0.4). A save
+## without them (version 1) still loads.
+const SAVE_VERSION := 2
+const MAX_RANK := 3
 
 var rules := {}
 var map := {}
@@ -27,9 +30,19 @@ var units: Array = []
 var scrap := [0, 0]
 ## The commander id of each side ("vell", "grist"): their ability and its charge.
 var commanders := ["", ""]
+## Each side's commander's rank (1-3): a stronger ability that charges sooner.
+var ranks := [1, 1]
+## The campaign mission this battle is ("" in a skirmish).
+var mission := ""
+## The unit types this battle's factories build (the map's, else the rules').
+var buildable_types: Array = []
+## The scrap each side began with (the map's, else the rules').
+var starting_scrap := [0, 0]
 var power := [0, 0]
-## The side's ability is on for this turn.
+## The side's lasting ability (Overclock, Bulwark) is on for this turn.
 var boosted := [false, false]
+## The side's units are behind Bulwark: they take less damage until its next turn starts.
+var guarded := [false, false]
 var side := 0
 var round_number := 1
 var state := "playing"           # "playing" | "over"
@@ -46,7 +59,10 @@ var _unit_info := {}
 var _left := {}
 
 
-func setup(map_data: Dictionary, rules_data: Dictionary) -> void:
+## Sets up a new battle on a map. `options` (all optional): `commanders` [player id, enemy
+## id] (else the map's), `ranks` [player, enemy] (1-3, else [1, 1]), `mission` (the
+## campaign mission's id, kept in the save).
+func setup(map_data: Dictionary, rules_data: Dictionary, options := {}) -> void:
 	rules = rules_data
 	map = map_data
 	_index_units()
@@ -70,9 +86,26 @@ func setup(map_data: Dictionary, rules_data: Dictionary) -> void:
 	for u: Dictionary in map.units:
 		_add_unit(str(u.type), int(u.side), Vector2i(int(u.cell[0]), int(u.cell[1])))
 	commanders = [str(map.commanders[0]), str(map.commanders[1])]
-	scrap = [int(rules.starting_scrap), int(rules.starting_scrap)]
+	var chosen: Variant = options.get("commanders", null)
+	if chosen is Array and chosen.size() >= 2:
+		for owner in 2:
+			if rules.commanders.has(str(chosen[owner])):
+				commanders[owner] = str(chosen[owner])
+	ranks = [1, 1]
+	var given_ranks: Variant = options.get("ranks", null)
+	if given_ranks is Array and given_ranks.size() >= 2:
+		ranks = [clampi(int(given_ranks[0]), 1, MAX_RANK), clampi(int(given_ranks[1]), 1, MAX_RANK)]
+	mission = str(options.get("mission", ""))
+	buildable_types = _known_types(map.get("buildable", rules.buildable))
+	var start: Variant = map.get("starting_scrap", null)
+	if start is Array and start.size() >= 2:
+		starting_scrap = [int(start[0]), int(start[1])]
+	else:
+		starting_scrap = [int(rules.starting_scrap), int(rules.starting_scrap)]
+	scrap = starting_scrap.duplicate()
 	power = [0, 0]
 	boosted = [false, false]
+	guarded = [false, false]
 	side = 0
 	round_number = 1
 	state = "playing"
@@ -87,6 +120,21 @@ func _index_units() -> void:
 	_unit_info = {}
 	for u: Dictionary in rules.units:
 		_unit_info[str(u.id)] = u
+
+
+## The unit types in `list` that the rules know, in order.
+func _known_types(list: Variant) -> Array:
+	var out := []
+	if list is Array:
+		for type: Variant in list:
+			if _unit_info.has(str(type)) and not out.has(str(type)):
+				out.append(str(type))
+	return out
+
+
+## The unit types this battle's factories may build.
+func buildable() -> Array:
+	return buildable_types
 
 
 func _add_unit(type: String, owner: int, cell: Vector2i) -> int:
@@ -172,12 +220,13 @@ func step_cost(type: String, from: Vector2i, to: Vector2i) -> int:
 	return cost + maxi(climb, 0)
 
 
-## The unit's move points this turn (more while its side's ability is on).
+## The unit's move points this turn (more while its side's Overclock is on).
 func move_points(index: int) -> int:
 	var u: Dictionary = units[index]
 	var points := int(unit_info(index).move)
-	if boosted[int(u.side)]:
-		points += int(rules.commanders[commanders[int(u.side)]].get("bonus_move", 0))
+	var owner := int(u.side)
+	if boosted[owner] and ability_id(owner) == "overclock":
+		points += roundi(ability_amount(owner))
 	return points
 
 
@@ -349,11 +398,15 @@ func in_range(index: int, from: Vector2i, to: Vector2i) -> bool:
 	return d >= int(r[0]) and d <= int(r[1])
 
 
-## Hit points `attacker` (at `hp`, standing at `from`) takes off `defender` at `at`.
+## Hit points `attacker` (at `hp`, standing at `from`) takes off `defender` at `at`
+## (less behind its side's Bulwark).
 func damage(attacker: int, hp: int, from: Vector2i, defender: int, at: Vector2i) -> int:
-	var base := float(rules.damage[str(units[attacker].type)][str(units[defender].type)])
-	var raw := base * float(hp) / float(rules.hp) * (1.0 - cover(defender, at, from))
-	return mini(floori(raw + 0.5), int(units[defender].hp))
+	return mini(_damage_at(attacker, hp, from, defender, at), int(units[defender].hp))
+
+
+## The share of damage a side's units are spared now (Bulwark), 0 without it.
+func guard(owner: int) -> float:
+	return ability_amount(owner) if guarded[owner] else 0.0
 
 
 ## Enemy units `index` could attack if it stood at `from` (a ranged unit only from where it
@@ -371,7 +424,8 @@ func targets_from(index: int, from: Vector2i) -> Array:
 
 
 ## Exactly what attack() would do: {damage, target_hp, counter, attacker_hp, defence,
-## counter_defence, height, kills, dies}. `from` is where the attacker fires from.
+## counter_defence, height, kills, dies, guard, counter_guard} (guard: the share Bulwark
+## spares the target; counter_guard: the attacker, from the counter). `from` is where the attacker fires from.
 func forecast(index: int, target: int, from: Vector2i) -> Dictionary:
 	var a: Dictionary = units[index]
 	var t: Dictionary = units[target]
@@ -385,12 +439,15 @@ func forecast(index: int, target: int, from: Vector2i) -> Dictionary:
 		"damage": dealt, "target_hp": left, "counter": counter, "attacker_hp": int(a.hp) - counter,
 		"defence": cover(target, t.cell, from), "counter_defence": cover(index, from, t.cell),
 		"height": level(t.cell) - level(from), "kills": left <= 0, "dies": int(a.hp) - counter <= 0,
+		"guard": guard(int(t.side)), "counter_guard": guard(int(a.side)),
 	}
 
 
 func _damage_at(attacker: int, hp: int, from: Vector2i, defender: int, at: Vector2i) -> int:
 	var base := float(rules.damage[str(units[attacker].type)][str(units[defender].type)])
-	return floori(base * float(hp) / float(rules.hp) * (1.0 - cover(defender, at, from)) + 0.5)
+	var raw := base * float(hp) / float(rules.hp) * (1.0 - cover(defender, at, from))
+	raw *= 1.0 - guard(int(units[defender].side))
+	return floori(raw + 0.5)
 
 
 ## Attacks from where the unit stands (after its move). "attacked" or why not.
@@ -432,9 +489,9 @@ func _destroy(index: int) -> void:
 
 ## Fills a side's ability meter (only a side whose commander has an ability).
 func _charge(owner: int, amount: int) -> void:
-	var c: Dictionary = rules.commanders[commanders[owner]]
-	if int(c.get("charge", 0)) > 0:
-		power[owner] = mini(power[owner] + amount, int(c.charge))
+	var need := charge_needed(owner)
+	if need > 0:
+		power[owner] = mini(power[owner] + amount, need)
 
 
 # --- capturing, waiting, building ----------------------------------------------------------
@@ -499,7 +556,7 @@ func can_build_at(b: int) -> bool:
 func build(b: int, type: String) -> String:
 	if not can_build_at(b):
 		return "You can't build there now"
-	if not (rules.buildable as Array).has(type):
+	if not buildable().has(type):
 		return "Unknown unit"
 	var cost := int(info(type).cost)
 	if scrap[side] < cost:
@@ -515,24 +572,101 @@ func build(b: int, type: String) -> String:
 
 # --- the commander's ability ----------------------------------------------------------------
 
+## The side's commander as the rules give it, with `charge` scaled for its rank and `rank`
+## added: {name, ability, ability_name, charge, amount, per_rank, about, rank, ...}.
 func ability(owner: int) -> Dictionary:
-	return rules.commanders[commanders[owner]]
+	var c: Dictionary = rules.commanders.get(commanders[owner], {}).duplicate()
+	c["rank"] = ranks[owner]
+	c["charge"] = charge_needed(owner)
+	return c
+
+
+## The side's ability's effect id ("overclock", "patchwork", "barrage", "bulwark"), or "".
+func ability_id(owner: int) -> String:
+	return str(rules.commanders.get(commanders[owner], {}).get("ability", ""))
+
+
+## Meter points the side's ability needs at its commander's rank: 15% less for each rank
+## above 1, rounded (0: no ability).
+func charge_needed(owner: int) -> int:
+	var base := int(rules.commanders.get(commanders[owner], {}).get("charge", 0))
+	if base <= 0:
+		return 0
+	return maxi(1, roundi(float(base) * (1.0 - 0.15 * float(ranks[owner] - 1))))
+
+
+## The ability's strength at the commander's rank: move points (Overclock), hit points
+## mended (Patchwork), damage (Barrage) or the share of damage stopped (Bulwark).
+func ability_amount(owner: int) -> float:
+	var c: Dictionary = rules.commanders.get(commanders[owner], {})
+	return float(c.get("amount", 0)) + float(c.get("per_rank", 0)) * float(ranks[owner] - 1)
 
 
 func ability_ready(owner: int) -> bool:
-	var c := ability(owner)
-	return state == "playing" and owner == side and int(c.get("charge", 0)) > 0 \
-		and power[owner] >= int(c.charge) and not boosted[owner] and commander_of(owner) >= 0
+	var need := charge_needed(owner)
+	return state == "playing" and owner == side and need > 0 and ability_id(owner) != "" \
+		and power[owner] >= need and not boosted[owner] and commander_of(owner) >= 0
 
 
-## Uses the side's ability (Overclock: units that haven't moved get more move points this
-## turn). "used" or why not.
+## Enemy units a Barrage from the side's commander would hit now (indices): within its
+## radius, and above 1 hit point.
+func barrage_targets(owner: int) -> Array:
+	var out := []
+	var c := commander_of(owner)
+	if c < 0:
+		return out
+	var radius := int(rules.commanders.get(commanders[owner], {}).get("radius", 3))
+	var at: Vector2i = units[c].cell
+	for i in units.size():
+		var u: Dictionary = units[i]
+		if int(u.side) != owner and int(u.hp) > 1 and absi(u.cell.x - at.x) + absi(u.cell.y - at.y) <= radius:
+			out.append(i)
+	return out
+
+
+## What a Barrage would take off unit `index` (never leaving it below 1 hit point, and less
+## behind Bulwark).
+func barrage_damage(owner: int, index: int) -> int:
+	var raw := ability_amount(owner) * (1.0 - guard(int(units[index].side)))
+	return clampi(floori(raw + 0.5), 0, int(units[index].hp) - 1)
+
+
+## Uses the side's ability: Overclock (units that haven't moved get more move points this
+## turn), Patchwork (every unit mends now), Barrage (enemies near the commander are hit,
+## never destroyed) or Bulwark (its units take less damage until its next turn starts).
+## "used" or why not.
 func use_ability(owner: int) -> String:
 	if not ability_ready(owner):
 		return "Not ready"
+	var kind := ability_id(owner)
 	power[owner] = 0
-	boosted[owner] = true
-	events.append({"kind": "ability", "side": owner, "ability": str(ability(owner).ability)})
+	events.append({"kind": "ability", "side": owner, "ability": kind})
+	match kind:
+		"patchwork":
+			var mend := roundi(ability_amount(owner))
+			for u: Dictionary in units:
+				if int(u.side) != owner:
+					continue
+				var mended := mini(mend, int(rules.hp) - int(u.hp))
+				if mended > 0:
+					u.hp = int(u.hp) + mended
+					events.append({"kind": "repaired", "unit": int(u.id), "cell": u.cell, "amount": mended})
+		"barrage":
+			var taken := 0
+			for i: int in barrage_targets(owner):
+				var dealt := barrage_damage(owner, i)
+				if dealt <= 0:
+					continue
+				units[i].hp = int(units[i].hp) - dealt
+				taken += dealt
+				events.append({"kind": "barrage", "unit": int(units[i].id), "cell": units[i].cell, "damage": dealt})
+			# Damage taken charges the other side's meter, as in a fight.
+			_charge(1 - owner, taken)
+		"bulwark":
+			boosted[owner] = true
+			guarded[owner] = true
+		_:
+			boosted[owner] = true   # overclock: for the rest of this turn
 	_changed()
 	return "used"
 
@@ -564,8 +698,9 @@ func end_turn() -> String:
 	return "ended"
 
 
-## The start of a side's turn: its units are ready, and its buildings pay.
+## The start of a side's turn: its Bulwark ends, its units are ready, and its buildings pay.
 func _start_turn() -> void:
+	guarded[side] = false
 	for u: Dictionary in units:
 		if int(u.side) == side:
 			u.moved = false
@@ -659,6 +794,9 @@ func to_dict() -> Dictionary:
 		"scrap": scrap.duplicate(), "power": power.duplicate(), "boosted": boosted.duplicate(),
 		"side": side, "round": round_number, "state": state, "winner": winner, "reason": reason,
 		"lost": lost.duplicate(), "next_id": next_id,
+		"commanders": commanders.duplicate(), "ranks": ranks.duplicate(), "mission": mission,
+		"buildable": buildable_types.duplicate(), "starting_scrap": starting_scrap.duplicate(),
+		"guarded": guarded.duplicate(),
 	}
 
 
@@ -679,6 +817,18 @@ static func valid_save(data: Variant) -> bool:
 	for b: Variant in data.buildings:
 		if not (b is Dictionary and _cell_ok(b.get("cell")) and _number(b.get("owner")) and _number(b.get("capture")) and _number(b.get("capturer"))):
 			return false
+	# 0.4's fields: optional (a 0.3 save has none), but well formed when there.
+	if data.has("commanders") and not (data.commanders is Array and data.commanders.size() >= 2 and data.commanders[0] is String and data.commanders[1] is String):
+		return false
+	for key: String in ["ranks", "starting_scrap"]:
+		if data.has(key) and not (data[key] is Array and data[key].size() >= 2 and _number(data[key][0]) and _number(data[key][1])):
+			return false
+	if data.has("guarded") and not (data.guarded is Array and data.guarded.size() >= 2 and data.guarded.slice(0, 2).all(func(v: Variant) -> bool: return v is bool or _number(v))):
+		return false
+	if data.has("mission") and not data.mission is String:
+		return false
+	if data.has("buildable") and not (data.buildable is Array and data.buildable.all(func(v: Variant) -> bool: return v is String)):
+		return false
 	return _number(data.scrap[0]) and _number(data.scrap[1]) and _number(data.side) and _number(data.round)
 
 
@@ -719,6 +869,25 @@ func from_dict(data: Dictionary) -> void:
 	reason = str(data.get("reason", ""))
 	var saved_lost: Array = data.get("lost", [0, 0])
 	lost = [int(saved_lost[0]), int(saved_lost[1])]
+	# 0.4's fields (a 0.3 save keeps what setup() gave).
+	var saved_commanders: Array = data.get("commanders", [])
+	if saved_commanders.size() >= 2:
+		for owner in 2:
+			if rules.commanders.has(str(saved_commanders[owner])):
+				commanders[owner] = str(saved_commanders[owner])
+	var saved_ranks: Array = data.get("ranks", [])
+	if saved_ranks.size() >= 2:
+		ranks = [clampi(int(saved_ranks[0]), 1, MAX_RANK), clampi(int(saved_ranks[1]), 1, MAX_RANK)]
+	mission = str(data.get("mission", mission))
+	if data.has("buildable"):
+		buildable_types = _known_types(data.buildable)
+	var saved_start: Array = data.get("starting_scrap", [])
+	if saved_start.size() >= 2:
+		starting_scrap = [int(saved_start[0]), int(saved_start[1])]
+	var saved_guard: Array = data.get("guarded", [false, false])
+	guarded = [bool(saved_guard[0]), bool(saved_guard[1])]
+	for owner in 2:
+		power[owner] = clampi(int(power[owner]), 0, charge_needed(owner))
 	next_id = int(data.get("next_id", 1))
 	for u: Dictionary in units:
 		next_id = maxi(next_id, int(u.id) + 1)

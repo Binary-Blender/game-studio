@@ -224,10 +224,17 @@ func cell_at(p: Vector2) -> Vector2i:
 
 ## How far above its tile a unit's drawing reaches (its click box), in pixels.
 func unit_height(u: Dictionary) -> float:
-	var sprite := Art.unit(str(u.type), int(u.side), posmod(facing_of(u) + rotation_steps, 4))
+	var sprite := unit_sprite(u)
 	if sprite.is_empty():
 		return half * 1.05
 	return maxf(half * 0.7, float(sprite.top) * half / float(sprite.half_tile_px) * UNIT_SCALE)
+
+
+## A unit's sprite as it faces now (a commander's own model when it has one), or {}.
+func unit_sprite(u: Dictionary) -> Dictionary:
+	var side := int(u.side)
+	var type := Art.unit_type(str(u.type), str(battle.commanders[side]) if battle != null else "")
+	return Art.unit(type, side, posmod(facing_of(u) + rotation_steps, 4))
 
 
 ## Where a unit is drawn: its cell's top, or along its move while it glides.
@@ -711,7 +718,7 @@ func _draw_unit(u: Dictionary) -> void:
 	var at := unit_point(u)
 	var side := int(u.side)
 	var spent: bool = u.done and side == battle.side and battle.state == "playing"
-	var sprite := Art.unit(str(u.type), side, posmod(facing_of(u) + rotation_steps, 4))
+	var sprite := unit_sprite(u)
 	if sprite.is_empty():
 		_draw_unit_shape(u, at, spent)
 	else:
@@ -721,7 +728,24 @@ func _draw_unit(u: Dictionary) -> void:
 		_cv.draw_texture_rect(tex, Rect2(at - sprite.anchor * k, tex.get_size() * k), false, Color(0.5, 0.5, 0.52) if spent else Color.WHITE)
 		var facing_x := 1.0 if side == 0 else -1.0
 		_flag(at + Vector2(-half * 0.32 * facing_x, -half * 0.12), side, 0.85)
+	if "guarded" in battle and bool(battle.guarded[side]):
+		_draw_guard(u, at)
 	_draw_hp(u, at)
+
+
+## Bulwark's shimmer: a faint hexagon of the side's colour over each of its units, until
+## its next turn starts (drawn with the units, so it costs nothing per frame).
+func _draw_guard(u: Dictionary, at: Vector2) -> void:
+	var colour: Color = Style.TEAM[int(u.side)]
+	var tall := unit_height(u)
+	var centre := at + Vector2(0, -tall * 0.48)
+	var r := Vector2(half * 0.5, maxf(half * 0.5, tall * 0.62))
+	var points := PackedVector2Array()
+	for i in 6:
+		var a := PI / 6.0 + PI / 3.0 * i
+		points.append(centre + Vector2(cos(a) * r.x, sin(a) * r.y))
+	_cv.draw_colored_polygon(points, Color(colour, 0.1))
+	_cv.draw_polyline(_closed(points), Color(colour.lightened(0.35), 0.5), maxf(1.0, half * 0.035), true)
 
 
 func _draw_hp(u: Dictionary, at: Vector2) -> void:

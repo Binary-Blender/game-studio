@@ -3,6 +3,23 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.4.0
+
+The campaign begins: act one, The Rust Frontier, and four commanders.
+- **Campaign**: five missions in order, each with its own map and story: Salvage Rights,
+  The Kessel Crossing, Mira's Workshop, The Ridge Line and Grist's Yard. Each opens the
+  factory to more machines as you go. Win a mission for a grade (S, A or B, against its
+  par for rounds and losses) and replay any you've won for a better one.
+- **Commanders**, each with a modelled robot and an ability that charges in battle:
+  Vell's **Overclock** (more moves), Mira's **Patchwork** (mends every unit), Okon's
+  **Barrage** (hurts every enemy near him, never finishing one) and Brann's **Bulwark**
+  (your units take less damage until your next turn, shown as a faint shield). Mira joins
+  after the second mission; Okon and Brann come in later acts. Commanders gain ranks as
+  they win (stronger abilities that charge faster).
+- **Grist** now fights back with **Scrap Rush**.
+- **The title** offers Continue, Campaign and Skirmish (the Outpost battle).
+- Missions end with the grade, who joined and any rank gained, then Next mission.
+
 ## 0.3.0
 
 The full army: four new machines, and a smarter enemy to use them.

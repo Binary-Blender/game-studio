@@ -279,6 +279,156 @@
      133
     ]
    }
+  ],
+  "commander_vell": [
+   {
+    "files": [
+     "commander_vell_0_0.png",
+     "commander_vell_0_1.png",
+     "commander_vell_0_2.png",
+     "commander_vell_0_3.png"
+    ],
+    "top": [
+     128,
+     120,
+     112,
+     119
+    ]
+   },
+   {
+    "files": [
+     "commander_vell_1_0.png",
+     "commander_vell_1_1.png",
+     "commander_vell_1_2.png",
+     "commander_vell_1_3.png"
+    ],
+    "top": [
+     128,
+     120,
+     112,
+     119
+    ]
+   }
+  ],
+  "commander_mira": [
+   {
+    "files": [
+     "commander_mira_0_0.png",
+     "commander_mira_0_1.png",
+     "commander_mira_0_2.png",
+     "commander_mira_0_3.png"
+    ],
+    "top": [
+     122,
+     113,
+     121,
+     128
+    ]
+   },
+   {
+    "files": [
+     "commander_mira_1_0.png",
+     "commander_mira_1_1.png",
+     "commander_mira_1_2.png",
+     "commander_mira_1_3.png"
+    ],
+    "top": [
+     122,
+     113,
+     121,
+     128
+    ]
+   }
+  ],
+  "commander_okon": [
+   {
+    "files": [
+     "commander_okon_0_0.png",
+     "commander_okon_0_1.png",
+     "commander_okon_0_2.png",
+     "commander_okon_0_3.png"
+    ],
+    "top": [
+     174,
+     170,
+     151,
+     154
+    ]
+   },
+   {
+    "files": [
+     "commander_okon_1_0.png",
+     "commander_okon_1_1.png",
+     "commander_okon_1_2.png",
+     "commander_okon_1_3.png"
+    ],
+    "top": [
+     174,
+     170,
+     151,
+     154
+    ]
+   }
+  ],
+  "commander_brann": [
+   {
+    "files": [
+     "commander_brann_0_0.png",
+     "commander_brann_0_1.png",
+     "commander_brann_0_2.png",
+     "commander_brann_0_3.png"
+    ],
+    "top": [
+     91,
+     102,
+     112,
+     93
+    ]
+   },
+   {
+    "files": [
+     "commander_brann_1_0.png",
+     "commander_brann_1_1.png",
+     "commander_brann_1_2.png",
+     "commander_brann_1_3.png"
+    ],
+    "top": [
+     91,
+     102,
+     112,
+     93
+    ]
+   }
+  ],
+  "commander_grist": [
+   {
+    "files": [
+     "commander_grist_0_0.png",
+     "commander_grist_0_1.png",
+     "commander_grist_0_2.png",
+     "commander_grist_0_3.png"
+    ],
+    "top": [
+     123,
+     123,
+     118,
+     118
+    ]
+   },
+   {
+    "files": [
+     "commander_grist_1_0.png",
+     "commander_grist_1_1.png",
+     "commander_grist_1_2.png",
+     "commander_grist_1_3.png"
+    ],
+    "top": [
+     123,
+     123,
+     118,
+     118
+    ]
+   }
   ]
  }
 }

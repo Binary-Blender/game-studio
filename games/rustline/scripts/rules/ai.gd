@@ -11,6 +11,11 @@ extends RefCounted
 ## When no unit has anything left, it builds at its factories (the unit that best answers
 ## what the other side fields, or nothing, to afford a much better one next turn), then
 ## ends the turn. It never cheats: it knows only what the player sees.
+##
+## Abilities: Overclock with most of the army still to move; Patchwork once the side has
+## lost a lot of health; Barrage when it would hurt three or more units or bring their hurt
+## commander low; Bulwark at the end of a turn with many units under threat. An enemy
+## Overclock that could be ready next turn widens that side's threat (its meter is shown).
 
 const Battle := preload("res://scripts/rules/battle.gd")
 
@@ -51,7 +56,7 @@ func think(battle: Battle, budget_ms: float) -> Dictionary:
 		return {"kind": "end"}
 	var me := battle.side
 	if _thinking.get("version", -1) != battle.version or int(_thinking.get("side", -1)) != me:
-		if use_abilities and battle.ability_ready(me) and _worth_boosting(battle):
+		if use_abilities and battle.ability_ready(me) and _worth_using(battle):
 			return {"kind": "ability"}
 		_thinking = {"version": battle.version, "side": me, "units": battle.ready_units(), "best": {}, "score": -INF}
 		_unit = {}
@@ -59,8 +64,8 @@ func think(battle: Battle, budget_ms: float) -> Dictionary:
 	# A heavy step (an enemy's reach, a unit's reach) isn't started late in a slice.
 	var late := started + int(budget_ms * 400.0) if budget_ms < INF else 1 << 62
 	while true:
-		var mapping := not _danger_todo.is_empty() or not _danger_cells.is_empty()
-		var fresh_step := _danger_cells.is_empty() if mapping else _unit.is_empty() and not (_thinking.units as Array).is_empty()
+		var mapping := not _danger_todo.is_empty() or not _danger_cells.is_empty() or not _danger_starts.is_empty()
+		var fresh_step := _danger_cells.is_empty() and _danger_starts.is_empty() if mapping else _unit.is_empty() and not (_thinking.units as Array).is_empty()
 		if fresh_step and Time.get_ticks_usec() >= late:
 			return {}
 		if mapping:
@@ -76,12 +81,24 @@ func think(battle: Battle, budget_ms: float) -> Dictionary:
 			_unit = _begin_unit(battle, int(_thinking.units.pop_front()))
 		else:
 			var best: Dictionary = _thinking.best
-			_thinking = {}
 			if not best.is_empty():
+				_thinking = {}
 				return best
 			var build := _best_build(battle)
 			if not build.is_empty():
+				_thinking = {}
 				return build
+			# Bulwark last, once everyone stands where they'll weather the other side's turn.
+			# Its danger map may be out of date (our attacks changed theirs): map it in steps
+			# first, like the rest, and come back here when it's done.
+			if use_abilities and battle.ability_ready(me) and battle.ability_id(me) == "bulwark":
+				_begin_danger(battle, me)
+				if not _danger_todo.is_empty() or not _danger_cells.is_empty() or not _danger_starts.is_empty():
+					continue
+				if _worth_bulwark(battle):
+					_thinking = {}
+					return {"kind": "ability"}
+			_thinking = {}
 			return {"kind": "end"}
 		if Time.get_ticks_usec() >= deadline:
 			return {}
@@ -121,11 +138,72 @@ func play_turn(battle: Battle) -> void:
 		apply(battle, next_action(battle))
 
 
+## Whether to use the side's ability now (asked before each action; Bulwark is asked at
+## the end of the turn instead, see _worth_bulwark()).
+func _worth_using(battle: Battle) -> bool:
+	match battle.ability_id(battle.side):
+		"overclock":
+			return _worth_boosting(battle)
+		"patchwork":
+			return _worth_patching(battle)
+		"barrage":
+			return _worth_barrage(battle)
+	return false
+
+
 ## Overclock is worth it when a good part of the army hasn't moved yet: at the start of
 ## the turn, with something to reach. (It charges again within a few fights, so saving it
 ## for a better moment rarely pays.)
 func _worth_boosting(battle: Battle) -> bool:
 	return battle.ready_units().size() >= 3
+
+
+## Patchwork is worth it once the side has lost a lot of health: the repairs it would make
+## come to two and a half units' worth of its mend, or its commander is badly hurt.
+func _worth_patching(battle: Battle) -> bool:
+	var me := battle.side
+	var mend := roundi(battle.ability_amount(me))
+	var full := int(battle.rules.hp)
+	var gain := 0
+	for u: Dictionary in battle.units:
+		if int(u.side) == me:
+			gain += mini(mend, full - int(u.hp))
+	var commander := battle.commander_of(me)
+	var commander_hurt := commander >= 0 and int(battle.units[commander].hp) <= full - mend - 2
+	return float(gain) >= 2.5 * float(mend) or (commander_hurt and gain >= mend)
+
+
+## Barrage is worth it when it would hurt three or more units, or bring their hurt
+## commander low enough to finish (it never destroys anything itself).
+func _worth_barrage(battle: Battle) -> bool:
+	var me := battle.side
+	var hurt := 0
+	for i: int in battle.barrage_targets(me):
+		var dealt := battle.barrage_damage(me, i)
+		if dealt <= 0:
+			continue
+		hurt += 1
+		if bool(battle.unit_info(i).get("commander", false)) and int(battle.units[i].hp) - dealt <= 4:
+			return true
+	return hurt >= 3
+
+
+## Bulwark is worth it when many of the side's units stand where the other side could hit
+## them hard next turn: three or more (or most of a small army) at risk of 3 hit points.
+func _worth_bulwark(battle: Battle) -> bool:
+	var me := battle.side
+	var danger := _danger_map(battle, me)
+	var threatened := 0
+	var army := 0
+	for i in battle.units.size():
+		var u: Dictionary = battle.units[i]
+		if int(u.side) != me:
+			continue
+		army += 1
+		var commander := bool(battle.unit_info(i).get("commander", false))
+		if _risk(danger.get(u.cell, {}), str(u.type), commander) >= 3.0:
+			threatened += 1
+	return threatened >= 3 or (army > 0 and threatened * 2 > army and threatened >= 2)
 
 
 # --- choosing a unit's move ---------------------------------------------------------------------
@@ -163,7 +241,7 @@ func _begin_unit(battle: Battle, index: int) -> Dictionary:
 		if int(b.owner) == me and str(b.kind) == "factory":
 			factories.append(b.cell)
 	return {
-		"index": index, "cells": battle.reach(index).keys(), "next": 0, "best": {},
+		"index": index, "cells": _reach_cells(battle, index), "next": 0, "best": {},
 		"worth": _worth(battle, index), "care": caution * odds * odds,
 		"commander": commander, "fighter": fighter, "captures": bool(info.get("captures", false)),
 		"air": battle.is_air(index), "factories": factories, "push": push,
@@ -378,18 +456,13 @@ var _grids := {}
 var _grid_battle: Battle = null
 
 
-func _field(battle: Battle, type: String, goals: Array) -> PackedInt32Array:
-	var move_class := str(battle.info(type)["class"])
+## What entering each cell costs a move class (0: it can't), and each cell's level:
+## [enter, levels], made once a battle (the ground never changes).
+func _grid(battle: Battle, move_class: String) -> Array:
 	if _grid_battle != battle:
 		_grid_battle = battle
 		_grids = {}
 		_fields = {}
-	var key := hash([move_class, goals])
-	if _fields.has(key):
-		return _fields[key]
-	if _fields.size() > 64:
-		_fields.clear()
-	# What entering each cell costs this class (0: it can't), and each cell's level.
 	if not _grids.has(move_class):
 		var enter := PackedInt32Array()
 		var levels := PackedInt32Array()
@@ -398,8 +471,97 @@ func _field(battle: Battle, type: String, goals: Array) -> PackedInt32Array:
 				enter.append(int(battle.terrain(Vector2i(x, y)).cost.get(move_class, 0)))
 				levels.append(battle.level(Vector2i(x, y)))
 		_grids[move_class] = [enter, levels]
-	var enter: PackedInt32Array = _grids[move_class][0]
-	var levels: PackedInt32Array = _grids[move_class][1]
+	return _grids[move_class]
+
+
+## battle.reach(index).keys(): the same search (Battle._search()), so the same cells in the
+## same order, on the grids above and an occupancy array instead of the rules' lookups;
+## several times quicker, which keeps a think() slice short. A test checks it matches.
+func _reach_cells(battle: Battle, index: int) -> Array:
+	var u: Dictionary = battle.units[index]
+	var type := str(u.type)
+	var grid := _grid(battle, str(battle.info(type)["class"]))
+	var enter: PackedInt32Array = grid[0]
+	var levels: PackedInt32Array = grid[1]
+	var flies := battle.is_air_type(type)
+	var w := battle.width
+	var h := battle.height
+	var side := int(u.side)
+	# Who stands where: -1 nobody, else the unit's index.
+	var occupant := PackedInt32Array()
+	occupant.resize(w * h)
+	occupant.fill(-1)
+	for i in battle.units.size():
+		var c: Vector2i = battle.units[i].cell
+		if occupant[c.y * w + c.x] < 0:
+			occupant[c.y * w + c.x] = i
+	var points := battle.move_points(index)
+	var start: int = u.cell.y * w + u.cell.x
+	var dist := PackedInt32Array()
+	dist.resize(w * h)
+	dist.fill(UNREACHABLE)
+	dist[start] = 0
+	var queued := PackedByteArray()
+	queued.resize(w * h)
+	var order := PackedInt32Array([start])
+	var frontier := PackedInt32Array([start])
+	queued[start] = 1
+	while not frontier.is_empty():
+		# The cheapest open cell next, the first of equals (as the rules pick it).
+		var pick := 0
+		for i in range(1, frontier.size()):
+			if dist[frontier[i]] < dist[frontier[pick]]:
+				pick = i
+		var at := frontier[pick]
+		frontier.remove_at(pick)
+		queued[at] = 0
+		var x := at % w
+		var y := at / w
+		for d: Vector2i in Battle.DIRS:
+			var nx := x + d.x
+			var ny := y + d.y
+			if nx < 0 or ny < 0 or nx >= w or ny >= h:
+				continue
+			var next := ny * w + nx
+			var cost := enter[next]
+			if cost <= 0:
+				continue
+			if not flies:
+				var climb := levels[next] - levels[at]
+				if absi(climb) > 1:
+					continue
+				cost += maxi(climb, 0)
+			var total := dist[at] + cost
+			if total > points:
+				continue
+			var other := occupant[next]
+			if other >= 0 and int(battle.units[other].side) != side:
+				continue
+			if dist[next] <= total:
+				continue
+			if dist[next] == UNREACHABLE:
+				order.append(next)
+			dist[next] = total
+			if queued[next] == 0:
+				queued[next] = 1
+				frontier.append(next)
+	var cells := []
+	for at in order:
+		if occupant[at] < 0 or occupant[at] == index:
+			cells.append(Vector2i(at % w, at / w))
+	return cells
+
+
+func _field(battle: Battle, type: String, goals: Array) -> PackedInt32Array:
+	var move_class := str(battle.info(type)["class"])
+	var grid := _grid(battle, move_class)
+	var key := hash([move_class, goals])
+	if _fields.has(key):
+		return _fields[key]
+	if _fields.size() > 64:
+		_fields.clear()
+	var enter: PackedInt32Array = grid[0]
+	var levels: PackedInt32Array = grid[1]
 	var flies := battle.is_air_type(type)
 	var w := battle.width
 	var h := battle.height
@@ -477,7 +639,7 @@ func _manhattan(a: Vector2i, b: Vector2i) -> int:
 ## barely change their reach. Built one enemy unit at a time (_danger_step).
 func _danger_map(battle: Battle, me: int) -> Dictionary:
 	_begin_danger(battle, me)
-	while not _danger_todo.is_empty() or not _danger_cells.is_empty():
+	while not _danger_todo.is_empty() or not _danger_cells.is_empty() or not _danger_starts.is_empty():
 		_danger_step(battle, 1 << 62)
 	return _danger
 
@@ -488,6 +650,9 @@ var _danger_todo: Array = []
 var _danger_cells := {}
 var _danger_keys: Array = []
 var _danger_from := -1
+## While finding the cells: where the unit could fire from, still to look round
+## (_threatened() in steps).
+var _danger_starts: Array = []
 ## The kinds of unit the mapping side fields (only theirs are ever asked about).
 var _danger_types: Array = []
 
@@ -501,7 +666,7 @@ func _begin_danger(battle: Battle, me: int) -> void:
 		elif not types.has(str(u.type)):
 			types.append(str(u.type))
 	types.sort()
-	signature = hash([signature, types])
+	signature = hash([signature, types, _rushing(battle, 1 - me), battle.guard(me)])
 	if _danger_version == signature and _danger_side == me:
 		return
 	_danger = {}
@@ -511,6 +676,7 @@ func _begin_danger(battle: Battle, me: int) -> void:
 	_danger_todo = []
 	_danger_cells = {}
 	_danger_keys = []
+	_danger_starts = []
 	for u: Dictionary in battle.units:
 		if int(u.side) != me:
 			_danger_todo.append(int(u.id))
@@ -518,23 +684,40 @@ func _begin_danger(battle: Battle, me: int) -> void:
 
 ## Maps the next enemy unit's threat, a cell at a time until done or the deadline (usec).
 func _danger_step(battle: Battle, deadline: int) -> void:
-	if _danger_cells.is_empty():
+	if _danger_cells.is_empty() and _danger_starts.is_empty():
+		# The next unit: where it could fire from.
 		var i := battle.unit_by_id(int(_danger_todo.pop_front()))
 		if i < 0:
 			return
 		_danger_from = int(battle.units[i].id)
-		_danger_cells = _threatened(battle, i)
-		_danger_keys = _danger_cells.keys()
+		_danger_starts = _starts(battle, i)
+		_danger_cells = {}
+		_danger_keys = []
 		if Time.get_ticks_usec() >= deadline:
 			return
 	var from := battle.unit_by_id(_danger_from)
 	if from < 0:
 		_danger_cells = {}
 		_danger_keys = []
+		_danger_starts = []
 		return
+	if not _danger_starts.is_empty():
+		# What it could hit from there, a few firing cells at a time.
+		while not _danger_starts.is_empty():
+			_reach_from(battle, from, _danger_starts.pop_front(), _danger_cells)
+			if Time.get_ticks_usec() >= deadline:
+				break
+		if not _danger_starts.is_empty():
+			return
+		_danger_keys = _danger_cells.keys()
+		if _danger_keys.is_empty():
+			return
+		if Time.get_ticks_usec() >= deadline:
+			return
 	var e: Dictionary = battle.units[from]
 	var row: Dictionary = battle.rules.damage[str(e.type)]
-	var strength := float(e.hp) / 10.0
+	# Behind our Bulwark (on through their turn), everything hits softer.
+	var strength := float(e.hp) / 10.0 * (1.0 - battle.guard(1 - int(e.side)))
 	while not _danger_keys.is_empty():
 		var cell: Vector2i = _danger_keys.pop_back()
 		var ground := battle.defence(cell, _danger_cells[cell])
@@ -548,6 +731,14 @@ func _danger_step(battle: Battle, deadline: int) -> void:
 			break
 	if _danger_keys.is_empty():
 		_danger_cells = {}
+
+
+## Whether a side could Overclock on its next turn: its meter is nearly full (fights on our
+## turn fill it more).
+func _rushing(battle: Battle, owner: int) -> bool:
+	var need := battle.charge_needed(owner)
+	return battle.ability_id(owner) == "overclock" and need > 0 and float(battle.power[owner]) >= 0.7 * float(need) \
+		and battle.commander_of(owner) >= 0
 
 
 ## How much a unit of `type` could lose on a cell: the worst single threat in full, and a
@@ -570,33 +761,48 @@ func _odds(battle: Battle, me: int) -> float:
 
 ## Cells an enemy unit could hit next turn, each with a cell it would fire from.
 func _threatened(battle: Battle, index: int) -> Dictionary:
-	var u: Dictionary = battle.units[index]
 	var out := {}
-	var starts := [u.cell]
-	if not battle.is_ranged(index):
-		# Where it could move next turn (as if it were its turn: our units still block it).
-		var saved_side := battle.side
-		var saved_moved: bool = u.moved
-		var saved_done: bool = u.done
-		battle.side = int(u.side)
-		u.moved = false
-		u.done = false
-		starts = battle.reach(index).keys()
-		battle.side = saved_side
-		u.moved = saved_moved
-		u.done = saved_done
-	for from: Vector2i in starts:
-		var r := battle.attack_range(index, from, from)
-		var far := int(r[1]) + (1 if battle.is_ranged(index) else 0)
-		for dx in range(-far, far + 1):
-			for dy in range(-far, far + 1):
-				var d := absi(dx) + absi(dy)
-				var cell := from + Vector2i(dx, dy)
-				if d < int(r[0]) or d > far or not battle.in_bounds(cell) or out.has(cell):
-					continue
-				if battle.in_range(index, from, cell):
-					out[cell] = from
+	for from: Vector2i in _starts(battle, index):
+		_reach_from(battle, index, from, out)
 	return out
+
+
+## Where an enemy unit could fire from next turn: where it stands (a gun), or anywhere it
+## could move (as if it were its turn: our units still block it). If its side's Overclock
+## (shown on its meter) could be ready, it may move further.
+func _starts(battle: Battle, index: int) -> Array:
+	var u: Dictionary = battle.units[index]
+	if battle.is_ranged(index):
+		return [u.cell]
+	var saved_side := battle.side
+	var saved_moved: bool = u.moved
+	var saved_done: bool = u.done
+	var saved_boost: bool = battle.boosted[int(u.side)]
+	battle.side = int(u.side)
+	u.moved = false
+	u.done = false
+	battle.boosted[int(u.side)] = saved_boost or _rushing(battle, int(u.side))
+	var starts := _reach_cells(battle, index)
+	battle.side = saved_side
+	battle.boosted[int(u.side)] = saved_boost
+	u.moved = saved_moved
+	u.done = saved_done
+	return starts
+
+
+## Adds to `out` the cells the unit could hit firing from `from` ({cell: from}, the first
+## firing cell found for each).
+func _reach_from(battle: Battle, index: int, from: Vector2i, out: Dictionary) -> void:
+	var r := battle.attack_range(index, from, from)
+	var far := int(r[1]) + (1 if battle.is_ranged(index) else 0)
+	for dx in range(-far, far + 1):
+		for dy in range(-far, far + 1):
+			var d := absi(dx) + absi(dy)
+			var cell := from + Vector2i(dx, dy)
+			if d < int(r[0]) or d > far or not battle.in_bounds(cell) or out.has(cell):
+				continue
+			if battle.in_range(index, from, cell):
+				out[cell] = from
 
 
 # --- building ----------------------------------------------------------------------------
@@ -650,7 +856,7 @@ func _choose_type(battle: Battle, me: int) -> String:
 	var wanted := ""         # the best of all, if it can be afforded by next turn
 	var wanted_value := -INF
 	var next_cash := cash + battle.income(me) / maxi(1, factories)
-	for type: String in battle.rules.buildable:
+	for type: String in battle.buildable():
 		var unit := battle.info(type)
 		var cost := int(unit.cost)
 		if cost > next_cash or (need_capturers and not bool(unit.get("captures", false))):

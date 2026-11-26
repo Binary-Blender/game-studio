@@ -5,7 +5,8 @@ extends RefCounted
 ## ways a battle ends, and saves. Then the 1.0 units on small hand-built maps: flyers
 ## (air movement, no cover), who can hit whom (a 0 in the damage table) and counters,
 ## the forecast for every pairing, the siege walker's range, menders' repairs, and saves
-## with all of them.
+## with all of them. Then 0.4's commanders: each ability at ranks 1-3, rank-scaled charge,
+## the battle options and per-map factory lists and starting scrap, and saves (0.3's too).
 
 const Battle := preload("res://scripts/rules/battle.gd")
 const DB := preload("res://scripts/db.gd")
@@ -36,9 +37,9 @@ func with_units(list: Array) -> Battle:
 
 ## A battle on a small hand-built map: `tiles` and `heights` rows, and [[type, side, cell],
 ## ...] (commanders added in the bottom corners if not given). No buildings.
-func tiny(tiles: Array, heights: Array, list: Array) -> Battle:
+func tiny(tiles: Array, heights: Array, list: Array, options := {}) -> Battle:
 	var b := Battle.new()
-	b.setup({"id": "tiny", "tiles": tiles, "heights": heights, "buildings": [], "units": [], "commanders": ["vell", "grist"]}, DB.rules())
+	b.setup({"id": "tiny", "tiles": tiles, "heights": heights, "buildings": [], "units": [], "commanders": ["vell", "grist"]}, DB.rules(), options)
 	var has := [false, false]
 	for item: Array in list:
 		b._add_unit(item[0], item[1], item[2])
@@ -52,13 +53,13 @@ func tiny(tiles: Array, heights: Array, list: Array) -> Battle:
 
 
 ## A flat open map, w by h, all at level 0.
-func flat(w: int, h: int, list: Array) -> Battle:
+func flat(w: int, h: int, list: Array, options := {}) -> Battle:
 	var rows := []
 	var levels := []
 	for y in h:
 		rows.append(".".repeat(w))
 		levels.append("0".repeat(w))
-	return tiny(rows, levels, list)
+	return tiny(rows, levels, list, options)
 
 
 func unit_types() -> Array:
@@ -197,7 +198,7 @@ func run(t) -> void:
 	boost.end_turn()
 	boost.end_turn()
 	t.check(boost.move_points(scout_i) == 6, "only for that turn")
-	t.check(not boost.ability_ready(1) and int(boost.ability(1).get("charge", 0)) == 0, "Grist has no ability in this battle")
+	t.check(not boost.ability_ready(1) and str(boost.ability(1).ability_name) == "Scrap Rush" and int(boost.ability(1).charge) == 22, "Grist's Scrap Rush (22 to charge) isn't ready on your turn")
 	var charge := with_units([["brawler", 0, Vector2i(4, 4)], ["scout", 1, Vector2i(5, 4)]])
 	charge.move_unit(charge.unit_at(Vector2i(4, 4)), Vector2i(4, 4))
 	charge.attack(charge.unit_at(Vector2i(4, 4)), charge.unit_at(Vector2i(5, 4)))
@@ -243,6 +244,11 @@ func run(t) -> void:
 	var short: Dictionary = saved.duplicate(true)
 	short.scrap = [5]
 	t.check(not Battle.valid_save(short), "nor is a save with one side's scrap")
+	var odd_guard: Dictionary = saved.duplicate(true)
+	odd_guard["guarded"] = ["yes", 0]
+	t.check(not Battle.valid_save(odd_guard), "nor one whose Bulwark flags aren't flags")
+	odd_guard["guarded"] = [true, 0]
+	t.check(Battle.valid_save(odd_guard), "(true or a number is fine)")
 	# Saved mid-move (leaving while a unit was on its way): the move is taken back.
 	var half := fresh()
 	half.move_unit(half.unit_at(Vector2i(2, 11)), Vector2i(4, 9))
@@ -254,6 +260,7 @@ func run(t) -> void:
 	t.check(not Battle.valid_save(saved), "a save from a newer version is refused")
 
 	new_units(t)
+	commanders(t)
 
 
 ## The 1.0 units: lancer, flyer, mender and siege walker.
@@ -499,3 +506,211 @@ func new_units(t) -> void:
 	var odd_loaded := fresh()
 	odd_loaded.from_dict(odd)
 	t.check(odd_loaded.units.size() == kit.units.size() - 1, "it is left out on loading")
+
+
+func _hp(b: Battle, c: Vector2i) -> int:
+	var i := b.unit_at(c)
+	return int(b.units[i].hp) if i >= 0 else -1
+
+
+func _kinds(b: Battle, kind: String) -> Array:
+	return b.events.filter(func(e: Dictionary) -> bool: return str(e.kind) == kind)
+
+
+## 0.4: commanders, their abilities by rank, battle options, per-map data and saves.
+func commanders(t) -> void:
+	var rules := DB.rules()
+	for id: String in ["vell", "mira", "okon", "brann", "grist"]:
+		var c: Dictionary = rules.commanders.get(id, {})
+		t.check(c.has("name") and c.has("ability") and c.has("ability_name") and int(c.get("charge", 0)) > 0 and str(c.get("about", "")) != "", "%s has a name, ability, charge and about" % id)
+	t.check(str(rules.commanders.grist.ability) == "overclock" and str(rules.commanders.grist.ability_name) == "Scrap Rush", "Grist's Scrap Rush is an Overclock")
+
+	# Charge: 15% less per rank above 1, rounded.
+	var charges := {"vell": [20, 17, 14], "mira": [18, 15, 13], "okon": [24, 20, 17], "brann": [20, 17, 14], "grist": [22, 19, 15]}
+	for id: String in charges:
+		for rank: int in [1, 2, 3]:
+			var cb := flat(5, 3, [], {"commanders": [id, id], "ranks": [rank, 1]})
+			t.check(cb.charge_needed(0) == int(charges[id][rank - 1]) and int(cb.ability(0).charge) == cb.charge_needed(0) and int(cb.ability(0).rank) == rank,
+				"%s at rank %d needs %d charge (got %d)" % [id, rank, int(charges[id][rank - 1]), cb.charge_needed(0)])
+	var cap := flat(5, 3, [["brawler", 0, Vector2i(1, 1)], ["scout", 1, Vector2i(2, 1)]], {"ranks": [3, 1]})
+	cap.power[0] = 13
+	cap.move_unit(cap.unit_at(Vector2i(1, 1)), Vector2i(1, 1))
+	cap.attack(cap.unit_at(Vector2i(1, 1)), cap.unit_at(Vector2i(2, 1)))
+	t.check(cap.power[0] == 14 and cap.ability_ready(0), "a rank 3 meter fills at 14 and is ready")
+
+	# Options.
+	var opt := Battle.new()
+	opt.setup(DB.map("outpost"), rules, {"commanders": ["mira", "okon"], "ranks": [3, 2], "mission": "m02"})
+	t.check(opt.commanders == ["mira", "okon"] and opt.ranks == [3, 2] and opt.mission == "m02", "setup() takes commanders, ranks and the mission")
+	t.check(opt.unit_name(opt.commander_of(0)) == "Mira", "the commander unit is named for the chosen commander")
+	var odd := Battle.new()
+	odd.setup(DB.map("outpost"), rules, {"commanders": ["nobody", "brann"], "ranks": [7, 0]})
+	t.check(odd.commanders == ["vell", "brann"] and odd.ranks == [3, 1], "an unknown commander keeps the map's; ranks are kept to 1-3")
+	var plain := fresh()
+	t.check(plain.commanders == ["vell", "grist"] and plain.ranks == [1, 1] and plain.mission == "", "without options: the map's commanders at rank 1, no mission")
+	t.check(plain.buildable() == rules.buildable and plain.starting_scrap == [20, 20], "and the rules' factory list and starting scrap")
+
+	# A map's own factory list and starting scrap.
+	var m: Dictionary = DB.map("outpost").duplicate(true)
+	m["buildable"] = ["scavenger", "scout", "zeppelin"]
+	m["starting_scrap"] = [5, 70]
+	var own := Battle.new()
+	own.setup(m, rules)
+	t.check(own.buildable() == ["scavenger", "scout"], "a map's buildable list is used (unknown types left out)")
+	t.check(own.scrap[0] == 5 + own.income(0) and own.scrap[1] == 70 and own.starting_scrap == [5, 70], "a map's starting scrap: 5 for you (plus income), 70 for the enemy")
+	own.scrap[0] = 200
+	var fac := own.building_at(Vector2i(3, 12))
+	t.check(own.build(fac, "brawler") != "built" and own.unit_at(Vector2i(3, 12)) < 0 and own.scrap[0] == 200, "a unit not on the map's list can't be built")
+	t.check(own.build(fac, "scout") == "built", "one on it can")
+
+	# Overclock: +2 move at rank 1, +1 a rank above.
+	for rank: int in [1, 2, 3]:
+		var oc := flat(12, 3, [["scout", 0, Vector2i(1, 1)]], {"ranks": [rank, 1]})
+		oc.power[0] = oc.charge_needed(0)
+		var sc := oc.unit_at(Vector2i(1, 1))
+		t.check(oc.use_ability(0) == "used" and oc.move_points(sc) == 6 + 2 + (rank - 1) and oc.boosted[0], "Overclock at rank %d: a scout moves %d" % [rank, 7 + rank])
+		t.check(not oc.ability_ready(0), "and it can't be used twice")
+		oc.end_turn()
+		t.check(oc.move_points(sc) == 6, "it's over when the turn ends")
+	var rush := flat(12, 3, [["scout", 1, Vector2i(5, 1)]])
+	rush.end_turn()
+	rush.power[1] = 22
+	t.check(rush.use_ability(1) == "used" and rush.move_points(rush.unit_at(Vector2i(5, 1))) == 8, "Grist's Scrap Rush gives the enemy 2 more move")
+
+	# Patchwork: every unit of yours mends 3 (+1 a rank), up to full; one event each.
+	for rank: int in [1, 2, 3]:
+		var pw := flat(7, 3, [["scavenger", 0, Vector2i(1, 1)], ["brawler", 0, Vector2i(2, 1)], ["scout", 0, Vector2i(3, 1)], ["flyer", 0, Vector2i(4, 1)],
+			["scavenger", 1, Vector2i(6, 1)]], {"commanders": ["mira", "grist"], "ranks": [rank, 1]})
+		pw.units[pw.unit_at(Vector2i(1, 1))].hp = 2
+		pw.units[pw.unit_at(Vector2i(2, 1))].hp = 9
+		pw.units[pw.unit_at(Vector2i(4, 1))].hp = 5
+		pw.units[pw.unit_at(Vector2i(6, 1))].hp = 3
+		pw.power[0] = pw.charge_needed(0)
+		pw.events = []
+		var v := pw.version
+		var mend := 3 + rank - 1
+		t.check(pw.use_ability(0) == "used" and pw.version > v and pw.power[0] == 0, "Patchwork (rank %d) is used" % rank)
+		t.check(_hp(pw, Vector2i(1, 1)) == 2 + mend and _hp(pw, Vector2i(4, 1)) == 5 + mend, "rank %d mends %d" % [rank, mend])
+		t.check(_hp(pw, Vector2i(2, 1)) == 10 and _hp(pw, Vector2i(3, 1)) == 10, "up to full, no more")
+		t.check(_hp(pw, Vector2i(6, 1)) == 3, "the enemy isn't mended")
+		var rep := _kinds(pw, "repaired")
+		var amounts := {}
+		for e: Dictionary in rep:
+			amounts[int(e.unit)] = int(e.amount)
+			if not (e.has("cell") and e.cell == pw.units[pw.unit_by_id(int(e.unit))].cell):
+				t.check(false, "a repaired event says where")
+		t.check(rep.size() == 3 and amounts.get(int(pw.units[pw.unit_at(Vector2i(2, 1))].id), 0) == 1, "one \"repaired\" event per mended unit (3), the capped one says 1")
+		t.check(str(pw.events[0].kind) == "ability" and str(pw.events[0].ability) == "patchwork" and not pw.boosted[0], "after the ability event; nothing lasts")
+		t.check(not pw.ability_ready(0), "and the meter is empty")
+
+	# Barrage: enemies within 3 tiles of Okon take 2 (+1 a rank), never below 1 hp.
+	for rank: int in [1, 2, 3]:
+		var hit := 2 + rank - 1
+		var bb := flat(9, 5, [["commander", 0, Vector2i(2, 2)], ["brawler", 1, Vector2i(3, 2)], ["scout", 1, Vector2i(2, 4)], ["flyer", 1, Vector2i(4, 3)],
+			["scavenger", 1, Vector2i(5, 2)], ["lancer", 1, Vector2i(5, 4)], ["scavenger", 0, Vector2i(1, 2)], ["commander", 1, Vector2i(8, 4)]],
+			{"commanders": ["okon", "grist"], "ranks": [rank, 1]})
+		bb.units[bb.unit_at(Vector2i(2, 4))].hp = 2    # left at 1
+		bb.units[bb.unit_at(Vector2i(4, 3))].hp = 1    # can't go lower: not hit
+		bb.power[0] = bb.charge_needed(0)
+		bb.events = []
+		var enemy_power: int = bb.power[1]
+		t.check(bb.use_ability(0) == "used", "Barrage (rank %d) is used" % rank)
+		t.check(_hp(bb, Vector2i(3, 2)) == 10 - hit and _hp(bb, Vector2i(5, 2)) == 10 - hit, "rank %d: enemies 1 and 3 tiles away take %d" % [rank, hit])
+		t.check(_hp(bb, Vector2i(2, 4)) == 1 and _hp(bb, Vector2i(4, 3)) == 1, "it never kills: a unit at 2 is left at 1, one at 1 untouched")
+		t.check(_hp(bb, Vector2i(5, 4)) == 10 and _hp(bb, Vector2i(8, 4)) == 10, "4 tiles away is out of reach")
+		t.check(_hp(bb, Vector2i(1, 2)) == 10, "your own units aren't hit")
+		var shots := _kinds(bb, "barrage")
+		var ok := shots.size() == 3
+		for e: Dictionary in shots:
+			var i := bb.unit_by_id(int(e.unit))
+			ok = ok and i >= 0 and e.cell == bb.units[i].cell and int(e.damage) == (1 if bb.units[i].cell == Vector2i(2, 4) else hit)
+		t.check(ok, "one \"barrage\" event per enemy hit: unit, cell and damage (%s)" % [shots])
+		t.check(bb.lost[1] == 0 and _kinds(bb, "destroyed").is_empty() and bb.state == "playing", "nothing is destroyed")
+		t.check(bb.power[1] == enemy_power + hit * 2 + 1, "the damage taken charges the enemy's meter")
+	var finish := flat(9, 5, [["commander", 0, Vector2i(2, 2)], ["commander", 1, Vector2i(4, 2)]], {"commanders": ["okon", "grist"], "ranks": [3, 1]})
+	finish.units[finish.commander_of(1)].hp = 3
+	finish.power[0] = finish.charge_needed(0)
+	finish.use_ability(0)
+	t.check(finish.state == "playing" and _hp(finish, Vector2i(4, 2)) == 1, "a Barrage leaves even their commander at 1, never ending the battle")
+
+	# Bulwark: your units take 30% less damage (+5% a rank) until your next turn starts.
+	for rank: int in [1, 2, 3]:
+		var share := 0.3 + 0.05 * (rank - 1)
+		var bw := flat(7, 3, [["scout", 0, Vector2i(1, 1)], ["brawler", 1, Vector2i(2, 1)], ["artillery", 1, Vector2i(4, 1)], ["lancer", 0, Vector2i(6, 1)]],
+			{"commanders": ["brann", "grist"], "ranks": [rank, 1]})
+		var sc := bw.unit_at(Vector2i(1, 1))
+		var br := bw.unit_at(Vector2i(2, 1))
+		var plain_dmg := int(bw.forecast(br, sc, Vector2i(2, 1)).damage)
+		bw.power[0] = bw.charge_needed(0)
+		t.check(bw.use_ability(0) == "used" and bw.guarded[0] and is_equal_approx(bw.guard(0), share) and is_equal_approx(bw.guard(1), 0.0), "Bulwark (rank %d): %d%% less" % [rank, roundi(share * 100)])
+		# On your own turn: a counter on your unit is softened, and the forecast says so.
+		var sf := bw.forecast(sc, br, Vector2i(1, 1))
+		var expect := floori(8.5 * float(sf.target_hp) / 10.0 * 0.9 * (1.0 - share) + 0.5)
+		t.check(int(sf.counter) == expect and is_equal_approx(float(sf.counter_guard), share), "the forecast shows the counter softened (%d)" % expect)
+		bw.move_unit(sc, Vector2i(1, 1))
+		bw.attack(sc, br)
+		t.check(_hp(bw, Vector2i(1, 1)) == int(sf.attacker_hp) and _hp(bw, Vector2i(2, 1)) == int(sf.target_hp), "and attack() does exactly that")
+		bw.end_turn()
+		t.check(bw.guarded[0], "it lasts through the enemy's turn")
+		# The enemy's turn: their hits are softened, the forecast is exact.
+		var br2 := bw.unit_at(Vector2i(2, 1))
+		var sc2 := bw.unit_at(Vector2i(1, 1))
+		var ef := bw.forecast(br2, sc2, Vector2i(2, 1))
+		var raw := 8.5 * float(bw.units[br2].hp) / 10.0 * 0.9
+		t.check(int(ef.damage) == mini(floori(raw * (1.0 - share) + 0.5), int(bw.units[sc2].hp)) and is_equal_approx(float(ef.guard), share), "the enemy's forecast shows Bulwark's reduction")
+		var counter_before: int = int(ef.counter)
+		bw.move_unit(br2, Vector2i(2, 1))
+		bw.attack(br2, sc2)
+		var sc_now := bw.unit_at(Vector2i(1, 1))
+		var br_now := bw.unit_at(Vector2i(2, 1))
+		t.check((sc_now < 0) == bool(ef.kills) and (sc_now < 0 or int(bw.units[sc_now].hp) == int(ef.target_hp)) and (br_now < 0 or int(bw.units[br_now].hp) == int(ef.attacker_hp)), "and attack() matches it")
+		t.check(counter_before == 0 or ef.counter_guard == 0.0, "their unit gets no Bulwark from the counter")
+		var art := bw.unit_at(Vector2i(4, 1))
+		var lan := bw.unit_at(Vector2i(6, 1))
+		t.check(art >= 0 and lan >= 0, "(the artillery and lancer are there)")
+		if art >= 0 and lan >= 0:
+			var af := bw.forecast(art, lan, Vector2i(4, 1))
+			var want := floori(8.5 * float(bw.units[art].hp) / 10.0 * 0.9 * (1.0 - share) + 0.5)
+			bw.move_unit(art, Vector2i(4, 1))
+			t.check(int(af.damage) == want and bw.attack(art, lan) == "attacked" and _hp(bw, Vector2i(6, 1)) == int(af.target_hp), "ranged hits are softened too (%d), as forecast" % want)
+		bw.end_turn()
+		t.check(not bw.guarded[0] and is_equal_approx(bw.guard(0), 0.0), "it ends when your next turn starts")
+		t.check(plain_dmg > 0, "(without it the brawler hits)")
+	# Without Bulwark the forecast still matches what happens (no guard).
+	var nb := flat(5, 3, [["brawler", 0, Vector2i(1, 1)], ["scout", 1, Vector2i(2, 1)]])
+	t.check(float(nb.forecast(nb.unit_at(Vector2i(1, 1)), nb.unit_at(Vector2i(2, 1)), Vector2i(1, 1)).guard) == 0.0, "no Bulwark, no reduction")
+
+	# Saves keep all of it.
+	var sv := Battle.new()
+	var sm: Dictionary = DB.map("outpost").duplicate(true)
+	sm["buildable"] = ["scavenger", "lancer"]
+	sm["starting_scrap"] = [30, 60]
+	sv.setup(sm, rules, {"commanders": ["brann", "grist"], "ranks": [2, 1], "mission": "m03"})
+	sv.power[0] = sv.charge_needed(0)
+	sv.use_ability(0)
+	sv.power[1] = 9
+	var data: Dictionary = JSON.parse_string(JSON.stringify(sv.to_dict()))
+	t.check(Battle.valid_save(data) and int(data.version) == Battle.SAVE_VERSION, "a 0.4 save is valid")
+	var back := Battle.new()
+	back.setup(DB.map("outpost"), rules)
+	back.from_dict(data)
+	t.check(JSON.stringify(back.to_dict()) == JSON.stringify(sv.to_dict()), "and loads exactly as it was (onto a plain setup)")
+	t.check(back.commanders == ["brann", "grist"] and back.ranks == [2, 1] and back.mission == "m03" and back.guarded[0] and back.boosted[0], "commanders, ranks, mission and Bulwark come back")
+	t.check(back.buildable() == ["scavenger", "lancer"] and back.starting_scrap == [30, 60] and back.charge_needed(0) == 17, "and the factory list, starting scrap and rank's charge")
+	# A 0.3 save (none of these fields) loads as before.
+	var old: Dictionary = data.duplicate(true)
+	for key: String in ["commanders", "ranks", "mission", "buildable", "starting_scrap", "guarded"]:
+		old.erase(key)
+	old.version = 1
+	old.power = [7, 0]
+	t.check(Battle.valid_save(old), "a 0.3 save is still valid")
+	var legacy := fresh()
+	legacy.from_dict(old)
+	t.check(legacy.commanders == ["vell", "grist"] and legacy.ranks == [1, 1] and legacy.mission == "" and legacy.power == [7, 0], "and loads with the map's commanders at rank 1")
+	t.check(legacy.buildable() == rules.buildable and legacy.guarded == [false, false] and legacy.units.size() == sv.units.size(), "the rules' factory list, no Bulwark, every unit")
+	var resaved: Dictionary = JSON.parse_string(JSON.stringify(legacy.to_dict()))
+	t.check(Battle.valid_save(resaved) and resaved.has("commanders") and resaved.has("ranks"), "and saves again in the new shape")
+	for bad: Array in [["ranks", "x"], ["commanders", [1, 2]], ["mission", 5], ["buildable", [3]], ["starting_scrap", [1]], ["guarded", true]]:
+		var broken: Dictionary = data.duplicate(true)
+		broken[bad[0]] = bad[1]
+		t.check(not Battle.valid_save(broken), "a save with a malformed %s isn't valid" % bad[0])

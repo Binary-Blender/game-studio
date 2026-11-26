@@ -30,6 +30,14 @@ static func unit(type: String, side: int, heading: int) -> Dictionary:
 	return _sprite(UNITS, m, str(entry.files[k]), float(entry.top[k]))
 
 
+## The sprite type for a unit of `type` led by commander `commander_id` (battle.commanders
+## [side]): a commander draws as "commander_<id>" when that has art, else as "commander".
+static func unit_type(type: String, commander_id: String) -> String:
+	if type == "commander" and commander_id != "" and manifest(UNITS).get("units", {}).has("commander_" + commander_id):
+		return "commander_" + commander_id
+	return type
+
+
 ## A robot's picture for a button: its sprite cropped to the robot (heading 1, three-
 ## quarters on), or null without art.
 static func unit_icon(type: String, side: int) -> Texture2D:

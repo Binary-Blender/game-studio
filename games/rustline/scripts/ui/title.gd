@@ -1,8 +1,9 @@
 extends Control
 ## The title screen: the battlefield as a backdrop, the logo, Continue (when a battle is
-## in progress), New battle (asks before replacing one), Settings, Fullscreen and Quit.
+## in progress), Campaign, Skirmish (a battle on the Outpost; asks before replacing one in
+## progress), Settings, Fullscreen and Quit.
 
-## "continue" or "new"
+## "continue", "campaign" or "skirmish"
 signal chosen(action: String)
 ## The text size changed: main shows a fresh title.
 signal rebuild_requested
@@ -14,7 +15,8 @@ const Style := preload("res://scripts/ui/style.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 
 var continue_button: Button
-var new_button: Button
+var campaign_button: Button
+var skirmish_button: Button
 var _board: Board
 var _confirming := false
 var _logo: Label
@@ -65,19 +67,25 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 10)
 	column.add_child(gap)
 	if saves.has_battle():
-		continue_button = Style.primary("Continue  (round %d)" % int(saves.data.battle.round), Vector2(380, 64))
+		continue_button = Style.primary(_continue_text(), Vector2(380, 64))
 		continue_button.pressed.connect(func() -> void: chosen.emit("continue"))
 		column.add_child(continue_button)
-		new_button = Style.button("New battle", Vector2(380, 56))
+		campaign_button = Style.button("Campaign", Vector2(380, 56))
 	else:
-		new_button = Style.primary("New battle", Vector2(380, 64))
-	new_button.pressed.connect(_on_new)
-	column.add_child(new_button)
+		campaign_button = Style.primary("Campaign", Vector2(380, 64))
+	campaign_button.tooltip_text = "Act one: The Rust Frontier, mission by mission"
+	campaign_button.pressed.connect(func() -> void: chosen.emit("campaign"))
+	column.add_child(campaign_button)
+	skirmish_button = Style.button("Skirmish", Vector2(380, 56))
+	skirmish_button.tooltip_text = "One battle on the Outpost, Vell against Grist"
+	skirmish_button.pressed.connect(_on_skirmish)
+	column.add_child(skirmish_button)
 	var settings := Style.button("Settings", Vector2(380, 56))
 	settings.pressed.connect(_open_settings)
 	column.add_child(settings)
 	var small := HBoxContainer.new()
 	small.add_theme_constant_override("separation", 12)
+	small.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(small)
 	var fullscreen := Style.button("Fullscreen", Vector2(184, 52))
 	fullscreen.set_meta("shortcut", "toggle_fullscreen")
@@ -98,16 +106,27 @@ func _fit() -> void:
 		_board.fit(Rect2(Vector2.ZERO, size))
 
 
-## New battle: straight away if there's none; otherwise the button asks once first.
-func _on_new() -> void:
+## "Continue  (round 3)", or for a mission "Continue Salvage Rights  (round 3)".
+func _continue_text() -> String:
+	var saves: Node = get_tree().root.get_node("Saves")
+	var round_text := "(round %d)" % int(saves.data.battle.round)
+	var mission := DB.mission(saves.battle_mission())
+	if mission.is_empty():
+		return "Continue  " + round_text
+	return "Continue %s  %s" % [str(mission.get("title", "")), round_text]
+
+
+## Skirmish: straight away if there's no battle in progress; otherwise the button asks
+## once first.
+func _on_skirmish() -> void:
 	var saves: Node = get_tree().root.get_node("Saves")
 	if saves.has_battle() and not _confirming:
 		_confirming = true
-		new_button.text = "Yes, start over"
-		new_button.tooltip_text = "Your battle in progress will be replaced"
+		skirmish_button.text = "Yes, start over"
+		skirmish_button.tooltip_text = "Your battle in progress will be replaced"
 		continue_button.text = "No, continue my battle"
 		return
-	chosen.emit("new")
+	chosen.emit("skirmish")
 
 
 func _open_settings() -> void:

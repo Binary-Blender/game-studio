@@ -9,7 +9,9 @@ extends Control
 ## tile to move there or a red enemy to move next to it and attack, then act. The enemy's
 ## turn plays itself, one action at a time, each one animated.
 
-## "title" when the player leaves for the title screen.
+## What the player chose to do next: "title", "restart" (this battle afresh: Fight again,
+## Try again, the menu's Restart), "campaign" (the campaign screen) or "next" (the next
+## mission).
 signal finished(action: String)
 
 const Battle := preload("res://scripts/rules/battle.gd")
@@ -21,7 +23,8 @@ const Style := preload("res://scripts/ui/style.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 
 const TOP_BAR := 64.0
-const MAP := "outpost"
+## The skirmish's map.
+const SKIRMISH_MAP := "outpost"
 ## Seconds between the enemy's actions, at normal speed.
 const ENEMY_PAUSE := 0.35
 ## How long the AI may think in one frame (it carries on next frame), so a frame never
@@ -30,6 +33,12 @@ const THINK_MS := 3.0
 
 var battle: Battle
 var board: Board
+## The map this battle is on (data/maps/<id>.json) and the options it was set up with
+## (Battle.setup()), for --demo-screen=live's next battle.
+var map_id := SKIRMISH_MAP
+var _options := {}
+## A won mission's record (Saves.record_win()): its grade, unlocks and rank gained.
+var result := {}
 var enemy_ai := AI.new()
 ## The AI playing the player's side too (--demo-screen=live), or null.
 var auto_player: AI
@@ -73,9 +82,13 @@ var _toast_left := 0.0
 var _hold_hover := false
 
 
-func start(saved: Dictionary) -> void:
+## A new battle on `map` with Battle.setup()'s `options` (commanders, ranks, mission), or
+## a saved one (on the map it names) when `saved` isn't empty.
+func start(saved: Dictionary, map := SKIRMISH_MAP, options := {}) -> void:
+	map_id = str(saved.get("map", map)) if not saved.is_empty() else map
+	_options = options
 	battle = Battle.new()
-	battle.setup(DB.map(MAP), DB.rules())
+	battle.setup(DB.map(map_id), DB.rules(), options)
 	if not saved.is_empty():
 		battle.from_dict(saved)
 	_seen_events = battle.events.size()
@@ -251,6 +264,11 @@ func _build_actions() -> void:
 
 
 # --- clicks -----------------------------------------------------------------------------------
+
+## The ability can be used: your turn, and no unit picked or mid-move.
+func _ability_open() -> bool:
+	return _player_turn() and mode == "idle" and _pending.is_empty()
+
 
 func _player_turn() -> bool:
 	return battle.state == "playing" and battle.side == 0 and mode != "enemy" and mode != "over" and auto_player == null and _pause_card == null
@@ -450,7 +468,9 @@ func undo_pressed() -> void:
 
 
 func ability_pressed() -> void:
-	if not _player_turn():
+	# Not while a unit is mid-move: its move could then be taken back after the ability
+	# (a Barrage fired from a step forward, say).
+	if not _ability_open():
 		return
 	if battle.use_ability(0) == "used":
 		var a := battle.ability(0)
@@ -493,7 +513,7 @@ func _open_build(b: int) -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	column.add_child(grid)
-	for type: String in battle.rules.buildable:
+	for type: String in battle.buildable():
 		var unit := battle.info(type)
 		var button := Style.button("%s\n%d scrap" % [str(unit.name), int(unit.cost)], Vector2(250, 62), 18)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -678,7 +698,7 @@ func _auto_step() -> void:
 	_after_change()
 	_enemy_wait = 0.15
 	if battle.state != "playing":
-		battle.setup(DB.map(MAP), DB.rules())
+		battle.setup(DB.map(map_id), DB.rules(), _options)
 		board.reset_battle()
 		_seen_events = 0
 		_after_change()
@@ -697,7 +717,17 @@ func _after_change() -> void:
 	if battle.state == "over" and mode != "over" and auto_player == null:
 		mode = "over"
 		_light()
+		# The result is kept at once (the card follows a second later), so leaving in
+		# between can't lose a won mission.
+		_record_result()
 		get_tree().create_timer(1.0).timeout.connect(_show_end)
+
+
+func _record_result() -> void:
+	get_tree().root.get_node("Saves").forget_battle()
+	var m := mission_data()
+	if battle.winner == 0 and not m.is_empty() and result.is_empty():
+		result = get_tree().root.get_node("Saves").record_win(m, battle.commanders[0], battle.round_number, int(battle.lost[0]))
 
 
 ## Turns the battle's new events into animations and words.
@@ -730,13 +760,17 @@ func _play_events() -> void:
 			"repaired":
 				board.popup(e.cell, "+%d" % int(e.amount), Style.GOOD)
 				sound("repair")
+			"barrage":
+				board.popup(e.cell, "-%d" % int(e.damage), Style.BAD)
+				sound("artillery", randf_range(0.93, 1.07))
 			"built":
 				board.popup(e.cell, "+%s" % str(battle.info(str(e.type)).name), Style.TEXT)
 				sound("build")
 			"ability":
 				sound("ability")
 				if int(e.side) == 1:
-					_show_banner("The enemy powers up!", Style.TEAM[1])
+					var a := battle.ability(1)
+					_show_banner("%s: %s!" % [str(a.get("name", "The enemy")), str(a.get("ability_name", "power up"))], Style.TEAM[1])
 
 
 func _label_top() -> void:
@@ -745,15 +779,16 @@ func _label_top() -> void:
 	_round_label.tooltip_text = "Your turn" if battle.side == 0 else "The enemy's turn"
 	_scrap_label.text = "Scrap %d +%d" % [battle.scrap[0], battle.income(0)]
 	var a := battle.ability(0)
-	_commander_label.text = str(a.name)
+	var rank := int(a.get("rank", 1))
+	_commander_label.text = str(a.name) if rank <= 1 else "%s  rank %d" % [str(a.name), rank]
 	var charge := maxi(1, int(a.get("charge", 1)))
 	_power_bar.max_value = charge
 	_power_bar.value = battle.power[0]
 	_power_bar.tooltip_text = "%s's %s: %s It charges as your units deal and take damage (%d of %d)." % [str(a.name), str(a.ability_name), str(a.about), battle.power[0], charge]
 	_ability_button.text = str(a.ability_name) if not battle.boosted[0] else "%s on" % str(a.ability_name)
-	_ability_button.disabled = not battle.ability_ready(0) or not _player_turn()
+	_ability_button.disabled = not battle.ability_ready(0) or not _ability_open()
 	_ability_button.tooltip_text = str(a.about)
-	if battle.ability_ready(0) and _player_turn():
+	if battle.ability_ready(0) and _ability_open():
 		_ability_button.add_theme_color_override("font_color", Style.GOLD)
 	else:
 		_ability_button.remove_theme_color_override("font_color")
@@ -843,6 +878,10 @@ func forecast_text(me: int, target: int, from: Vector2i) -> String:
 			lines.append("%s can't hit back." % battle.unit_name(target))
 		else:
 			lines.append("No hit back.")
+	if float(f.get("guard", 0.0)) > 0.0:
+		lines.append("Behind Bulwark: %d%% less" % roundi(float(f.guard) * 100.0))
+	if float(f.get("counter_guard", 0.0)) > 0.0 and int(f.counter) > 0:
+		lines.append("Your Bulwark: the hit back is %d%% less" % roundi(float(f.counter_guard) * 100.0))
 	if battle.is_air(target):
 		lines.append("In the air: no cover.")
 	elif float(f.defence) > 0.0:
@@ -887,7 +926,7 @@ func _save() -> void:
 # --- pause and the end --------------------------------------------------------------------------
 
 func toggle_pause() -> void:
-	if _end_card != null:
+	if _end_card != null or mode == "over":
 		return
 	if _pause_card != null:
 		_pause_card.queue_free()
@@ -936,14 +975,18 @@ func toggle_pause() -> void:
 	column.add_child(leave)
 
 
-## How a battle is won and lost, in the briefing and the pause card.
-const GOALS := [
-	"Win by any one of these:",
-	"   •  Destroy Grist, the enemy commander",
-	"   •  Capture their headquarters",
-	"   •  Destroy every enemy machine",
-	"You lose if Vell falls, your headquarters is taken, or your army is gone.",
-]
+## How a battle is won and lost, in the briefing and the pause card, with this battle's
+## commanders' names.
+func goals() -> Array:
+	return [
+		"Win by any one of these:",
+		"   •  Destroy %s, the enemy commander" % _name(1),
+		"   •  Capture their headquarters",
+		"   •  Destroy every enemy machine",
+		"You lose if %s falls, your headquarters is taken, or your army is gone." % _name(0),
+	]
+
+
 const GOAL_TIPS := [
 	"Commanders and headquarters carry a gold star.",
 	"Every building you hold pays 10 scrap a turn: take the salvage yards with scavengers,",
@@ -951,12 +994,22 @@ const GOAL_TIPS := [
 ]
 
 
+## A side's commander's name.
+func _name(owner: int) -> String:
+	return str(battle.ability(owner).get("name", "your commander" if owner == 0 else "the enemy commander"))
+
+
+## The campaign mission this battle is ({} in a skirmish).
+func mission_data() -> Dictionary:
+	return DB.mission(battle.mission) if battle.mission != "" else {}
+
+
 ## The goals (and, in the briefing, the tips) into a column.
 func _goal_lines(column: VBoxContainer, size_k: float, tips: bool) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	column.add_child(box)
-	for line: String in GOALS:
+	for line: String in goals():
 		var bullet := line.begins_with(" ")
 		if line.begins_with("You lose"):
 			var gap := Control.new()
@@ -971,8 +1024,16 @@ func _goal_lines(column: VBoxContainer, size_k: float, tips: bool) -> void:
 			box.add_child(Style.label(line, roundi(19 * size_k), Style.MUTED))
 
 
-## A new battle opens with what to do. It holds the battle like the pause card (Esc or
-## Begin closes it).
+## A wrapped paragraph `width` wide.
+static func _paragraph(text: String, size: int, colour: Color, width: float) -> Label:
+	var l := Style.label(text, size, colour)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(width, 0)
+	return l
+
+
+## A new battle opens with what to do (a mission: its title and briefing first). It holds
+## the battle like the pause card (Esc or Begin closes it).
 func show_briefing() -> void:
 	if _pause_card != null:
 		return
@@ -990,13 +1051,19 @@ func show_briefing() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	card.add_child(column)
-	column.add_child(Style.label("Defeat Grist's raiders", 40, Style.TEAM[0], true))
-	column.add_child(Style.label("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.", 20, Style.MUTED))
-	column.add_child(Style.label("You are Vell's salvage crew (teal, square flags). Grist's raiders fly red, pointed flags.", 20, Style.MUTED))
+	var m := mission_data()
+	if m.is_empty():
+		column.add_child(Style.label("Defeat %s's raiders" % _name(1), 40, Style.TEAM[0], true))
+		column.add_child(Style.label("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.", 20, Style.MUTED))
+	else:
+		column.add_child(Style.label(str(m.get("title", "")), 40, Style.TEAM[0], true))
+		column.add_child(_paragraph(str(m.get("briefing", "")), 20, Style.TEXT, 820))
+	column.add_child(Style.label("You lead %s's crew (teal, square flags). %s's raiders fly red, pointed flags." % [_name(0), _name(1)], 20, Style.MUTED))
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 6)
 	column.add_child(gap)
-	_goal_lines(column, 1.0, true)
+	# A mission's briefing is longer: its tips stay for the skirmish (and the first mission).
+	_goal_lines(column, 1.0, m.is_empty() or DB.missions().size() > 0 and str(DB.missions()[0].mission.id) == battle.mission)
 	var begin := Style.primary("Begin", Vector2(320, 60))
 	begin.pressed.connect(toggle_pause)
 	var row := CenterContainer.new()
@@ -1008,8 +1075,9 @@ func show_briefing() -> void:
 func _show_end() -> void:
 	if _end_card != null:
 		return
-	get_tree().root.get_node("Saves").forget_battle()
+	_record_result()
 	var won := battle.winner == 0
+	var m := mission_data()
 	sound("win" if won else "lose")
 	var veil := ColorRect.new()
 	veil.color = Color(0.03, 0.04, 0.06, 0.55)
@@ -1027,20 +1095,54 @@ func _show_end() -> void:
 	card.add_child(column)
 	column.add_child(Style.label("Victory" if won else "Defeat", 52, Style.GOLD if won else Style.BAD, true))
 	column.add_child(Style.label(end_reason(), 22))
-	column.add_child(Style.label("Rounds: %d  ·  units lost: %d  ·  enemy destroyed: %d" % [battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
-	var again := Style.primary("Fight again", Vector2(320, 60))
-	again.pressed.connect(func() -> void: finished.emit("restart"))
-	column.add_child(again)
-	var title := Style.button("Title screen", Vector2(320, 52))
-	title.pressed.connect(func() -> void: finished.emit("title"))
-	column.add_child(title)
+	if m.is_empty():
+		column.add_child(Style.label("Rounds: %d  ·  units lost: %d  ·  enemy destroyed: %d" % [battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
+		var again := Style.primary("Fight again", Vector2(320, 60))
+		again.pressed.connect(func() -> void: finished.emit("restart"))
+		column.add_child(again)
+		var title := Style.button("Title screen", Vector2(320, 52))
+		title.pressed.connect(func() -> void: finished.emit("title"))
+		column.add_child(title)
+		return
+	var par: Dictionary = m.get("par", {})
+	if won:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 16)
+		column.add_child(row)
+		row.add_child(Style.label("Grade %s" % str(result.grade), 40, Style.GOLD, true))
+		if bool(result.new_best):
+			var best := Style.label("New best", 22, Style.GOOD, true)
+			best.size_flags_vertical = SIZE_SHRINK_CENTER
+			row.add_child(best)
+	column.add_child(Style.label("Rounds %d (par %d)  ·  units lost %d (par %d)  ·  enemy destroyed %d" % [battle.round_number, int(par.get("rounds", 0)), battle.lost[0], int(par.get("lost", 0)), battle.lost[1]], 20, Style.MUTED))
+	if won:
+		for who: String in result.unlocked:
+			var c := DB.commander(who)
+			column.add_child(Style.label("%s joins your crew, with %s." % [str(c.get("name", who)), str(c.get("ability_name", "an ability"))], 22, Style.GOOD, true))
+		if int(result.rank) > 0:
+			column.add_child(Style.label("%s reaches rank %d: %s grows stronger." % [_name(0), int(result.rank), str(battle.ability(0).get("ability_name", "the ability"))], 22, Style.GOLD, true))
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	column.add_child(buttons)
+	if won:
+		if DB.next_mission(battle.mission) != "":
+			var next := Style.primary("Next mission", Vector2(260, 60))
+			next.pressed.connect(func() -> void: finished.emit("next"))
+			buttons.add_child(next)
+	else:
+		var again := Style.primary("Try again", Vector2(260, 60))
+		again.pressed.connect(func() -> void: finished.emit("restart"))
+		buttons.add_child(again)
+	var back := Style.button("Campaign", Vector2(220, 60))
+	back.pressed.connect(func() -> void: finished.emit("campaign"))
+	buttons.add_child(back)
 
 
 func end_reason() -> String:
 	var won := battle.winner == 0
 	match battle.reason:
 		"commander":
-			return "Grist has fallen. The raiders scatter." if won else "Vell has fallen."
+			return "%s has fallen. The raiders scatter." % _name(1) if won else "%s has fallen." % _name(0)
 		"hq":
 			return "You took their headquarters." if won else "They took your headquarters."
 		"routed":
@@ -1089,8 +1191,8 @@ func demo(rounds: int, screen: String) -> void:
 		"settings":
 			toggle_pause()
 			add_child(SettingsPanel.new())
-		"over":
-			battle._finish(0, "commander")
+		"over", "lost":
+			battle._finish(0 if screen == "over" else 1, "commander")
 			_after_change()
 			_show_end()
 		"live":

@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Blender art (art/units/, art/structures/) and how the board uses it: every robot
-## from both sides and four headings, every structure from four sides with its flag (and
+## from both sides and four headings (and each commander's own model), every structure from four sides with its flag (and
 ## the HQ's star), robots turning to face where they move and attack, artillery shells
 ## that land before their target blows up, and the sounds a battle plays.
 
@@ -20,6 +20,15 @@ func run(t) -> void:
 				if sprite.is_empty() or sprite.texture == null:
 					missing += 1
 	t.check(missing == 0, "every robot has a sprite for both sides and four headings (%d missing)" % missing)
+	missing = 0
+	for id: String in rules.commanders:
+		for side in 2:
+			for heading in 4:
+				var sprite := Art.unit("commander_" + id, side, heading)
+				if sprite.is_empty() or sprite.texture == null:
+					missing += 1
+	t.check(missing == 0, "every commander has its own sprite for both sides and four headings (%d missing)" % missing)
+	t.check(Art.unit_type("commander", "nobody") == "commander" and Art.unit_type("scout", "vell") == "scout", "a commander without its own art draws as the generic one; other units by type")
 	t.check(Art.unit("nothing", 0, 0).is_empty(), "an unknown robot has no sprite (the board draws its shape)")
 	for kind: String in ["hq", "factory", "yard", "ruins"]:
 		var ok := true
@@ -85,6 +94,16 @@ func run(t) -> void:
 			vell = u
 	var head := board.unit_point(vell) + Vector2(0, -board.unit_height(vell) + 2.0)
 	t.check(board.cell_at(head) == vell.cell, "a click on the top of Vell's head picks Vell")
+	# The board draws each side's commander with its own model.
+	var heading := posmod(board.facing_of(vell) + board.rotation_steps, 4)
+	var own_ok := true
+	for id: String in rules.commanders:
+		battle.commanders[0] = id
+		own_ok = own_ok and board.unit_sprite(vell).texture == Art.unit("commander_" + id, 0, heading).texture
+		own_ok = own_ok and is_equal_approx(board.unit_height(vell), maxf(board.half * 0.7, float(Art.unit("commander_" + id, 0, heading).top) * board.half / float(Art.unit("commander_" + id, 0, heading).half_tile_px) * Board.UNIT_SCALE))
+	t.check(own_ok, "the board draws (and sizes the click box of) a commander with its own sprite")
+	battle.commanders[0] = "nobody"
+	t.check(board.unit_sprite(vell).texture == Art.unit("commander", 0, heading).texture, "and one without art with the generic commander")
 	board.reset_battle()
 	t.check(board.facing.is_empty(), "a new battle forgets which way the last one's units faced")
 	board.queue_free()

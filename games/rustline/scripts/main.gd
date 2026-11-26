@@ -1,25 +1,30 @@
 extends Node
-## Rustline's screens: the title (scripts/ui/title.gd) and the battle (scripts/game.gd),
-## and the keyboard shortcuts (Esc: step back, the menu, or quit from the title; F11:
-## fullscreen; Space: end turn; Z: undo a move; Q and E: turn the view). Each shortcut has
-## an on-screen button.
+## Rustline's screens: the title (scripts/ui/title.gd), the campaign (scripts/ui/campaign.gd)
+## and the battle (scripts/game.gd), and the keyboard shortcuts (Esc: step back, the menu,
+## back to the title, or quit from the title; F11: fullscreen; Space: end turn; Z: undo a
+## move; Q and E: turn the view). Each shortcut has an on-screen button.
 ##
 ## Demo arguments put the game in a known state for recorded frames
 ## (stack/07-testing-and-qa.md), after the `--` on the command line. Demo runs save to
 ## their own folder, never the player's.
 ##   --demo-play=ROUNDS     start a battle; the AI plays both sides that many rounds first
 ##                          (0: a fresh battle)
-##   --demo-screen=game|select|forecast|build|pause|briefing|settings|over|live   what to show
-##                          (live: the AI plays both sides in real time); without
-##                          --demo-play, "cover" shows the logo for the Arcade cover
+##   --demo-mission=ID      that battle is this campaign mission (else the skirmish)
+##   --demo-screen=game|select|forecast|build|pause|briefing|settings|over|lost|live
+##                          what to show (live: the AI plays both sides in real time);
+##                          without --demo-play, "cover" shows the logo for the Arcade cover
+##                          and "campaign" the campaign screen
+##   --demo-won=N           the campaign with its first N missions won (demo saves only)
 ##   --demo-turn=N          turn the view N quarters
 ##   --demo-zoom=Z          zoom (1 to 3)
 ##   --demo-text=large      large text for this run (not saved)
 ##   --demo-bench=SECONDS   measure frame times for that long, print them, quit
 
 const Title := preload("res://scripts/ui/title.gd")
+const Campaign := preload("res://scripts/ui/campaign.gd")
 const Game := preload("res://scripts/game.gd")
 const Art := preload("res://scripts/art.gd")
+const DB := preload("res://scripts/db.gd")
 
 var screen: Control
 ## --bench: seconds left to measure, and what's been measured (stack/05-performance.md).
@@ -35,11 +40,22 @@ func _ready() -> void:
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.get("text", "") == "large":
 		get_tree().root.get_node("Settings").text_scale = 1.25   # for this run only; not saved
-	if args.has("play"):
+	if args.has("play") or args.has("won") or args.get("screen", "") == "campaign":
 		var saves: Node = get_tree().root.get_node("Saves")
 		saves.path = "user://demo_saves/battle.json"
+		saves.campaign_path = "user://demo_saves/campaign.json"
 		saves.load_saves()
-		show_game({}, false)
+		saves.reset_campaign()
+		var all := DB.missions()
+		for i in mini(int(float(args.get("won", "0"))), all.size()):
+			var m: Dictionary = all[i].mission
+			saves.record_win(m, _commander_for(str(m.id)), int(m.get("par", {}).get("rounds", 10)) + 2, 1)
+	if args.has("play"):
+		var mission := str(args.get("mission", ""))
+		if mission != "" and not DB.mission(mission).is_empty():
+			start_mission(mission, _commander_for(mission), false)
+		else:
+			show_game({}, false)
 		screen.demo(int(float(args.play)), str(args.get("screen", "game")))
 		if args.has("turn"):
 			screen.board.turn_view(int(float(args.turn)))
@@ -49,6 +65,8 @@ func _ready() -> void:
 		show_title()
 		if args.get("screen", "") == "cover":
 			screen.cover_mode()
+		elif args.get("screen", "") == "campaign":
+			show_campaign(str(args.get("mission", "")))
 	_bench_left = float(args.get("bench", "0"))
 
 
@@ -100,6 +118,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				screen.cancel()
 			else:
 				screen.toggle_pause()
+		elif screen is Campaign:
+			show_title()
 		else:
 			get_tree().root.get_node("Audio").quit_game()
 
@@ -119,25 +139,78 @@ func show_title() -> void:
 
 func _on_title_choice(action: String) -> void:
 	var saves: Node = get_tree().root.get_node("Saves")
-	if action == "continue" and saves.has_battle():
-		show_game(saves.data.battle.duplicate(true))
-	else:
-		show_game({})
+	match action:
+		"continue":
+			if saves.has_battle():
+				show_game(saves.data.battle.duplicate(true))
+		"campaign":
+			show_campaign()
+		_:
+			show_game({})
 
 
-## A new battle (not a restart) opens with the briefing: what to do to win.
-func show_game(saved: Dictionary, brief := true) -> void:
+## The campaign screen, with `mission` picked (else the furthest one open).
+func show_campaign(mission := "") -> void:
+	_swap(Campaign.new())
+	get_tree().root.get_node("Audio").play_music("theme")
+	if mission != "":
+		screen.select(mission)
+	screen.start_requested.connect(start_mission.bind(true))
+	screen.back_requested.connect(show_title)
+
+
+## A campaign mission afresh: its map, `commander` at the rank they've earned, and the
+## mission's id kept in the save.
+func start_mission(mission: String, commander: String, brief := true) -> void:
+	var m := DB.mission(mission)
+	var map := DB.map(str(m.get("map", Game.SKIRMISH_MAP)))
+	var enemy := str(map.get("commanders", ["vell", "grist"])[1])
+	var rank: int = get_tree().root.get_node("Saves").rank(commander)
+	var act := DB.act_index(mission)
+	var enemy_rank := int(DB.campaign().acts[act].get("enemy_rank", 1)) if act >= 0 else 1
+	var options := {"commanders": [commander, enemy], "ranks": [rank, enemy_rank], "mission": mission}
+	show_game({}, brief, str(m.get("map", Game.SKIRMISH_MAP)), options)
+
+
+## The mission's own commander, else the player's first unlocked one.
+func _commander_for(mission: String) -> String:
+	var m := DB.mission(mission)
+	if m.get("commander") != null:
+		return str(m.commander)
+	return str(get_tree().root.get_node("Saves").unlocked_commanders()[0])
+
+
+## A new battle (not a restart) opens with the briefing: what to do to win. A saved one
+## comes back with its map, commanders and mission.
+func show_game(saved: Dictionary, brief := true, map := Game.SKIRMISH_MAP, options := {}) -> void:
 	_swap(Game.new())
 	get_tree().root.get_node("Audio").play_music("battle")
-	screen.start(saved)
+	screen.start(saved, map, options)
 	if saved.is_empty() and brief:
 		screen.show_briefing()
-	screen.finished.connect(func(action: String) -> void:
-		if action == "restart":
+	screen.finished.connect(_on_game_finished.bind(screen))
+
+
+func _on_game_finished(action: String, game: Game) -> void:
+	var mission: String = game.battle.mission
+	match action:
+		"restart":
 			get_tree().root.get_node("Saves").forget_battle()
-			show_game({}, false)
-		else:
-			show_title())
+			if mission != "" and not DB.mission(mission).is_empty():
+				start_mission(mission, str(game.battle.commanders[0]), false)
+			else:
+				show_game({}, false)
+		"next":
+			var next := DB.next_mission(mission)
+			# A mission that lets the player choose a commander opens on the campaign screen.
+			if next == "" or DB.mission(next).get("commander") == null:
+				show_campaign(next if next != "" else mission)
+			else:
+				start_mission(next, str(DB.mission(next).commander))
+		"campaign":
+			show_campaign(mission)
+		_:
+			show_title()
 
 
 func _swap(next: Control) -> void:
@@ -156,9 +229,9 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"play", "bench", "turn", "zoom":
+			"play", "bench", "turn", "zoom", "won":
 				if value.is_valid_float():
 					out[key] = value
-			"screen", "text":
+			"screen", "text", "mission":
 				out[key] = value
 	return out
