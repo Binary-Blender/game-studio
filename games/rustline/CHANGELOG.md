@@ -3,6 +3,29 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.9.0
+
+Polish and accessibility.
+- **Field guide**, from the title or the pause menu: how to win, every machine (what
+  it's strong and weak against, worked out from the damage table), the ground, the
+  buildings and the commanders. Opening it mid-battle keeps the battle paused.
+- **Easier to read**: attackable targets get white corner brackets (not only red), the
+  selected tile has a dark edge on snow, hit-point numbers are bigger and follow the
+  text size, and tooltips wrap in a proper card instead of running off the screen.
+- **Calm effects** now also leave out the fireball when a machine is wrecked.
+- **A tidier top bar** that always fits, even with large text: the round says whose turn
+  it is, the ability button carries its charge as a strip, rank shows as stars, the
+  enemy speed is an arrow button, and Menu never slides off the screen. (The top-bar
+  Undo is gone; Undo move does the same.)
+- Greyed-out buttons say why ("Charging: 13 of 20", "Need 15 more scrap"); End turn reads
+  "Enemy moving…" during their turn and "3 unmoved: end?" before ending early.
+- Changing the text size mid-battle applies at once; Capture, Wait and Undo move no
+  longer overlap the hint card; the window can't shrink below 1024 × 576.
+- The forecast says "Your Brawler hits their Brawler" when both are the same machine.
+- Esc closes Settings instead of quitting the game from the title.
+- Wider scrollbars; long mission names on campaign cards end in "…" rather than
+  pushing the grade off the card.
+
 ## 0.8.0
 
 Skirmish variety and campaign polish.

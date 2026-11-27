@@ -23,6 +23,7 @@ const DB := preload("res://scripts/db.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const Skirmish := preload("res://scripts/ui/skirmish.gd")
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
+const Guide := preload("res://scripts/ui/guide.gd")
 
 const TOP_BAR := 64.0
 ## The classic skirmish's map.
@@ -69,8 +70,14 @@ var _power_bar: ProgressBar
 var _ability_button: Button
 var _commander_label: Label
 var _end_button: Button
-var _undo_button: Button
 var _speed_button: Button
+var _menu_button: Button
+var _rank_stars: Control
+var _top_bar: PanelContainer
+var _top_left: HBoxContainer
+## The HUD's nodes (everything but the table and the board), rebuilt when the text size
+## changes.
+var _hud: Array[Node] = []
 var _info: PanelContainer
 var _info_label: Label
 var _forecast: PanelContainer
@@ -83,6 +90,8 @@ var _build_card: PanelContainer
 var _banner: Label
 var _banner_left := 0.0
 var _pause_card: Control
+## The Field guide, open over the pause card (null when closed).
+var _guide: Control
 var _end_card: Control
 var _toast: Label
 var _toast_left := 0.0
@@ -158,6 +167,15 @@ func _build() -> void:
 	board.clicked.connect(click_cell)
 	board.hovered.connect(hover_cell)
 	board.cancelled.connect(cancel)
+	_build_hud()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+## The top bar, the cards, the action buttons, the banner and the toast, at the current
+## text size.
+func _build_hud() -> void:
+	theme = Style.theme()
 	_build_top_bar()
 	_build_info()
 	_build_forecast()
@@ -172,8 +190,31 @@ func _build() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_toast)
-	get_viewport().size_changed.connect(_layout)
+	_hud.append_array([_info, _forecast, _actions, _banner, _toast])
+
+
+## The text size changed (Settings from the pause card): the HUD again at the new size,
+## the battle as it was (a picked or half-moved unit stays picked, so its move can still
+## be finished or undone), and the pause card back.
+func rebuild_hud() -> void:
+	_close_build()
+	_confirm_end = false
+	for node: Node in _hud:
+		if is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	_hud.clear()
+	var paused := _pause_card != null
+	if paused:
+		_pause_card.queue_free()
+		_pause_card = null
+	_build_hud()
 	_layout()
+	_light()
+	_after_change()
+	_show_info(board.hover)
+	if paused:
+		toggle_pause()
 
 
 func _layout() -> void:
@@ -184,83 +225,140 @@ func _layout() -> void:
 	_toast.position = Vector2(0, size.y - 150)
 	_toast.size = Vector2(size.x, 40)
 	_info.position = Vector2(12, size.y - _info.size.y - 12)
-	_actions.position = Vector2((size.x - _actions.size.x) / 2.0, size.y - 84)
+	_place_actions()
+	_label_top()   # the round's words fit (or not) at this width
+
+
+## Capture, Wait and Undo move: centred at the bottom, but right of the info card; above
+## it if there's no room beside it (large text on a narrow window).
+func _place_actions() -> void:
+	_actions.reset_size()
+	var left := _info.position.x + _info.size.x + 16.0
+	var x := maxf((size.x - _actions.size.x) / 2.0, left)
+	var y := size.y - _actions.size.y - 16.0
+	if x + _actions.size.x > size.x - 12.0:
+		x = 12.0
+		y = _info.position.y - _actions.size.y - 12.0
+	_actions.position = Vector2(x, y)
 
 
 func _build_top_bar() -> void:
 	var bar := Style.panel(Style.PANEL, 0, 10)
-	bar.position = Vector2.ZERO
-	bar.custom_minimum_size = Vector2(get_viewport_rect().size.x, TOP_BAR)
-	bar.set_anchors_preset(PRESET_TOP_WIDE)
+	bar.custom_minimum_size = Vector2(0, TOP_BAR)
+	bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	add_child(bar)
+	_hud.append(bar)
+	_top_bar = bar
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	bar.add_child(row)
+	# The left part (round, scrap, commander, ability) may shrink and clip at very large
+	# text; the right part (view, speed, End turn, Menu) is pinned, so Menu (the mouse's
+	# only way to the pause card) is always on screen.
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.size_flags_horizontal = SIZE_EXPAND_FILL
+	clip.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_child(clip)
+	var left := HBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	left.mouse_filter = MOUSE_FILTER_IGNORE
+	clip.add_child(left)
+	_top_left = left
+	var k := Style.text_scale()
 	_round_label = Style.label("", 20, Style.TEXT, true)
-	_round_label.custom_minimum_size = Vector2(100, 0)
-	row.add_child(_round_label)
+	_round_label.mouse_filter = MOUSE_FILTER_PASS
+	_round_label.size_flags_vertical = SIZE_SHRINK_CENTER
+	left.add_child(_round_label)
 	_scrap_label = Style.label("", 20, Style.GOLD, true)
 	_scrap_label.mouse_filter = MOUSE_FILTER_PASS
 	_scrap_label.tooltip_text = "Scrap builds units at your factories. Every building you hold pays 10 at the start of your turn."
-	_scrap_label.custom_minimum_size = Vector2(150, 0)
-	row.add_child(_scrap_label)
+	_scrap_label.custom_minimum_size = Vector2(150 * k, 0)   # room for 3 digits without the bar jumping
+	_scrap_label.size_flags_vertical = SIZE_SHRINK_CENTER
+	left.add_child(_scrap_label)
 	_commander_label = Style.label("", 18, Style.TEXT)
-	row.add_child(_commander_label)
+	_commander_label.mouse_filter = MOUSE_FILTER_PASS
+	_commander_label.size_flags_vertical = SIZE_SHRINK_CENTER
+	left.add_child(_commander_label)
+	var rank := int(battle.ability(0).get("rank", 1))
+	_rank_stars = Style.stars(3, rank, roundf(12 * k))
+	_rank_stars.tooltip_text = "%s is rank %d of 3: %s grows stronger with rank." % [_name(0), rank, str(battle.ability(0).get("ability_name", "the ability"))]
+	_rank_stars.mouse_filter = MOUSE_FILTER_PASS
+	_rank_stars.size_flags_vertical = SIZE_SHRINK_CENTER
+	left.add_child(_rank_stars)
+	# The ability button carries its meter as a gold strip along its foot.
+	_ability_button = Style.button("", Vector2(124, 44), 18)
+	_ability_button.size_flags_vertical = SIZE_SHRINK_CENTER
+	_ability_button.pressed.connect(ability_pressed)
+	left.add_child(_ability_button)
 	_power_bar = ProgressBar.new()
 	_power_bar.show_percentage = false
-	_power_bar.custom_minimum_size = Vector2(90, 18)
-	_power_bar.size_flags_vertical = SIZE_SHRINK_CENTER
-	_power_bar.add_theme_stylebox_override("background", Style.box(Style.PANEL_DARK, 6, Color.TRANSPARENT, 0, 0))
-	_power_bar.add_theme_stylebox_override("fill", Style.box(Style.GOLD, 6, Color.TRANSPARENT, 0, 0))
-	_power_bar.mouse_filter = MOUSE_FILTER_PASS
-	row.add_child(_power_bar)
-	_ability_button = Style.button("", Vector2(124, 44), 18)
-	_ability_button.pressed.connect(ability_pressed)
-	row.add_child(_ability_button)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
-	spacer.mouse_filter = MOUSE_FILTER_IGNORE
-	row.add_child(spacer)
-	var left := Style.button("⟲", Vector2(44, 44), 22)
-	left.tooltip_text = "Turn the view (Q)"
-	left.set_meta("shortcut", "turn_left")
-	left.pressed.connect(func() -> void: board.turn_view(-1))
-	row.add_child(left)
-	var right := Style.button("⟳", Vector2(44, 44), 22)
-	right.tooltip_text = "Turn the view (E)"
-	right.set_meta("shortcut", "turn_right")
-	right.pressed.connect(func() -> void: board.turn_view(1))
+	_power_bar.add_theme_stylebox_override("background", Style.box(Style.PANEL_DARK, 3, Color.TRANSPARENT, 0, 0))
+	_power_bar.add_theme_stylebox_override("fill", Style.box(Style.GOLD, 3, Color.TRANSPARENT, 0, 0))
+	_power_bar.mouse_filter = MOUSE_FILTER_IGNORE
+	_power_bar.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+	_power_bar.offset_left = 8
+	_power_bar.offset_right = -8
+	_power_bar.offset_top = -9
+	_power_bar.offset_bottom = -4
+	_ability_button.add_child(_power_bar)
+	var right := HBoxContainer.new()
+	right.add_theme_constant_override("separation", 4)
 	row.add_child(right)
-	var zoom_out := Style.button("−", Vector2(44, 44), 22)
+	var turn_left := Style.button("⟲", Vector2(44, 44), 20)
+	turn_left.tooltip_text = "Turn the view (Q)"
+	turn_left.set_meta("shortcut", "turn_left")
+	turn_left.pressed.connect(func() -> void: board.turn_view(-1))
+	right.add_child(turn_left)
+	var turn_right := Style.button("⟳", Vector2(44, 44), 20)
+	turn_right.tooltip_text = "Turn the view (E)"
+	turn_right.set_meta("shortcut", "turn_right")
+	turn_right.pressed.connect(func() -> void: board.turn_view(1))
+	right.add_child(turn_right)
+	var zoom_out := Style.button("−", Vector2(44, 44), 20)
 	zoom_out.tooltip_text = "Zoom out (or the mouse wheel)"
 	zoom_out.pressed.connect(func() -> void: board.set_zoom(board.zoom / 1.25))
-	row.add_child(zoom_out)
-	var zoom_in := Style.button("+", Vector2(44, 44), 22)
+	right.add_child(zoom_out)
+	var zoom_in := Style.button("+", Vector2(44, 44), 20)
 	zoom_in.tooltip_text = "Zoom in (or the mouse wheel)"
 	zoom_in.pressed.connect(func() -> void: board.set_zoom(board.zoom * 1.25))
-	row.add_child(zoom_in)
-	_speed_button = Style.button("", Vector2(120, 44), 18)
-	_speed_button.tooltip_text = "How fast the enemy's turn plays: calm (easy to follow) or fast"
+	right.add_child(zoom_in)
+	# The enemy's speed: one arrow steady, two fast, drawn (no font needed).
+	_speed_button = Style.button("", Vector2(46, 44), 18)
 	_speed_button.pressed.connect(func() -> void:
 		fast_enemy = not fast_enemy
+		if mode == "enemy":
+			board.speed = 2.5 if fast_enemy else 1.0
 		_label_speed())
-	row.add_child(_speed_button)
-	_undo_button = Style.button("Undo", Vector2(80, 44), 18)
-	_undo_button.tooltip_text = "Take back the last move (Z), until the unit acts"
-	_undo_button.set_meta("shortcut", "undo")
-	_undo_button.pressed.connect(undo_pressed)
-	row.add_child(_undo_button)
+	_speed_button.draw.connect(_draw_speed)
+	right.add_child(_speed_button)
 	_end_button = Style.primary("End turn", Vector2(136, 44))
-	_end_button.tooltip_text = "End your turn (Space)"
+	_end_button.add_theme_font_size_override("font_size", Style.px(18))
 	_end_button.set_meta("shortcut", "end_turn")
 	_end_button.pressed.connect(end_turn_pressed)
-	row.add_child(_end_button)
+	right.add_child(_end_button)
 	var menu := Style.button("Menu", Vector2(84, 44), 18)
 	menu.tooltip_text = "Pause, settings, leave (Esc)"
 	menu.set_meta("shortcut", "back")
 	menu.pressed.connect(toggle_pause)
-	row.add_child(menu)
+	right.add_child(menu)
+	_menu_button = menu
 	_label_speed()
+
+
+## The speed button's arrows: one for steady, two for fast.
+func _draw_speed() -> void:
+	var b := _speed_button
+	var h := 16.0 * Style.text_scale()
+	var w := h * 0.8
+	var count := 2 if fast_enemy else 1
+	var x := (b.size.x - w * count) / 2.0
+	var y := (b.size.y - h) / 2.0
+	var colour := b.get_theme_color("font_hover_color" if b.is_hovered() else "font_color")
+	for i in count:
+		var at := Vector2(x + w * i, y)
+		b.draw_colored_polygon(PackedVector2Array([at, at + Vector2(w, h / 2.0), at + Vector2(0, h)]), colour)
 
 
 func _build_info() -> void:
@@ -297,7 +395,8 @@ func _build_actions() -> void:
 	_wait_button.pressed.connect(wait_pressed)
 	_actions.add_child(_wait_button)
 	_cancel_button = Style.button("Undo move", Vector2(150, 56))
-	_cancel_button.tooltip_text = "Put it back where it was (or right-click)"
+	_cancel_button.tooltip_text = "Put it back where it was (Z, or right-click)"
+	_cancel_button.set_meta("shortcut", "undo")
 	_cancel_button.pressed.connect(undo_pressed)
 	_actions.add_child(_cancel_button)
 	_actions.visible = false
@@ -525,7 +624,9 @@ func end_turn_pressed() -> void:
 	var waiting := battle.ready_units().filter(func(i: int) -> bool: return not battle.units[i].moved).size()
 	if waiting > 0 and not _confirm_end:
 		_confirm_end = true
-		_end_button.text = "End? %d ready" % waiting
+		_end_button.text = "%d unmoved: end?" % waiting
+		_end_button.tooltip_text = "%d of your units haven't moved. Click again to end your turn." % waiting
+		_fit_top_bar()
 		return
 	_confirm_end = false
 	picked = -1
@@ -564,6 +665,8 @@ func _open_build(b: int) -> void:
 			button.add_theme_constant_override("icon_max_width", 48)
 		button.disabled = battle.scrap[0] < int(unit.cost)
 		button.tooltip_text = "%s Moves %d, %s." % [str(unit.about), int(unit.move), _attack_text(type)]
+		if button.disabled:
+			button.tooltip_text = "Need %d more scrap.\n%s" % [int(unit.cost) - battle.scrap[0], button.tooltip_text]
 		button.pressed.connect(build_pressed.bind(type))
 		grid.add_child(button)
 	var close := Style.button("Close", Vector2(250, 46), 18)
@@ -619,6 +722,8 @@ func _begin_enemy_turn() -> void:
 	mode = "enemy"
 	_light()
 	_show_banner("Enemy turn", Style.TEAM[1])
+	_label_top()
+	_show_info(board.hover)
 	sound("enemy_turn")
 	_enemy_wait = 0.9
 	board.speed = 2.5 if fast_enemy else 1.0
@@ -642,6 +747,8 @@ func _start_player_turn() -> void:
 	picked = -1
 	_light()
 	_show_banner("Your turn", Style.TEAM[0])
+	_label_top()
+	_show_info(board.hover)
 	sound("your_turn")
 	# The scrap from your buildings comes in just after the horn.
 	sound("income", 1.0, 0.6)
@@ -826,29 +933,68 @@ func _play_events() -> void:
 
 
 func _label_top() -> void:
-	_round_label.text = "Round %d" % battle.round_number
-	_round_label.add_theme_color_override("font_color", Style.TEAM[0] if battle.side == 0 else Style.TEAM[1])
-	_round_label.tooltip_text = "Your turn" if battle.side == 0 else "The enemy's turn"
+	var yours := battle.side == 0
+	# Whose turn in words as well as colour (if the bar has room; End turn also reads
+	# "Enemy moving…" and the info card says so).
+	_round_label.text = "Round %d  ·  %s" % [battle.round_number, "Your turn" if yours else "Enemy turn"]
+	_round_label.add_theme_color_override("font_color", Style.TEAM[0] if yours else Style.TEAM[1])
+	_round_label.tooltip_text = "Your turn: move, fight, capture and build, then End turn." if yours else "The enemy's turn plays itself. Menu pauses it."
 	_scrap_label.text = "Scrap %d +%d" % [battle.scrap[0], battle.income(0)]
 	var a := battle.ability(0)
-	var rank := int(a.get("rank", 1))
-	_commander_label.text = str(a.name) if rank <= 1 else "%s  rank %d" % [str(a.name), rank]
+	_commander_label.text = str(a.name)
 	var charge := maxi(1, int(a.get("charge", 1)))
+	var power := mini(int(battle.power[0]), charge)
 	_power_bar.max_value = charge
-	_power_bar.value = battle.power[0]
-	_power_bar.tooltip_text = "%s's %s: %s It charges as your units deal and take damage (%d of %d)." % [str(a.name), str(a.ability_name), str(a.about), battle.power[0], charge]
+	_power_bar.value = power
+	var meter := "Charged." if power >= charge else "Charging: %d of %d." % [power, charge]
+	var rank := int(a.get("rank", 1))
+	_commander_label.tooltip_text = "%s%s %s's %s: %s It charges as your units deal and take damage." % ["%s, rank %d of 3. " % [str(a.name), rank] if rank > 1 else "", meter, str(a.name), str(a.ability_name), str(a.about)]
 	_ability_button.text = str(a.ability_name) if not battle.boosted[0] else "%s on" % str(a.ability_name)
 	_ability_button.disabled = not battle.ability_ready(0) or not _ability_open()
-	_ability_button.tooltip_text = str(a.about)
+	_ability_button.tooltip_text = "%s\n%s's %s: %s It charges as your units deal and take damage." % [_ability_state(), str(a.name), str(a.ability_name), str(a.about)]
 	if battle.ability_ready(0) and _ability_open():
 		_ability_button.add_theme_color_override("font_color", Style.GOLD)
 	else:
 		_ability_button.remove_theme_color_override("font_color")
-	if not _confirm_end:
+	if mode == "enemy" or (battle.side == 1 and battle.state == "playing"):
+		_end_button.text = "Enemy moving…"
+		_end_button.tooltip_text = "The enemy is moving. Menu pauses."
+		_confirm_end = false
+	elif not _confirm_end:
 		_end_button.text = "End turn"
+		_end_button.tooltip_text = "End your turn (Space)"
 	_end_button.disabled = not _player_turn()
-	var me := _picked_index()
-	_undo_button.disabled = not (_player_turn() and me >= 0 and mode == "act")
+	_fit_top_bar()
+
+
+## When the bar's left part wouldn't fit beside its pinned buttons (large text with a
+## wide font), drops "· Your turn" from the round, then the rank stars (the rank is in
+## the commander's tooltip too).
+func _fit_top_bar() -> void:
+	var right: Control = _end_button.get_parent()
+	var room := size.x - 20.0 - right.get_combined_minimum_size().x - 8.0
+	_rank_stars.visible = int(battle.ability(0).get("rank", 1)) > 1
+	if _top_left.get_combined_minimum_size().x > room:
+		_round_label.text = "Round %d" % battle.round_number
+	if _top_left.get_combined_minimum_size().x > room:
+		_rank_stars.visible = false
+
+
+## Why the ability can or can't be used now, for its button's tooltip.
+func _ability_state() -> String:
+	var a := battle.ability(0)
+	var charge := maxi(1, int(a.get("charge", 1)))
+	if battle.boosted[0]:
+		return "%s is on." % str(a.ability_name)
+	if int(battle.power[0]) < charge:
+		return "Charging: %d of %d." % [int(battle.power[0]), charge]
+	if battle.side != 0 or mode == "enemy":
+		return "Charged: use it on your turn."
+	if mode in ["move", "act"] or not _pending.is_empty():
+		return "Charged: finish or undo this unit's move first."
+	if mode == "build":
+		return "Charged: close the build card first."
+	return "Charged: click to use it."
 
 
 func _label_actions() -> void:
@@ -861,13 +1007,14 @@ func _label_actions() -> void:
 			var building: Dictionary = battle.buildings[b]
 			var left := int(building.capture) if int(building.capturer) == picked else int(battle.rules.capture_points)
 			_capture_button.text = "Capture  %d → %d" % [left, maxi(0, left - int(battle.units[me].hp))]
-		_actions.reset_size()
-		_actions.position = Vector2((size.x - _actions.size.x) / 2.0, size.y - 84)
+		_place_actions()
 	_label_top()
 
 
 func _label_speed() -> void:
-	_speed_button.text = "Fast enemy" if fast_enemy else "Steady enemy"
+	_speed_button.tooltip_text = ("The enemy's turn plays fast. Click for steady (easier to follow)." if fast_enemy
+		else "The enemy's turn plays steady, easy to follow. Click for fast.")
+	_speed_button.queue_redraw()
 
 
 # --- words ------------------------------------------------------------------------------------
@@ -877,7 +1024,11 @@ func _show_info(cell: Vector2i) -> void:
 	if cell == Board.NO_CELL:
 		cell = battle.units[_picked_index()].cell if _picked_index() >= 0 else Board.NO_CELL
 	if cell == Board.NO_CELL:
-		_info_label.text = "Click one of your units to move it. Right-click to step back."
+		if mode == "enemy" or (battle.side == 1 and battle.state == "playing"):
+			_info_label.text = "The enemy is moving. Menu pauses."
+		else:
+			# Two lines, so "Right-click" never breaks at its hyphen.
+			_info_label.text = "Click one of your units to move it.\nRight-click to step back."
 		return
 	var lines := PackedStringArray()
 	var at := battle.unit_at(cell)
@@ -918,9 +1069,13 @@ func forecast_text(me: int, target: int, from: Vector2i) -> String:
 	var a: Dictionary = battle.units[me]
 	var t: Dictionary = battle.units[target]
 	var lines := PackedStringArray()
-	lines.append("%s hits %s:  %d → %d%s" % [battle.unit_name(me), battle.unit_name(target), int(t.hp), int(f.target_hp), "  destroyed!" if bool(f.kills) else ""])
+	# Two of a kind read as yours and theirs.
+	var same := battle.unit_name(me) == battle.unit_name(target)
+	var mine := ("Your %s" if same else "%s") % battle.unit_name(me)
+	var theirs := ("their %s" if same else "%s") % battle.unit_name(target)
+	lines.append("%s hits %s:  %d → %d%s" % [mine, theirs, int(t.hp), int(f.target_hp), "  destroyed!" if bool(f.kills) else ""])
 	if int(f.counter) > 0:
-		lines.append("%s hits back:  %d → %d%s" % [battle.unit_name(target), int(a.hp), int(f.attacker_hp), "  destroyed!" if bool(f.dies) else ""])
+		lines.append("%s hits back:  %d → %d%s" % [("Their %s" % battle.unit_name(target)) if same else theirs, int(a.hp), int(f.attacker_hp), "  destroyed!" if bool(f.dies) else ""])
 	elif not bool(f.kills):
 		if battle.is_ranged(me):
 			lines.append("Fired from range: no hit back.")
@@ -1004,11 +1159,18 @@ func toggle_pause() -> void:
 	resume.pressed.connect(toggle_pause)
 	resume.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(resume)
+	var guide := Style.button("Field guide", Vector2(320, 52))
+	guide.tooltip_text = "How to win, and what every unit, ground, building and commander does"
+	guide.pressed.connect(open_guide)
+	guide.size_flags_horizontal = SIZE_SHRINK_CENTER
+	column.add_child(guide)
 	var settings := Style.button("Settings", Vector2(320, 52))
 	settings.pressed.connect(func() -> void:
 		var panel := SettingsPanel.new()
 		add_child(panel)
-		panel.closed.connect(func(_rebuild: bool) -> void: pass))
+		panel.closed.connect(func(rebuild: bool) -> void:
+			if rebuild:
+				rebuild_hud()))
 	settings.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(settings)
 	var restart := Style.button("Restart the battle", Vector2(320, 52))
@@ -1025,6 +1187,29 @@ func toggle_pause() -> void:
 		finished.emit("title"))
 	leave.size_flags_horizontal = SIZE_SHRINK_CENTER
 	column.add_child(leave)
+
+
+## The Field guide over the paused battle, open at `tab`. The pause card hides behind it
+## (still there, so the battle stays paused) and comes back when it closes.
+func open_guide(tab := "win") -> void:
+	if _guide != null or _pause_card == null:
+		return
+	_guide = Guide.new()
+	_guide.standalone = false
+	_guide.palette = board.theme()
+	_guide.tab = tab
+	add_child(_guide)
+	_pause_card.visible = false
+	_guide.closed.connect(close_guide)
+
+
+func close_guide() -> void:
+	if _guide == null:
+		return
+	_guide.queue_free()
+	_guide = null
+	if _pause_card != null:
+		_pause_card.visible = true
 
 
 ## How a battle is won and lost, in the briefing and the pause card, with this battle's
@@ -1135,8 +1320,8 @@ func skirmish_lines() -> Array:
 	if size == "outpost":
 		out.append("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.")
 	else:
-		out.append("%s (%s): a %s map, %d × %d, from seed %d." % [DB.skirmish_title(settings), str(DB.THEME_NAMES.get(settings.theme, "Frontier")), size, battle.width, battle.height, int(settings.seed)])
-	out.append("Enemy: %s (%s at rank %d).   Par: %d rounds." % [str(d.name), _name(1), int(battle.ranks[1]), int(DB.SKIRMISH_PAR.get(size, 14))])
+		out.append("%s (%s): %d × %d tiles, from seed %d." % [DB.skirmish_title(settings), str(DB.THEME_NAMES.get(settings.theme, "Frontier")), battle.width, battle.height, int(settings.seed)])
+	out.append("Difficulty: %s. %s at rank %d.   Par: %d rounds." % [str(d.name), _name(1), int(battle.ranks[1]), int(DB.SKIRMISH_PAR.get(size, 14))])
 	var foe := battle.ability(1)
 	out.append("%s's %s: %s" % [_name(1), str(foe.get("ability_name", "ability")), str(foe.get("about", ""))])
 	out.append("Score: win fast, destroy their machines, keep yours and hold buildings.")
@@ -1199,6 +1384,7 @@ func _show_end() -> void:
 			column.add_child(_paragraph("Next, %s: %s" % [str(acts[a + 1].title), str(acts[a + 1].get("about", ""))], 20, Style.MUTED, 720.0))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(buttons)
 	if won:
 		if DB.next_mission(battle.mission) != "":
@@ -1224,7 +1410,7 @@ func _skirmish_end(column: VBoxContainer, won: bool) -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	if not won:
-		column.add_child(Style.label("%s  ·  rounds %d  ·  units lost %d  ·  enemy destroyed %d" % [DB.skirmish_title(settings), battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
+		column.add_child(Style.label("%s  ·  Rounds %d  ·  units lost %d  ·  enemy destroyed %d" % [DB.skirmish_title(settings), battle.round_number, battle.lost[0], battle.lost[1]], 20, Style.MUTED))
 		column.add_child(Style.label("A loss scores nothing.", 20, Style.MUTED))
 		column.add_child(buttons)
 		var again := Style.primary("Try again", Vector2(240, 60))

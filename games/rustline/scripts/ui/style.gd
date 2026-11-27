@@ -161,6 +161,16 @@ static func theme() -> Theme:
 		t.set_color(state, "Button", TEXT)
 	t.set_color("font_disabled_color", "Button", MUTED)
 	t.set_font("font", "Button", font(true))
+	# Tooltips: a dark card with padding (Settings wraps their text).
+	t.set_stylebox("panel", "TooltipPanel", box(PANEL_DARK, 8, MUTED.darkened(0.3), 1, 10))
+	t.set_color("font_color", "TooltipLabel", TEXT)
+	t.set_font_size("font_size", "TooltipLabel", px(18))
+	# Scrollbars wide enough to grab with the mouse.
+	for bar: String in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", bar, box(PANEL_DARK, 6, Color.TRANSPARENT, 0, 8))
+		t.set_stylebox("grabber", bar, box(MUTED.darkened(0.35), 6, Color.TRANSPARENT, 0, 8))
+		t.set_stylebox("grabber_highlight", bar, box(MUTED.darkened(0.15), 6, Color.TRANSPARENT, 0, 8))
+		t.set_stylebox("grabber_pressed", bar, box(MUTED, 6, Color.TRANSPARENT, 0, 8))
 	return t
 
 

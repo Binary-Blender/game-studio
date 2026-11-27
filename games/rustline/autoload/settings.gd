@@ -21,6 +21,34 @@ var calm := false
 func _ready() -> void:
 	load_settings()
 	apply()
+	get_tree().node_added.connect(_on_node_added)
+
+
+## Long tooltips wrap (Godot's own run on in one line, off the screen): the engine makes a
+## fresh label for each tooltip it shows, its text already set; wrapping it here, before
+## the engine sizes and places the popup, lets the engine flip it clear of the cursor.
+const TIP_COLUMNS := 46
+
+func _on_node_added(node: Node) -> void:
+	if node is Label and node.theme_type_variation == &"TooltipLabel":
+		var label := node as Label
+		label.text = wrap_text(label.text, TIP_COLUMNS)
+
+
+## `text` with line breaks so no line is much over `columns` characters (words kept whole;
+## existing breaks kept).
+static func wrap_text(text: String, columns: int) -> String:
+	var out := PackedStringArray()
+	for paragraph: String in text.split("\n"):
+		var line := ""
+		for word: String in paragraph.split(" ", false):
+			if line != "" and line.length() + 1 + word.length() > columns:
+				out.append(line)
+				line = word
+			else:
+				line = word if line == "" else line + " " + word
+		out.append(line)
+	return "\n".join(out)
 
 
 ## Reads the file; anything missing or broken falls back to the default.

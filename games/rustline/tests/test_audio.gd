@@ -68,6 +68,22 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	var cfg := ConfigFile.new()
 	t.check(cfg.load(SETTINGS_PATH) == OK and is_equal_approx(float(cfg.get_value("audio", "effects", 0.0)), 0.25) and is_equal_approx(float(cfg.get_value("audio", "volume", 0.0)), 0.6), "Done saves the volumes")
+	# Esc closes the panel and nothing else (it used to fall through and quit from the title).
+	var esc_panel: Control = SettingsPanel.new()
+	t.add_child(esc_panel)
+	await t.get_tree().process_frame
+	var closes := [0]
+	esc_panel.closed.connect(func(_rebuild: bool) -> void: closes[0] += 1)
+	var esc := InputEventAction.new()
+	esc.action = "back"
+	esc.pressed = true
+	t.get_tree().root.push_input(esc)
+	await t.get_tree().process_frame
+	t.check(closes[0] == 1 and not is_instance_valid(esc_panel) or esc_panel.is_queued_for_deletion(), "Esc closes Settings")
+	# Long tooltips wrap.
+	var wrapped: String = settings.wrap_text("Every unit that hasn't moved gets 2 more move points this turn (one more per rank above 1).", 46)
+	t.check(wrapped.split("\n").size() == 2 and Array(wrapped.split("\n")).all(func(l: String) -> bool: return l.length() <= 46), "a long tooltip wraps at about 46 characters, words whole")
+	t.check(settings.wrap_text("Short tip", 46) == "Short tip", "a short one stays as it is")
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
 	settings.path = saved[0]

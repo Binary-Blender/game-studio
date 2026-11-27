@@ -6,6 +6,8 @@ extends RefCounted
 const Main := preload("res://scripts/main.gd")
 const Game := preload("res://scripts/game.gd")
 const Board := preload("res://scripts/board.gd")
+const Style := preload("res://scripts/ui/style.gd")
+const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 
 
 func run(t) -> void:
@@ -117,7 +119,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	var buttons: Array = game._build_card.find_children("*", "Button", true, false)
 	var brawler_button: Button = buttons.filter(func(b: Button) -> bool: return b.text.begins_with("Brawler"))[0]
-	t.check(brawler_button.disabled, "what you can't afford is greyed")
+	t.check(brawler_button.disabled and brawler_button.tooltip_text.begins_with("Need %d more scrap" % (int(battle.info("brawler").cost) - battle.scrap[0])), "what you can't afford is greyed, and says how much more it needs (%s)" % brawler_button.tooltip_text)
 	game.build_pressed("scavenger")
 	t.check(battle.unit_at(Vector2i(3, 12)) >= 0 and game._build_card == null, "building puts a unit on the factory and closes the card")
 
@@ -135,18 +137,36 @@ func run(t) -> void:
 	var after := battle.unit_by_id(int(battle.units[enemy_scout].id)) if enemy_scout < battle.units.size() else -1
 	t.check(battle.lost[1] == 1 or (after >= 0 and int(battle.units[after].hp) == int(forecast.target_hp)), "clicking it moves in and attacks, as forecast")
 
+	# Two of a kind: the forecast says whose is whose.
+	var mine := -1
+	var theirs := -1
+	for i in battle.units.size():
+		if int(battle.units[i].side) == 0 and str(battle.units[i].type) == "brawler":
+			mine = i
+		elif int(battle.units[i].side) == 1 and str(battle.units[i].type) != "commander":
+			theirs = i
+	var was := str(battle.units[theirs].type)
+	battle.units[theirs].type = "brawler"
+	var twins := game.forecast_text(mine, theirs, battle.units[mine].cell)
+	battle.units[theirs].type = was
+	t.check(twins.begins_with("Your Brawler hits their Brawler"), "same types read as yours and theirs (%s)" % twins.replace("\n", " / "))
+
 	# Overclock.
 	battle.power[0] = 20
 	game._after_change()
-	t.check(not game._ability_button.disabled, "a full meter lights Overclock")
+	t.check(not game._ability_button.disabled and game._ability_button.tooltip_text.begins_with("Charged: click"), "a full meter lights Overclock")
 	game.ability_pressed()
 	t.check(battle.boosted[0] and game._ability_button.disabled, "pressing it overclocks your units")
 
 	# End the turn: it asks while units are ready.
 	game.end_turn_pressed()
-	t.check(battle.side == 0 and game._end_button.text.begins_with("End?"), "End turn asks first while units haven't moved")
+	t.check(battle.side == 0 and game._end_button.text.ends_with("unmoved: end?") and game._end_button.tooltip_text.contains("Click again"), "End turn asks first while units haven't moved (%s)" % game._end_button.text)
+	t.check(game._end_button.text != "Enemy moving…" and not game._end_button.disabled, "End turn is there on your turn")
 	game.end_turn_pressed()
 	t.check(battle.side == 1 and game.mode == "enemy", "the second press ends it: the enemy's turn")
+	game._show_info(Board.NO_CELL)
+	t.check(game._round_label.tooltip_text.begins_with("The enemy's turn") and game._end_button.text == "Enemy moving…" and game._end_button.disabled and game._info_label.text.begins_with("The enemy is moving"), "and says it's the enemy's (%s, %s, %s)" % [game._round_label.text, game._end_button.text, game._info_label.text])
+	t.check(game._ability_button.tooltip_text.begins_with("Overclock is on") or game._ability_button.tooltip_text.begins_with("Charging") or game._ability_button.tooltip_text.begins_with("Charged"), "the ability's tooltip says why it's greyed (%s)" % game._ability_button.tooltip_text)
 	game.click_cell(Vector2i(2, 12))
 	t.check(game.picked == -1, "you can't pick units on their turn")
 	# The enemy's turn plays itself.
@@ -183,6 +203,8 @@ func run(t) -> void:
 	t.check(game._end_card != null and game.end_reason().contains("Grist"), "victory says what happened")
 	t.check(not saves.has_battle(), "a finished battle isn't offered to continue")
 
+	await _top_bar_fits(t, main)
+
 	# Demo arguments.
 	t.check(Main.parse_args(PackedStringArray(["--demo-play=3", "--demo-screen=forecast", "--demo-turn=x", "--other"])) == {"play": "3", "screen": "forecast"}, "demo arguments parse; bad ones are ignored")
 
@@ -191,6 +213,79 @@ func run(t) -> void:
 	saves.forget_battle()
 	saves.path = real_path
 	saves.load_saves()
+
+
+## The top bar at both text sizes with the longest it gets (a rank 3 commander's stars,
+## "Overclock on", the end-turn question): everything fits 1280 px and Menu is whole. Text
+## size changed from the pause card's Settings rebuilds the HUD at once, the battle kept.
+## Capture, Wait and Undo move stay clear of the info card.
+func _top_bar_fits(t, main: Node) -> void:
+	var settings: Node = t.get_tree().root.get_node("Settings")
+	var real_scale: float = settings.text_scale
+	var real_settings: String = settings.path
+	settings.path = "user://test_saves/screens_settings.cfg"
+	settings.text_scale = 1.0
+	main.start_skirmish({"size": "outpost", "difficulty": "standard", "commander": "vell"}, false)
+	await t.get_tree().process_frame
+	var game: Game = main.screen
+	var battle = game.battle
+	battle.ranks[0] = 3
+	battle.power[0] = 99
+	battle.round_number = 12   # two digits, and three of scrap
+	battle.scrap[0] = 450
+	game.rebuild_hud()
+	game.ability_pressed()
+	game.end_turn_pressed()
+	var width: float = game.get_viewport_rect().size.x
+	for large in [false, true]:
+		if large:
+			game.toggle_pause()
+			_press(game._pause_card, "Settings")
+			var panel: Node = game.get_children().filter(func(n: Node) -> bool: return n is SettingsPanel)[0]
+			settings.text_scale = 1.25
+			panel.close()
+			t.check(game._pause_card != null and game._round_label.get_theme_font_size("font_size") == Style.px(20), "a new text size from the pause card's Settings rebuilds the HUD at once, the pause card back")
+			t.check(game.battle == battle and battle.boosted[0], "and keeps the battle")
+			game.toggle_pause()
+			game.end_turn_pressed()
+		for i in 3:
+			await t.get_tree().process_frame
+		var what := "large" if large else "normal"
+		var menu: Rect2 = game._menu_button.get_global_rect()
+		t.check(game._ability_button.text == "Overclock on" and game._end_button.text.ends_with("unmoved: end?") and (game._rank_stars.visible or game._commander_label.tooltip_text.contains("rank 3")), "%s text: the bar's longest state (%s, %s)" % [what, game._ability_button.text, game._end_button.text])
+		t.check(menu.position.x >= 0.0 and menu.end.x <= width, "%s text: Menu is whole on screen (%s)" % [what, menu])
+		var left: Rect2 = game._top_left.get_global_rect()
+		var clip: Rect2 = game._top_left.get_parent().get_global_rect()
+		t.check(left.end.x <= clip.end.x + 0.5 and clip.end.x <= game._speed_button.get_global_rect().position.x, "%s text: round, scrap, commander, rank and ability all fit beside the buttons (%.0f of %.0f px)" % [what, left.size.x, clip.size.x])
+		# A unit moved: its buttons beside the info card, not over it.
+		game.cancel()
+		for i in battle.units.size():
+			if battle.can_move(i) and str(battle.units[i].type) == "scavenger":
+				game._pick(i)
+				var cell: Vector2i = battle.units[i].cell
+				for c: Vector2i in game.board.lit_move:
+					if c != cell:
+						cell = c
+						break
+				game.click_cell(cell)
+				break
+		while game.board.busy() or not game._pending.is_empty():
+			await t.get_tree().process_frame
+		await t.get_tree().process_frame
+		t.check(game.mode == "act" and game._actions.visible and not game._actions.get_global_rect().intersects(game._info.get_global_rect()) and game._actions.get_global_rect().end.x <= width, "%s text: Capture, Wait and Undo move clear of the info card" % what)
+		# A text-size rebuild with a unit half-moved keeps it picked: it can still act or undo.
+		var moved_unit := game.picked
+		game.toggle_pause()
+		game.rebuild_hud()
+		game.toggle_pause()
+		await t.get_tree().process_frame
+		t.check(game.mode == "act" and game.picked == moved_unit and game._actions.visible, "%s text: a rebuild mid-move keeps the unit's move to finish or undo" % what)
+		game.undo_pressed()
+		t.check(game.mode != "act" and battle.can_move(battle.unit_by_id(moved_unit)), "%s text: and Undo move still takes it back" % what)
+		game.cancel()
+	settings.text_scale = real_scale
+	settings.path = real_settings
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_saves/screens_settings.cfg"))
 
 
 static func _has_text(root: Node, text: String) -> bool:

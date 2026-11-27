@@ -235,7 +235,8 @@ func cell_at(p: Vector2) -> Vector2i:
 	for u: Dictionary in order:
 		var at := unit_point(u)
 		var tall := unit_height(u)
-		if Rect2(at + Vector2(-half * 0.42, -tall), Vector2(half * 0.84, tall + half * 0.15)).has_point(p):
+		var wide := maxf(half * 0.84, 32.0)
+		if Rect2(at + Vector2(-wide * 0.5, -tall), Vector2(wide, tall + half * 0.15)).has_point(p):
 			return u.cell
 	var cells := _cells_in_order()
 	for k in range(cells.size() - 1, -1, -1):
@@ -491,8 +492,13 @@ func _draw_marks() -> void:
 		_draw_lit(cell, Style.MOVE, 0.32, 0.8, 0.04)
 	for cell: Vector2i in lit_attack:
 		_draw_lit(cell, Style.ATTACK, 0.3, 0.9, 0.05)
+		_draw_reticle(cell_top(cell))
 	if selected != NO_CELL:
-		_cv.draw_polyline(_closed(_diamond(cell_top(selected), 0.98)), Style.GOLD, maxf(2.0, half * 0.07))
+		var ring := _closed(_diamond(cell_top(selected), 0.98))
+		if _frost:
+			# Gold barely shows on snow: a dark edge under it.
+			_cv.draw_polyline(ring, Color(0.05, 0.08, 0.12, 0.7), maxf(4.0, half * 0.13))
+		_cv.draw_polyline(ring, Style.GOLD, maxf(2.0, half * 0.07))
 	if hover != NO_CELL and interactive:
 		var outline := _closed(_diamond(cell_top(hover), 0.98))
 		if _frost:
@@ -1025,6 +1031,21 @@ func _draw_lit(cell: Vector2i, colour: Color, fill: float, line: float, width: f
 	_cv.draw_polyline(_closed(d), Color(colour, line), maxf(1.0, half * width))
 
 
+## Corner brackets round an attackable tile: a shape, not only a colour, so a target
+## reads the same for every kind of colour vision and on every ground.
+func _draw_reticle(top: Vector2) -> void:
+	var w := maxf(1.5, half * 0.05)
+	var arm := 0.22
+	var corners := _diamond(top, 0.78)
+	for i in 4:
+		var c := corners[i]
+		var before := corners[(i + 3) % 4]
+		var after := corners[(i + 1) % 4]
+		var pts := PackedVector2Array([c.lerp(before, arm), c, c.lerp(after, arm)])
+		_cv.draw_polyline(pts, Color(0, 0, 0, 0.55), w + 2.0)
+		_cv.draw_polyline(pts, Color(1, 1, 1, 0.95), w)
+
+
 func _closed(points: PackedVector2Array) -> PackedVector2Array:
 	var out := points.duplicate()
 	out.append(points[0])
@@ -1083,7 +1104,8 @@ func _draw_guard(u: Dictionary, at: Vector2) -> void:
 
 func _draw_hp(u: Dictionary, at: Vector2) -> void:
 	if int(u.hp) < int(battle.rules.hp):
-		var size := maxi(12, roundi(half * 0.34))
+		# Readable on big maps at zoom 1 too, and growing with the text size setting.
+		var size := maxi(roundi(15.0 * Style.text_scale()), roundi(half * 0.34))
 		var box := Rect2(at + Vector2(half * 0.12, -half * 0.12), Vector2(size * 1.05, size * 1.05))
 		_cv.draw_rect(box, Color(0, 0, 0, 0.8))
 		_cv.draw_string(Style.font(true), box.position + Vector2(size * 0.22, size * 0.88), str(int(u.hp)), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Style.TEXT)
@@ -1178,7 +1200,7 @@ func _draw_effects() -> void:
 		for k in 4:
 			var rise := t * half * (0.5 + k * 0.15)
 			_cv.draw_circle(at + Vector2((k - 1.5) * half * 0.15, -rise), half * (0.12 + t * 0.15), Color(0.15, 0.14, 0.13, 0.7 * (1.0 - t / 1.4)))
-		if t < 0.3:
+		if t < 0.3 and not Style.calm():
 			_cv.draw_circle(at + Vector2(0, -half * 0.2), half * 0.45 * (1.0 - t / 0.3), Color(1, 0.6, 0.2, 0.8))
 	for p: Dictionary in _popups:
 		var t := float(p.t)

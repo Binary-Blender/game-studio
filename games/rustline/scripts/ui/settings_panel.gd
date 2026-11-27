@@ -74,7 +74,16 @@ func _ready() -> void:
 	column.add_child(done)
 
 
+## Esc closes the panel (only the panel: not the pause card under it, nor the game).
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("back") and not is_queued_for_deletion():
+		get_viewport().set_input_as_handled()
+		close()
+
+
 func close() -> void:
+	if is_queued_for_deletion():
+		return
 	get_tree().root.get_node("Settings").save_settings()
 	var rebuild := text_changed()
 	queue_free()

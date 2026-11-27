@@ -1,9 +1,9 @@
 extends Control
 ## The title screen: the battlefield as a backdrop, the logo, Continue (when a battle is
 ## in progress), Campaign, Skirmish (the skirmish screen: a map from a seed, for a
-## score), Settings, Fullscreen and Quit.
+## score), the Field guide (scripts/ui/guide.gd) beside Settings, Fullscreen and Quit.
 
-## "continue", "campaign" or "skirmish"
+## "continue", "campaign", "skirmish" or "guide"
 signal chosen(action: String)
 ## The text size changed: main shows a fresh title.
 signal rebuild_requested
@@ -17,6 +17,7 @@ const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 var continue_button: Button
 var campaign_button: Button
 var skirmish_button: Button
+var guide_button: Button
 var _board: Board
 var _logo: Label
 var _tagline: Label
@@ -72,16 +73,29 @@ func _ready() -> void:
 		campaign_button = Style.button("Campaign", Vector2(380, 56))
 	else:
 		campaign_button = Style.primary("Campaign", Vector2(380, 64))
-	campaign_button.tooltip_text = "Act one: The Rust Frontier, mission by mission"
+	var acts: Array = DB.campaign().get("acts", [])
+	var titles: Array = acts.map(func(a: Dictionary) -> String: return str(a.get("title", "")))
+	var named := ", ".join(titles.slice(0, -1)) + " and " + str(titles[-1]) if titles.size() > 1 else ", ".join(titles)
+	var count := str(["No", "One act", "Two acts", "Three acts", "Four acts", "Five acts"][titles.size()]) if titles.size() <= 5 else "%d acts" % titles.size()
+	campaign_button.tooltip_text = "%s, mission by mission: %s." % [count, named]
 	campaign_button.pressed.connect(func() -> void: chosen.emit("campaign"))
 	column.add_child(campaign_button)
 	skirmish_button = Style.button("Skirmish", Vector2(380, 56))
 	skirmish_button.tooltip_text = "One battle against the AI on a map made from a seed, for a score"
 	skirmish_button.pressed.connect(func() -> void: chosen.emit("skirmish"))
 	column.add_child(skirmish_button)
-	var settings := Style.button("Settings", Vector2(380, 56))
+	# The Field guide and Settings share a row, so the column stays as short as it was.
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 12)
+	pair.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(pair)
+	guide_button = Style.button("Field guide", Vector2(184, 56))
+	guide_button.tooltip_text = "How to win, and what every unit, ground, building and commander does"
+	guide_button.pressed.connect(func() -> void: chosen.emit("guide"))
+	pair.add_child(guide_button)
+	var settings := Style.button("Settings", Vector2(184, 56))
 	settings.pressed.connect(_open_settings)
-	column.add_child(settings)
+	pair.add_child(settings)
 	var small := HBoxContainer.new()
 	small.add_theme_constant_override("separation", 12)
 	small.alignment = BoxContainer.ALIGNMENT_CENTER

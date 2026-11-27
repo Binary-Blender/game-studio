@@ -292,7 +292,11 @@ func _build_cards() -> void:
 		words.mouse_filter = MOUSE_FILTER_IGNORE
 		row.add_child(words)
 		var dim := state == "locked"
-		words.add_child(Style.label("%d  ·  %s" % [number, str(m.get("title", id))], 22, Style.MUTED if dim else Style.TEXT, true))
+		var title := Style.label("%d  ·  %s" % [number, str(m.get("title", id))], 22, Style.MUTED if dim else Style.TEXT, true)
+		# A long title at large text ends in "…" rather than pushing the grade off the card.
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.clip_text = true
+		words.add_child(title)
 		var status := "Locked"
 		var colour := Style.MUTED
 		if state == "open":
@@ -302,7 +306,7 @@ func _build_cards() -> void:
 			var best: Dictionary = _saves().best(id)
 			status = "Won in %d rounds" % int(best.rounds)
 			colour = Style.GOOD
-		words.add_child(Style.label(status, 18, colour))
+		words.add_child(Style.label(status, 18, colour, state != "locked"))
 		if state == "won":
 			var grade := Style.label(str(_saves().best(id).grade), 40, Style.GOLD, true)
 			grade.size_flags_vertical = SIZE_SHRINK_CENTER

@@ -1,6 +1,7 @@
 extends Node
 ## Rustline's screens: the title (scripts/ui/title.gd), the campaign (scripts/ui/campaign.gd),
-## the skirmish screen (scripts/ui/skirmish.gd) and the battle (scripts/game.gd), and the keyboard shortcuts (Esc: step back, the menu,
+## the skirmish screen (scripts/ui/skirmish.gd), the Field guide (scripts/ui/guide.gd; Esc
+## closes it itself) and the battle (scripts/game.gd), and the keyboard shortcuts (Esc: step back, the menu,
 ## back to the title, or quit from the title; F11: fullscreen; Space: end turn; Z: undo a
 ## move; Q and E: turn the view). Each shortcut has an on-screen button.
 ##
@@ -18,7 +19,9 @@ extends Node
 ##                          what to show (live: the AI plays both sides in real time);
 ##                          without --demo-play, "cover" shows the logo for the Arcade cover
 ##                          and "campaign" the campaign screen, "skirmish" the skirmish
-##                          screen
+##                          screen, "guide" the Field guide (with --demo-play: over the
+##                          battle's pause card)
+##   --demo-tab=TAB         the Field guide's page: win|units|terrain|buildings|commanders
 ##   --demo-won=N           the campaign with its first N missions won (demo saves only)
 ##   --demo-turn=N          turn the view N quarters
 ##   --demo-zoom=Z          zoom (1 to 3)
@@ -29,6 +32,7 @@ const Title := preload("res://scripts/ui/title.gd")
 const Campaign := preload("res://scripts/ui/campaign.gd")
 const Skirmish := preload("res://scripts/ui/skirmish.gd")
 const Game := preload("res://scripts/game.gd")
+const Guide := preload("res://scripts/ui/guide.gd")
 const Art := preload("res://scripts/art.gd")
 const DB := preload("res://scripts/db.gd")
 
@@ -44,6 +48,8 @@ var _startup_ms := -1
 
 
 func _ready() -> void:
+	# Below this the battle's top bar and cards no longer fit (it scales up from 1280 x 720).
+	get_window().min_size = Vector2i(1024, 576)
 	Art.warm()   # every sprite loaded up front, so none loads mid-battle
 	var args := parse_args(OS.get_cmdline_user_args())
 	if args.get("text", "") == "large":
@@ -68,7 +74,11 @@ func _ready() -> void:
 			start_mission(mission, _commander_for(mission), false)
 		else:
 			start_skirmish(_demo_skirmish(args), false)
-		screen.demo(int(float(args.play)), str(args.get("screen", "game")))
+		if args.get("screen", "") == "guide":
+			screen.demo(int(float(args.play)), "pause")
+			screen.open_guide(str(args.get("tab", "win")))
+		else:
+			screen.demo(int(float(args.play)), str(args.get("screen", "game")))
 		if args.has("turn"):
 			screen.board.turn_view(int(float(args.turn)))
 		if args.has("zoom"):
@@ -82,6 +92,8 @@ func _ready() -> void:
 		elif args.get("screen", "") == "skirmish":
 			skirmish_choices = _demo_skirmish(args)
 			show_skirmish()
+		elif args.get("screen", "") == "guide":
+			show_guide(str(args.get("tab", "win")))
 	_bench_left = float(args.get("bench", "0"))
 
 
@@ -129,7 +141,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		screen.board.turn_view(1)
 	elif event.is_action_pressed("back"):
 		if screen is Game:
-			if screen.mode in ["move", "act", "build"]:
+			# With the pause card up, Esc resumes (the guide and Settings over it take
+			# their own Esc), whatever was picked behind it.
+			if screen._pause_card != null:
+				screen.toggle_pause()
+			elif screen.mode in ["move", "act", "build"]:
 				screen.cancel()
 			else:
 				screen.toggle_pause()
@@ -165,6 +181,16 @@ func _on_title_choice(action: String) -> void:
 			show_campaign()
 		"skirmish":
 			show_skirmish()
+		"guide":
+			show_guide()
+
+
+## The Field guide as a page of its own, open at `tab`; Back (or Esc) returns to the title.
+func show_guide(tab := "win") -> void:
+	var next := Guide.new()
+	next.tab = tab
+	_swap(next)
+	screen.closed.connect(show_title)
 
 
 ## The campaign screen, with `mission` picked (else the furthest one open).
@@ -311,6 +337,6 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			"play", "bench", "turn", "zoom", "won", "seed":
 				if value.is_valid_float():
 					out[key] = value
-			"screen", "text", "mission", "size", "style", "difficulty", "theme", "enemy":
+			"screen", "text", "mission", "size", "style", "difficulty", "theme", "enemy", "tab":
 				out[key] = value
 	return out
