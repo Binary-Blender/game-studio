@@ -26,9 +26,12 @@ const ATTACK := Color("ff4a3a")
 ## ground colour from theme_colours(). "rust" is act one's frontier (the constants above,
 ## exactly as before themes); "city" is act two's ruined city: concrete and asphalt greys
 ## with rust stains, kept mid-light and only slightly warm so the teal and red-orange
-## robots and the blue and red lit tiles stand out on it. "frost" (act three) is
-## reserved: until it has its own palette it draws as rust.
-const THEMES := ["rust", "city"]
+## robots and the blue and red lit tiles stand out on it. "frost" is act three's Boneyard:
+## blue-grey snow over frozen earth with patches of ice, packed-snow tracks with tyre
+## ruts, black open water with floes and a white rim, rock faces hung with icicles. The
+## snow is kept a little below white and nearly unsaturated, so the sides' colours and the
+## lit tiles keep their contrast; the hover outline and the path ("mark") turn dark on it.
+const THEMES := ["rust", "city", "frost"]
 const _THEME_COLOURS := {
 	"rust": {
 		"ground": GROUND, "ground_alt": GROUND_ALT,
@@ -39,10 +42,16 @@ const _THEME_COLOURS := {
 		# Open ground: pebbles, dry cracks, scrub.
 		"speck": Color(0.3, 0.2, 0.12, 0.35), "crack": Color(0.25, 0.16, 0.1, 0.4), "weed": Color(0.45, 0.42, 0.22, 0.8),
 		"shimmer": Color(1, 1, 1, 0.18),
+		# The hover outline and the path.
+		"mark": Color(1, 1, 1, 0.85),
 		# The city's detail (rust stains, litter, lane marks, slab seams, rebar, an oily
 		# sheen); the rust theme doesn't draw them.
 		"stain": Color(0.45, 0.24, 0.12, 0.0), "litter": Color(0.8, 0.76, 0.66, 0.0), "lane": Color(0.86, 0.8, 0.6, 0.0),
 		"seam": Color(0, 0, 0, 0.0), "rebar": Color("8e4f2c"), "sheen": Color(0.6, 0.4, 0.8, 0.0),
+		# The frost's detail (rock showing on the block faces, its alpha how much; snow
+		# lips, ice, tyre ruts, the white rim of open water, floes); unused here.
+		"face": Color(0.36, 0.36, 0.38, 0.0), "snow": Color(0.93, 0.95, 0.97, 0.0), "ice": Color(0.66, 0.8, 0.9, 0.0),
+		"rut": Color(0.4, 0.44, 0.48, 0.0), "rim": Color(0.94, 0.97, 1.0, 0.0), "floe": Color(0.85, 0.9, 0.94, 0.0),
 	},
 	"city": {
 		"ground": Color("8e8b85"), "ground_alt": Color("878480"),
@@ -51,13 +60,30 @@ const _THEME_COLOURS := {
 		"edge": Color(0, 0, 0, 0.32), "cliff_edge": Color(0, 0, 0, 0.28), "layer": Color(0, 0, 0, 0.2),
 		"speck": Color(0.25, 0.24, 0.23, 0.35), "crack": Color(0.16, 0.15, 0.15, 0.55), "weed": Color(0.42, 0.5, 0.24, 0.85),
 		"shimmer": Color(0.75, 0.8, 0.85, 0.16),
+		"mark": Color(1, 1, 1, 0.85),
 		"stain": Color(0.52, 0.28, 0.13, 0.3), "litter": Color(0.82, 0.78, 0.68, 0.7), "lane": Color(0.86, 0.8, 0.58, 0.38),
 		"seam": Color(0, 0, 0, 0.14), "rebar": Color("8e4f2c"), "sheen": Color(0.62, 0.42, 0.78, 0.22),
+		"face": Color(0.36, 0.36, 0.38, 0.0), "snow": Color(0.93, 0.95, 0.97, 0.0), "ice": Color(0.66, 0.8, 0.9, 0.0),
+		"rut": Color(0.4, 0.44, 0.48, 0.0), "rim": Color(0.94, 0.97, 1.0, 0.0), "floe": Color(0.85, 0.9, 0.94, 0.0),
+	},
+	"frost": {
+		"ground": Color("c3ccd4"), "ground_alt": Color("bcc5ce"),
+		"road": Color("9ea4aa"), "bridge": Color("5a5650"), "rubble": Color("6b737b"), "ruins": Color("7b828a"),
+		"water": Color("12181d"), "water_alt": Color("151c22"),
+		"edge": Color(0.08, 0.12, 0.2, 0.3), "cliff_edge": Color(0, 0, 0, 0.3), "layer": Color(0, 0, 0, 0.2),
+		# Frozen earth and stones through the snow, wind ripples, dead grass.
+		"speck": Color(0.26, 0.28, 0.31, 0.55), "crack": Color(0.47, 0.56, 0.66, 0.45), "weed": Color(0.5, 0.43, 0.3, 0.9),
+		"shimmer": Color(0.6, 0.72, 0.85, 0.2),
+		"mark": Color(0.06, 0.1, 0.17, 0.85),
+		"stain": Color(0.45, 0.24, 0.12, 0.0), "litter": Color(0.8, 0.76, 0.66, 0.0), "lane": Color(0.86, 0.8, 0.6, 0.0),
+		"seam": Color(0, 0, 0, 0.0), "rebar": Color("3a3e44"), "sheen": Color(0.6, 0.4, 0.8, 0.0),
+		"face": Color(0.33, 0.34, 0.37, 0.8), "snow": Color(0.95, 0.97, 0.99, 1.0), "ice": Color(0.62, 0.76, 0.87, 0.8),
+		"rut": Color(0.36, 0.4, 0.45, 0.55), "rim": Color(0.94, 0.97, 1.0, 0.9), "floe": Color(0.84, 0.89, 0.93, 1.0),
 	},
 }
 
 
-## The ground palette for a map's theme (an unknown or reserved theme draws as "rust").
+## The ground palette for a map's theme (an unknown theme draws as "rust").
 static func theme_colours(name: String) -> Dictionary:
 	return _THEME_COLOURS.get(name, _THEME_COLOURS.rust)
 

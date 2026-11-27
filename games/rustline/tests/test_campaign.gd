@@ -4,17 +4,23 @@ extends RefCounted
 ## tiles, units where they can stand, both commanders (the act's enemy), factory lists of real
 ## units, a known theme); and the walkthrough bot wins every mission within 40 rounds with its
 ## commander standing, against the enemy at the act's (or the mission's) rank. A mission with
-## a commander choice is played with each commander unlocked by then, at rank 1. Each
-## mission's result is printed beside its par, which is set from these runs.
+## a commander choice is played with each commander unlocked by then, at rank 1 (each act's
+## leaders, below). Each act has its own enemy and theme; only the finales raise the enemy's
+## rank, and only the campaign's last mission carries an epilogue. Each mission's result is
+## printed beside its par, which is set from these runs.
 
 const Battle := preload("res://scripts/rules/battle.gd")
 const AI := preload("res://scripts/rules/ai.gd")
 const DB := preload("res://scripts/db.gd")
 
 const ROUNDS := 40
-## Each act's enemy commander, and the map themes (docs/campaign.md).
-const ENEMIES := {"act1": "grist", "act2": "sable"}
+## Each act's enemy commander and map theme, the leaders the player can pick from in its
+## choice missions, and the missions whose enemy is above rank 1 (docs/campaign.md).
+const ENEMIES := {"act1": "grist", "act2": "sable", "act3": "marrow"}
 const THEMES := ["rust", "city", "frost"]
+const ACT_THEMES := {"act1": "rust", "act2": "city", "act3": "frost"}
+const LEADERS := {"act1": ["vell", "mira"], "act2": ["vell", "mira", "okon"], "act3": ["vell", "mira", "okon", "brann"]}
+const ENEMY_RANKS := {"m10": 2, "m15": 2}
 
 ## Missions to play through (all when empty), and the [bot caution, enemy caution] to play
 ## them at: the bot plays a bolder game than the enemy AI (0.6). data/maps/src/playtest.gd
@@ -40,6 +46,8 @@ func run(t) -> void:
 	t.check(not acts.is_empty(), "the campaign has acts")
 	var ids := {}
 	var unlocked := start.duplicate()
+	var last_act: Dictionary = acts[-1] if not acts.is_empty() else {}
+	var last_id := str((last_act.get("missions", [{}]) as Array)[-1].get("id", "")) if not last_act.is_empty() else ""
 	for act: Dictionary in acts:
 		t.check(str(act.get("title", "")) != "" and str(act.get("about", "")) != "", "act %s has a title and a line" % act.get("id", "?"))
 		var missions: Array = act.get("missions", [])
@@ -51,6 +59,13 @@ func run(t) -> void:
 			t.check(id != "" and not ids.has(id), "mission id %s is set and unique" % id)
 			ids[id] = true
 			t.check(str(m.get("title", "")) != "" and str(m.get("briefing", "")) != "", "%s has a title and a briefing" % id)
+			# Only the campaign's last mission has an epilogue: two to four short sentences.
+			var epilogue := str(m.get("epilogue", ""))
+			if id == last_id:
+				var sentences := epilogue.count(". ") + (1 if epilogue.ends_with(".") else 0)
+				t.check(sentences in range(2, 5), "%s, the campaign's last mission, has an epilogue of two to four sentences (%d)" % [id, sentences])
+			else:
+				t.check(not m.has("epilogue"), "%s has no epilogue (only the last mission does)" % id)
 			var par: Dictionary = m.get("par", {})
 			t.check(int(par.get("rounds", 0)) in range(1, ROUNDS + 1) and int(par.get("lost", -1)) >= 0, "%s has a par (%s)" % [id, par])
 			var commander = m.get("commander")
@@ -64,11 +79,17 @@ func run(t) -> void:
 			if not FileAccess.file_exists(path):
 				continue
 			var map := DB.map(map_id)
-			_check_map(t, map_id, map, rules, str(ENEMIES.get(str(act.get("id", "")), "")))
+			var act_id := str(act.get("id", ""))
+			_check_map(t, map_id, map, rules, str(ENEMIES.get(act_id, "")))
+			if ACT_THEMES.has(act_id) and maps.is_empty():
+				t.check(str(map.get("theme", "rust")) == str(ACT_THEMES[act_id]), "%s is drawn in its act's theme (%s)" % [id, ACT_THEMES[act_id]])
 			var enemy_rank := int(m.get("enemy_rank", act_rank))
 			t.check(enemy_rank in range(1, 4), "%s's enemy rank is 1-3 (%d)" % [id, enemy_rank])
+			t.check(enemy_rank == int(ENEMY_RANKS.get(id, 1)), "%s's enemy is at rank %d (%d)" % [id, int(ENEMY_RANKS.get(id, 1)), enemy_rank])
 			# With a choice, the bot wins with each commander the player could pick.
 			var choices := [str(commander)] if commander != null else unlocked.filter(func(c: String) -> bool: return commanders.has(c))
+			if commander == null and LEADERS.has(act_id):
+				t.check(choices == LEADERS[act_id], "%s offers the act's leaders %s (%s)" % [id, LEADERS[act_id], choices])
 			if only.is_empty() or only.has(id):
 				for who: String in choices:
 					for setting: Array in settings:

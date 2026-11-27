@@ -1,0 +1,260 @@
+{
+ "_comment": "The Cold Furnace (act three, mission 14): Marrow's foundry stands on a plateau two levels above an icy lake, its chimney stack a level higher again. Ground units climb the plateau only by the slope along its south edge or the causeway that crosses the lake from the west; guns on its edge look down over the ice, and a gun on the stack reaches one tile further still. Below the plateau the shore is open. You start in the south-west with two factories, artillery and a siege walker; Marrow's headquarters and factory are up in the foundry, with a gun on the edge and a siege walker on the stack. Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Marrow) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Marrow]. Made by data/maps/src/make_act_three.py.",
+ "id": "m14",
+ "name": "The Cold Furnace",
+ "theme": "frost",
+ "commanders": [
+  "vell",
+  "marrow"
+ ],
+ "buildable": [
+  "scavenger",
+  "scout",
+  "brawler",
+  "artillery",
+  "lancer",
+  "mender",
+  "flyer",
+  "siege"
+ ],
+ "starting_scrap": [
+  150,
+  0
+ ],
+ "tiles": [
+  ".#..~~~~~~#....:..",
+  "...~~~~~~~..#.F...",
+  ".Y.~~~~~~~...==H..",
+  "..~~~~~~~~..=..#..",
+  "..~~~~~~~~=======.",
+  "..==b====b=.#.....",
+  ".:=.~~~~~~..:.Y.#.",
+  "..=..~~~~~.......#",
+  "..=..~~~~.#..=....",
+  ".Y=...~~....:=..Y.",
+  "..=.:.......#=....",
+  "#.=...:.Y.....=...",
+  "..===.....#...=.:.",
+  "..F.===========...",
+  ".H=..F..:....#..Y.",
+  "..=...Y.....:....."
+ ],
+ "heights": [
+  "000000000002222222",
+  "000000000002222222",
+  "000000000002222222",
+  "000000000002233222",
+  "000000000012233222",
+  "000000000112222222",
+  "000000000002222222",
+  "000000000002222222",
+  "000000000002222222",
+  "000000000000111111",
+  "000000000000000000",
+  "000000000000000000",
+  "000000000000000000",
+  "000000000000000000",
+  "000000000000000000",
+  "000000000000000000"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    14,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    1,
+    2
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    15,
+    2
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    14,
+    6
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    9
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    16,
+    9
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    8,
+    11
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    2,
+    13
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    1,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    5,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    16,
+    14
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    6,
+    15
+   ],
+   "owner": -1
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    2,
+    14
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    3,
+    12
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    4,
+    12
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    6,
+    12
+   ]
+  },
+  {
+   "type": "siege",
+   "side": 0,
+   "cell": [
+    3,
+    13
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    4,
+    13
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    6,
+    13
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    2,
+    15
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 0,
+   "cell": [
+    4,
+    15
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    15,
+    3
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    11,
+    3
+   ]
+  },
+  {
+   "type": "siege",
+   "side": 1,
+   "cell": [
+    13,
+    4
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    12,
+    5
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 1,
+   "cell": [
+    14,
+    5
+   ]
+  }
+ ]
+}

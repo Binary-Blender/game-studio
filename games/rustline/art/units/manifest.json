@@ -459,6 +459,36 @@
      116
     ]
    }
+  ],
+  "commander_marrow": [
+   {
+    "files": [
+     "commander_marrow_0_0.png",
+     "commander_marrow_0_1.png",
+     "commander_marrow_0_2.png",
+     "commander_marrow_0_3.png"
+    ],
+    "top": [
+     144,
+     150,
+     134,
+     128
+    ]
+   },
+   {
+    "files": [
+     "commander_marrow_1_0.png",
+     "commander_marrow_1_1.png",
+     "commander_marrow_1_2.png",
+     "commander_marrow_1_3.png"
+    ],
+    "top": [
+     144,
+     150,
+     134,
+     130
+    ]
+   }
   ]
  }
 }

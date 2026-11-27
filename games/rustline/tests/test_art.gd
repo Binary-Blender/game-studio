@@ -2,7 +2,8 @@ extends RefCounted
 ## The Blender art (art/units/, art/structures/) and how the board uses it: every robot
 ## from both sides and four headings (and each commander's own model), every structure from four sides with its flag (and
 ## the HQ's star), robots turning to face where they move and attack, artillery shells
-## that land before their target blows up, and the sounds a battle plays.
+## that land before their target blows up, the map themes (the city's and the frost's
+## palettes and scenery, the frost's snowfall), and the sounds a battle plays.
 
 const Art := preload("res://scripts/art.gd")
 const Board := preload("res://scripts/board.gd")
@@ -55,14 +56,15 @@ func run(t) -> void:
 	for m: RegExMatch in re.search_all(source):
 		keys[m.get_string(1)] = true
 	var gaps: Array = []
-	for name: String in Style.THEMES + ["frost"]:
+	for name: String in Style.THEMES:
 		for key: String in keys:
 			if not Style.theme_colours(name).has(key) or not Style.theme_colours(name)[key] is Color:
 				gaps.append("%s.%s" % [name, key])
-	t.check(keys.size() >= 15 and gaps.is_empty(), "every theme's palette has each of the board's %d colours (missing: %s)" % [keys.size(), gaps])
+	t.check(keys.size() >= 15 and gaps.is_empty() and Style.THEMES.has("frost"), "every theme's palette (rust, city, frost) has each of the board's %d colours (missing: %s)" % [keys.size(), gaps])
 	var rust := Style.theme_colours("rust")
 	t.check(rust.ground == Style.GROUND and rust.water == Style.WATER and rust.road == Style.ROAD and rust.rubble == Style.RUBBLE, "the rust theme keeps act one's colours")
-	t.check(Style.theme_colours("frost") == rust and Style.theme_colours("nonsense") == rust, "a reserved or unknown theme draws as rust")
+	t.check(Style.theme_colours("nonsense") == rust, "an unknown theme draws as rust")
+	t.check(rust.mark == Color(1, 1, 1, 0.85) and Style.theme_colours("city").mark == rust.mark and rust.face.a == 0.0, "rust and the city keep the white hover outline and path, and no rock faces")
 	var city := Style.theme_colours("city")
 	t.check(city.ground != rust.ground and city.road.v < city.ground.v and city.water.v < city.ground.v, "the city is its own: asphalt streets and dark water below the concrete")
 	var readable := true
@@ -76,7 +78,53 @@ func run(t) -> void:
 			city_ok = city_ok and not s.is_empty() and s.texture != null
 			if kind == "yard_city":
 				city_ok = city_ok and s.flag != Vector2.INF
-	t.check(city_ok and Art.has_structure("ruins_city") and not Art.has_structure("ruins_frost"), "the city's ruined blocks and car lots have sprites from all four sides")
+	t.check(city_ok and Art.has_structure("ruins_city"), "the city's ruined blocks and car lots have sprites from all four sides")
+	# The frost: snow (light, nearly grey) over black water, packed-snow roads below it,
+	# rock on the block faces; the sides, the lit tiles and the hover outline stand out.
+	var frost := Style.theme_colours("frost")
+	t.check(frost.ground.v > 0.75 and frost.ground.s < 0.15 and frost.water.v < 0.15 and frost.road.v < frost.ground.v - 0.1 and frost.face.a > 0.5, "the frost is its own: pale snow, black water, darker packed-snow roads, rock faces")
+	var frost_readable := true
+	for c: Color in [Style.TEAM[0], Style.TEAM[1], Style.MOVE, Style.ATTACK]:
+		frost_readable = frost_readable and absf(c.s - frost.ground.s) > 0.4
+		# A lit tile (the colour at its fill over the snow) still differs from the snow.
+		var lit: Color = frost.ground.lerp(c, 0.3)
+		frost_readable = frost_readable and absf(lit.h - frost.ground.h) + absf(lit.s - frost.ground.s) + absf(lit.v - frost.ground.v) > 0.15
+	t.check(frost_readable, "the sides' colours and the lit tiles stand out on the snow")
+	t.check(frost.ground.v - frost.mark.v > 0.5 and frost.mark.a >= 0.8, "on the snow the hover outline and the path turn dark")
+	var frost_ok := true
+	for kind: String in ["ruins_frost", "yard_frost"]:
+		for design in 4 if kind == "ruins_frost" else 2:
+			for turn in 4:
+				var s := Art.structure(kind, turn, design)
+				frost_ok = frost_ok and not s.is_empty() and s.texture != null and (s.texture as Texture2D).resource_path.get_file() == "%s_%d_%d.png" % [kind, design, turn]
+				if kind == "yard_frost":
+					frost_ok = frost_ok and s.flag != Vector2.INF
+	t.check(frost_ok, "the frost's four wrecks and two scrapyards (with their flags) have sprites from all four sides")
+	# Marrow: her own model in both colours from four headings, bigger than every other
+	# commander, yet inside her canvas (nothing cut off at its edges).
+	var marrow_ok := true
+	var tallest := 0.0
+	for id: String in ["vell", "mira", "brann", "grist", "sable"]:
+		for heading in 4:
+			tallest = maxf(tallest, float(Art.unit("commander_" + id, 0, heading).top))
+	var marrow_top := 0.0
+	for side in 2:
+		for heading in 4:
+			var sprite := Art.unit("commander_marrow", side, heading)
+			marrow_ok = marrow_ok and not sprite.is_empty() and sprite.texture != null
+			if not marrow_ok:
+				continue
+			marrow_top = maxf(marrow_top, float(sprite.top))
+			var img: Image = (sprite.texture as Texture2D).get_image()
+			if img.is_compressed():
+				img.decompress()
+			var w := img.get_width()
+			var h := img.get_height()
+			for x in w:
+				marrow_ok = marrow_ok and img.get_pixel(x, 0).a < 0.1
+			for y in h:
+				marrow_ok = marrow_ok and img.get_pixel(0, y).a < 0.1 and img.get_pixel(w - 1, y).a < 0.1
+	t.check(marrow_ok and marrow_top > tallest and marrow_top < float(Art.unit("commander_marrow", 0, 0).anchor.y) - 20.0, "Marrow has her own sprite for both sides and four headings, taller than the others (bar Okon's mast: %.0f vs %.0f px) and inside her canvas" % [marrow_top, tallest])
 
 	# Facing.
 	t.check(Board.dir_index(Vector2i(2, 1)) == 0 and Board.dir_index(Vector2i(0, 3)) == 1 and Board.dir_index(Vector2i(-1, 0)) == 2 and Board.dir_index(Vector2i(1, -4)) == 3, "directions round to the longer axis")
@@ -164,8 +212,49 @@ func run(t) -> void:
 				ruin = Vector2i(x, y)
 	var sprite := Art.structure(city_board.scenery("ruins"), city_board.rotation_steps, absi(ruin.x * 7 + ruin.y * 13))
 	t.check(ruin.x >= 0 and not sprite.is_empty() and (sprite.texture as Texture2D).resource_path.get_file().begins_with("ruins_city_"), "a ruin on a city map is drawn with a city sprite")
+	t.check(not city_board.snowing(), "no snow falls on the city")
 	await t.get_tree().process_frame
 	city_board.queue_free()
+
+	# A small frost map: a frozen pond, a road, rubble, ruins, a yard and the two HQs.
+	var frost_map := {
+		"name": "Frost test", "theme": "frost",
+		"tiles": ["H=..~~..", "..#.~~:.", "=====b==", ".:..~~#.", "Y...~~.H"],
+		"heights": ["00000000", "01100000", "00000000", "00000110", "00000000"],
+		"buildings": [{"cell": [0, 0], "owner": 0}, {"cell": [7, 4], "owner": 1}, {"cell": [0, 4], "owner": -1}],
+		"units": [{"type": "commander", "side": 0, "cell": [1, 0]}, {"type": "commander", "side": 1, "cell": [6, 4]}],
+		"commanders": ["vell", "marrow"],
+	}
+	var frost_battle := Battle.new()
+	frost_battle.setup(frost_map, rules)
+	var frost_board := Board.new()
+	frost_board.battle = frost_battle
+	t.add_child(frost_board)
+	frost_board.fit(Rect2(0, 0, 1280, 720))
+	t.check(frost_board.theme() == "frost" and frost_board.scenery("ruins") == "ruins_frost" and frost_board.scenery("yard") == "yard_frost" and frost_board.scenery("hq") == "hq" and frost_board.scenery("factory") == "factory", "on a frost map the board draws snowed-in wrecks and scrapyards (buildings stay)")
+	var frost_ruin := Art.structure(frost_board.scenery("ruins"), frost_board.rotation_steps, absi(2 * 7 + 1 * 13))
+	t.check(not frost_ruin.is_empty() and (frost_ruin.texture as Texture2D).resource_path.get_file().begins_with("ruins_frost_"), "a ruin on a frost map is drawn with a frost sprite")
+	var marrow_unit: Dictionary = frost_battle.units[1]
+	t.check(frost_board.unit_sprite(marrow_unit).texture == Art.unit("commander_marrow", 1, posmod(frost_board.facing_of(marrow_unit) + frost_board.rotation_steps, 4)).texture, "the board draws Marrow with her own model")
+	var marrow_head := frost_board.unit_point(marrow_unit) + Vector2(0, -frost_board.unit_height(marrow_unit) + 2.0)
+	t.check(frost_board.cell_at(marrow_head) == marrow_unit.cell and frost_board.unit_height(marrow_unit) < frost_board.half * 2.2, "a click on the top of Marrow's hood picks her, and her click box stays near her tile")
+	# Snow falls on the frost map (a few dozen flakes), and not with calm effects.
+	var settings: Node = t.get_tree().root.get_node("Settings")
+	var was_calm: bool = settings.calm
+	settings.calm = false
+	for i in 3:
+		await t.get_tree().process_frame
+	t.check(frost_board.snowing() and frost_board._snowed and frost_board._flakes.size() >= 8 and frost_board._flakes.size() <= 120, "light snow falls on a frost map (%d flakes)" % frost_board._flakes.size())
+	settings.calm = true
+	for i in 2:
+		await t.get_tree().process_frame
+	t.check(not frost_board.snowing() and not frost_board._snowed, "and none with calm effects")
+	frost_board.turn_view(1)
+	frost_board.set_zoom(2.5)
+	await t.get_tree().process_frame
+	t.check(frost_board.scenery("ruins") == "ruins_frost", "the frost board still draws after a turn and a zoom")
+	settings.calm = was_calm
+	frost_board.queue_free()
 
 	# A battle's sounds.
 	var audio: Node = t.get_tree().root.get_node("Audio")

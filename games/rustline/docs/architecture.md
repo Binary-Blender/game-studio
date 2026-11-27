@@ -15,7 +15,7 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 | `scripts/ui/campaign.gd` | The campaign screen: the act, its missions as cards (locked, open, won with grade and rounds), the picked mission's briefing and S target, the commander or a choice of the unlocked ones (portrait, rank stars, ability), Start (asks before replacing a battle), Back. |
 | `scripts/ui/skirmish.gd` | The skirmish screen (docs/skirmish.md): map size or Outpost, style, seed (New map, or typed), commander (Vell and the campaign's unlocked ones), enemy difficulty, a small preview of the map, that map's top five, Start (asks before replacing a battle), Back. |
 | `scripts/game.gd` | A battle being played: the top bar (round, scrap, the side's commander, rank, ability meter and button, view turn and zoom, enemy speed, Undo, End turn, Menu), the info card, the forecast card, the action buttons after a move, the build card, banners, pause and end cards (a mission's briefing shows its title and story; its end card the grade, unlocks and ranks; a skirmish's the score, its parts and the top five; `saved_map()` rebuilds a skirmish's map from its seed on Continue). The enemy-speed button reads Steady / Fast enemy. Its modes: idle, move (a unit picked), act (moved), build, enemy, over. The enemy's turn runs one AI action at a time from `_process`, waiting for each animation. |
-| `scripts/board.gd` | The isometric battlefield: code-drawn blocks at their heights (with dirt, scrub and rock layers), turned in quarters (`turn_view()`), zoom and pan; the Blender buildings, ruins and robots (see Art) with flags (square for you, pennant for the enemy) and the HQ star; each commander drawn as its own model (`unit_sprite()`); a faint shield over a side under Bulwark; robots face their last move or attack (`facing`, `facing_of()`), else the enemy's HQ. The lit tiles, the path and the effects (moves glide, lunges, muzzle flashes, artillery shells that land before the hit, sparks, damage pops, wreck smoke). `cell_at()` turns a click into a cell (unit bodies first, then the top faces front to back). |
+| `scripts/board.gd` | The isometric battlefield: code-drawn blocks at their heights (with dirt, scrub and rock layers), turned in quarters (`turn_view()`), zoom and pan; the Blender buildings, ruins and robots (see Art) with flags (square for you, pennant for the enemy) and the HQ star; each commander drawn as its own model (`unit_sprite()`); a faint shield over a side under Bulwark; robots face their last move or attack (`facing`, `facing_of()`), else the enemy's HQ. The lit tiles, the path and the effects (moves glide, lunges, muzzle flashes, artillery shells that land before the hit, sparks, damage pops, wreck smoke). `cell_at()` turns a click into a cell (unit bodies first, then the top faces front to back). Map themes (`_use_theme()` once per draw: `_city`, `_frost`): city pavement, asphalt and canals; frost snow, packed-snow roads with ruts, black water with an ice rim and floes, rock cliffs with icicles; on frost maps a light snowfall in the effects layer (`snowing()`: off with calm effects, about 0.1 ms a frame). The hover outline and path take the theme's `mark` colour (dark on snow). |
 | `scripts/art.gd` | Reads `art/units/manifest.json` and `art/structures/manifest.json`; `unit(type, side, heading)` and `structure(kind, turn, pick)` return a sprite, `unit_icon()` a robot cropped for the build card and portraits, `unit_type()` the commander's own sprite id (or {} without art, and the board draws code shapes); `warm()` loads every texture at startup. |
 | `scripts/rules/battle.gd` | Every rule: `setup(map, rules, options)` (options: commanders, ranks, mission, skirmish {seed, size, style, difficulty}; a map may set `buildable` and `starting_scrap`), the map, units, buildings, scrap, turns; moving (`reach()`, `move_unit()`, `undo_move()`), fighting (`forecast()`, `attack()`, exact under Bulwark), `capture()`, `build()` from `buildable()`, the commanders' abilities (`ability()` scaled by rank, `use_ability()`: overclock, patchwork, barrage, bulwark), `end_turn()`, how a battle ends, and saves (version 2; 0.3 saves still load). Appends `events` for the game to animate. |
 | `scripts/rules/ai.gd` | The AI: `next_action()` / time-sliced `think()` picks the best thing any ready unit can do (attack value in scrap against next turn's danger as a share of the unit's health, scaled by the odds including banked scrap; ground units measure distance by walkable paths, guns seek cells they can fire from next turn, menders seek hurt friends, nobody parks on its own factory), uses its commander's ability when it pays (Overclock with three units ready, Patchwork after heavy damage, Barrage on three targets or a hurt commander, Bulwark when many units are threatened), then builds (units scored by what they'd destroy before falling against the enemy's army, varied, saving up for a much better unit), then ends; `apply()` carries an action out. It plays the enemy, and the player's side in the walkthrough test. Its `_reach_cells()` mirrors `Battle.reach()` on precomputed grids (7× faster), and test_ai checks they agree: change both together. |
@@ -31,14 +31,16 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
   `commanders` (name, ability, ability_name, charge, amount, per_rank, radius for Barrage, about), and the numbers: hp 10, max_defence,
   height_defence, capture_points, starting_scrap.
 - `data/campaign.json`: acts of missions (docs/campaign.md): each mission's map, title,
-  briefing, commander (or null for a choice), par and unlocks.
+  briefing, commander (or null for a choice), par and unlocks; the last mission's
+  `epilogue` shows on its end card (titled Campaign complete on the first win).
 - `data/maps/src/make_missions.py` writes m01-m05 from grids and checks every move class
   can reach the enemy's headquarters; its `main(missions)` is shared (theme, commanders,
-  `reach_also`) and `make_act_two.py` writes m06-m10 with it; `playtest.gd -- m02 [all]` and `watch.gd -- m03` (run
-  with `godot --headless --path . -s res://data/maps/src/<tool>.gd`) tune them.
+  `reach_also`), and `make_act_two.py` (m06-m10) and `make_act_three.py` (m11-m15) use it;
+  `playtest.gd -- m02 [all]` and `watch.gd -- m03 [rounds] [map] [commander] [bot caution]`
+  (run with `godot --headless --path . -s res://data/maps/src/<tool>.gd`) tune them.
 - `data/maps/<id>.json`: `tiles` (one character a cell), `heights` (a digit a cell, 0-3),
   `buildings` ([x, y] and owner: 0 you, 1 enemy, -1 nobody), `units` (type, side, cell),
-  `commanders` (the two sides'), and optionally `theme` (`rust`, `city`; the board's
+  `commanders` (the two sides'), and optionally `theme` (`rust`, `city`, `frost`; the board's
   ground palette from `Style.theme_colours()`, docs/campaign.md), `buildable`,
   `starting_scrap`. Outpost is 180-degree symmetric (a test checks). `watch.gd` plays a
   mission at its enemy rank.
@@ -49,12 +51,14 @@ the pinned Blender under the GPU lock:
 - `kit.py`: the camera (true 2:1 isometric, matching the board), light, shadow catcher,
   materials and shapes, adapted from Iron East's `toytown.py`. A tile is 256 px wide.
 - `robots.py` → `art/units/<type>_<side>_<heading>.png`: the nine robots in each side's
-  colours (Vell's crest and Grist's horns differ; each commander, Sable included, has
-  its own model), with rust and bolts, from four
+  colours (Vell's crest and Grist's horns differ; each commander, Sable and Marrow included, has
+  its own model; Marrow's is bigger, a hunched siege engine, still on one tile), with rust and bolts, from four
   headings (k × 90° from board +x toward +y). The board draws them at `UNIT_SCALE`.
 - `structures.py` → `art/structures/<kind>_<design>_<turn>.png`: the headquarters,
   factory, two salvage yards and three ruins, plus the city's `ruins_city` (four block
-  shells) and `yard_city` (two car lots), in neutral colours from four sides, with
+  shells) and `yard_city` (two car lots), and the frost's `ruins_frost` (four snow-heaped
+  war-machine wrecks) and `yard_frost` (a crane over a scrap stack, a heap of crushed
+  hulks), in neutral colours from four sides, with
   `flag` and `star` points for the board to draw the owner on.
 Each folder's `manifest.json` gives the canvas, anchor and tile scale. Re-render after a
 model change, look at every sprite, then `--import` (Linux Godot headless).
@@ -106,10 +110,10 @@ style and difficulty, not its map, which is rebuilt on Continue.
 | File | What it proves |
 |---|---|
 | `tests/test_rules.gd` | Small hand-made maps for the later units: flyers (any tile at cost 1, no cover, who can hit them), siege range, menders (who, when, how much), the forecast matching attack() for every pairing, saves with every type; each ability at ranks 1-3 (Barrage never kills, Bulwark until the next turn with an exact forecast), rank-scaled charge, setup options, map buildable and starting scrap, 0.3 saves. Outpost is fair; moving (costs, cliffs, water, ruins, friends and enemies, undo); damage, the forecast matching the result, counters; ranged units and high ground; capturing and income; building; Overclock; turns; every way a battle ends; saves. |
-| `tests/test_campaign.gd` | campaign.json and every mission map are well formed; the walkthrough bot wins every mission within 40 rounds (m03 with each commander; act two's choice missions with Vell, Mira and Okon at rank 1); each act's enemy, theme and enemy rank. |
+| `tests/test_campaign.gd` | campaign.json and every mission map are well formed; the walkthrough bot wins every mission within 40 rounds (m03 with each commander; act two's choice missions with Vell, Mira and Okon, act three's with Brann too, at rank 1); each act's enemy, theme, leaders and enemy ranks (only the finales above 1); the epilogue only on the last mission. |
 | `tests/test_mapgen.gd` | Generated maps: determinism, symmetry, validity over many seeds of every size and style, speed, and the walkthrough bot winning most of a dozen seeds per size (36 games on worker threads, ~80 s); one map is pinned by hash. |
 | `tests/test_ai.gd` | The walkthrough at three caution settings (Vell at rank 2 against Grist at rank 1, since Scrap Rush makes the mirror a coin flip) (bot vs enemy AI): every AI action is legal, the bot wins within 40 rounds with its commander alive; both sides build a mixed army (three or more kinds, two of the later four, no kind over two in three), lancers/flyers/siege walkers attack, menders mend; the AI decides quickly; each side uses its ability; each ability is used in a suitable set-up and held otherwise; an idle player loses. |
-| `tests/test_art.gd` | Every robot, commander and structure sprite exists from every side; facing (rest, moving, attacking); shells keep the board busy and wrecks wait for them; picking and the turn horns play their sounds. |
+| `tests/test_art.gd` | Every robot, commander and structure sprite exists from every side; facing (rest, moving, attacking); shells keep the board busy and wrecks wait for them; picking and the turn horns play their sounds; each theme's palette has every board colour and stays readable (city, frost); city and frost scenery and sprites; Marrow's sprites; snowfall on a frost map, none with calm effects. |
 | `tests/test_screens.gd` | Played with the mouse: clicks land on the right tile at every view turn, pick-move-undo-wait, capture, build, attack with the forecast, Overclock, End turn's question, the enemy's turn, pause, save and continue, the end card, demo arguments. |
 | `tests/test_campaign_screens.gd` | Title → campaign → a mission → briefing → win → end card → next mission, locked missions, the commander choice (on a small fixture campaign). |
 | `tests/test_skirmish_screens.gd` | Title → skirmish screen → choices → Start → briefing → Continue → win with score and top five → Same map (identical) / Play again; a loss; Outpost; remembered choices; a 0.4 save. |

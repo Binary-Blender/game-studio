@@ -1,5 +1,7 @@
 """Rustline's structures: the headquarters, the factory, salvage yards and ruins (and the
-city's ruined blocks and scrapped car lots, "ruins_city" and "yard_city"), each
+city's ruined blocks and scrapped car lots, "ruins_city" and "yard_city", and the
+Boneyard's snow-heaped war machine wrecks and snowed-in scrapyards, "ruins_frost" and
+"yard_frost"), each
 rendered from the four sides into art/structures/, plus art/structures/manifest.json for
 scripts/board.gd.
 
@@ -375,6 +377,309 @@ def yard_city(seed):
     marker("flag", (0.3, -0.3, 0.02))
 
 
+SNOW = "#eaf0f5"
+SNOW_SHADE = "#d3dde6"
+ICE_BLUE = "#a9c7da"
+# Dead war-machine steel, gone dull and dark under the frost (no teal or red-orange).
+DEAD = "#5d6269"
+DEAD_DARK = "#34383e"
+DEAD_RUST = "#7a4a2f"
+CRANE = "#a8924e"
+
+
+def slab(size, at, rot, material, bevel=0.008, name="part"):
+    """A box of `size` (its base centre at the origin) moved to `at` and turned by `rot`."""
+    obj = box(size, (0, 0, 0), material, bevel, name=name)
+    obj.location = at
+    obj.rotation_euler = rot
+    return obj
+
+
+def cap(parent, size, z, rng, name="snow_cap"):
+    """Snow lying on a part's top face (`size` x, y; the face at local height z)."""
+    snow = box((size[0] * rng.uniform(0.75, 0.95), size[1] * rng.uniform(0.8, 0.98), 0.022), (rng.uniform(-0.03, 0.03), 0, z), mat(SNOW, 0.85), 0.01, name=name)
+    snow.parent = parent
+    return snow
+
+
+def drift(at, r, squash, name="drift"):
+    """A heap of snow: a squashed ball, mostly buried."""
+    obj = sphere(r, at, mat(SNOW, 0.85), name=name)
+    obj.scale = squash
+    return obj
+
+
+def snowfield(rng, n=5):
+    """The tile under snow: a pale pad with a few low drifts."""
+    box((0.8, 0.8, 0.02), (0, 0, 0), mat(SNOW_SHADE, 0.9), 0.006, name="snow_pad")
+    for i in range(n):
+        x, y = rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)
+        drift((x, y, 0.0), rng.uniform(0.07, 0.12), (1.0, rng.uniform(0.6, 1.0), 0.35))
+
+
+def icicles(a, b, n, rng, length=0.05):
+    """Icicles hanging from an edge from a to b."""
+    for i in range(n):
+        t = (i + 0.5) / n
+        x, y, z = (a[k] + (b[k] - a[k]) * t for k in range(3))
+        bpy.ops.mesh.primitive_cone_add(radius1=0.008, radius2=0.0, depth=length * rng.uniform(0.6, 1.2), location=(x, y, z - length * 0.45), vertices=8)
+        obj = bpy.context.active_object
+        obj.name = "icicle"
+        obj.rotation_euler = (math.pi, 0, 0)
+        obj.data.materials.append(mat(ICE_BLUE, 0.15))
+
+
+def frost_scrap(rng, cx, cy, n, spread, height):
+    """Scattered plates and parts in the snow, some capped with it."""
+    colours = [DEAD, DEAD_DARK, DEAD_RUST, METAL, OLIVE]
+    for i in range(n):
+        x, y = cx + rng.uniform(-spread, spread), cy + rng.uniform(-spread, spread)
+        d = min(1.0, math.hypot(x - cx, y - cy) / spread)
+        z = max(0.0, height * (1 - d) * rng.uniform(0.3, 1.0))
+        size = (rng.uniform(0.05, 0.12), rng.uniform(0.04, 0.1), rng.uniform(0.02, 0.05))
+        part = slab(size, (x, y, z), (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(0, math.pi)), mat(rng.choice(colours), 0.8), 0.006, name="scrap")
+        if i % 3 == 0:
+            cap(part, size, size[2], rng)
+
+
+def group(build, at, rot, scale=1.0):
+    """Builds a part around the origin, then moves, turns and scales it as one (a hand, a
+    shell)."""
+    before = set(bpy.data.objects)
+    build()
+    pivot = bpy.data.objects.new("pivot", None)
+    bpy.context.scene.collection.objects.link(pivot)
+    for obj in set(bpy.data.objects) - before:
+        if obj.parent is None and obj is not pivot:
+            obj.parent = pivot
+    pivot.location = at
+    pivot.rotation_euler = rot
+    pivot.scale = (scale, scale, scale)
+    return pivot
+
+
+def wreck_walker(rng):
+    """A toppled walker: a war machine's torso fallen on its side, its head rolled off, one
+    leg still raised and hung with icicles, snow heaped against it."""
+    snowfield(rng, 3)
+    torso = slab((0.36, 0.24, 0.2), (-0.04, 0.06, 0.0), (0.35, 0.12, 0.55), mat(DEAD, 0.75), name="torso")
+    cap(torso, (0.36, 0.24), 0.2, rng)
+    plate = box((0.006, 0.16, 0.12), (0.181, 0, 0.04), mat(DEAD_RUST, 0.95), 0.0, name="rust")
+    plate.parent = torso
+    vent = box((0.2, 0.006, 0.05), (0, -0.121, 0.12), mat(DEAD_DARK, 0.7), 0.0, name="vent")
+    vent.parent = torso
+    # The head, rolled away, its visor dark.
+    head = slab((0.13, 0.12, 0.1), (0.22, -0.18, 0.0), (0.2, -0.3, 1.1), mat(DEAD_DARK, 0.7), name="head")
+    visor = box((0.006, 0.09, 0.02), (0.066, 0, 0.06), mat("#1b1d21", 0.4), 0.0, name="visor")
+    visor.parent = head
+    cap(head, (0.13, 0.12), 0.1, rng)
+    # One leg along the ground, one raised in the air.
+    rod((-0.12, 0.18, 0.08), (-0.3, 0.28, 0.05), 0.035, mat(DEAD), name="thigh")
+    rod((-0.3, 0.28, 0.05), (-0.34, 0.08, 0.04), 0.03, mat(DEAD), name="shin")
+    sphere(0.045, (-0.3, 0.28, 0.05), mat(DEAD_DARK), name="knee")
+    hip, knee, ankle = (-0.18, -0.04, 0.16), (-0.26, -0.18, 0.4), (-0.36, -0.3, 0.34)
+    rod(hip, knee, 0.034, mat(DEAD), name="thigh")
+    rod(knee, ankle, 0.03, mat(DEAD), name="shin")
+    sphere(0.045, knee, mat(DEAD_DARK), name="knee")
+    foot = slab((0.14, 0.09, 0.04), ankle, (0.5, -0.9, 0.7), mat(DEAD_DARK, 0.7), name="foot")
+    cap(foot, (0.14, 0.09), 0.04, rng)
+    drift((knee[0], knee[1], knee[2] + 0.035), 0.04, (1.0, 1.0, 0.45))
+    icicles((knee[0] - 0.03, knee[1] - 0.03, knee[2] - 0.03), (ankle[0] + 0.02, ankle[1] + 0.02, ankle[2] - 0.03), 4, rng)
+    # An arm flung out, its fist half buried.
+    rod((0.05, 0.2, 0.1), (0.22, 0.3, 0.04), 0.03, mat(DEAD), name="arm")
+    slab((0.1, 0.1, 0.08), (0.25, 0.3, -0.02), (0.2, 0.2, 0.4), mat(DEAD_DARK, 0.7), name="fist")
+    # Snow drifted up against it, deepest on the windward side.
+    drift((0.0, 0.2, 0.0), 0.16, (1.4, 0.7, 0.45))
+    drift((-0.2, 0.1, 0.0), 0.13, (1.0, 1.1, 0.5))
+    drift((0.18, -0.02, 0.0), 0.1, (1.0, 0.8, 0.45))
+    frost_scrap(rng, 0.2, -0.25, 5, 0.1, 0.02)
+
+
+def wreck_tank(rng):
+    """A tank hulk sunk in the snow: tracks, a hull with its turret knocked askew and its
+    gun drooping to the ground, a hatch thrown open."""
+    snowfield(rng, 3)
+    hull_rot = (0.0, 0.08, 0.45)
+
+    def tank():
+        hull = box((0.5, 0.26, 0.12), (0, 0, 0.04), mat(DEAD, 0.75), 0.015, name="hull")
+        cap(hull, (0.44, 0.24), 0.16, rng)
+        box((0.12, 0.27, 0.07), (0.25, 0, 0.04), mat(DEAD_DARK, 0.7), 0.012, name="glacis")
+        for y in (-0.165, 0.165):
+            box((0.54, 0.08, 0.1), (0, y, 0.0), mat(DEAD_DARK, 0.9), 0.025, name="tread")
+            for x in (-0.18, -0.06, 0.06, 0.18):
+                rod((x, y - 0.045, 0.05), (x, y + 0.045, 0.05), 0.035, mat(METAL, 0.6), name="wheel")
+        box((0.006, 0.12, 0.06), (0.251, 0.05, 0.08), mat(DEAD_RUST, 0.95), 0.0, name="rust")
+        box((0.18, 0.006, 0.05), (-0.08, 0.131, 0.08), mat(DEAD_RUST, 0.95), 0.0, name="rust")
+        turret = slab((0.24, 0.2, 0.1), (-0.04, 0.0, 0.16), (0.12, 0.0, 0.7), mat(DEAD, 0.75), name="turret")
+        cap(turret, (0.24, 0.2), 0.1, rng)
+        hatch = box((0.07, 0.07, 0.012), (0.0, 0.0, 0.0), mat(DEAD_DARK, 0.7), 0.004, name="hatch")
+        hatch.parent = turret
+        hatch.location = (-0.06, 0.08, 0.1)
+        hatch.rotation_euler = (-1.2, 0, 0)
+        gun = rod((0.08, 0.0, 0.0), (0.4, 0.0, 0.0), 0.022, mat(DEAD_DARK, 0.6), name="gun")
+        gun.parent = turret
+        gun.location = (0.0, 0.0, 0.05)
+        gun.rotation_euler = (0.0, 0.42, 0.0)
+    group(tank, (0.0, -0.02, 0.0), hull_rot)
+    drift((-0.05, 0.22, 0.0), 0.16, (1.6, 0.7, 0.5))
+    drift((-0.25, 0.05, 0.0), 0.12, (0.9, 1.3, 0.55))
+    drift((0.22, -0.12, 0.0), 0.08, (1.2, 1.0, 0.4))
+    frost_scrap(rng, 0.22, 0.24, 4, 0.08, 0.02)
+
+
+def giant_hand(rng):
+    """The hand of a giant war machine, reaching up out of the snow from its buried arm,
+    the fingers half curled, snow lying in the palm."""
+    snowfield(rng, 3)
+
+    def hand():
+        rod((-0.08, 0, 0.04), (-0.34, 0, 0.04), 0.075, mat(DEAD, 0.75), name="forearm")
+        for x in (-0.2,):
+            rod((x - 0.015, 0, 0.04), (x + 0.015, 0, 0.04), 0.085, mat(DEAD_DARK, 0.7), name="cuff")
+        sphere(0.07, (-0.06, 0, 0.05), mat(DEAD_DARK, 0.7), name="wrist")
+        palm = box((0.2, 0.24, 0.08), (0.03, 0, 0.0), mat(DEAD, 0.75), 0.02, name="palm")
+        box((0.006, 0.14, 0.05), (0.131, -0.03, 0.01), mat(DEAD_RUST, 0.95), 0.0, name="rust")
+        drift((0.02, 0.0, 0.08), 0.08, (1.0, 1.1, 0.3), name="snow_palm")
+        for i, y in enumerate((-0.085, -0.028, 0.028, 0.085)):
+            curl = 0.6 + 0.25 * rng.random()
+            p0 = (0.13, y, 0.05)
+            p1 = (p0[0] + 0.09, y, p0[2] + 0.02)
+            p2 = (p1[0] + 0.07 * math.cos(curl), y, p1[2] + 0.07 * math.sin(curl))
+            p3 = (p2[0] + 0.03 * math.cos(curl * 2), y, p2[2] + 0.05 * math.sin(curl * 2))
+            for a, b in ((p0, p1), (p1, p2), (p2, p3)):
+                rod(a, b, 0.024, mat(DEAD, 0.75), name="finger")
+                sphere(0.028, b, mat(DEAD_DARK, 0.7), name="knuckle")
+            sphere(0.03, p0, mat(DEAD_DARK, 0.7), name="knuckle")
+            drift((p1[0], y, p1[2] + 0.02), 0.026, (1.2, 1.0, 0.5), name="snow_knuckle")
+        t0, t1, t2 = (0.0, -0.12, 0.05), (0.06, -0.19, 0.1), (0.12, -0.2, 0.17)
+        rod(t0, t1, 0.026, mat(DEAD, 0.75), name="thumb")
+        rod(t1, t2, 0.023, mat(DEAD, 0.75), name="thumb")
+        sphere(0.03, t1, mat(DEAD_DARK, 0.7), name="knuckle")
+    group(hand, (0.07, 0.03, 0.19), (0.0, -0.75, 0.35), 1.45)
+    # The buried arm's snow, heaped around the wrist.
+    drift((-0.16, -0.06, 0.0), 0.2, (1.2, 1.0, 0.55))
+    drift((-0.22, -0.09, 0.0), 0.15, (1.1, 1.1, 1.0))
+    drift((-0.25, 0.12, 0.0), 0.12, (1.0, 1.0, 0.45))
+    drift((0.1, -0.18, 0.0), 0.09, (1.0, 1.0, 0.4))
+    frost_scrap(rng, 0.22, 0.22, 4, 0.1, 0.02)
+
+
+def gun_barrel(rng):
+    """A great gun's barrel, torn from its mount and lying half buried: cooling rings, a
+    muzzle brake, the breech block in the snow, and spent shells around it."""
+    snowfield(rng, 3)
+    a, b = (-0.36, 0.26, 0.02), (0.3, -0.2, 0.16)
+    rod(a, b, 0.065, mat(DEAD, 0.7), name="barrel")
+    for t in (0.2, 0.35, 0.5):
+        p0 = tuple(a[k] + (b[k] - a[k]) * (t - 0.02) for k in range(3))
+        p1 = tuple(a[k] + (b[k] - a[k]) * (t + 0.02) for k in range(3))
+        rod(p0, p1, 0.078, mat(DEAD_DARK, 0.7), name="ring")
+    m0 = tuple(a[k] + (b[k] - a[k]) * 0.97 for k in range(3))
+    m1 = tuple(a[k] + (b[k] - a[k]) * 1.1 for k in range(3))
+    rod(m0, m1, 0.085, mat(DEAD_DARK, 0.65), name="muzzle_brake")
+    rod(tuple(m1[k] - 0.001 * (b[k] - a[k]) for k in range(3)), m1, 0.05, mat("#16181b", 0.6), name="bore")
+    icicles((m0[0], m0[1], m0[2] - 0.08), (m1[0], m1[1], m1[2] - 0.08), 3, rng, 0.06)
+    # Snow along the top of the barrel.
+    s0 = tuple(a[k] + (b[k] - a[k]) * 0.05 for k in range(3))
+    s1 = tuple(a[k] + (b[k] - a[k]) * 0.88 for k in range(3))
+    rod((s0[0], s0[1], s0[2] + 0.045), (s1[0], s1[1], s1[2] + 0.045), 0.03, mat(SNOW, 0.85), name="snow_ridge")
+    # The breech block, tipped over at the low end.
+    breech = slab((0.18, 0.18, 0.14), (-0.33, 0.2, -0.02), (0.3, -0.2, 0.62), mat(DEAD_RUST, 0.85), name="breech")
+    cap(breech, (0.18, 0.18), 0.14, rng)
+    # Shells, one standing, two lying.
+    for at, rot in (((0.2, 0.2, 0.02), (0, 0, 0)), ((0.06, 0.27, 0.04), (1.5, 0, 0.4)), ((0.28, 0.06, 0.04), (1.5, 0, 1.9))):
+        def shell():
+            cylinder(0.035, 0.13, (0, 0, 0), mat("#7f7350", 0.5), name="shell")
+            bpy.ops.mesh.primitive_cone_add(radius1=0.035, radius2=0.0, depth=0.06, location=(0, 0, 0.16), vertices=16)
+            tip = bpy.context.active_object
+            tip.data.materials.append(mat(DEAD_DARK, 0.5))
+        group(shell, at, rot)
+    drift((-0.1, 0.12, 0.0), 0.15, (1.4, 0.8, 0.45))
+    drift((-0.3, 0.32, 0.0), 0.12, (1.0, 1.0, 0.5))
+    drift((0.16, -0.02, 0.0), 0.1, (1.0, 1.0, 0.35))
+
+
+def ruins_frost(design):
+    """The Boneyard's ruins: snow-heaped wrecks of dead war machines."""
+    rng = random.Random(40 + design)
+    [wreck_walker, wreck_tank, giant_hand, gun_barrel][design](rng)
+
+
+def bale(at, turn, colour, rng):
+    """A crushed hulk: a squashed block of scrap with crumple lines, snow on top."""
+    size = (0.2, 0.15, 0.085)
+    b = slab(size, at, (rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), turn), mat(colour, 0.85), 0.01, name="bale")
+    for z in (0.025, 0.055):
+        line = box((size[0] + 0.004, size[1] + 0.004, 0.006), (0, 0, z), mat(DEAD_DARK, 0.8), 0.0, name="crumple")
+        line.parent = b
+    if rng.random() < 0.6:
+        r = box((0.006, size[1] * 0.5, 0.04), (size[0] / 2 + 0.002, rng.uniform(-0.03, 0.03), 0.02), mat(DEAD_RUST, 0.95), 0.0, name="rust")
+        r.parent = b
+    cap(b, size, size[2], rng)
+    return b
+
+
+def yard_frost(design):
+    """A scrapyard under snow: a lattice crane over a stack of scrap, or a pile of crushed
+    hulks; the owner's flag at the front corner."""
+    rng = random.Random(60 + design)
+    snowfield(rng, 4)
+    colours = [DEAD, DEAD_RUST, OLIVE, METAL, "#6b5a48"]
+    if design == 0:
+        # The stack under the crane: crushed blocks and loose scrap.
+        for i, (x, y, z) in enumerate(((0.12, 0.1, 0.02), (0.14, -0.08, 0.02), (0.13, 0.01, 0.105))):
+            bale((x, y, z), rng.uniform(-0.3, 0.3), colours[i], rng)
+        frost_scrap(rng, -0.05, 0.2, 10, 0.12, 0.1)
+        # The crane: a lattice tower in the back corner, its jib over the stack, a
+        # counterweight behind, the magnet hanging on its cable.
+        tx, ty, top = -0.26, -0.24, 0.6
+        d = 0.04
+        corners = [(tx - d, ty - d), (tx + d, ty - d), (tx + d, ty + d), (tx - d, ty + d)]
+        for x, y in corners:
+            rod((x, y, 0.02), (x, y, top), 0.008, mat(CRANE, 0.6), name="leg")
+        for i in range(4):
+            z0, z1 = 0.02 + i * 0.145, 0.02 + (i + 1) * 0.145
+            for k in range(4):
+                (x0, y0), (x1, y1) = corners[k], corners[(k + 1) % 4]
+                rod((x0, y0, z0), (x1, y1, z1), 0.004, mat(CRANE, 0.6), name="brace")
+        box((0.1, 0.1, 0.06), (tx, ty, top), mat(DEAD_DARK, 0.7), 0.01, name="cab")
+        cab_snow = box((0.11, 0.11, 0.02), (tx, ty, top + 0.06), mat(SNOW, 0.85), 0.008, name="snow_cap")
+        jib_end = (0.14, 0.04, top + 0.06)
+        rod((tx, ty, top + 0.06), jib_end, 0.012, mat(CRANE, 0.6), name="jib")
+        rod((tx, ty, top + 0.14), jib_end, 0.005, mat(DARK), name="stay")
+        rod((tx, ty, top + 0.06), (tx, ty, top + 0.15), 0.008, mat(CRANE, 0.6), name="mast")
+        back = (tx - 0.12, ty - 0.08, top + 0.06)
+        rod((tx, ty, top + 0.06), back, 0.01, mat(CRANE, 0.6), name="counter_jib")
+        weight = box((0.07, 0.08, 0.06), (back[0], back[1], back[2] - 0.05), mat(DEAD_DARK, 0.7), 0.008, name="counterweight")
+        box((0.075, 0.085, 0.018), (back[0], back[1], back[2] + 0.01), mat(SNOW, 0.85), 0.006, name="snow_cap")
+        mx, my = 0.11, 0.02
+        rod((mx, my, top + 0.06), (mx, my, 0.34), 0.003, mat(DARK), name="cable")
+        cylinder(0.055, 0.03, (mx, my, 0.31), mat(DEAD_DARK, 0.6), name="magnet")
+        drift((mx, my, 0.345), 0.04, (1.2, 1.2, 0.3), name="snow_cap")
+        icicles((tx + 0.02, ty, top + 0.04), (0.1, 0.02, top + 0.04), 5, rng, 0.04)
+        drift((tx, ty, 0.0), 0.1, (1.2, 1.2, 0.5))
+    else:
+        # Crushed hulks in a heap: a bottom row of three, two on them, one on top, and a
+        # war machine's head left on the very top.
+        rows = [((0.0, 0.14), (0.02, -0.04), (0.04, -0.21)), ((-0.12, 0.08), (-0.1, -0.1)), ((-0.04, -0.01),)]
+        for level, row in enumerate(rows):
+            for x, y in row:
+                bale((x - 0.05 * level, y, 0.02 + level * 0.085), rng.uniform(-0.25, 0.25) + math.pi / 2, rng.choice(colours), rng)
+        head = slab((0.1, 0.09, 0.08), (-0.08, -0.02, 0.28), (0.25, 0.1, 0.6), mat(DEAD_DARK, 0.7), name="head")
+        eye = box((0.006, 0.06, 0.015), (0.051, 0, 0.045), mat("#1b1d21", 0.4), 0.0, name="visor")
+        eye.parent = head
+        cap(head, (0.1, 0.09), 0.08, rng)
+        frost_scrap(rng, -0.22, 0.22, 8, 0.1, 0.06)
+        # A track torn off a tank, curled in the snow.
+        for i in range(7):
+            ang = i * 0.35
+            slab((0.06, 0.09, 0.015), (-0.24 + 0.12 * math.cos(ang), -0.24 + 0.05 * i * 0.3, 0.02 + 0.08 * math.sin(ang) * 0.5), (0, -ang, 0.3), mat(DEAD_DARK, 0.85), 0.004, name="track")
+        drift((0.12, 0.0, 0.0), 0.15, (1.0, 1.6, 0.45))
+        drift((-0.2, 0.05, 0.0), 0.11, (1.0, 1.0, 0.5))
+    marker("flag", (0.3, -0.3, 0.02))
+
+
 KINDS = {
     "hq": [headquarters],
     "factory": [factory],
@@ -383,6 +688,9 @@ KINDS = {
     # Act two's city (the board draws "<kind>_city" on a map with "theme": "city").
     "ruins_city": [lambda: ruins_city(2), lambda: ruins_city(5), lambda: ruins_city(6), lambda: ruins_city(9)],
     "yard_city": [lambda: yard_city(1), lambda: yard_city(2)],
+    # Act three's Boneyard ("theme": "frost").
+    "ruins_frost": [lambda: ruins_frost(0), lambda: ruins_frost(1), lambda: ruins_frost(2), lambda: ruins_frost(3)],
+    "yard_frost": [lambda: yard_frost(0), lambda: yard_frost(1)],
 }
 
 

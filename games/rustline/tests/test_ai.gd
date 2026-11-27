@@ -19,6 +19,12 @@ const ROUNDS := 40
 const WALKTHROUGHS := [[0.35, 0.6], [0.45, 0.6], [0.35, 0.7]]
 const NEW_UNITS := ["lancer", "flyer", "mender", "siege"]
 ## The longest a think(…, 3.0) slice may take (generous: test machines vary; about 4 ms here).
+## One slice may go over it: the OS can stall the process for 10 ms or more at any point
+## (another program's load, WSL), and a stall lands in whatever is running, even a step of
+## a few microseconds. Measured on a busy loop that only reads the clock, such stalls come
+## once in a while on a quiet machine and hundreds of times a run under load. So the check
+## is on the second-longest slice: a real step that ignores the deadline overruns again and
+## again (every turn it comes up), a stall once.
 const SLICE_LIMIT_MS := 12
 ## The ranks the walkthrough is played at: [the bot's Vell, the enemy's Grist].
 const WALKTHROUGH_RANKS := [2, 1]
@@ -30,7 +36,7 @@ func run(t) -> void:
 	var built := [{}, {}]      # {type: count} for each side, over every walkthrough
 	var attacked := {}         # {attacking type: count}
 	var repaired := 0
-	var worst_slice := 0.0
+	var longest := [0.0, 0.0]  # the two longest think() slices (ms), over every walkthrough
 	var abilities := [0, 0]
 	for setting: Array in WALKTHROUGHS:
 		var game := _walkthrough(t, float(setting[0]), float(setting[1]))
@@ -40,7 +46,8 @@ func run(t) -> void:
 		for owner in 2:
 			_add(built[owner], game.built[owner])
 		_add(attacked, game.attacked)
-		worst_slice = maxf(worst_slice, float(game.worst_slice))
+		for took: float in game.longest:
+			_note_slice(longest, took)
 		for owner in 2:
 			abilities[owner] += int(game.abilities[owner])
 	print("NOTE built: bot %s, enemy %s; attacks by %s; %d hit points mended" % [built[0], built[1], attacked, repaired])
@@ -48,8 +55,8 @@ func run(t) -> void:
 	print("NOTE the AI took %.1f ms an action over %d actions" % [each, actions])
 	t.check(each < 120.0, "the AI decides quickly (under 120 ms an action: %.1f)" % each)
 	# The game gives think() 3 ms a frame; a slice that runs far over stutters the frame.
-	print("NOTE the longest think(3 ms) slice took %.1f ms" % worst_slice)
-	t.check(worst_slice < SLICE_LIMIT_MS, "think() keeps to its slices (longest %.1f ms of 3, limit %d)" % [worst_slice, SLICE_LIMIT_MS])
+	print("NOTE the longest think(3 ms) slices took %.1f and %.1f ms" % longest)
+	t.check(float(longest[1]) < SLICE_LIMIT_MS, "think() keeps to its slices (the two longest %.1f and %.1f ms of 3; the second must be under %d)" % [longest[0], longest[1], SLICE_LIMIT_MS])
 
 	t.check(abilities[0] > 0 and abilities[1] > 0, "both sides use their abilities (Overclock %d times, Scrap Rush %d)" % abilities)
 
@@ -91,7 +98,7 @@ func run(t) -> void:
 
 ## One walkthrough: the bot (your side) against the enemy AI, thinking in 3 ms slices as
 ## in the game. Returns {actions, ms, built (for each side), attacked, repaired,
-## worst_slice}.
+## longest (its two longest think() slices, in ms)}.
 func _walkthrough(t, bot_caution: float, enemy_caution: float) -> Dictionary:
 	var b := Battle.new()
 	b.setup(DB.map("outpost"), DB.rules(), {"ranks": WALKTHROUGH_RANKS})
@@ -105,7 +112,7 @@ func _walkthrough(t, bot_caution: float, enemy_caution: float) -> Dictionary:
 	var attacked := {}
 	var repaired := 0
 	var abilities := [0, 0]
-	var worst_slice := 0.0
+	var longest := [0.0, 0.0]
 	var slices := 0
 	var slow := 0
 	var seen := 0
@@ -124,7 +131,7 @@ func _walkthrough(t, bot_caution: float, enemy_caution: float) -> Dictionary:
 				var slice := Time.get_ticks_usec()
 				action = ai.think(b, 3.0)
 				var took := float(Time.get_ticks_usec() - slice) / 1000.0
-				worst_slice = maxf(worst_slice, took)
+				_note_slice(longest, took)
 				slices += 1
 				if took > 6.0:
 					slow += 1
@@ -169,8 +176,17 @@ func _walkthrough(t, bot_caution: float, enemy_caution: float) -> Dictionary:
 	t.check(b.commander_of(0) >= 0, "%s: with its commander standing" % name)
 	t.check(b.buildings_of(0) > 2, "%s: having captured buildings on the way" % name)
 	print("NOTE outpost, %s: bot won by %s in round %d; lost %s; %d actions in %d ms (%.0f ms each)" % [name, b.reason, b.round_number, b.lost, actions, ms, float(ms) / maxf(1.0, actions)])
-	print("NOTE %s: %d think() slices, longest %.1f ms, %d over 6 ms" % [name, slices, worst_slice, slow])
-	return {"actions": actions, "ms": ms, "built": built, "attacked": attacked, "repaired": repaired, "worst_slice": worst_slice, "abilities": abilities}
+	print("NOTE %s: %d think() slices, longest %.1f ms, next %.1f ms, %d over 6 ms" % [name, slices, longest[0], longest[1], slow])
+	return {"actions": actions, "ms": ms, "built": built, "attacked": attacked, "repaired": repaired, "longest": longest, "abilities": abilities}
+
+
+## Keeps `top` ([longest, next], in ms) up to date with a slice that took `took` ms.
+func _note_slice(top: Array, took: float) -> void:
+	if took > float(top[0]):
+		top[1] = top[0]
+		top[0] = took
+	elif took > float(top[1]):
+		top[1] = took
 
 
 ## Units head for what they can hurt, and find the way to it even when it stands where they
@@ -224,8 +240,8 @@ func _flat(w: int, h: int, list: Array, chosen: Array, ranks := [1, 1]) -> Battl
 	return b
 
 
-## The first thing the AI does now, thinking in 3 ms slices as in the game; the worst slice
-## goes into `slices`.
+## The first thing the AI does now, thinking in 3 ms slices as in the game; the two longest
+## slices go into `slices` (see _note_slice()).
 func _first(ai: AI, b: Battle, slices: Array) -> Dictionary:
 	var action := {}
 	var guard := 0
@@ -233,7 +249,7 @@ func _first(ai: AI, b: Battle, slices: Array) -> Dictionary:
 		guard += 1
 		var at := Time.get_ticks_usec()
 		action = ai.think(b, 3.0)
-		slices[0] = maxf(float(slices[0]), float(Time.get_ticks_usec() - at) / 1000.0)
+		_note_slice(slices, float(Time.get_ticks_usec() - at) / 1000.0)
 	return action
 
 
@@ -253,7 +269,7 @@ func _turn_uses(b: Battle, slices: Array) -> bool:
 
 ## Each ability is used in a set-up where it pays, and held where it doesn't.
 func _check_abilities(t) -> void:
-	var slices := [0.0]
+	var slices := [0.0, 0.0]
 	# Overclock: with the army still to move.
 	var oc := _flat(12, 5, [["commander", 0, Vector2i(0, 2)], ["scout", 0, Vector2i(1, 1)], ["brawler", 0, Vector2i(1, 2)], ["lancer", 0, Vector2i(1, 3)],
 		["commander", 1, Vector2i(11, 2)], ["scavenger", 1, Vector2i(9, 2)]], ["vell", "grist"])
@@ -313,8 +329,8 @@ func _check_abilities(t) -> void:
 			u.moved = true
 	calm.power[0] = calm.charge_needed(0)
 	t.check(str(_first(AI.new(), calm, slices).kind) == "end", "but not with nothing near")
-	print("NOTE ability set-ups: longest think(3 ms) slice %.1f ms" % float(slices[0]))
-	t.check(float(slices[0]) < SLICE_LIMIT_MS, "think() keeps to its slices in the ability set-ups (%.1f ms)" % float(slices[0]))
+	print("NOTE ability set-ups: longest think(3 ms) slices %.1f and %.1f ms" % slices)
+	t.check(float(slices[1]) < SLICE_LIMIT_MS, "think() keeps to its slices in the ability set-ups (the two longest %.1f and %.1f ms; the second must be under %d)" % [slices[0], slices[1], SLICE_LIMIT_MS])
 
 
 func _kinds(b: Battle, kind: String) -> Array:

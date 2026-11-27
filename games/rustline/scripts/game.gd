@@ -1155,7 +1155,10 @@ func _show_end() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
 	card.add_child(column)
-	column.add_child(Style.label("Victory" if won else "Defeat", 52, Style.GOLD if won else Style.BAD, true))
+	# The campaign's last mission carries an epilogue; its first win ends the campaign.
+	var epilogue := str(m.get("epilogue", "")) if won else ""
+	var title := "Campaign complete" if epilogue != "" and bool(result.get("first", false)) else ("Victory" if won else "Defeat")
+	column.add_child(Style.label(title, 52, Style.GOLD if won else Style.BAD, true))
 	column.add_child(Style.label(end_reason(), 22))
 	if m.is_empty():
 		_skirmish_end(column, won)
@@ -1177,6 +1180,8 @@ func _show_end() -> void:
 			column.add_child(Style.label("%s joins your crew, with %s." % [str(c.get("name", who)), str(c.get("ability_name", "an ability"))], 22, Style.GOOD, true))
 		if int(result.rank) > 0:
 			column.add_child(Style.label("%s reaches rank %d: %s grows stronger." % [_name(0), int(result.rank), str(battle.ability(0).get("ability_name", "the ability"))], 22, Style.GOLD, true))
+		if epilogue != "":
+			column.add_child(_paragraph(epilogue, 21, Style.TEXT, 720.0))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)

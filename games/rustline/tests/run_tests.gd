@@ -1,6 +1,7 @@
 extends Node
 ## Runs every tests/test_*.gd, as a scene so the game's autoloads exist exactly as in the game:
 ##   godot --headless --path games/<id> res://tests/run_tests.tscn   (or: npm run check)
+## ONLY_TESTS=test_saves,test_art (in the environment) runs just those files.
 ##
 ## A test file extends RefCounted and has `func run(t) -> void` (it may await).
 ## Call t.check(ok, "what should be true") for each expectation. Use
@@ -29,6 +30,13 @@ func _run() -> void:
 	for name in DirAccess.get_files_at("res://tests"):
 		if name.begins_with("test_") and name.ends_with(".gd"):
 			files.append(name)
+	var only := OS.get_environment("ONLY_TESTS")
+	if only != "":
+		var wanted := Array(only.split(",")).map(func(n: String) -> String: return n.strip_edges().trim_suffix(".gd") + ".gd")
+		for n: String in wanted:
+			if not n in files:
+				check(false, "ONLY_TESTS names a test file that exists (%s)" % n)
+		files = files.filter(func(n: String) -> bool: return n in wanted)
 	files.sort()
 	for name in files:
 		_file = name

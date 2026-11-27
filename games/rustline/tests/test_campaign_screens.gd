@@ -22,7 +22,8 @@ const FIXTURE := {
 			{"id": "t02", "map": "outpost", "title": "A Choice", "briefing": "Pick who leads.",
 				"commander": null, "par": {"rounds": 10, "lost": 2}, "unlocks": []},
 			{"id": "t03", "map": "outpost", "title": "The Last", "briefing": "Finish it.",
-				"commander": "vell", "par": {"rounds": 10, "lost": 2}, "unlocks": []},
+				"commander": "vell", "par": {"rounds": 10, "lost": 2}, "unlocks": [],
+				"epilogue": "The frontier is quiet at last."},
 		]}],
 }
 
@@ -183,6 +184,7 @@ func run(t) -> void:
 	game._show_end()
 	t.check(not _has_button(game._end_card, "Next mission") and _has_button(game._end_card, "Campaign"), "the last mission ends with Campaign only")
 	t.check(_has_text(game._end_card, "rank 2"), "Vell's second mission won earns rank 2")
+	t.check(_has_text(game._end_card, "Campaign complete") and _has_text(game._end_card, "The frontier is quiet at last."), "the last mission's first win completes the campaign, with the epilogue")
 	_press(game._end_card, "Campaign")
 	await t.get_tree().process_frame
 	t.check(main.screen is Campaign and _has_text(main.screen, "Rank 2"), "the campaign shows the new rank")

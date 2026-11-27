@@ -1,0 +1,325 @@
+{
+ "_comment": "Marrow's Heart (act three, mission 15, the campaign's finale): Marrow's den fills the north of the map, a level above the plain behind walls of piled wrecks two levels high, with gun nests on the walls and Marrow's headquarters at the back. A frozen moat runs along its south face. Three ways in: the west gate, the east gate, and the south gate over the moat's one bridge. Marrow has two factories inside; you have two in the south-west corner, with scrapyards across the plain. You start with two siege walkers and plenty of scrap; Marrow is at rank 2, and her Cold Forge mends her whole army. Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Marrow) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Marrow]. Made by data/maps/src/make_act_three.py.",
+ "id": "m15",
+ "name": "Marrow's Heart",
+ "theme": "frost",
+ "commanders": [
+  "vell",
+  "marrow"
+ ],
+ "buildable": [
+  "scavenger",
+  "scout",
+  "brawler",
+  "artillery",
+  "lancer",
+  "mender",
+  "flyer",
+  "siege"
+ ],
+ "starting_scrap": [
+  300,
+  0
+ ],
+ "tiles": [
+  ".#..##############..",
+  "..Y.#..:...H....#.Y.",
+  "....#.F....=..F.#...",
+  ".:..#..====.===.#.:.",
+  "..===.....=.....===.",
+  "....##....=....##...",
+  ".#..##....=....##.#.",
+  "....######=######...",
+  "..~~~~~~~~b~~~~~~~..",
+  "..........=.........",
+  ".Y..:.....=....:..Y.",
+  "....#.=========.#...",
+  ".:....=...:...=.....",
+  "...#..=..Y.Y..=..#..",
+  "..F...=.......=..Y..",
+  "..=====...:..===....",
+  ".:H...F..:.....:..#.",
+  "...Y....#..#....Y..."
+ ],
+ "heights": [
+  "00002222222222222200",
+  "00002111111111112000",
+  "00002111111111112000",
+  "00002111111111112000",
+  "00001111111111111000",
+  "00002211111111122000",
+  "00002211111111122000",
+  "00002222221222222000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000",
+  "00000000000000000000"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    2,
+    1
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    11,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    18,
+    1
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    6,
+    2
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    14,
+    2
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    1,
+    10
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    18,
+    10
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    9,
+    13
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    11,
+    13
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    2,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    17,
+    14
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    2,
+    16
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    6,
+    16
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    3,
+    17
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    16,
+    17
+   ],
+   "owner": -1
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    3,
+    16
+   ]
+  },
+  {
+   "type": "siege",
+   "side": 0,
+   "cell": [
+    7,
+    13
+   ]
+  },
+  {
+   "type": "siege",
+   "side": 0,
+   "cell": [
+    12,
+    13
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    4,
+    14
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    6,
+    14
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    8,
+    14
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    9,
+    14
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    12,
+    14
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    14,
+    14
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    7,
+    15
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    10,
+    15
+   ]
+  },
+  {
+   "type": "mender",
+   "side": 0,
+   "cell": [
+    5,
+    16
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    10,
+    1
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    11,
+    2
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    11,
+    4
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    5,
+    5
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    15,
+    5
+   ]
+  },
+  {
+   "type": "siege",
+   "side": 1,
+   "cell": [
+    10,
+    6
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    11,
+    7
+   ]
+  }
+ ]
+}

@@ -2,7 +2,8 @@ extends Control
 ## The battlefield: the map as isometric blocks at their heights (turned a quarter at a
 ## time with turn_view()), the buildings, the units (Blender-rendered robots from
 ## art/units/, facing the way they last moved or attacked), the lit tiles for moves and attacks, the path, and the effects
-## (moves glide along their path, hits flash and pop their damage, wrecks smoke).
+## (moves glide along their path, hits flash and pop their damage, wrecks smoke, and on
+## frost maps a light snowfall).
 ##
 ## Mouse: left-click a tile or unit (emits `clicked`), hover (emits `hovered`), right-click
 ## (emits `cancelled`), drag empty ground to pan, wheel to zoom. The game decides what a
@@ -87,10 +88,25 @@ var _order: Array = []
 var _order_turn := -1
 ## The ground palette of the map's theme (Style.theme_colours), set as each layer draws.
 var _pal: Dictionary = Style.theme_colours("rust")
+## Under the dark hover outline and path on snow: a light edge, for the black water.
+const MARK_UNDER := Color(1, 1, 1, 0.6)
 ## The theme the palette and scenery were worked out for (once per draw, not per cell).
 var _theme := ""
 var _city := false
+var _frost := false
 var _scenery := {}
+## How much rock shows on the block faces (the frost's cliffs; alpha 0: none).
+var _face := Color(0, 0, 0, 0)
+## The board's four steps on screen (in Battle.DIRS order), worked out once per ground draw.
+var _steps: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
+## For each of Battle.DIRS, the index of the direction a quarter turn from it.
+const _PERP := [2, 3, 1, 0]
+## The snowfall: whether it fell last frame (so one more redraw clears it), and each
+## flake's [x, y, size, sway phase], made once.
+var _snowed := false
+var _flakes: PackedVector4Array = PackedVector4Array()
+## Flakes per million square pixels of board (about 40 on a 1280 x 720 board).
+const SNOW_DENSITY := 44.0
 
 
 func _ready() -> void:
@@ -392,8 +408,11 @@ func _process(delta: float) -> void:
 	_flashes = _flashes.filter(func(p: Dictionary) -> bool: return float(p.t) < 0.35)
 	_shots = _shots.filter(func(p: Dictionary) -> bool: return float(p.t) < (SHELL_TIME if bool(p.ranged) else 0.15))
 	_wrecks = _wrecks.filter(func(p: Dictionary) -> bool: return float(p.t) < 1.4)
-	if had_fx:
+	# Snow keeps the effects layer redrawing; once more after it stops, to clear it.
+	var snow := snowing()
+	if had_fx or snow or _snowed:
 		_fx.queue_redraw()   # once more after the last one ends, to clear it
+	_snowed = snow
 	if _animating:
 		_live.queue_redraw()
 	_animating = not _moves.is_empty() or not _lunges.is_empty() or _wrecks.any(func(w: Dictionary) -> bool: return float(w.t) < 0.0 and not w.ghost.is_empty())
@@ -456,6 +475,8 @@ func _draw() -> void:
 		return
 	_cv = self
 	_use_theme()
+	for i in Battle.DIRS.size():
+		_steps[i] = _screen_step(Battle.DIRS[i])
 	for cell: Vector2i in _cells_in_order():
 		_draw_block(cell)
 
@@ -465,6 +486,7 @@ func _draw_marks() -> void:
 	if battle == null:
 		return
 	_cv = _marks
+	_use_theme()
 	for cell: Vector2i in lit_move:
 		_draw_lit(cell, Style.MOVE, 0.32, 0.8, 0.04)
 	for cell: Vector2i in lit_attack:
@@ -472,7 +494,11 @@ func _draw_marks() -> void:
 	if selected != NO_CELL:
 		_cv.draw_polyline(_closed(_diamond(cell_top(selected), 0.98)), Style.GOLD, maxf(2.0, half * 0.07))
 	if hover != NO_CELL and interactive:
-		_cv.draw_polyline(_closed(_diamond(cell_top(hover), 0.98)), Color(1, 1, 1, 0.85), maxf(1.5, half * 0.05))
+		var outline := _closed(_diamond(cell_top(hover), 0.98))
+		if _frost:
+			# A light edge under the dark mark, so it shows over black water too.
+			_cv.draw_polyline(outline, MARK_UNDER, maxf(3.5, half * 0.1))
+		_cv.draw_polyline(outline, _c("mark"), maxf(1.5, half * 0.05))
 	_draw_path()
 
 
@@ -509,7 +535,8 @@ func _shade(c: Color, k: float) -> Color:
 	return c.darkened(k)
 
 
-## The map's theme ("rust", "city"; docs/campaign.md): the ground's palette and scenery.
+## The map's theme ("rust", "city", "frost"; docs/campaign.md): the ground's palette and
+## scenery.
 func theme() -> String:
 	return str(battle.map.get("theme", "rust")) if battle != null else "rust"
 
@@ -522,7 +549,9 @@ func _use_theme() -> void:
 		return
 	_theme = t
 	_city = t == "city"
+	_frost = t == "frost"
 	_pal = Style.theme_colours(t)
+	_face = _c("face")
 	_scenery.clear()
 
 
@@ -546,8 +575,10 @@ func _draw_block(cell: Vector2i) -> void:
 	var drop := float(battle.level(cell)) * lift() + base
 	var left := PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(0, hy + drop), top + Vector2(-half, drop)])
 	var right := PackedVector2Array([top + Vector2(0, hy), top + Vector2(half, 0), top + Vector2(half, drop), top + Vector2(0, hy + drop)])
-	_cv.draw_colored_polygon(left, _shade(colour, 0.3))
-	_cv.draw_colored_polygon(right, _shade(colour, 0.45))
+	# The faces: the top's colour in shade, or (frost) mostly bare rock under the snow.
+	var face := colour if _face.a <= 0.0 or ch == "~" else colour.lerp(Color(_face, 1.0), _face.a)
+	_cv.draw_colored_polygon(left, _shade(face, 0.3))
+	_cv.draw_colored_polygon(right, _shade(face, 0.45))
 	_cv.draw_colored_polygon(_diamond(top), colour)
 	# Thin edges so heights read clearly.
 	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(half, 0)]), _c("edge"), 1.0)
@@ -555,15 +586,22 @@ func _draw_block(cell: Vector2i) -> void:
 		_cv.draw_line(top + Vector2(0, hy), top + Vector2(0, hy + drop), _c("cliff_edge"), 1.0)
 		if city:
 			_draw_city_cliff(cell, top, drop)
+		elif _frost:
+			_draw_frost_cliff(cell, top, drop)
 		else:
 			# Rock layers in the cliff faces, one per level.
 			for level in battle.level(cell):
 				var y := hy * 0.6 + lift() * (float(level) + 0.5)
 				_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), _c("layer"), maxf(1.0, half * 0.03))
 				_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), _c("layer"), maxf(1.0, half * 0.03))
+	elif _frost and ch != "~":
+		# A snow lip over the edge of a ground-level block.
+		_draw_snow_lip(top, 0)
 	if ch == ".":
 		if city:
 			_draw_pavement(cell, top)
+		elif _frost:
+			_draw_snow(cell, top)
 		else:
 			_draw_dirt(cell, top)
 	match ch:
@@ -574,6 +612,9 @@ func _draw_block(cell: Vector2i) -> void:
 		"#":
 			_draw_ruins(cell, top)
 		"~":
+			if _frost:
+				_draw_open_water(cell, top)
+				return
 			var shimmer := (_rand(cell, 1) - 0.5) * 0.3
 			_cv.draw_line(top + Vector2(-half * 0.3, -hy * 0.1), top + Vector2(half * 0.1, hy * (0.1 + shimmer)), _c("shimmer"), maxf(1.0, half * 0.04))
 			if city:
@@ -608,12 +649,110 @@ func _draw_city_cliff(cell: Vector2i, top: Vector2, drop: float) -> void:
 				_cv.draw_line(p, p + Vector2(way * half * 0.03, half * 0.09), _c("rebar"), maxf(1.0, half * 0.022))
 
 
+## The frost's rock faces: a layer line per level, a lip of snow over the top edge, ice
+## glazing down some faces and icicles hanging from it.
+func _draw_frost_cliff(cell: Vector2i, top: Vector2, drop: float) -> void:
+	var hy := half * 0.5
+	var thick := maxf(1.0, half * 0.03)
+	var layer := _c("layer")
+	for level in battle.level(cell):
+		var y := hy * 0.6 + lift() * (float(level) + 0.5)
+		_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), layer, thick)
+		_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), layer, thick)
+	var ice := _c("ice")
+	for face in 2:
+		var way := -1.0 if face == 0 else 1.0
+		var r := _rand(cell, 60 + face)
+		if r < 0.4:
+			# A glaze of ice run down the rock.
+			var along := 0.2 + 0.6 * _rand(cell, 62 + face)
+			var at := top + Vector2(way * half * along, hy * (1.0 - along))
+			var streak := minf(drop * 0.85, lift() * 1.6)
+			var w := half * (0.06 + 0.05 * _rand(cell, 64 + face))
+			_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-w, 1), at + Vector2(w, 1), at + Vector2(w * 0.4, streak), at + Vector2(-w * 0.5, streak * 0.8)]), Color(ice, ice.a * 0.6))
+		if r > 0.25:
+			# Icicles under the snow's edge.
+			for n in 3:
+				var along := 0.15 + 0.25 * float(n) + 0.15 * _rand(cell, 66 + face * 3 + n)
+				var at := top + Vector2(way * half * along, hy * (1.0 - along) + 1.0)
+				var length := lift() * (0.25 + 0.45 * _rand(cell, 70 + face * 3 + n))
+				var w := maxf(1.0, half * 0.025)
+				_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-w, 0), at + Vector2(w, 0), at + Vector2(0, length)]), ice)
+	_draw_snow_lip(top, 1)
+
+
+## Snow over a block's front edges: a thick lip (`k` 1 on a cliff, 0 a thin one at ground
+## level).
+func _draw_snow_lip(top: Vector2, k: int) -> void:
+	var hy := half * 0.5
+	var w := maxf(1.0, half * (0.05 if k == 1 else 0.03))
+	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, w * 0.4), top + Vector2(0, hy + w * 0.4), top + Vector2(half, w * 0.4)]), _c("snow"), w)
+
+
+## The frost's open ground: snow with patches of blue-grey ice, wind ripples, dead grass
+## and stones showing through.
+func _draw_snow(cell: Vector2i, top: Vector2) -> void:
+	var hy := half * 0.5
+	var r := _rand(cell, 40)
+	if r < 0.3:
+		var at := top + Vector2((_rand(cell, 41) - 0.5) * half * 0.7, (_rand(cell, 42) - 0.5) * hy * 0.6)
+		var size := half * (0.16 + 0.14 * _rand(cell, 43))
+		var patch := PackedVector2Array()
+		patch.resize(6)
+		for i in 6:
+			var a := TAU * float(i) / 6.0
+			var k := 0.75 + 0.45 * _rand(cell, 55 + i)
+			patch[i] = at + Vector2(cos(a) * size * k, sin(a) * size * k * 0.5)
+		_cv.draw_colored_polygon(patch, _c("ice"))
+		_cv.draw_line(at + Vector2(-size * 0.45, -size * 0.02), at + Vector2(size * 0.05, -size * 0.2), _c("rim"), maxf(1.0, half * 0.025))
+	elif r < 0.55:
+		# Ripples the wind left.
+		var crack := _c("crack")
+		for k in 2:
+			var a := top + Vector2((_rand(cell, 44 + k) - 0.5) * half * 0.8, (_rand(cell, 46 + k) - 0.5) * hy * 0.7)
+			_cv.draw_polyline(PackedVector2Array([a, a + Vector2(half * 0.12, -half * 0.035), a + Vector2(half * 0.26, 0)]), crack, maxf(1.0, half * 0.022))
+	elif r < 0.68:
+		var at := top + Vector2((_rand(cell, 43) - 0.5) * half * 0.7, (_rand(cell, 44) - 0.5) * half * 0.3)
+		for blade in 4:
+			var lean := (float(blade) - 1.5) * half * 0.05
+			_cv.draw_line(at, at + Vector2(lean, -half * (0.08 + 0.05 * float(blade % 2))), _c("weed"), maxf(1.0, half * 0.025))
+	for k in 2:
+		var at := top + Vector2((_rand(cell, k + 20) - 0.5) * half * 1.1, (_rand(cell, k + 30) - 0.5) * hy)
+		_cv.draw_circle(at, maxf(1.0, half * 0.025), _c("speck"))
+
+
+## The frost's open water: black, with a white rim of ice where it meets land and a floe
+## or two afloat.
+func _draw_open_water(cell: Vector2i, top: Vector2) -> void:
+	var rim := _c("rim")
+	var w := maxf(1.5, half * 0.07)
+	for di in Battle.DIRS.size():
+		var next: Vector2i = cell + Battle.DIRS[di]
+		if battle.in_bounds(next) and battle.tile(next) != "~":
+			var out: Vector2 = _steps[di] * 0.5
+			var side: Vector2 = _steps[_PERP[di]] * 0.5
+			_cv.draw_line(top + out + side, top + out - side, rim, w)
+	var r := _rand(cell, 90)
+	if r < 0.65:
+		var floe := _c("floe")
+		for n in (2 if r < 0.2 else 1):
+			var at := top + Vector2((_rand(cell, 91 + n) - 0.5) * half * 0.8, (_rand(cell, 93 + n) - 0.5) * half * 0.35)
+			var size := half * (0.08 + 0.1 * _rand(cell, 95 + n))
+			var tilt := (_rand(cell, 97 + n) - 0.5) * size
+			_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-size, tilt * 0.3), at + Vector2(-size * 0.3, -size * 0.45), at + Vector2(size * 0.8, -size * 0.3 - tilt * 0.2), at + Vector2(size, size * 0.15), at + Vector2(0, size * 0.45)]), floe)
+	var shimmer := (_rand(cell, 1) - 0.5) * 0.3
+	var hy := half * 0.5
+	_cv.draw_line(top + Vector2(-half * 0.3, -hy * 0.1), top + Vector2(half * 0.1, hy * (0.1 + shimmer)), _c("shimmer"), maxf(1.0, half * 0.04))
+
+
 ## Concrete strips from the middle toward each neighbouring road, bridge or building (in
-## the city, dark asphalt with faded lane marks).
+## the city, dark asphalt with faded lane marks; in the frost, packed snow with ruts).
 func _draw_road(cell: Vector2i, top: Vector2, ch: String) -> void:
 	var width := maxf(2.0, half * 0.34)
 	var colour := _c("bridge") if ch == "b" else _c("road")
 	var city := _city
+	# The city and the frost lay their roads as flat strips cut square to the tiles.
+	var flat := _city or _frost
 	var any := false
 	var ends: Array = []
 	for di in Battle.DIRS.size():
@@ -626,21 +765,27 @@ func _draw_road(cell: Vector2i, top: Vector2, ch: String) -> void:
 		any = true
 		var mid := (top + cell_top(next)) / 2.0
 		ends.append([mid, di])
-		if city:
+		if flat:
 			# A strip cut square to the tiles' edges, so neighbouring strips meet flush
 			# (the dark asphalt shows any notch).
-			var across := _screen_step(Vector2i(-d.y, d.x)) * 0.19
+			var across: Vector2 = _steps[_PERP[di]] * 0.19
 			_cv.draw_colored_polygon(PackedVector2Array([top - across, mid - across, mid + across, top + across]), colour)
 			if ch == "b":
 				# The bridge's kerbs.
 				var kerb := colour.darkened(0.45)
 				_cv.draw_line(top + across, mid + across, kerb, maxf(1.0, half * 0.04))
 				_cv.draw_line(top - across, mid - across, kerb, maxf(1.0, half * 0.04))
+			elif _frost:
+				# Two tyre ruts pressed into the packed snow.
+				var rut := _c("rut")
+				var w := maxf(1.0, half * 0.03)
+				_cv.draw_line(top + across * 0.5, mid + across * 0.5, rut, w)
+				_cv.draw_line(top - across * 0.5, mid - across * 0.5, rut, w)
 		else:
 			_cv.draw_line(top, mid, colour, width)
-	if ch == "b" and not city:
+	if ch == "b" and not flat:
 		_cv.draw_colored_polygon(_diamond(top, 0.55), _c("bridge"))
-	elif city and (ch == "=" or any):
+	elif flat and (ch == "=" or any):
 		_cv.draw_colored_polygon(_diamond(top, 0.38), colour)
 	elif ch == "=" or any:
 		_cv.draw_circle(top, width * 0.5, colour)
@@ -735,9 +880,10 @@ func _draw_pavement(cell: Vector2i, top: Vector2) -> void:
 		_cv.draw_colored_polygon(PackedVector2Array([at, at + Vector2(w, -w * 0.3), at + Vector2(w * 1.4, w * 0.2), at + Vector2(w * 0.4, w * 0.5)]), _c("litter"))
 
 
-## Rubble: rocks (in the city, broken concrete slabs with rebar sticking out).
+## Rubble: rocks (in the city, broken concrete slabs with rebar sticking out; in the
+## frost, plates of icy scrap with snow on them and bent bars).
 func _draw_rubble(cell: Vector2i, top: Vector2) -> void:
-	if _city:
+	if _city or _frost:
 		for k in 5:
 			var at := top + Vector2((_rand(cell, k) - 0.5) * half * 1.0, (_rand(cell, k + 9) - 0.5) * half * 0.5)
 			var r := half * (0.08 + 0.08 * _rand(cell, k + 3))
@@ -750,6 +896,9 @@ func _draw_rubble(cell: Vector2i, top: Vector2) -> void:
 				under.append(p + Vector2(0, r * 0.2))
 			_cv.draw_colored_polygon(under, shade.darkened(0.35))
 			_cv.draw_colored_polygon(slab, shade)
+			if _frost and k % 2 == 1:
+				# Snow lying on the plate's top.
+				_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-r * 0.7, -r * 0.05), at + Vector2(-r * 0.2, -r * 0.45), at + Vector2(r * 0.6, -r * 0.2), at + Vector2(r * 0.1, r * 0.1)]), _c("snow"))
 			if k % 2 == 0:
 				_cv.draw_line(at + Vector2(-r * 0.2, -r * 0.3), at + Vector2(-r * 0.5, -r * 1.1), _c("rebar"), maxf(1.0, half * 0.02))
 		return
@@ -769,7 +918,8 @@ func prism(at: Vector2, w: float, h: float, colour: Color) -> void:
 	_cv.draw_colored_polygon(_diamond(at + lift_v, w), colour)
 
 
-## Ruins: broken walls (in the city, the shells of ruined blocks, "ruins_city").
+## Ruins: broken walls (in the city, the shells of ruined blocks, "ruins_city"; in the
+## frost, snow-heaped wrecks of war machines, "ruins_frost").
 func _draw_ruins(cell: Vector2i, top: Vector2) -> void:
 	if not _draw_structure(scenery("ruins"), cell, top).is_empty():
 		return
@@ -779,7 +929,7 @@ func _draw_ruins(cell: Vector2i, top: Vector2) -> void:
 
 
 ## The structure kind the board draws for `kind` in this map's theme: "<kind>_<theme>"
-## when that has art (the city's ruins and salvage yards), else `kind`.
+## when that has art (the city's and the frost's ruins and salvage yards), else `kind`.
 func scenery(kind: String) -> String:
 	if _theme == "":
 		_use_theme()
@@ -887,8 +1037,12 @@ func _draw_path() -> void:
 	var points := PackedVector2Array()
 	for cell: Vector2i in path:
 		points.append(cell_top(cell))
-	_cv.draw_polyline(points, Color(1, 1, 1, 0.85), maxf(3.0, half * 0.12))
-	_cv.draw_circle(points[points.size() - 1], maxf(4.0, half * 0.13), Color(1, 1, 1, 0.95))
+	var mark := _c("mark")
+	if _frost:
+		_cv.draw_polyline(points, MARK_UNDER, maxf(5.0, half * 0.19))
+		_cv.draw_circle(points[points.size() - 1], maxf(6.0, half * 0.18), MARK_UNDER)
+	_cv.draw_polyline(points, mark, maxf(3.0, half * 0.12))
+	_cv.draw_circle(points[points.size() - 1], maxf(4.0, half * 0.13), Color(mark, 0.95))
 
 
 ## A placeholder robot: its kind by shape, its side by colour and flag, its health as a
@@ -1038,3 +1192,30 @@ func _draw_effects() -> void:
 		colour.a = clampf(1.6 - t * 1.5, 0.0, 1.0)
 		_cv.draw_string_outline(Style.font(true), at - Vector2(width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color(0, 0, 0, colour.a * 0.8))
 		_cv.draw_string(Style.font(true), at - Vector2(width / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour)
+	if snowing():
+		_draw_snowfall()
+
+
+## True while snow falls on the board: on a frost map, unless the player asked for calm
+## effects.
+func snowing() -> bool:
+	return _frost and battle != null and not Style.calm()
+
+
+## A light snowfall over the board: a few dozen flakes drifting down and sideways, the
+## bigger (nearer) ones faster, wrapping round the board. Each flake is one small circle,
+## so it costs next to nothing.
+func _draw_snowfall() -> void:
+	var area := _fx.size
+	var count := clampi(roundi(area.x * area.y / 1000000.0 * SNOW_DENSITY), 8, 120)
+	if _flakes.size() != count:
+		_flakes.resize(count)
+		for i in count:
+			var h := Vector2i(i * 17 + 3, i * 31 + 7)
+			_flakes[i] = Vector4(_rand(h, 1), _rand(h, 2), _rand(h, 3), _rand(h, 4) * TAU)
+	var t := _time
+	var tall := area.y + 20.0
+	for f: Vector4 in _flakes:
+		var y := fposmod(f.y * tall + t * (16.0 + 24.0 * f.z), tall) - 10.0
+		var x := fposmod(f.x * area.x + t * 6.0 + sin(t * 0.8 + f.w) * 10.0, area.x)
+		_cv.draw_circle(Vector2(x, y), 1.1 + 1.5 * f.z, Color(1, 1, 1, 0.5 + 0.35 * f.z))

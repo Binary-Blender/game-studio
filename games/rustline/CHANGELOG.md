@@ -3,6 +3,21 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.7.0
+
+Act three: The Frozen Scrapyard, and the campaign's end.
+- **Five new missions** in the frozen north: The White Road, Brann's Gate, The
+  Boneyard, The Cold Furnace and Marrow's Heart. Act three opens once Sable's Citadel
+  is won.
+- **Marrow**, the warlord behind Grist and Sable: a hunched siege engine with a furnace
+  for a heart. Her **Cold Forge** mends her whole army, so finish what you start.
+- **Brann joins** after Brann's Gate, with his Bulwark; from The Boneyard on you can
+  lead with any of your four commanders.
+- **The snow**: snowfields and ice, packed-snow tracks with tyre ruts, black water
+  rimmed with ice, wrecks of dead war machines and snowed-in scrapyards, and light
+  snowfall (none with calm effects).
+- Winning the last mission completes the campaign, with an epilogue.
+
 ## 0.6.0
 
 Act two: The Hollow City.

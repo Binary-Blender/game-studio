@@ -329,6 +329,130 @@
      ]
     ]
    }
+  ],
+  "ruins_frost": [
+   {
+    "files": [
+     "ruins_frost_0_0.png",
+     "ruins_frost_0_1.png",
+     "ruins_frost_0_2.png",
+     "ruins_frost_0_3.png"
+    ],
+    "top": [
+     78,
+     113,
+     69,
+     54
+    ]
+   },
+   {
+    "files": [
+     "ruins_frost_1_0.png",
+     "ruins_frost_1_1.png",
+     "ruins_frost_1_2.png",
+     "ruins_frost_1_3.png"
+    ],
+    "top": [
+     57,
+     62,
+     59,
+     59
+    ]
+   },
+   {
+    "files": [
+     "ruins_frost_2_0.png",
+     "ruins_frost_2_1.png",
+     "ruins_frost_2_2.png",
+     "ruins_frost_2_3.png"
+    ],
+    "top": [
+     110,
+     94,
+     126,
+     129
+    ]
+   },
+   {
+    "files": [
+     "ruins_frost_3_0.png",
+     "ruins_frost_3_1.png",
+     "ruins_frost_3_2.png",
+     "ruins_frost_3_3.png"
+    ],
+    "top": [
+     63,
+     54,
+     79,
+     58
+    ]
+   }
+  ],
+  "yard_frost": [
+   {
+    "files": [
+     "yard_frost_0_0.png",
+     "yard_frost_0_1.png",
+     "yard_frost_0_2.png",
+     "yard_frost_0_3.png"
+    ],
+    "top": [
+     120,
+     157,
+     117,
+     117
+    ],
+    "flag": [
+     [
+      0.0,
+      35.3
+     ],
+     [
+      -76.8,
+      -3.1
+     ],
+     [
+      0.0,
+      -41.5
+     ],
+     [
+      76.8,
+      -3.1
+     ]
+    ]
+   },
+   {
+    "files": [
+     "yard_frost_1_0.png",
+     "yard_frost_1_1.png",
+     "yard_frost_1_2.png",
+     "yard_frost_1_3.png"
+    ],
+    "top": [
+     66,
+     68,
+     60,
+     60
+    ],
+    "flag": [
+     [
+      0.0,
+      35.3
+     ],
+     [
+      -76.8,
+      -3.1
+     ],
+     [
+      0.0,
+      -41.5
+     ],
+     [
+      76.8,
+      -3.1
+     ]
+    ]
+   }
   ]
  }
 }

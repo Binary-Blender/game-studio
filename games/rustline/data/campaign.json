@@ -143,6 +143,78 @@
      "enemy_rank": 2
     }
    ]
+  },
+  {
+   "id": "act3",
+   "title": "The Frozen Scrapyard",
+   "about": "Sable's dispatches lead north to the Boneyard, where Marrow rebuilds herself from the dead machines of every war.",
+   "enemy_rank": 1,
+   "missions": [
+    {
+     "id": "m11",
+     "map": "m11",
+     "title": "The White Road",
+     "briefing": "Sable's dispatches were all addressed north, to someone called Marrow. The road there runs straight across a frozen plain, and a river of black water cuts it with only two crossings: the road's bridge in the west and an icy ford in the east. Marrow's scouts and drones are watching the road. Cross the river and take their headquarters in the north.",
+     "commander": "vell",
+     "par": {
+      "rounds": 18,
+      "lost": 8
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m12",
+     "map": "m12",
+     "title": "Brann's Gate",
+     "briefing": "Halfway up the pass, a captain called Brann has held a gate against Marrow for years, and her army is at his wall now. His garrison is yours to command: keep the gate standing while your column comes up the road from the south. Then break the siege and take Marrow's headquarters at the head of the pass.",
+     "commander": "vell",
+     "par": {
+      "rounds": 16,
+      "lost": 6
+     },
+     "unlocks": [
+      "brann"
+     ]
+    },
+    {
+     "id": "m13",
+     "map": "m13",
+     "title": "The Boneyard",
+     "briefing": "Beyond the pass lies the Boneyard: a field of dead war machines, packed so close that only narrow lanes run between them. Buggies can't get into the wrecks, so this is close work for lancers and brawlers. Marrow has no factory here, but her Cold Forge mends whatever you leave standing. Fight through the lanes and take Marrow's headquarters in the north-east.",
+     "commander": null,
+     "par": {
+      "rounds": 20,
+      "lost": 6
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m14",
+     "map": "m14",
+     "title": "The Cold Furnace",
+     "briefing": "Marrow forges her machines in a foundry on a plateau above an icy lake. The only ways up are the slope on its south side and the causeway across the lake, and her guns cover both. Bring artillery and siege walkers, take the heights, and take her headquarters in the foundry.",
+     "commander": null,
+     "par": {
+      "rounds": 22,
+      "lost": 8
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m15",
+     "map": "m15",
+     "title": "Marrow's Heart",
+     "briefing": "This is Marrow's den: walls of piled wrecks, guns on every corner, two factories and a frozen moat. There are three gates: west, east, and south over the moat's one bridge. Her Cold Forge is stronger here and mends her whole army, so hit hard and keep hitting. Take her headquarters or bring Marrow down.",
+     "commander": null,
+     "par": {
+      "rounds": 16,
+      "lost": 6
+     },
+     "unlocks": [],
+     "enemy_rank": 2,
+     "epilogue": "Marrow falls apart in the snow, and this time nothing comes to rebuild her. Without her parts and orders, the warlords of the frontier are just raiders again, and raiders can be beaten. Vell's crew heads south with Mira, Okon and Brann, and the salvage is theirs to share."
+    }
+   ]
   }
  ]
 }

@@ -1,4 +1,4 @@
-# Rustline: the campaign (0.4 contract, act two in 0.6)
+# Rustline: the campaign (0.4 contract, act two in 0.6, act three in 0.7)
 
 The shared plan for 0.4: commanders with their own abilities and ranks, the campaign's
 data, its screens and its saves, and act one's five missions. Each part is built against
@@ -164,3 +164,60 @@ rank 1, against the mission's enemy rank. What balancing taught:
 - **Iron Veil fires most enemy turns** in a long fight (both sides charge from every
   exchange). A candidate for tuning once the owner has played act two.
 - m07's hold is short: the bot usually breaks out and kills Sable by round 8-9.
+
+## Act three: The Frozen Scrapyard (0.7)
+Sable's dispatches were addressed north, to the Boneyard: a frozen plain of dead war
+machines where **Marrow**, an ancient siege engine that rebuilds itself from the fallen,
+sends parts and orders to every warlord on the frontier. **Brann**, a shield-wall captain
+who has held the last pass against Marrow for years, joins after mission 12.
+
+- **Theme `"frost"`:** snow and blue-grey ice over frozen earth (ground), packed-snow
+  tracks with tyre ruts for roads, black open water with ice floes and a white rim at
+  its edges, icy scrap for rubble, rock faces with ice on the cliffs. Ruins draw as
+  `ruins_frost` (snow-heaped wrecks of dead war machines: a toppled walker, a tank hulk,
+  a giant hand, a gun barrel; four designs) and yards as `yard_frost` (a scrapyard under
+  snow: a crane over a stack, and a pile of crushed hulks; two designs). Buildings stay
+  shared. Light snowfall drifts over the board (none with calm effects), costing no more
+  than a millisecond a frame. Rules don't change.
+- **Marrow** (`rules.json` commanders): `"marrow"`, enemy, ability `patchwork`, ability
+  name **Cold Forge**, charge 24, about "Every one of Marrow's machines mends 3 hp now (one
+  more per rank above 1)."; her own model, bigger than the other commanders but on the
+  same tile: a hunched, gaunt siege engine built of mismatched salvaged plates, a furnace
+  glow through the ribs, a frost-rimed hood and one long claw arm; in both colours.
+- **Act entry:** `{"id": "act3", "title": "The Frozen Scrapyard", "about": ...,
+  "enemy_rank": 1, "missions": [m11..m15]}`. m11 and m12 are Vell's; m12 `unlocks:
+  ["brann"]`; m13-m15 let the player choose (null). m15 sets `"enemy_rank": 2`.
+- **Buildable:** everything.
+- **Epilogue:** the campaign's last mission may carry `"epilogue"`: two to four short
+  sentences, shown on its end card under the grade, with "Campaign complete" as the
+  card's title the first time it is won.
+
+| # | Title | Map idea | Notes |
+|---|---|---|---|
+| m11 | The White Road | a frozen plain, a long road north, a river with thin crossings | Marrow's scouts and flyers; learn the snow. |
+| m12 | Brann's Gate | a mountain pass and its walled gate, high ground on both sides | Relieve Brann's garrison, then break the siege. Unlocks Brann. |
+| m13 | The Boneyard | fields of wrecked machines in narrow lanes | Close fighting; lancers and brawlers. |
+| m14 | The Cold Furnace | a foundry on a raised plateau above an icy lake | Take the heights; siege and artillery. |
+| m15 | Marrow's Heart | Marrow's den: walls of wrecks, two factories, gun nests | The campaign's finale; Marrow has Cold Forge at rank 2. |
+
+Every mission winnable by the walkthrough bot within 40 rounds, with the leaders it
+could have (as act two).
+
+### Act three as built (0.7 notes)
+Pars (rounds / lost): m11 18 / 8, m12 16 / 6, m13 20 / 6, m14 22 / 8, m15 16 / 6. The maps
+are written by `data/maps/src/make_act_three.py` (sharing `make_missions.py`'s `main()`);
+test_campaign plays m11-m12 with Vell and m13-m15 with Vell, Mira, Okon and Brann at rank
+1, against the mission's enemy rank, and checks each act's theme, enemy, leaders and enemy
+rank, and that only the last mission has an epilogue. What balancing taught:
+- **Cold Forge is the strongest enemy ability.** Played by the AI it fires almost every
+  turn in a long fight, and the bot trades badly against a side that mends: on act two's
+  maps Marrow beats the bot where Sable loses. Charge barely matters (24, 30 and 36
+  played the same); the mend does. So Marrow starts with 0 scrap and few yards, has no
+  factory in m11 and m13, and the player starts rich (m14 150 scrap with a gun and a
+  siege walker, m15 300 with two siege walkers). The mend amount or the AI's patching
+  threshold is the lever if it needs tuning.
+- Results are all or nothing: the bot either snowballs (m15 usually ends by round 9) or
+  stalls, so tune at all three settings (m14 with Vell stalls at bot 0.35 / enemy 0.70).
+- Rivers and walled corners stall; m11 has two bridges and a ford. In m12 frozen streams
+  cut the mountains at the gate, or Marrow walks around it.
+- The player's headquarters sits off the enemy's approach road (m15's is in the corner).

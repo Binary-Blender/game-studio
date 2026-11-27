@@ -1,6 +1,6 @@
 """Rustline's robots: the nine unit types (the generic commander is Vell for the player
 and Grist for the enemy) and each commander's own model (commander_<id>: Vell, Mira,
-Okon, Brann, Grist, Sable), all in both sides' colours, rendered from four headings into art/units/,
+Okon, Brann, Grist, Sable, Marrow), all in both sides' colours, rendered from four headings into art/units/,
 plus art/units/manifest.json for scripts/board.gd.
 
     B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
@@ -440,6 +440,136 @@ def commander_sable(side):
     rod((0.06, -0.13, 0.38), (0.17, gy - 0.03, 0.35), 0.018, mat(METAL), name="forearm")
 
 
+FURNACE = "#ff7a1a"
+FROST = "#e4eef5"
+ICE = "#b8d6e8"
+
+
+def cone(r, at, tip, material, name="cone"):
+    """A cone from a base of radius r at `at` to a point at `tip` (an icicle, a claw)."""
+    from mathutils import Vector
+    a, b = Vector(at), Vector(tip)
+    d = b - a
+    bpy.ops.mesh.primitive_cone_add(radius1=r, radius2=0.0, depth=d.length, location=(a + b) / 2, vertices=10)
+    obj = bpy.context.active_object
+    obj.name = name
+    obj.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    obj.data.materials.append(material)
+    return obj
+
+
+def slab(size, at, rot, material, bevel=0.006, name="plate"):
+    """A box of `size` (its base centre at the origin) moved to `at` and turned by `rot`
+    (x, y, z radians): a plate hung at an angle."""
+    obj = box(size, (0, 0, 0), material, bevel, name=name)
+    obj.location = at
+    obj.rotation_euler = rot
+    return obj
+
+
+def commander_marrow(side):
+    """Marrow, the siege engine of the Boneyard: bigger than the other commanders, hunched
+    and gaunt on long bird-like legs, built of mismatched salvaged plates, a furnace
+    glowing through an open ribcage, a frost-rimed hood over a low head with cold eyes,
+    and one long claw arm reaching down in front (no horns)."""
+    rng = random.Random(131 + side)
+    # Long, thin legs: hip, a knee forward, a hock back, a splayed foot with toes.
+    for y in (-0.1, 0.1):
+        hip, knee, hock, ankle = (-0.1, y, 0.38), (0.02, y * 1.2, 0.24), (-0.09, y * 1.3, 0.1), (-0.05, y * 1.3, 0.03)
+        rod(hip, knee, 0.02, mat(METAL), name="thigh")
+        rod(knee, hock, 0.017, mat(DARK), name="shin")
+        rod(hock, ankle, 0.015, mat(METAL), name="tarsus")
+        sphere(0.03, knee, mat(DARK), name="knee")
+        sphere(0.022, hock, mat(METAL), name="hock")
+        slab((0.1, 0.03, 0.09), (-0.03, y * 1.18, 0.27), (0, -0.9, 0), team(side), name="thigh_plate")
+        for dy in (-0.03, 0.0, 0.03):
+            cone(0.012, (-0.04, y * 1.3 + dy, 0.02), (0.06, y * 1.3 + dy * 1.6, 0.008), mat(DARK, 0.5), name="toe")
+        cone(0.012, (-0.06, y * 1.3, 0.02), (-0.12, y * 1.3, 0.008), mat(DARK, 0.5), name="spur")
+    # The pelvis and a spine that bends forward and down: the hunch.
+    box((0.12, 0.22, 0.06), (-0.1, 0, 0.35), mat(DARK), 0.012, name="pelvis")
+    spine = [(-0.12, 0, 0.38), (-0.1, 0, 0.55), (-0.02, 0, 0.68), (0.1, 0, 0.66), (0.18, 0, 0.58)]
+    for a, b in zip(spine, spine[1:]):
+        rod(a, b, 0.024, mat(METAL), name="spine")
+        sphere(0.03, b, mat(DARK), name="vertebra")
+    # The furnace in the chest, and the ribs around it (the glow shows between them).
+    sphere(0.08, (-0.01, 0, 0.49), glow(FURNACE, 2.2), name="furnace")
+    sphere(0.04, (0.03, 0, 0.49), glow("#ffb04a", 3.5), name="furnace_core")
+    for i, z in enumerate((0.62, 0.56, 0.5, 0.44, 0.39)):
+        for y in (-1, 1):
+            back = (-0.08 + 0.02 * i, 0, z + 0.03)
+            mid = (-0.03 + 0.02 * i, y * 0.12, z - 0.01)
+            front = (0.07 - 0.005 * i, y * 0.065, z - 0.05)
+            rod(back, mid, 0.011, mat(LIGHT if i % 2 else METAL, 0.5), name="rib")
+            rod(mid, front, 0.01, mat(LIGHT if i % 2 else METAL, 0.5), name="rib")
+    # The breastbone, with the commander's star on it.
+    slab((0.03, 0.045, 0.2), (0.08, 0, 0.36), (0, -0.25, 0), mat(PLATE_DARK, 0.6), name="sternum")
+    box((0.02, 0.055, 0.055), (0.1, 0, 0.46), glow(GOLD, 2.5), name="star")
+    # A dark core behind the furnace gives the body its bulk.
+    box((0.08, 0.18, 0.24), (-0.07, 0, 0.39), mat(DARK, 0.7), 0.02, name="core")
+    # The carapace: mismatched salvage plates shingled along the hunched spine, the upper
+    # ones rimed with frost along their top edges.
+    paints = [team(side), mat(RUST, 0.85), team(side), mat(METAL, 0.6), mat(OLIVE, 0.8)]
+    for i, (a, b) in enumerate(zip(spine, spine[1:])):
+        dx, dz = b[0] - a[0], b[2] - a[2]
+        length = math.hypot(dx, dz)
+        nx, nz = -dz / length, dx / length
+        mid = ((a[0] + b[0]) / 2 + nx * 0.025, (a[2] + b[2]) / 2 + nz * 0.025)
+        width = (0.3, 0.32, 0.3, 0.2)[i]
+        p = box((length * 1.35, width, 0.03), (0, 0, 0), paints[i], 0.008, name="shingle")
+        p.location = (mid[0] - length * 0.12 * dx / length, rng.uniform(-0.012, 0.012), mid[1] - length * 0.12 * dz / length)
+        p.rotation_euler = (rng.uniform(-0.06, 0.06), -math.atan2(dz, dx), rng.uniform(-0.08, 0.08))
+        if i in (1, 2, 3):
+            rime = box((length * 0.35, width * 0.92, 0.01), (length * 0.38, 0, 0.03), mat(FROST, 0.9), 0.003, name="rime")
+            rime.parent = p
+        for k in range(3):
+            bolt = sphere(0.007, (rng.uniform(-0.4, 0.4) * length, rng.uniform(-0.4, 0.4) * width, 0.03), mat(DARK, 0.5), name="bolt")
+            bolt.parent = p
+    # Flank plates hung down each side, odd sizes and colours, the front left open.
+    flanks = [((0.13, 0.025, 0.15), (-0.12, -0.16, 0.42), (0.18, 0, 0.0), team(side)),
+              ((0.1, 0.025, 0.12), (-0.02, -0.165, 0.5), (0.22, 0.15, 0.05), mat(OLIVE, 0.8)),
+              ((0.12, 0.025, 0.16), (-0.12, 0.16, 0.41), (-0.18, 0, 0.0), mat(RUST_LIGHT, 0.8)),
+              ((0.1, 0.025, 0.11), (-0.02, 0.165, 0.51), (-0.22, -0.12, -0.05), team(side))]
+    for size, at, rot, m in flanks:
+        slab(size, at, rot, m, name="flank")
+    # Two flue pipes up out of the hump, the furnace's breath glowing at the tops.
+    for y, h in ((-0.05, 0.86), (0.06, 0.8)):
+        rod((-0.1, y, 0.62), (-0.13, y, h), 0.02, mat(DARK), name="flue")
+        rod((-0.13, y, h - 0.02), (-0.132, y, h + 0.01), 0.026, mat(RUST, 0.8), name="flue_lip")
+        sphere(0.016, (-0.132, y, h + 0.005), glow(FURNACE, 6.0), name="ember")
+    # The head, low and forward under the hood, with two cold eyes.
+    box((0.09, 0.08, 0.06), (0.22, 0, 0.53), mat(DARK, 0.6), 0.015, name="skull")
+    box((0.06, 0.07, 0.03), (0.24, 0, 0.5), mat(METAL, 0.5), 0.008, name="jaw")
+    for y in (-0.022, 0.022):
+        sphere(0.012, (0.265, y, 0.565), glow("#bfeaff", 7.0), name="eye")
+    # The hood: a cowl of plates over the head, its top rimed and hung with icicles.
+    hood = [((0.17, 0.15, 0.02), (0.16, 0, 0.63), (0, 0.32, 0), mat(PLATE_DARK, 0.6)),
+            ((0.15, 0.02, 0.12), (0.2, -0.075, 0.52), (0.15, 0.25, 0), team(side)),
+            ((0.15, 0.02, 0.12), (0.2, 0.075, 0.52), (-0.15, 0.25, 0), team(side))]
+    for size, at, rot, m in hood:
+        slab(size, at, rot, m, name="hood")
+    slab((0.15, 0.13, 0.014), (0.165, 0, 0.645), (0, 0.32, 0), mat(FROST, 0.9), name="rime")
+    for y in (-0.06, -0.02, 0.03, 0.065):
+        cone(0.009, (0.245, y, 0.59), (0.25, y, 0.55 - rng.uniform(0, 0.02)), mat(ICE, 0.2), name="icicle")
+    # The long claw arm (its right): shoulder, a long upper arm, a longer forearm reaching
+    # forward and down, three hooked fingers near the ground.
+    sh, el, wr = (0.06, -0.15, 0.6), (0.16, -0.21, 0.4), (0.33, -0.17, 0.2)
+    sphere(0.045, sh, team(side), name="shoulder")
+    slab((0.12, 0.09, 0.03), (0.05, -0.16, 0.64), (0.4, 0, 0), mat(RUST, 0.85), name="pauldron")
+    rod(sh, el, 0.022, mat(METAL), name="upper_arm")
+    sphere(0.028, el, mat(DARK), name="elbow")
+    rod(el, wr, 0.019, mat(METAL), name="forearm")
+    slab((0.16, 0.025, 0.05), (0.23, -0.21, 0.31), (0.0, 0.85, -0.12), team(side), name="vambrace")
+    sphere(0.026, wr, mat(DARK), name="wrist")
+    for dy, reach in ((-0.04, 0.0), (0.0, 0.03), (0.04, 0.0)):
+        mid = (wr[0] + 0.07 + reach, wr[1] + dy, wr[2] - 0.06)
+        rod(wr, mid, 0.009, mat(LIGHT, 0.4), name="finger")
+        cone(0.01, mid, (mid[0] + 0.05, mid[1], 0.03), mat(DARK, 0.4), name="talon")
+    # The other arm: a short, withered one folded in, ending in a hook.
+    rod((0.02, 0.14, 0.58), (0.06, 0.17, 0.46), 0.015, mat(METAL), name="arm")
+    rod((0.06, 0.17, 0.46), (0.13, 0.13, 0.43), 0.013, mat(METAL), name="forearm")
+    cone(0.012, (0.13, 0.13, 0.43), (0.16, 0.12, 0.37), mat(DARK, 0.4), name="hook")
+
+
 def lancer(side):
     """Anti-armour infantry: a lean walker shouldering a long shaped-charge lance."""
     leg(-0.05, 0.18, 0.03, (0.08, 0.05, 0.025), 0.017, mat(METAL))
@@ -524,6 +654,7 @@ MODELS = {
     "commander_brann": commander_brann,
     "commander_grist": commander_grist,
     "commander_sable": commander_sable,
+    "commander_marrow": commander_marrow,
 }
 
 
