@@ -27,8 +27,9 @@ const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 const TOP_BAR := 64.0
 ## The classic skirmish's map.
 const SKIRMISH_MAP := "outpost"
-## A skirmish saved before 0.5 (or set up without settings): Outpost at Standard.
-const CLASSIC := {"seed": 0, "size": "outpost", "style": "", "difficulty": "standard"}
+## A skirmish saved before 0.5 (or set up without settings): Outpost at Standard, against
+## Grist.
+const CLASSIC := {"seed": 0, "size": "outpost", "style": "", "difficulty": "standard", "theme": "rust", "enemy": "grist"}
 ## Seconds between the enemy's actions, at normal speed.
 const ENEMY_PAUSE := 0.35
 ## How long the AI may think in one frame (it carries on next frame), so a frame never
@@ -121,20 +122,23 @@ func start(saved: Dictionary, map: Variant = SKIRMISH_MAP, options := {}) -> voi
 
 
 ## The map a saved battle was on: a skirmish's made again from its seed, size and style
-## (the generator makes the same map every time), else data/maps/<id>.json.
+## (the generator makes the same map every time) in its theme (rust in a save from before
+## 0.8), else data/maps/<id>.json.
 static func saved_map(saved: Dictionary) -> Dictionary:
 	var settings: Variant = saved.get("skirmish", {})
 	if str(saved.get("map", "")) == "skirmish" and settings is Dictionary and not settings.is_empty():
-		return DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")))
+		return DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")), str(settings.get("theme", "rust")))
 	return DB.map(str(saved.get("map", SKIRMISH_MAP)))
 
 
 ## This skirmish's choices, for playing it again: {"seed", "size", "style", "difficulty",
-## "commander"}.
+## "commander", "theme", "enemy"} (a save from before 0.8: rust, against Grist).
 func skirmish_settings() -> Dictionary:
 	var out := CLASSIC.duplicate() if battle.skirmish.is_empty() else battle.skirmish.duplicate()
 	out.seed = int(out.get("seed", 0))
 	out.commander = str(battle.commanders[0])
+	out.theme = DB.skirmish_theme(out.get("theme", "rust"))
+	out.enemy = DB.skirmish_enemy(out.get("enemy", "grist"))
 	return out
 
 
@@ -771,8 +775,10 @@ func _record_result() -> void:
 		var key := str(battle.skirmish.get("size", "outpost"))
 		var difficulty := str(battle.skirmish.get("difficulty", "standard"))
 		var score: Dictionary = saves.skirmish_score(key, difficulty, battle.round_number, int(battle.lost[1]), int(battle.lost[0]), battle.buildings_of(0))
+		var settings := skirmish_settings()
 		var place: int = saves.record_skirmish(key, {"score": int(score.score), "rounds": battle.round_number, "lost": int(battle.lost[0]),
-			"difficulty": difficulty, "style": str(battle.skirmish.get("style", "")), "seed": int(battle.skirmish.get("seed", 0)), "commander": str(battle.commanders[0])})
+			"difficulty": difficulty, "style": str(battle.skirmish.get("style", "")), "seed": int(battle.skirmish.get("seed", 0)), "commander": str(battle.commanders[0]),
+			"theme": str(settings.theme), "enemy": str(settings.enemy)})
 		result = {"score": score, "rank": place, "key": key}
 
 
@@ -1101,7 +1107,7 @@ func show_briefing() -> void:
 	if m.is_empty():
 		column.add_child(Style.label("Defeat %s's raiders" % _name(1), 40, Style.TEAM[0], true))
 		for line: String in skirmish_lines():
-			column.add_child(Style.label(line, 20, Style.MUTED))
+			column.add_child(_paragraph(line, 20, Style.MUTED, 820))
 	else:
 		column.add_child(Style.label(str(m.get("title", "")), 40, Style.TEAM[0], true))
 		column.add_child(_paragraph(str(m.get("briefing", "")), 20, Style.TEXT, 820))
@@ -1119,7 +1125,8 @@ func show_briefing() -> void:
 	column.add_child(row)
 
 
-## The skirmish's map, difficulty and how it scores, for the briefing.
+## The skirmish's map, the enemy commander and their ability, the difficulty and how it
+## scores, for the briefing.
 func skirmish_lines() -> Array:
 	var settings := skirmish_settings()
 	var size := str(settings.size)
@@ -1128,8 +1135,10 @@ func skirmish_lines() -> Array:
 	if size == "outpost":
 		out.append("The Outpost: a ruined frontier camp split by a river, with salvage yards worth fighting over.")
 	else:
-		out.append("%s: a %s map, %d × %d, from seed %d." % [DB.skirmish_title(settings), size, battle.width, battle.height, int(settings.seed)])
+		out.append("%s (%s): a %s map, %d × %d, from seed %d." % [DB.skirmish_title(settings), str(DB.THEME_NAMES.get(settings.theme, "Frontier")), size, battle.width, battle.height, int(settings.seed)])
 	out.append("Enemy: %s (%s at rank %d).   Par: %d rounds." % [str(d.name), _name(1), int(battle.ranks[1]), int(DB.SKIRMISH_PAR.get(size, 14))])
+	var foe := battle.ability(1)
+	out.append("%s's %s: %s" % [_name(1), str(foe.get("ability_name", "ability")), str(foe.get("about", ""))])
 	out.append("Score: win fast, destroy their machines, keep yours and hold buildings.")
 	return out
 
@@ -1182,6 +1191,12 @@ func _show_end() -> void:
 			column.add_child(Style.label("%s reaches rank %d: %s grows stronger." % [_name(0), int(result.rank), str(battle.ability(0).get("ability_name", "the ability"))], 22, Style.GOLD, true))
 		if epilogue != "":
 			column.add_child(_paragraph(epilogue, 21, Style.TEXT, 720.0))
+		# The last mission of an act (not the campaign's): the act is done, the next one opens.
+		var acts: Array = DB.campaign().get("acts", [])
+		var a := DB.act_index(battle.mission)
+		if a >= 0 and a + 1 < acts.size() and str(acts[a].missions[-1].id) == battle.mission:
+			column.add_child(Style.label("Act complete: %s" % str(acts[a].title), 26, Style.GOLD, true))
+			column.add_child(_paragraph("Next, %s: %s" % [str(acts[a + 1].title), str(acts[a + 1].get("about", ""))], 20, Style.MUTED, 720.0))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)

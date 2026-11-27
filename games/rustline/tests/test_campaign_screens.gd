@@ -62,6 +62,7 @@ func run(t) -> void:
 	t.check(screen is Campaign, "Campaign opens the campaign screen")
 	t.check(_has_text(screen, "The Test Frontier") and _has_text(screen, "Three missions"), "it shows the act's title and line")
 	t.check(screen.mission == "t01" and screen.cards.size() == 3, "its missions are cards, the first picked")
+	t.check(screen.progress_text() == "0 of 3 won", "the act's progress: nothing won yet (one act, so no act count)")
 	t.check(not screen.cards.t01.disabled and screen.cards.t02.disabled and screen.cards.t03.disabled, "only the first is open; the rest are locked")
 	t.check(_has_text(screen, "First Steps") and _has_text(screen, "Grist's scouts hold the yards"), "the picked mission's title and briefing show")
 	t.check(_has_text(screen, "Vell") and _has_text(screen, "Overclock") and _has_text(screen, "Rank 1"), "and its commander, rank and ability")
@@ -162,6 +163,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	screen = main.screen
 	t.check(screen is Campaign and screen.mission == "t03", "Campaign comes back on the mission")
+	t.check(screen.progress_text().begins_with("2 of 3 won"), "and counts the wins")
 	screen.select("t01")
 	screen.start_button.pressed.emit()
 	await t.get_tree().process_frame
@@ -185,6 +187,7 @@ func run(t) -> void:
 	t.check(not _has_button(game._end_card, "Next mission") and _has_button(game._end_card, "Campaign"), "the last mission ends with Campaign only")
 	t.check(_has_text(game._end_card, "rank 2"), "Vell's second mission won earns rank 2")
 	t.check(_has_text(game._end_card, "Campaign complete") and _has_text(game._end_card, "The frontier is quiet at last."), "the last mission's first win completes the campaign, with the epilogue")
+	t.check(not _has_text(game._end_card, "Act complete"), "the campaign's last mission isn't an act ending")
 	_press(game._end_card, "Campaign")
 	await t.get_tree().process_frame
 	t.check(main.screen is Campaign and _has_text(main.screen, "Rank 2"), "the campaign shows the new rank")

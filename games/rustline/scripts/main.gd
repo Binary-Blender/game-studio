@@ -12,7 +12,8 @@ extends Node
 ##   --demo-mission=ID      that battle is this campaign mission (else a skirmish)
 ##   --demo-size=SIZE       a skirmish on small|medium|large|outpost (else Outpost), with
 ##   --demo-style=STYLE     river|ridges|ruins|mixed, --demo-seed=N and
-##   --demo-difficulty=D    calm|standard|hard; the demo's top fives get sample scores
+##   --demo-difficulty=D    calm|standard|hard, --demo-theme=rust|city|frost and
+##   --demo-enemy=E         grist|sable|marrow; the demo's top fives get sample scores
 ##   --demo-screen=game|select|forecast|build|pause|briefing|settings|over|lost|live
 ##                          what to show (live: the AI plays both sides in real time);
 ##                          without --demo-play, "cover" shows the logo for the Arcade cover
@@ -189,8 +190,9 @@ func show_skirmish() -> void:
 
 
 ## A skirmish afresh (docs/skirmish.md): `settings` {"seed", "size" (or "outpost"), "style",
-## "difficulty", "commander"}; the map made from the seed (Outpost from its file), the
-## player's commander at the rank the campaign gave them, Grist at the difficulty's rank.
+## "difficulty", "commander", "theme", "enemy"}; the map made from the seed in the theme
+## (Outpost from its file, always rust), the player's commander at the rank the campaign
+## gave them, the enemy commander (Grist unless chosen) at the difficulty's rank.
 func start_skirmish(settings: Dictionary, brief := true) -> void:
 	skirmish_choices = settings.duplicate()
 	var commander := str(settings.get("commander", "vell"))
@@ -200,10 +202,12 @@ func start_skirmish(settings: Dictionary, brief := true) -> void:
 	var size := str(settings.get("size", "outpost"))
 	var outpost := not size in DB.SKIRMISH_SIZES or size == "outpost"
 	var kept := {"seed": 0 if outpost else int(settings.get("seed", 0)), "size": "outpost" if outpost else size,
-		"style": "" if outpost else str(settings.get("style", "mixed")), "difficulty": difficulty}
+		"style": "" if outpost else str(settings.get("style", "mixed")), "difficulty": difficulty,
+		"theme": "rust" if outpost else DB.skirmish_theme(settings.get("theme", "rust")),
+		"enemy": DB.skirmish_enemy(settings.get("enemy", "grist"))}
 	var rank: int = get_tree().root.get_node("Saves").rank(commander)
-	var options := {"commanders": [commander, "grist"], "ranks": [rank, int(DB.difficulty(difficulty).rank)], "skirmish": kept}
-	show_game({}, brief, DB.skirmish_map(int(kept.seed), str(kept.size), str(kept.style)), options)
+	var options := {"commanders": [commander, str(kept.enemy)], "ranks": [rank, int(DB.difficulty(difficulty).rank)], "skirmish": kept}
+	show_game({}, brief, DB.skirmish_map(int(kept.seed), str(kept.size), str(kept.style), str(kept.theme)), options)
 
 
 ## A campaign mission afresh: its map, `commander` at the rank they've earned, and the
@@ -280,17 +284,19 @@ func _swap(next: Control) -> void:
 ## --demo-size and friends: a skirmish's settings (Outpost without --demo-size).
 func _demo_skirmish(args: Dictionary) -> Dictionary:
 	var out := {"seed": int(float(args.get("seed", "1"))), "size": str(args.get("size", "outpost")),
-		"style": str(args.get("style", "mixed")), "difficulty": str(args.get("difficulty", "standard")), "commander": "vell"}
+		"style": str(args.get("style", "mixed")), "difficulty": str(args.get("difficulty", "standard")), "commander": "vell",
+		"theme": str(args.get("theme", "rust")), "enemy": str(args.get("enemy", "grist"))}
 	return out
 
 
 ## Sample scores in the demo's top five for `size`, so the end card's table has company.
 func _demo_scores(size: String) -> void:
 	var saves: Node = get_tree().root.get_node("Saves")
-	var samples := [[2150, 11, 2, "hard", "ridges"], [1480, 14, 4, "standard", "river"], [1215, 15, 5, "standard", "ruins"], [640, 19, 6, "calm", "mixed"]]
+	var samples := [[2150, 11, 2, "hard", "ridges", "frost", "marrow"], [1480, 14, 4, "standard", "river", "rust", "grist"], [1215, 15, 5, "standard", "ruins", "city", "sable"], [640, 19, 6, "calm", "mixed", "rust", "grist"]]
 	for s: Array in samples:
 		saves.record_skirmish(size, {"score": s[0], "rounds": s[1], "lost": s[2], "difficulty": s[3],
-			"style": "" if size == "outpost" else s[4], "seed": 1000 + int(s[0]), "commander": "vell", "date": "2026-11-20"})
+			"style": "" if size == "outpost" else s[4], "seed": 1000 + int(s[0]), "commander": "vell", "date": "2026-11-20",
+			"theme": "rust" if size == "outpost" else s[5], "enemy": s[6]})
 
 
 ## Reads --demo-* arguments; anything else (or malformed) is ignored.
@@ -305,6 +311,6 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			"play", "bench", "turn", "zoom", "won", "seed":
 				if value.is_valid_float():
 					out[key] = value
-			"screen", "text", "mission", "size", "style", "difficulty":
+			"screen", "text", "mission", "size", "style", "difficulty", "theme", "enemy":
 				out[key] = value
 	return out

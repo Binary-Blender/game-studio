@@ -83,3 +83,32 @@ new entry highlighted), then **Play again** (same settings, new seed), **Same ma
   the seed). tests/test_mapgen.gd pins one map's hash so a change is deliberate; bump it
   only knowing that. A skirmish save also keeps a fingerprint of its ground; if this
   version would make different ground from the seed, Continue isn't offered for it.
+
+## 0.8: theme and enemy choice
+- **Theme:** the skirmish screen offers **Frontier** (`rust`), **City** (`city`) and
+  **Frost** (`frost`). The theme only sets the map's `"theme"` key after generation (the
+  ground, its digest and the pinned hash don't change); the preview draws in it. Outpost
+  stays rust.
+- **Enemy:** **Grist**, **Sable** or **Marrow** (their abilities as in the campaign; ranks
+  by difficulty as now). Default Grist. Any of the three is always available.
+- Both are kept in `options.skirmish` (`"theme"`, `"enemy"`), so Continue, Same map, Play
+  again and Try again keep them; a save without them is rust against Grist. Remembered on
+  the screen with the other choices. Top-five entries record `"theme"` and `"enemy"`; the
+  score formula doesn't change (Marrow's Cold Forge makes her the hardest; that's the
+  player's choice).
+- The briefing names the enemy commander and their ability.
+
+## As built (0.8 notes)
+- The theme row sits under the map preview on the right (it changes the picture above
+  it) and hides for Outpost; the enemy commanders (portraits in red) and the difficulty
+  are two rows on the left, with the enemy's rank and ability in one line under them and
+  the difficulty's score factor at the end of its row. At 1280 × 720 the choices fit
+  without scrolling, with up to four commanders on one row (buttons 132 px); with large text the last line (the enemy's ability) scrolls.
+- The top-five column that showed the difficulty is now headed **Difficulty**; a row's
+  tooltip adds its theme and "vs" enemy.
+- The screen keeps the picked theme while Outpost is chosen (Back remembers it); an
+  Outpost battle itself plays and saves rust, so after one the screen comes back on
+  Frontier, as the style and seed come back from that battle's settings.
+- Unknown theme or enemy ids (and missing ones in older saves and score files) read as
+  rust and Grist (`DB.skirmish_theme()`, `DB.skirmish_enemy()`).
+- Demo: `--demo-theme=rust|city|frost`, `--demo-enemy=grist|sable|marrow`.

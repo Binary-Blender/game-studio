@@ -1,11 +1,13 @@
 extends RefCounted
 ## The skirmish, played with the mouse the way a player would (docs/skirmish.md): the
 ## title's Skirmish opens the skirmish screen; its choices (size, style, the seed typed or
-## rolled, a commander the campaign unlocked at their rank, the difficulty) and the map
-## drawn small; Start; the briefing; Continue remaking the map from the saved seed; a win's
-## score, its parts and the top five with the new entry; Same map (the identical map) and
-## Play again (a new seed); a loss (no score; Try again, New map); Outpost as the classic
-## map; a 0.4 save; Start asking before replacing a battle. Saves go to a test folder.
+## rolled, a commander the campaign unlocked at their rank, the enemy commander, the
+## difficulty, the theme) and the map drawn small; Start; the briefing; Continue remaking
+## the map from the saved seed; a win's score, its parts and the top five with the new
+## entry; Same map (the identical map) and Play again (a new seed); a loss (no score; Try
+## again, New map), each keeping the theme and enemy; Outpost as the classic map (rust, the
+## chosen enemy); a 0.4 save and a 0.7 one (rust against Grist); Start asking before
+## replacing a battle. Saves go to a test folder.
 
 const Main := preload("res://scripts/main.gd")
 const Game := preload("res://scripts/game.gd")
@@ -41,6 +43,8 @@ func run(t) -> void:
 	t.check(screen.size_buttons.keys() == ["small", "medium", "large", "outpost"] and screen.style_buttons.keys() == ["river", "ridges", "ruins", "mixed"], "it offers the sizes (and Outpost) and the styles")
 	t.check(screen.difficulty_buttons.keys() == ["calm", "standard", "hard"] and Screens._has_text(screen, "Standard"), "and Calm, Standard and Hard")
 	t.check(screen.commander_buttons.keys() == ["vell", "mira"], "the commanders are Vell and those the campaign unlocked (%s)" % [screen.commander_buttons.keys()])
+	t.check(screen.enemy_buttons.keys() == ["grist", "sable", "marrow"] and screen.enemy == "grist", "the enemy is Grist, Sable or Marrow, Grist to start")
+	t.check(screen.theme_buttons.keys() == ["rust", "city", "frost"] and screen.map_theme == "rust" and Screens._has_text(screen, "Frontier") and Screens._has_text(screen, "Frost"), "the theme is Frontier, City or Frost, Frontier to start")
 	t.check(screen.map_seed > 0 and Screens._has_text(screen, str(screen.map_seed)) and screen.new_map_button != null, "the seed shows, with New map")
 	t.check(screen.preview.battle != null and not screen.preview.interactive, "the map is drawn small, not to be played on")
 	t.check(Screens._has_text(screen, "No scores yet"), "no scores yet in the top five")
@@ -50,6 +54,8 @@ func run(t) -> void:
 	screen.style_buttons.ridges.pressed.emit()
 	screen.commander_buttons.mira.pressed.emit()
 	screen.difficulty_buttons.hard.pressed.emit()
+	screen.enemy_buttons.marrow.pressed.emit()
+	screen.theme_buttons.frost.pressed.emit()
 	var rolled: int = screen.map_seed
 	screen.new_map_button.pressed.emit()
 	t.check(screen.map_seed != rolled, "New map rolls another seed")
@@ -63,26 +69,30 @@ func run(t) -> void:
 	t.check(screen.preview.battle.width == 12, "a small map is 12 wide")
 	screen.seed_edit.text_changed.emit("0")
 	t.check(screen.map_seed == 4242, "a seed of 0 isn't taken (seeds start at 1)")
-	t.check(screen.settings() == {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard", "commander": "mira"}, "the screen holds the choices (%s)" % screen.settings())
-	t.check(Screens._has_text(screen, "Mira, rank 2") and Screens._has_text(screen, "at rank 2. Scores × 1.5"), "the commander's rank and the difficulty are explained")
+	t.check(screen.settings() == {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard", "commander": "mira", "theme": "frost", "enemy": "marrow"}, "the screen holds the choices (%s)" % screen.settings())
+	t.check(Screens._has_text(screen, "Mira, rank 2") and Screens._has_text(screen, "Marrow, rank 2. Cold Forge") and Screens._has_text(screen, "Scores × 1.5"), "the commander's rank, the enemy's ability and the difficulty are explained")
+	t.check(str(screen.preview.battle.map.theme) == "frost" and screen.preview.battle.commanders[1] == "marrow" and screen.preview.theme() == "frost", "the preview draws in the theme, against the enemy")
 	screen.size_buttons.outpost.pressed.emit()
-	t.check(not screen.style_buttons.river.is_visible_in_tree() and not screen.new_map_button.is_visible_in_tree(), "Outpost has no style or seed to choose")
-	t.check(screen.preview.battle.map.id == "outpost", "and its preview is the Outpost")
+	t.check(not screen.style_buttons.river.is_visible_in_tree() and not screen.new_map_button.is_visible_in_tree() and not screen.theme_buttons.frost.is_visible_in_tree(), "Outpost has no style, seed or theme to choose")
+	t.check(screen.preview.battle.map.id == "outpost" and screen.preview.theme() == "rust" and screen.settings().enemy == "marrow", "and its preview is the Outpost, rust, still against the chosen enemy")
 	screen.size_buttons.small.pressed.emit()
-	t.check(screen.style_buttons.ridges.is_visible_in_tree() and screen.map_seed == 4242 and screen.style == "ridges", "back to Small, the style and seed come back")
+	t.check(screen.style_buttons.ridges.is_visible_in_tree() and screen.map_seed == 4242 and screen.style == "ridges" and screen.map_theme == "frost", "back to Small, the style, seed and theme come back")
 
 	# Start: the battle on that map, the briefing.
 	screen.start_button.pressed.emit()
 	await t.get_tree().process_frame
 	var game: Game = main.screen
-	t.check(game is Game and game.battle.skirmish == {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard"}, "Start begins the skirmish with its settings (%s)" % [game.battle.skirmish])
-	t.check(game.battle.commanders == ["mira", "grist"] and game.battle.ranks == [2, 2], "the chosen commander at their campaign rank against Grist at Hard's rank 2")
+	t.check(game is Game and game.battle.skirmish == {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard", "theme": "frost", "enemy": "marrow"}, "Start begins the skirmish with its settings (%s)" % [game.battle.skirmish])
+	t.check(game.battle.commanders == ["mira", "marrow"] and game.battle.ranks == [2, 2], "the chosen commander at their campaign rank against Marrow at Hard's rank 2")
+	t.check(str(game.battle.map.theme) == "frost" and game.board.theme() == "frost", "on the map drawn in frost")
+	t.check(game.battle.ground == Battle.map_digest(expected), "whose ground is the seed's, whatever the theme")
 	t.check(is_equal_approx(game.enemy_ai.caution, 0.45), "Hard's AI caution")
 	t.check(game.battle.map.tiles == expected.tiles and game.battle.mission == "", "on the generated map")
 	var first_units := _starts(game.battle)
-	t.check(game._pause_card != null and Screens._has_text(game._pause_card, "Small ridges") and Screens._has_text(game._pause_card, "seed 4242") and Screens._has_text(game._pause_card, "Hard") and Screens._has_text(game._pause_card, "Destroy Grist"), "the briefing names the map, seed and difficulty above the goals")
+	t.check(game._pause_card != null and Screens._has_text(game._pause_card, "Small ridges") and Screens._has_text(game._pause_card, "seed 4242") and Screens._has_text(game._pause_card, "Hard") and Screens._has_text(game._pause_card, "Marrow"), "the briefing names the map, seed and difficulty above the goals")
+	t.check(Screens._has_text(game._pause_card, "Marrow's Cold Forge") and Screens._has_text(game._pause_card, "(Frost)"), "and the enemy commander's ability and the theme")
 	Screens._press(game._pause_card, "Begin")
-	t.check(saves.has_battle() and saves.data.battle.skirmish.size == "small" and int(saves.data.battle.skirmish.seed) == 4242, "the save keeps the skirmish's settings")
+	t.check(saves.has_battle() and saves.data.battle.skirmish.size == "small" and int(saves.data.battle.skirmish.seed) == 4242 and saves.data.battle.skirmish.theme == "frost" and saves.data.battle.skirmish.enemy == "marrow", "the save keeps the skirmish's settings, theme and enemy")
 	var real_digest: Variant = saves.data.battle.get("ground")
 	t.check(real_digest != null, "and a fingerprint of its ground")
 	saves.data.battle.ground = int(real_digest) + 1
@@ -102,6 +112,7 @@ func run(t) -> void:
 	game = main.screen
 	t.check(game.battle.map.tiles == expected.tiles and game.battle.heights.size() == expected.heights.size() and game.battle.round_number == round_before, "Continue remakes the same map from the seed")
 	t.check(game.battle.skirmish.difficulty == "hard" and is_equal_approx(game.enemy_ai.caution, 0.45) and game.battle.commanders[0] == "mira", "with its difficulty and commander")
+	t.check(str(game.battle.map.theme) == "frost" and game.battle.commanders[1] == "marrow" and game.skirmish_settings().theme == "frost" and game.skirmish_settings().enemy == "marrow", "in frost against Marrow")
 
 	# Win: the score, its parts, the top five.
 	_win(game)
@@ -110,6 +121,8 @@ func run(t) -> void:
 	t.check(Screens._has_text(game._end_card, "Score " + Style_thousands(int(score.score))) and Screens._has_text(game._end_card, "New best"), "the end card shows the score")
 	t.check(Screens._has_text(game._end_card, "Rounds %d (par 12)" % game.battle.round_number) and Screens._has_text(game._end_card, "Enemy destroyed") and Screens._has_text(game._end_card, "Units lost") and Screens._has_text(game._end_card, "Buildings held") and Screens._has_text(game._end_card, "× Hard (1.5)"), "and its parts")
 	t.check(Screens._has_text(game._end_card, "Top five: Small maps") and _gold_rows(game._end_card) == 1, "and the top five, the new entry picked out")
+	t.check(str(saves.top_scores("small")[0].theme) == "frost" and str(saves.top_scores("small")[0].enemy) == "marrow", "the entry records the theme and the enemy")
+	t.check(_tips(game._end_card).any(func(tip: String) -> bool: return tip.contains("Frost") and tip.contains("vs Marrow")), "and its row's tip names them")
 	t.check(Screens._has_button(game._end_card, "Play again") and Screens._has_button(game._end_card, "Same map") and Screens._has_button(game._end_card, "Title"), "then Play again, Same map, Title")
 	t.check(not saves.has_battle(), "the finished battle isn't kept to continue")
 
@@ -118,6 +131,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	game = main.screen
 	t.check(game.battle.skirmish.seed == 4242 and game.battle.map.tiles == expected.tiles and _starts(game.battle) == first_units and game.battle.round_number == 1, "Same map regenerates the identical map")
+	t.check(_themed(game, "frost", "marrow"), "Same map keeps the theme and enemy")
 	# A slower win places second.
 	game.battle.round_number = 30
 	_win(game)
@@ -131,6 +145,7 @@ func run(t) -> void:
 	var s: Dictionary = game.battle.skirmish
 	t.check(int(s.seed) != 4242 and s.size == "small" and s.style == "ridges" and s.difficulty == "hard" and game.battle.commanders[0] == "mira", "Play again keeps the choices with a new seed (%s)" % [s])
 	t.check(game._pause_card != null, "and opens with the briefing")
+	t.check(_themed(game, "frost", "marrow"), "Play again keeps the theme and enemy")
 	Screens._press(game._pause_card, "Begin")
 	var new_seed := int(s.seed)
 
@@ -144,6 +159,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	game = main.screen
 	t.check(int(game.battle.skirmish.seed) == new_seed and game.battle.round_number == 1, "Try again is the same map")
+	t.check(_themed(game, "frost", "marrow"), "Try again keeps the theme and enemy")
 	game.battle._finish(1, "hq")
 	game._after_change()
 	game._show_end()
@@ -151,6 +167,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	game = main.screen
 	t.check(int(game.battle.skirmish.seed) != new_seed and game.battle.skirmish.size == "small", "New map is another seed")
+	t.check(_themed(game, "frost", "marrow"), "New map keeps the theme and enemy")
 	Screens._press(game._pause_card, "Begin")
 
 	# Back on the skirmish screen: the choices as left; Start asks before replacing a battle.
@@ -160,6 +177,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	screen = main.screen
 	t.check(screen.size_id == "small" and screen.style == "ridges" and screen.commander == "mira" and screen.difficulty == "hard", "the skirmish screen keeps the last choices")
+	t.check(screen.map_theme == "frost" and screen.enemy == "marrow" and screen.preview.theme() == "frost", "the theme and enemy too")
 	t.check(Screens._has_text(screen, "Top five: Small maps") and _rows(screen) == 2, "and shows Small's top five")
 	screen.size_buttons.outpost.pressed.emit()
 	screen.difficulty_buttons.calm.pressed.emit()
@@ -171,7 +189,8 @@ func run(t) -> void:
 	game = main.screen
 
 	# Outpost: the classic map, its own top five.
-	t.check(game.battle.map.id == "outpost" and game.battle.skirmish.size == "outpost" and game.battle.ranks[1] == 1 and is_equal_approx(game.enemy_ai.caution, 0.8), "Outpost at Calm: the map from its file, Grist at rank 1, a careful AI")
+	t.check(game.battle.map.id == "outpost" and game.battle.skirmish.size == "outpost" and game.battle.ranks[1] == 1 and is_equal_approx(game.enemy_ai.caution, 0.8), "Outpost at Calm: the map from its file, the enemy at rank 1, a careful AI")
+	t.check(_themed(game, "rust", "marrow") and game.board.theme() == "rust", "Outpost stays rust; the chosen enemy still leads")
 	_win(game)
 	t.check(int(game.result.rank) == 1 and saves.top_scores("outpost").size() == 1 and saves.top_scores("small").size() == 2, "Outpost keeps its own top five")
 	t.check(Screens._has_button(game._end_card, "Play again") and not Screens._has_button(game._end_card, "Same map"), "Outpost's one map needs no Same map")
@@ -179,6 +198,26 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	game = main.screen
 	t.check(game.battle.map.id == "outpost" and game.battle.round_number == 1, "Play again replays the Outpost")
+	t.check(_themed(game, "rust", "marrow"), "still rust against Marrow")
+
+	# A 0.7 save (settings without a theme or enemy) continues as rust against Grist.
+	var seventh := Battle.new()
+	var seventh_settings := {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "standard"}
+	seventh.setup(DB.skirmish_map(4242, "small", "ridges"), DB.rules(), {"commanders": ["vell", "grist"], "skirmish": seventh_settings})
+	saves.save_battle(seventh)
+	saves.load_saves()
+	t.check(saves.has_battle(), "a 0.7 skirmish save loads")
+	game.finished.emit("title")
+	await t.get_tree().process_frame
+	main.screen.continue_button.pressed.emit()
+	await t.get_tree().process_frame
+	game = main.screen
+	t.check(game.battle.map.tiles == expected.tiles and str(game.battle.map.theme) == "rust" and game.battle.commanders[1] == "grist", "and continues on its map, rust, against Grist")
+	t.check(game.skirmish_settings().theme == "rust" and game.skirmish_settings().enemy == "grist", "its settings read as rust against Grist")
+	game.finished.emit("restart")
+	await t.get_tree().process_frame
+	game = main.screen
+	t.check(_themed(game, "rust", "grist") and game.battle.skirmish.seed == 4242, "Try again on it stays rust against Grist")
 
 	# A 0.4 save (no skirmish settings) continues as Outpost at Standard.
 	var old := Battle.new()
@@ -195,6 +234,7 @@ func run(t) -> void:
 	await t.get_tree().process_frame
 	game = main.screen
 	t.check(game.battle.map.id == "outpost" and game.battle.skirmish == Game.CLASSIC and is_equal_approx(game.enemy_ai.caution, 0.6), "and continues as Outpost at Standard")
+	t.check(game.battle.commanders[1] == "grist" and game.skirmish_settings().theme == "rust" and game.skirmish_settings().enemy == "grist", "rust, against Grist")
 
 	# Back.
 	game.finished.emit("title")
@@ -206,7 +246,7 @@ func run(t) -> void:
 	t.check(main.screen is Title, "Back returns to the title")
 
 	# Demo arguments.
-	t.check(Main.parse_args(PackedStringArray(["--demo-screen=skirmish", "--demo-size=large", "--demo-style=ruins", "--demo-seed=77", "--demo-difficulty=hard", "--demo-seed=x"])) == {"screen": "skirmish", "size": "large", "style": "ruins", "seed": "77", "difficulty": "hard"}, "skirmish demo arguments parse")
+	t.check(Main.parse_args(PackedStringArray(["--demo-screen=skirmish", "--demo-size=large", "--demo-style=ruins", "--demo-seed=77", "--demo-difficulty=hard", "--demo-seed=x", "--demo-theme=frost", "--demo-enemy=marrow"])) == {"screen": "skirmish", "size": "large", "style": "ruins", "seed": "77", "difficulty": "hard", "theme": "frost", "enemy": "marrow"}, "skirmish demo arguments parse")
 
 	main.queue_free()
 	await t.get_tree().process_frame
@@ -230,6 +270,17 @@ static func _win(game: Game) -> void:
 	game.battle._finish(0, "commander")
 	game._after_change()
 	game._show_end()
+
+
+## The battle's map is drawn in `theme`, against `enemy`, and its settings say so.
+static func _themed(game: Game, theme: String, enemy: String) -> bool:
+	return str(game.battle.map.get("theme", "rust")) == theme and game.battle.commanders[1] == enemy \
+		and str(game.battle.skirmish.get("theme", "")) == theme and str(game.battle.skirmish.get("enemy", "")) == enemy
+
+
+## Every tooltip under `root`.
+static func _tips(root: Node) -> Array:
+	return root.find_children("*", "Control", true, false).map(func(c: Node) -> String: return (c as Control).tooltip_text)
 
 
 ## Where every unit starts: [type, side, cell].

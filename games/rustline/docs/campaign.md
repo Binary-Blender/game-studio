@@ -86,13 +86,15 @@ same grade, fewer rounds (then fewer losses) quietly replaces the record.
 ## Screens
 - **Title:** Continue (a battle in progress, as now), **Campaign**, **Skirmish** (its own screen
   since 0.5, docs/skirmish.md), Settings, Fullscreen, Quit.
-- **Campaign:** the act's title and line; its missions in order as cards (locked, open,
+- **Campaign:** the act's title and line (and, since 0.8, "Act 2 of 3" and the act's
+  wins and S grades at the right); its missions in order as cards (locked, open,
   or won with the best grade and rounds); picking an open or won mission shows its title
   and briefing, the commander (or a choice of the unlocked ones, with portraits, rank and
   ability), and **Start**. Back to the title.
 - **Battle:** the briefing card shows the mission's title and briefing above the goals.
 - **End card:** a won mission shows the grade (and "New best" when it is), anything
-  unlocked or a rank gained, and **Next mission** (if there is one) and **Campaign**. A
+  unlocked or a rank gained, "Act complete" with the next act's title and line after an
+  act's last mission (0.8; not after the campaign's last, which has its epilogue), and **Next mission** (if there is one) and **Campaign**. A
   lost one offers **Try again** and **Campaign**. (Skirmish has its own end card, docs/skirmish.md.)
 
 ## Act one: The Rust Frontier

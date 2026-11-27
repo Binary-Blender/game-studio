@@ -29,6 +29,7 @@ var commander_buttons := {}
 var _board: Board
 var _act_title: Label
 var _act_about: Label
+var _act_progress: Label
 var _act_prev: Button
 var _act_next: Button
 var _list: VBoxContainer
@@ -87,6 +88,11 @@ func _ready() -> void:
 	_act_about = Style.label("", 20, Style.MUTED)
 	_act_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	titles.add_child(_act_about)
+	# The act's place and how far the player has got in it.
+	_act_progress = Style.label("", 18, Style.MUTED)
+	_act_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_act_progress.size_flags_vertical = SIZE_SHRINK_CENTER
+	header.add_child(_act_progress)
 	_act_next = Style.button("›", Vector2(48, 48), 26)
 	_act_next.tooltip_text = "The next act"
 	_act_next.pressed.connect(func() -> void: show_act(act + 1))
@@ -211,6 +217,26 @@ func start_pressed() -> void:
 	start_requested.emit(mission, commander)
 
 
+## "Act 2 of 3" with the act's wins and S grades ("3 of 5 won · 2 at S"), or "" without acts.
+func progress_text() -> String:
+	var acts: Array = DB.campaign().acts
+	if acts.is_empty():
+		return ""
+	var missions: Array = acts[act].get("missions", [])
+	var won := 0
+	var top := 0
+	for m: Dictionary in missions:
+		if _saves().is_won(str(m.id)):
+			won += 1
+			if str(_saves().best(str(m.id)).get("grade", "")) == "S":
+				top += 1
+	var lines := "Act %d of %d" % [act + 1, acts.size()] if acts.size() > 1 else ""
+	var tally := "%d of %d won" % [won, missions.size()]
+	if top > 0:
+		tally += "  ·  %d at S" % top
+	return (lines + "\n" + tally) if lines != "" else tally
+
+
 func _refresh() -> void:
 	var acts: Array = DB.campaign().acts
 	_act_prev.visible = acts.size() > 1
@@ -223,6 +249,7 @@ func _refresh() -> void:
 	else:
 		_act_title.text = str(acts[act].get("title", ""))
 		_act_about.text = str(acts[act].get("about", ""))
+	_act_progress.text = progress_text()
 	_build_cards()
 	_build_detail()
 	_label_start()

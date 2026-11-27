@@ -3,7 +3,8 @@ extends RefCounted
 ## back to the backup and is set aside (never deleted), and a finished battle isn't kept to
 ## continue. Campaign progress: grades (the best kept), missions opening in order, unlocks,
 ## ranks after every two missions won, and damaged files. A skirmish's settings in the
-## battle save; the skirmish score and the top fives (best first, the place returned,
+## battle save (0.8's theme and enemy, the ground the same in every theme); the skirmish
+## score and the top fives (best first, the place returned, theme and enemy recorded,
 ## damaged files).
 
 const Battle := preload("res://scripts/rules/battle.gd")
@@ -97,6 +98,22 @@ func run(t) -> void:
 	t.check(not Battle.valid_save(bad), "nor a skirmish that isn't a dictionary")
 	bad.skirmish = {}
 	t.check(not Battle.valid_save(bad), "nor a generated map without the settings to remake it")
+	# 0.8: the theme and the enemy ride in the settings; the theme leaves the ground alone.
+	var rust := DB.skirmish_map(4242, "small", "ridges")
+	var frost := DB.skirmish_map(4242, "small", "ridges", "frost")
+	var city := DB.skirmish_map(4242, "small", "ridges", "city")
+	t.check(str(rust.theme) == "rust" and str(frost.theme) == "frost" and str(city.theme) == "city", "a skirmish map takes its theme")
+	t.check(Battle.map_digest(rust) == Battle.map_digest(frost) and Battle.map_digest(rust) == Battle.map_digest(city) and frost.tiles == rust.tiles and frost.heights == rust.heights and frost.buildings == rust.buildings and frost.units == rust.units, "the ground, its digest and the armies are the same in every theme")
+	t.check(str(DB.skirmish_map(4242, "small", "ridges", "lava").theme) == "rust", "an unknown theme draws rust")
+	t.check(str(DB.skirmish_map(0, "outpost", "", "frost").get("theme", "rust")) == "rust" and not DB.map("outpost").has("theme"), "Outpost stays rust (its cached map untouched)")
+	var themed := Battle.new()
+	var themed_settings := {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "standard", "theme": "frost", "enemy": "marrow"}
+	themed.setup(frost, DB.rules(), {"commanders": ["vell", "marrow"], "skirmish": themed_settings})
+	saves.save_battle(themed)
+	saves.load_saves()
+	t.check(saves.has_battle() and str(saves.data.battle.skirmish.theme) == "frost" and str(saves.data.battle.skirmish.enemy) == "marrow" and int(saves.data.battle.skirmish.seed) == 4242 and saves.data.battle.commanders[1] == "marrow", "a frost skirmish against Marrow saves its theme and enemy")
+	t.check(saves._ground_unchanged(saves.data.battle), "and its ground matches the seed's (themes don't move it)")
+	t.check(Battle.valid_save(saves.data.battle), "and is a valid save")
 	_clean()
 	saves.path = real_path
 	saves.load_saves()
@@ -140,6 +157,12 @@ func _scores(t, saves: Node) -> void:
 	var raw := JSON.parse_string(FileAccess.get_file_as_string(SKIRMISH_PATH)) as Dictionary
 	var e: Dictionary = raw.top.small[0]
 	t.check(int(raw.version) == 1 and raw.top is Dictionary and e.has_all(["score", "rounds", "lost", "difficulty", "style", "seed", "commander", "date"]), "the file is the contract's shape")
+	# 0.8: entries record the theme and the enemy; older ones read as rust against Grist.
+	saves.record_skirmish("medium", {"score": 1700, "rounds": 12, "lost": 1, "difficulty": "hard", "style": "ruins", "seed": 77, "commander": "vell", "theme": "frost", "enemy": "marrow"})
+	saves.load_scores()
+	var themed_entry: Dictionary = saves.top_scores("medium")[0]
+	t.check(str(themed_entry.theme) == "frost" and str(themed_entry.enemy) == "marrow", "an entry keeps its theme and enemy through the file (%s)" % [themed_entry])
+	t.check(str(saves.top_scores("small")[0].theme) == "rust" and str(saves.top_scores("small")[0].enemy) == "grist", "an entry without them reads as rust against Grist")
 	# Damaged: the backup loads, the damaged file is set aside.
 	var file := FileAccess.open(SKIRMISH_PATH, FileAccess.WRITE)
 	file.store_string("{\"version\": 1, \"top\": {")

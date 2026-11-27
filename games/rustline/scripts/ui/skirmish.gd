@@ -2,11 +2,12 @@ extends Control
 ## The skirmish screen (docs/skirmish.md): one battle against the AI on a map made from a
 ## seed, for a score. The choices on the left (the map's size, or the classic Outpost; its
 ## style; the seed, with New map and an optional typed one; the commander, from those the
-## campaign has unlocked; the enemy's difficulty), the map drawn small on the right with
-## that size's top five scores, and Back and Start below. Start asks once before replacing
-## a battle in progress.
+## campaign has unlocked; the enemy commander, Grist, Sable or Marrow; the difficulty), the
+## map drawn small on the right with its theme (Frontier, City, Frost) under it and that
+## size's top five scores, and Back and Start below. Start asks once before replacing a
+## battle in progress.
 
-## Start pressed: {"seed", "size", "style", "difficulty", "commander"}.
+## Start pressed: {"seed", "size", "style", "difficulty", "commander", "theme", "enemy"}.
 signal start_requested(settings: Dictionary)
 signal back_requested
 
@@ -18,6 +19,11 @@ const Style := preload("res://scripts/ui/style.gd")
 
 ## The highest seed New map rolls (any whole number typed works).
 const MAX_SEED := 99999
+const THEME_ABOUT := {
+	"rust": "The frontier: rust-red dirt and scrub",
+	"city": "A ruined city: concrete and asphalt",
+	"frost": "The frozen north: snow and ice",
+}
 const STYLE_ABOUT := {
 	"river": "A river across the middle, crossed by bridges.",
 	"ridges": "Ridge lines with passes and ramps.",
@@ -26,12 +32,15 @@ const STYLE_ABOUT := {
 }
 
 ## The choices: a size from DB.SKIRMISH_SIZES ("outpost" the classic map), a style from
-## DB.SKIRMISH_STYLES, the seed, the player's commander, a difficulty.
+## DB.SKIRMISH_STYLES, the seed, the player's commander, a difficulty, the map's theme
+## from DB.SKIRMISH_THEMES (Outpost is always rust) and the enemy from DB.SKIRMISH_ENEMIES.
 var size_id := "medium"
 var style := "river"
 var map_seed := 0
 var commander := "vell"
 var difficulty := "standard"
+var map_theme := "rust"
+var enemy := "grist"
 
 var start_button: Button
 var back_button: Button
@@ -42,6 +51,8 @@ var size_buttons := {}
 var style_buttons := {}
 var commander_buttons := {}
 var difficulty_buttons := {}
+var theme_buttons := {}
+var enemy_buttons := {}
 ## The map drawn small (non-interactive).
 var preview: Board
 
@@ -52,8 +63,10 @@ var _seed_label: Label
 var _style_parts: Array = []
 var _seed_parts: Array = []
 var _outpost_parts: Array = []
+var _theme_row: Control
 var _commander_about: Label
-var _difficulty_about: Label
+var _enemy_about: Label
+var _factor_label: Label
 var _top_title: Label
 var _top_box: VBoxContainer
 var _note: Label
@@ -113,7 +126,7 @@ func _ready() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)
-	grid.add_theme_constant_override("v_separation", 12)
+	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.add_child(grid)
 
@@ -156,29 +169,30 @@ func _ready() -> void:
 
 	var leaders := _row(grid, "Commander")
 	for id: String in choices:
-		var c := DB.commander(id)
-		var b := _choice(leaders, str(c.get("name", id)), "%s: %s" % [str(c.get("ability_name", "")), str(c.get("about", ""))])
-		b.custom_minimum_size.x = 150
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		var icon := portrait(id)
-		if icon != null:
-			b.icon = icon
-			b.expand_icon = true
-			b.add_theme_constant_override("icon_max_width", 40)
+		var b := _leader(leaders, id, 0)
 		b.pressed.connect(choose_commander.bind(id))
 		commander_buttons[id] = b
 	grid.add_child(Control.new())
 	_commander_about = _paragraph("", 18, Style.MUTED)
 	grid.add_child(_commander_about)
 
-	var enemies := _row(grid, "Enemy")
+	# The enemy: who leads them (their own ability) and how hard they play.
+	var foes := _row(grid, "Enemy")
+	for id: String in DB.SKIRMISH_ENEMIES:
+		var b := _leader(foes, id, 1)
+		b.pressed.connect(choose_enemy.bind(id))
+		enemy_buttons[id] = b
+	var levels := _row(grid, "Difficulty")
 	for id: String in DB.DIFFICULTIES:
-		var b := _choice(enemies, str(DB.difficulty(id).name), _difficulty_text(id))
+		var b := _choice(levels, str(DB.difficulty(id).name), _difficulty_text(id))
 		b.pressed.connect(choose_difficulty.bind(id))
 		difficulty_buttons[id] = b
+	_factor_label = Style.label("", 18, Style.MUTED)
+	_factor_label.size_flags_vertical = SIZE_SHRINK_CENTER
+	levels.add_child(_factor_label)
 	grid.add_child(Control.new())
-	_difficulty_about = _paragraph("", 18, Style.MUTED)
-	grid.add_child(_difficulty_about)
+	_enemy_about = _paragraph("", 18, Style.MUTED)
+	grid.add_child(_enemy_about)
 
 	# The map, small, and the size's top five.
 	var right := VBoxContainer.new()
@@ -200,6 +214,21 @@ func _ready() -> void:
 	preview.mouse_filter = MOUSE_FILTER_IGNORE
 	_preview_frame.add_child(preview)
 	_preview_frame.resized.connect(_fit_preview)
+	# The map's look, under the map it changes (Outpost has one look).
+	var themes := HBoxContainer.new()
+	themes.add_theme_constant_override("separation", 8)
+	right.add_child(themes)
+	_theme_row = themes
+	var theme_label := Style.label("Theme", 20, Style.GOLD, true)
+	theme_label.size_flags_vertical = SIZE_SHRINK_CENTER
+	theme_label.custom_minimum_size.x = 70 * Style.text_scale()
+	themes.add_child(theme_label)
+	for id: String in DB.SKIRMISH_THEMES:
+		var b := _choice(themes, str(DB.THEME_NAMES[id]), str(THEME_ABOUT.get(id, "")))
+		b.custom_minimum_size = Vector2(0, 48)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.pressed.connect(choose_theme.bind(id))
+		theme_buttons[id] = b
 	var scores := Style.panel(Color(Style.PANEL, 0.94), 12, 14)
 	right.add_child(scores)
 	var score_column := VBoxContainer.new()
@@ -247,7 +276,7 @@ func _commanders() -> Array:
 func settings() -> Dictionary:
 	var outpost := size_id == "outpost"
 	return {"seed": 0 if outpost else map_seed, "size": size_id, "style": "" if outpost else style,
-		"difficulty": difficulty, "commander": commander}
+		"difficulty": difficulty, "commander": commander, "theme": map_theme, "enemy": enemy}
 
 
 ## Sets the choices from earlier ones (before or after the screen is shown).
@@ -260,6 +289,11 @@ func configure(given: Dictionary) -> void:
 		difficulty = str(given.difficulty)
 	if int(given.get("seed", 0)) > 0:
 		map_seed = int(given.seed)
+	# The theme picked for generated maps stays while Outpost is chosen (it plays rust).
+	if str(given.get("theme", "")) in DB.SKIRMISH_THEMES:
+		map_theme = str(given.theme)
+	if str(given.get("enemy", "")) in DB.SKIRMISH_ENEMIES:
+		enemy = str(given.enemy)
 	if given.has("commander"):
 		commander = str(given.commander)
 	if is_node_ready():
@@ -283,6 +317,18 @@ func choose_style(id: String) -> void:
 func choose_commander(id: String) -> void:
 	if id in _commanders():
 		commander = id
+		_refresh()
+
+
+func choose_theme(id: String) -> void:
+	if id in DB.SKIRMISH_THEMES and size_id != "outpost":
+		map_theme = id
+		_refresh()
+
+
+func choose_enemy(id: String) -> void:
+	if id in DB.SKIRMISH_ENEMIES:
+		enemy = id
 		_refresh()
 
 
@@ -330,14 +376,22 @@ func _refresh() -> void:
 		_mark(commander_buttons[id], id == commander)
 	for id: String in difficulty_buttons:
 		_mark(difficulty_buttons[id], id == difficulty)
-	for part: Control in _style_parts + _seed_parts:
+	for id: String in theme_buttons:
+		_mark(theme_buttons[id], id == map_theme)
+	for id: String in enemy_buttons:
+		_mark(enemy_buttons[id], id == enemy)
+	for part: Control in _style_parts + _seed_parts + [_theme_row]:
 		part.visible = not outpost
 	for part: Control in _outpost_parts:
 		part.visible = outpost
 	_seed_label.text = str(map_seed)
 	var c := DB.commander(commander)
 	_commander_about.text = "%s, rank %d. %s: %s" % [str(c.get("name", commander)), _saves().rank(commander), str(c.get("ability_name", "")), str(c.get("about", ""))]
-	_difficulty_about.text = _difficulty_text(difficulty)
+	var e := DB.commander(enemy)
+	_enemy_about.text = "%s, rank %d. %s: %s" % [str(e.get("name", enemy)), int(DB.difficulty(difficulty).rank), str(e.get("ability_name", "")), str(e.get("about", ""))]
+	_factor_label.text = "  Scores × %s" % str(DB.difficulty(difficulty).factor)
+	for id: String in difficulty_buttons:
+		difficulty_buttons[id].tooltip_text = _difficulty_text(id, str(e.get("name", enemy)))
 	_top_title.text = "Top five: %s" % ("Outpost" if outpost else size_id.capitalize() + " maps")
 	for child in _top_box.get_children():
 		child.queue_free()
@@ -371,12 +425,12 @@ func _label_start() -> void:
 ## The chosen map, drawn small, with the chosen commander.
 func _show_preview() -> void:
 	var s := settings()
-	var key := "%s|%s|%d|%s" % [s.size, s.style, int(s.seed), commander]
+	var key := "%s|%s|%d|%s|%s|%s" % [s.size, s.style, int(s.seed), commander, s.theme, s.enemy]
 	if key == _preview_key:
 		return
 	_preview_key = key
 	var b := Battle.new()
-	b.setup(DB.skirmish_map(int(s.seed), str(s.size), str(s.style)), DB.rules(), {"commanders": [commander, "grist"]})
+	b.setup(DB.skirmish_map(int(s.seed), str(s.size), str(s.style), str(s.theme)), DB.rules(), {"commanders": [commander, str(s.enemy)]})
 	preview.battle = b
 	preview.reset_battle()
 	_fit_preview()
@@ -407,6 +461,21 @@ func _choice(row: Control, text: String, tip: String) -> Button:
 	return b
 
 
+## A commander's choice button, with their portrait in `side`'s colours.
+func _leader(row: Control, id: String, side: int) -> Button:
+	var c := DB.commander(id)
+	var b := _choice(row, str(c.get("name", id)), "%s: %s" % [str(c.get("ability_name", "")), str(c.get("about", ""))])
+	# Four commanders fit on one row at 1280 x 720 (all of the campaign's unlocked).
+	b.custom_minimum_size.x = 132
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var icon := portrait(id, side)
+	if icon != null:
+		b.icon = icon
+		b.expand_icon = true
+		b.add_theme_constant_override("icon_max_width", 40)
+	return b
+
+
 func _paragraph(text: String, size: int, colour: Color) -> Label:
 	var l := Style.label(text, size, colour)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -422,20 +491,27 @@ static func _size_tip(id: String) -> String:
 	return "%d × %d, par %d rounds" % [dims, dims, int(DB.SKIRMISH_PAR[id])]
 
 
-static func _difficulty_text(id: String) -> String:
+## "Grist holds back, at rank 1. Scores × 0.6.": a difficulty for the enemy `who`.
+static func _difficulty_text(id: String, who := "Grist") -> String:
+	return "%s %s." % [who, _difficulty_how(id)]
+
+
+## "holds back, at rank 1. Scores × 0.6" (without the full stop).
+static func _difficulty_how(id: String) -> String:
 	var d := DB.difficulty(id)
-	var how: String = {"calm": "Grist holds back", "standard": "Grist fights as in the campaign", "hard": "Grist presses hard"}.get(id, "")
-	return "%s, at rank %d. Scores × %s." % [how, int(d.rank), str(d.factor)]
+	var how: String = {"calm": "holds back", "standard": "fights as in the campaign", "hard": "presses hard"}.get(id, "")
+	return "%s, at rank %d. Scores × %s" % [how, int(d.rank), str(d.factor)]
 
 
-## A commander's portrait: their own robot, else the plain commander (null without art).
-static func portrait(id: String) -> Texture2D:
-	var icon := Art.unit_icon("commander_" + id, 0)
-	return icon if icon != null else Art.unit_icon("commander", 0)
+## A commander's portrait in `side`'s colours: their own robot, else the plain commander
+## (null without art).
+static func portrait(id: String, side := 0) -> Texture2D:
+	var icon := Art.unit_icon("commander_" + id, side)
+	return icon if icon != null else Art.unit_icon("commander", side)
 
 
-## A top-five table: place, score, rounds, enemy, map style (hover a row for its seed,
-## commander and date); row `highlight` (1-5, 0 for none) picked out in gold. Also on the
+## A top-five table: place, score, rounds, difficulty, map style (hover a row for its
+## seed, theme, enemy commander, commander and date); row `highlight` (1-5, 0 for none) picked out in gold. Also on the
 ## end card.
 static func top_table(entries: Array, highlight := 0) -> VBoxContainer:
 	var box := VBoxContainer.new()
@@ -444,12 +520,13 @@ static func top_table(entries: Array, highlight := 0) -> VBoxContainer:
 		box.add_child(Style.label("No scores yet: win one to set the first.", 18, Style.MUTED))
 		return box
 	var widths := [30, 78, 86, 106, 80]
-	box.add_child(_table_row(["", "Score", "Rounds", "Enemy", "Map"], widths, Style.MUTED, false, ""))
+	box.add_child(_table_row(["", "Score", "Rounds", "Difficulty", "Map"], widths, Style.MUTED, false, ""))
 	for i in entries.size():
 		var e: Dictionary = entries[i]
 		var map := str(e.get("style", "")).capitalize() if str(e.get("style", "")) != "" else "Outpost"
 		var who := str(DB.commander(str(e.get("commander", ""))).get("name", e.get("commander", "")))
-		var tip := "Seed %d  ·  %s  ·  %s" % [int(e.get("seed", 0)), who, str(e.get("date", ""))] if str(e.get("style", "")) != "" else "%s  ·  %s" % [who, str(e.get("date", ""))]
+		var foe := "vs " + str(DB.commander(DB.skirmish_enemy(e.get("enemy", "grist"))).get("name", "Grist"))
+		var tip := "Seed %d  ·  %s  ·  %s  ·  %s  ·  %s" % [int(e.get("seed", 0)), str(DB.THEME_NAMES[DB.skirmish_theme(e.get("theme", "rust"))]), who, foe, str(e.get("date", ""))] if str(e.get("style", "")) != "" else "%s  ·  %s  ·  %s" % [who, foe, str(e.get("date", ""))]
 		var cells := ["%d" % (i + 1), Style.thousands(int(e.score)), str(int(e.get("rounds", 0))), str(DB.difficulty(str(e.get("difficulty", ""))).name), map]
 		box.add_child(_table_row(cells, widths, Style.GOLD if i + 1 == highlight else Style.TEXT, i + 1 == highlight, tip))
 	return box

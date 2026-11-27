@@ -290,7 +290,8 @@ func _read_scores(file_path: String) -> Variant:
 				return null
 			clean.append({"score": int(e.score), "rounds": int(e.get("rounds", 0)), "lost": int(e.get("lost", 0)),
 				"difficulty": str(e.get("difficulty", "standard")), "style": str(e.get("style", "")),
-				"seed": int(e.get("seed", 0)), "commander": str(e.get("commander", "")), "date": str(e.get("date", ""))})
+				"seed": int(e.get("seed", 0)), "commander": str(e.get("commander", "")), "date": str(e.get("date", "")),
+				"theme": DB.skirmish_theme(e.get("theme", "rust")), "enemy": DB.skirmish_enemy(e.get("enemy", "grist"))})
 		clean.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.score) > int(b.score))
 		out.top[key] = clean.slice(0, TOP)
 	return out
@@ -313,7 +314,8 @@ func top_scores(key: String) -> Array:
 
 
 ## Records a won skirmish's `entry` ({score, rounds, lost, difficulty, style, seed,
-## commander}; the date is today's) under `key`; returns its place, 1-5, or 0 when it
+## commander, theme, enemy}; the date is today's; an entry from before 0.8 reads as rust
+## against Grist) under `key`; returns its place, 1-5, or 0 when it
 ## didn't make the top five. An equal score goes below the ones already there.
 func record_skirmish(key: String, entry: Dictionary) -> int:
 	var e := entry.duplicate()

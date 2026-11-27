@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.8.0
+
+Skirmish variety and campaign polish.
+- **Skirmish themes**: fight on the Frontier, in the City or in the Frost; the map is
+  the same for a seed, only the look changes.
+- **Choose your enemy** in skirmish: Grist (Scrap Rush), Sable (Iron Veil) or Marrow
+  (Cold Forge). The briefing names their ability; the top five remembers both choices.
+- **Act complete**: finishing an act says so on the end card, with a look at the next.
+- The campaign screen shows which act you're in and how many of its missions you've won
+  (and how many at grade S).
+- Snow now falls only over the battlefield, and the flakes show against the snow.
+
 ## 0.7.0
 
 Act three: The Frozen Scrapyard, and the campaign's end.

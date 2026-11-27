@@ -1215,7 +1215,28 @@ func _draw_snowfall() -> void:
 			_flakes[i] = Vector4(_rand(h, 1), _rand(h, 2), _rand(h, 3), _rand(h, 4) * TAU)
 	var t := _time
 	var tall := area.y + 20.0
+	# Only over the board (its outline a little wider and taller), not the empty table
+	# around it, where still white dots read as stars.
+	# The corner tiles' middles at height 0, pushed out to the board's true corners: the
+	# back one up past the tallest blocks, the front one down past the front faces.
+	var last := Vector2i(battle.width - 1, battle.height - 1)
+	var outline := PackedVector2Array()
+	for corner: Vector2i in [Vector2i.ZERO, Vector2i(last.x, 0), last, Vector2i(0, last.y)]:
+		outline.append(cell_top(corner) + Vector2(0, float(battle.level(corner)) * lift()))
+	var middle := (outline[0] + outline[2]) / 2.0
+	for i in 4:
+		var d := outline[i] - middle
+		if absf(d.x) > absf(d.y) * 2.0:
+			outline[i].x += signf(d.x) * half
+		elif d.y < 0.0:
+			outline[i].y -= half * 0.5 + 3.0 * lift()
+		else:
+			outline[i].y += half * 0.5 + half * 0.6
 	for f: Vector4 in _flakes:
 		var y := fposmod(f.y * tall + t * (16.0 + 24.0 * f.z), tall) - 10.0
 		var x := fposmod(f.x * area.x + t * 6.0 + sin(t * 0.8 + f.w) * 10.0, area.x)
-		_cv.draw_circle(Vector2(x, y), 1.1 + 1.5 * f.z, Color(1, 1, 1, 0.5 + 0.35 * f.z))
+		if Geometry2D.is_point_in_polygon(Vector2(x, y), outline):
+			# A faint blue-grey edge, so a flake shows over white snow as well as dark water.
+			var r := 1.1 + 1.5 * f.z
+			_cv.draw_circle(Vector2(x, y), r + 1.0, Color(0.42, 0.5, 0.6, 0.35 + 0.2 * f.z))
+			_cv.draw_circle(Vector2(x, y), r, Color(1, 1, 1, 0.6 + 0.3 * f.z))

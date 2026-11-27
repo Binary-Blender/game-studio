@@ -14,6 +14,11 @@ const SKIRMISH_SIZES := ["small", "medium", "large", "outpost"]
 const SKIRMISH_PAR := {"small": 12, "medium": 16, "large": 20, "outpost": 14}
 const SKIRMISH_DIMS := {"small": 12, "medium": 16, "large": 20, "outpost": 14}
 const SKIRMISH_STYLES := ["river", "ridges", "ruins", "mixed"]
+## The skirmish's themes (the map's "theme" key; the ground is the same in each) with the
+## names the screen shows, and the enemy commanders on offer (0.8).
+const SKIRMISH_THEMES := ["rust", "city", "frost"]
+const THEME_NAMES := {"rust": "Frontier", "city": "City", "frost": "Frost"}
+const SKIRMISH_ENEMIES := ["grist", "sable", "marrow"]
 ## The enemy's difficulty: the AI's caution, the enemy commander's rank, the score factor.
 const DIFFICULTIES := ["calm", "standard", "hard"]
 const DIFFICULTY := {
@@ -94,12 +99,25 @@ static func commander(id: String) -> Dictionary:
 	return rules().get("commanders", {}).get(id, {})
 
 
-## A skirmish's map: Outpost from its file, else made from the seed (the same seed, size
-## and style always make the same map).
-static func skirmish_map(map_seed: int, size: String, style: String) -> Dictionary:
+## A skirmish's map: Outpost from its file (always rust), else made from the seed (the
+## same seed, size and style always make the same map) and drawn in `theme` (only the
+## map's "theme" key: the ground, and its digest, are the same in every theme).
+static func skirmish_map(map_seed: int, size: String, style: String, theme := "rust") -> Dictionary:
 	if size == "outpost" or not size in SKIRMISH_SIZES:
 		return map("outpost")
-	return Mapgen.generate(map_seed, size, style)
+	var out := Mapgen.generate(map_seed, size, style)
+	out["theme"] = skirmish_theme(theme)
+	return out
+
+
+## A known skirmish theme ("rust" for anything else).
+static func skirmish_theme(id: Variant) -> String:
+	return str(id) if str(id) in SKIRMISH_THEMES else "rust"
+
+
+## A known skirmish enemy ("grist" for anything else: saves from before 0.8).
+static func skirmish_enemy(id: Variant) -> String:
+	return str(id) if str(id) in SKIRMISH_ENEMIES else "grist"
 
 
 ## "Medium river", "Outpost": a skirmish's map in words.
