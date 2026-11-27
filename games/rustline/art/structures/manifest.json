@@ -205,6 +205,130 @@
      85
     ]
    }
+  ],
+  "ruins_city": [
+   {
+    "files": [
+     "ruins_city_0_0.png",
+     "ruins_city_0_1.png",
+     "ruins_city_0_2.png",
+     "ruins_city_0_3.png"
+    ],
+    "top": [
+     126,
+     147,
+     108,
+     143
+    ]
+   },
+   {
+    "files": [
+     "ruins_city_1_0.png",
+     "ruins_city_1_1.png",
+     "ruins_city_1_2.png",
+     "ruins_city_1_3.png"
+    ],
+    "top": [
+     128,
+     138,
+     135,
+     96
+    ]
+   },
+   {
+    "files": [
+     "ruins_city_2_0.png",
+     "ruins_city_2_1.png",
+     "ruins_city_2_2.png",
+     "ruins_city_2_3.png"
+    ],
+    "top": [
+     135,
+     138,
+     99,
+     126
+    ]
+   },
+   {
+    "files": [
+     "ruins_city_3_0.png",
+     "ruins_city_3_1.png",
+     "ruins_city_3_2.png",
+     "ruins_city_3_3.png"
+    ],
+    "top": [
+     137,
+     140,
+     125,
+     99
+    ]
+   }
+  ],
+  "yard_city": [
+   {
+    "files": [
+     "yard_city_0_0.png",
+     "yard_city_0_1.png",
+     "yard_city_0_2.png",
+     "yard_city_0_3.png"
+    ],
+    "top": [
+     120,
+     79,
+     56,
+     82
+    ],
+    "flag": [
+     [
+      0.0,
+      35.3
+     ],
+     [
+      -76.8,
+      -3.1
+     ],
+     [
+      0.0,
+      -41.5
+     ],
+     [
+      76.8,
+      -3.1
+     ]
+    ]
+   },
+   {
+    "files": [
+     "yard_city_1_0.png",
+     "yard_city_1_1.png",
+     "yard_city_1_2.png",
+     "yard_city_1_3.png"
+    ],
+    "top": [
+     80,
+     60,
+     60,
+     75
+    ],
+    "flag": [
+     [
+      0.0,
+      35.3
+     ],
+     [
+      -76.8,
+      -3.1
+     ],
+     [
+      0.0,
+      -41.5
+     ],
+     [
+      76.8,
+      -3.1
+     ]
+    ]
+   }
   ]
  }
 }

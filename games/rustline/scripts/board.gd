@@ -85,6 +85,12 @@ var _cv: CanvasItem
 ## The cells back to front, for the current view turn.
 var _order: Array = []
 var _order_turn := -1
+## The ground palette of the map's theme (Style.theme_colours), set as each layer draws.
+var _pal: Dictionary = Style.theme_colours("rust")
+## The theme the palette and scenery were worked out for (once per draw, not per cell).
+var _theme := ""
+var _city := false
+var _scenery := {}
 
 
 func _ready() -> void:
@@ -449,6 +455,7 @@ func _draw() -> void:
 	if battle == null:
 		return
 	_cv = self
+	_use_theme()
 	for cell: Vector2i in _cells_in_order():
 		_draw_block(cell)
 
@@ -474,6 +481,7 @@ func _draw_live() -> void:
 	if battle == null:
 		return
 	_cv = _live
+	_use_theme()
 	var order := []
 	for i in battle.buildings.size():
 		order.append([cell_top(battle.buildings[i].cell).y - 0.5, i, true])
@@ -501,16 +509,39 @@ func _shade(c: Color, k: float) -> Color:
 	return c.darkened(k)
 
 
+## The map's theme ("rust", "city"; docs/campaign.md): the ground's palette and scenery.
+func theme() -> String:
+	return str(battle.map.get("theme", "rust")) if battle != null else "rust"
+
+
+## Works out the map's theme once per draw: its palette, and its scenery afresh when it
+## changed (a new battle on the same board).
+func _use_theme() -> void:
+	var t := theme()
+	if t == _theme:
+		return
+	_theme = t
+	_city = t == "city"
+	_pal = Style.theme_colours(t)
+	_scenery.clear()
+
+
+## A colour from the theme's palette (every key is in each of Style.THEMES; a test checks).
+func _c(key: String) -> Color:
+	return _pal[key]
+
+
 ## A block of ground: its top at its height, its two front faces down to the table.
 func _draw_block(cell: Vector2i) -> void:
 	var ch := battle.tile(cell)
+	var city := _city
 	var top := cell_top(cell)
 	var hy := half * 0.5
 	var base := hy * 0.6
-	var colour := Style.GROUND if (cell.x + cell.y) % 2 == 0 else Style.GROUND_ALT
+	var colour := _c("ground") if (cell.x + cell.y) % 2 == 0 else _c("ground_alt")
 	if ch == "~":
 		top += Vector2(0, hy * 0.25)
-		colour = Style.WATER if (cell.x + cell.y) % 2 == 0 else Style.WATER_ALT
+		colour = _c("water") if (cell.x + cell.y) % 2 == 0 else _c("water_alt")
 		base = hy * 0.35
 	var drop := float(battle.level(cell)) * lift() + base
 	var left := PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(0, hy + drop), top + Vector2(-half, drop)])
@@ -519,17 +550,22 @@ func _draw_block(cell: Vector2i) -> void:
 	_cv.draw_colored_polygon(right, _shade(colour, 0.45))
 	_cv.draw_colored_polygon(_diamond(top), colour)
 	# Thin edges so heights read clearly.
-	var edge := Color(0, 0, 0, 0.25)
-	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(half, 0)]), edge, 1.0)
+	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(half, 0)]), _c("edge"), 1.0)
 	if battle.level(cell) > 0:
-		_cv.draw_line(top + Vector2(0, hy), top + Vector2(0, hy + drop), Color(0, 0, 0, 0.2), 1.0)
-		# Rock layers in the cliff faces, one per level.
-		for level in battle.level(cell):
-			var y := hy * 0.6 + lift() * (float(level) + 0.5)
-			_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), Color(0, 0, 0, 0.12), maxf(1.0, half * 0.03))
-			_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), Color(0, 0, 0, 0.12), maxf(1.0, half * 0.03))
+		_cv.draw_line(top + Vector2(0, hy), top + Vector2(0, hy + drop), _c("cliff_edge"), 1.0)
+		if city:
+			_draw_city_cliff(cell, top, drop)
+		else:
+			# Rock layers in the cliff faces, one per level.
+			for level in battle.level(cell):
+				var y := hy * 0.6 + lift() * (float(level) + 0.5)
+				_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), _c("layer"), maxf(1.0, half * 0.03))
+				_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), _c("layer"), maxf(1.0, half * 0.03))
 	if ch == ".":
-		_draw_dirt(cell, top)
+		if city:
+			_draw_pavement(cell, top)
+		else:
+			_draw_dirt(cell, top)
 	match ch:
 		"=", "b", "H", "F", "Y":
 			_draw_road(cell, top, ch)
@@ -539,15 +575,49 @@ func _draw_block(cell: Vector2i) -> void:
 			_draw_ruins(cell, top)
 		"~":
 			var shimmer := (_rand(cell, 1) - 0.5) * 0.3
-			_cv.draw_line(top + Vector2(-half * 0.3, -hy * 0.1), top + Vector2(half * 0.1, hy * (0.1 + shimmer)), Color(1, 1, 1, 0.18), maxf(1.0, half * 0.04))
+			_cv.draw_line(top + Vector2(-half * 0.3, -hy * 0.1), top + Vector2(half * 0.1, hy * (0.1 + shimmer)), _c("shimmer"), maxf(1.0, half * 0.04))
+			if city:
+				# An oily sheen: a short violet and green smear.
+				var at := top + Vector2((_rand(cell, 2) - 0.5) * half * 0.6, (_rand(cell, 3) - 0.2) * hy * 0.5)
+				_cv.draw_line(at, at + Vector2(half * 0.3, hy * 0.12), _c("sheen"), maxf(1.0, half * 0.06))
+				_cv.draw_line(at + Vector2(half * 0.04, hy * 0.1), at + Vector2(half * 0.3, hy * 0.2), Color(_c("weed"), _c("sheen").a), maxf(1.0, half * 0.04))
 
 
-## Concrete strips from the middle toward each neighbouring road, bridge or building.
+## A city block's face: a floor slab per level, rebar stubs where the concrete broke, and
+## rust bleeding down from the top.
+func _draw_city_cliff(cell: Vector2i, top: Vector2, drop: float) -> void:
+	var hy := half * 0.5
+	var thick := maxf(1.0, half * 0.035)
+	for level in battle.level(cell):
+		var y := lift() * (float(level) + 1.0)
+		_cv.draw_line(top + Vector2(-half, y), top + Vector2(0, hy + y), _c("layer"), thick)
+		_cv.draw_line(top + Vector2(0, hy + y), top + Vector2(half, y), _c("layer"), thick)
+	# One face of two gets a rust streak and a few bars poking out of a broken slab.
+	for face in 2:
+		var way := -1.0 if face == 0 else 1.0
+		var r := _rand(cell, 60 + face)
+		var along := 0.2 + 0.6 * _rand(cell, 62 + face)
+		var at := top + Vector2(way * half * along, hy * (1.0 - along))
+		if r < 0.5:
+			var streak := minf(drop * 0.8, lift() * 1.3)
+			_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 0.05, 1), at + Vector2(half * 0.05, 1), at + Vector2(half * 0.02, streak), at + Vector2(-half * 0.02, streak)]), _c("stain"))
+		if r > 0.35:
+			var y := lift() * (1.0 + floorf(_rand(cell, 64 + face) * float(battle.level(cell)))) - lift() * 0.15
+			for bar in 3:
+				var p := at + Vector2(way * half * 0.06 * float(bar), y - hy * 0.06 * float(bar))
+				_cv.draw_line(p, p + Vector2(way * half * 0.03, half * 0.09), _c("rebar"), maxf(1.0, half * 0.022))
+
+
+## Concrete strips from the middle toward each neighbouring road, bridge or building (in
+## the city, dark asphalt with faded lane marks).
 func _draw_road(cell: Vector2i, top: Vector2, ch: String) -> void:
 	var width := maxf(2.0, half * 0.34)
-	var colour := Style.BRIDGE if ch == "b" else Style.ROAD
+	var colour := _c("bridge") if ch == "b" else _c("road")
+	var city := _city
 	var any := false
-	for d: Vector2i in Battle.DIRS:
+	var ends: Array = []
+	for di in Battle.DIRS.size():
+		var d: Vector2i = Battle.DIRS[di]
 		var next := cell + d
 		if not battle.in_bounds(next) or not ("=bHFY".contains(battle.tile(next))):
 			continue
@@ -555,11 +625,40 @@ func _draw_road(cell: Vector2i, top: Vector2, ch: String) -> void:
 			continue
 		any = true
 		var mid := (top + cell_top(next)) / 2.0
-		_cv.draw_line(top, mid, colour, width)
-	if ch == "b":
-		_cv.draw_colored_polygon(_diamond(top, 0.55), Style.BRIDGE)
+		ends.append([mid, di])
+		if city:
+			# A strip cut square to the tiles' edges, so neighbouring strips meet flush
+			# (the dark asphalt shows any notch).
+			var across := _screen_step(Vector2i(-d.y, d.x)) * 0.19
+			_cv.draw_colored_polygon(PackedVector2Array([top - across, mid - across, mid + across, top + across]), colour)
+			if ch == "b":
+				# The bridge's kerbs.
+				var kerb := colour.darkened(0.45)
+				_cv.draw_line(top + across, mid + across, kerb, maxf(1.0, half * 0.04))
+				_cv.draw_line(top - across, mid - across, kerb, maxf(1.0, half * 0.04))
+		else:
+			_cv.draw_line(top, mid, colour, width)
+	if ch == "b" and not city:
+		_cv.draw_colored_polygon(_diamond(top, 0.55), _c("bridge"))
+	elif city and (ch == "=" or any):
+		_cv.draw_colored_polygon(_diamond(top, 0.38), colour)
 	elif ch == "=" or any:
 		_cv.draw_circle(top, width * 0.5, colour)
+	if city and ch != "b":
+		# A faded dash down the middle of each strip (only some survive).
+		# Keyed on the board direction, not the screen, so panning doesn't reshuffle them.
+		for end: Array in ends:
+			var mid: Vector2 = end[0]
+			if _rand(cell, 80 + int(end[1])) < 0.8:
+				_cv.draw_line(top.lerp(mid, 0.25), top.lerp(mid, 0.8), _c("lane"), maxf(1.0, half * 0.035))
+		if _rand(cell, 72) < 0.35:
+			_draw_crack(cell, top, 73, half * 0.4)
+
+
+## A board step `d` on screen, on the flat (the view turned).
+func _screen_step(d: Vector2i) -> Vector2:
+	var v := view_cell(Vector2i(1, 1) + d) - view_cell(Vector2i(1, 1))
+	return Vector2(float(v.x - v.y) * half, float(v.x + v.y) * half * 0.5)
 
 
 func _rand(cell: Vector2i, k: int) -> float:
@@ -570,26 +669,94 @@ func _rand(cell: Vector2i, k: int) -> float:
 func _draw_dirt(cell: Vector2i, top: Vector2) -> void:
 	for k in 4:
 		var at := top + Vector2((_rand(cell, k + 20) - 0.5) * half * 1.1, (_rand(cell, k + 30) - 0.5) * half * 0.5)
-		_cv.draw_circle(at, maxf(1.0, half * 0.025), Color(0.3, 0.2, 0.12, 0.35))
+		_cv.draw_circle(at, maxf(1.0, half * 0.025), _c("speck"))
 	var r := _rand(cell, 40)
 	if r < 0.3:
 		var a := top + Vector2((_rand(cell, 41) - 0.5) * half * 0.6, (_rand(cell, 42) - 0.5) * half * 0.25)
 		var b := a + Vector2(half * 0.22, half * 0.06)
 		var c := b + Vector2(half * 0.12, -half * 0.1)
-		_cv.draw_polyline(PackedVector2Array([a, b, c]), Color(0.25, 0.16, 0.1, 0.4), maxf(1.0, half * 0.025))
+		_cv.draw_polyline(PackedVector2Array([a, b, c]), _c("crack"), maxf(1.0, half * 0.025))
 	elif r < 0.45:
 		var at := top + Vector2((_rand(cell, 43) - 0.5) * half * 0.7, (_rand(cell, 44) - 0.5) * half * 0.3)
 		for blade in 4:
 			var lean := (float(blade) - 1.5) * half * 0.05
-			_cv.draw_line(at, at + Vector2(lean, -half * 0.12), Color(0.45, 0.42, 0.22, 0.8), maxf(1.0, half * 0.025))
+			_cv.draw_line(at, at + Vector2(lean, -half * 0.12), _c("weed"), maxf(1.0, half * 0.025))
 
 
+## A crack across a slab: a jagged line with a short branch.
+func _draw_crack(cell: Vector2i, top: Vector2, k: int, length: float) -> Vector2:
+	var a := top + Vector2((_rand(cell, k) - 0.5) * half * 0.7, (_rand(cell, k + 1) - 0.5) * half * 0.3)
+	var dir := 1.0 if _rand(cell, k + 2) < 0.5 else -1.0
+	var b := a + Vector2(length * 0.4, dir * length * 0.12)
+	var c := b + Vector2(length * 0.25, -dir * length * 0.14)
+	var d := c + Vector2(length * 0.35, dir * length * 0.06)
+	var w := maxf(1.0, half * 0.025)
+	_cv.draw_polyline(PackedVector2Array([a, b, c, d]), _c("crack"), w)
+	_cv.draw_line(b, b + Vector2(length * 0.1, length * 0.2 * dir), _c("crack"), w)
+	return b
+
+
+## The city's open ground: concrete slabs with their seams, rust stains, cracks with weeds
+## in them, gravel and litter.
+func _draw_pavement(cell: Vector2i, top: Vector2) -> void:
+	var hx := half
+	var hy := half * 0.5
+	# The seam between two slabs, across the tile.
+	var s := _rand(cell, 50)
+	if s < 0.5:
+		_cv.draw_line(top + Vector2(hx * 0.5, -hy * 0.5), top + Vector2(-hx * 0.5, hy * 0.5), _c("seam"), maxf(1.0, half * 0.025))
+	elif s < 0.8:
+		_cv.draw_line(top + Vector2(-hx * 0.5, -hy * 0.5), top + Vector2(hx * 0.5, hy * 0.5), _c("seam"), maxf(1.0, half * 0.025))
+	# A rust stain, bled from something long gone.
+	if _rand(cell, 51) < 0.3:
+		var at := top + Vector2((_rand(cell, 52) - 0.5) * hx * 0.8, (_rand(cell, 53) - 0.5) * hy * 0.6)
+		var size := half * (0.12 + 0.1 * _rand(cell, 54))
+		var blot := PackedVector2Array()
+		for i in 8:
+			var a := TAU * float(i) / 8.0
+			var k := 0.75 + 0.5 * _rand(cell, 55 + i)
+			blot.append(at + Vector2(cos(a) * size * k, sin(a) * size * k * 0.5))
+		_cv.draw_colored_polygon(blot, _c("stain"))
+	for k in 3:
+		var at := top + Vector2((_rand(cell, k + 20) - 0.5) * hx * 1.1, (_rand(cell, k + 30) - 0.5) * hy)
+		_cv.draw_circle(at, maxf(1.0, half * 0.022), _c("speck"))
+	var r := _rand(cell, 40)
+	if r < 0.45:
+		var b := _draw_crack(cell, top, 41, half * 0.55)
+		if r < 0.2:
+			# Weeds where the crack opens.
+			for blade in 4:
+				var lean := (float(blade) - 1.5) * half * 0.045
+				_cv.draw_line(b, b + Vector2(lean, -half * (0.08 + 0.04 * float(blade % 2))), _c("weed"), maxf(1.0, half * 0.025))
+	if _rand(cell, 45) < 0.3:
+		# Litter: a scrap of paper or a can.
+		var at := top + Vector2((_rand(cell, 46) - 0.5) * hx * 0.9, (_rand(cell, 47) - 0.5) * hy * 0.7)
+		var w := half * 0.06
+		_cv.draw_colored_polygon(PackedVector2Array([at, at + Vector2(w, -w * 0.3), at + Vector2(w * 1.4, w * 0.2), at + Vector2(w * 0.4, w * 0.5)]), _c("litter"))
+
+
+## Rubble: rocks (in the city, broken concrete slabs with rebar sticking out).
 func _draw_rubble(cell: Vector2i, top: Vector2) -> void:
+	if _city:
+		for k in 5:
+			var at := top + Vector2((_rand(cell, k) - 0.5) * half * 1.0, (_rand(cell, k + 9) - 0.5) * half * 0.5)
+			var r := half * (0.08 + 0.08 * _rand(cell, k + 3))
+			var tilt := (_rand(cell, k + 14) - 0.5) * r
+			var slab := PackedVector2Array([at + Vector2(-r, tilt * 0.3), at + Vector2(-r * 0.2, -r * 0.55 - tilt * 0.3), at + Vector2(r, -r * 0.2), at + Vector2(r * 0.3, r * 0.4)])
+			var shade := _c("rubble").lightened(0.18 * _rand(cell, k + 19))
+			# Its broken edge, then its top.
+			var under := PackedVector2Array()
+			for p: Vector2 in slab:
+				under.append(p + Vector2(0, r * 0.2))
+			_cv.draw_colored_polygon(under, shade.darkened(0.35))
+			_cv.draw_colored_polygon(slab, shade)
+			if k % 2 == 0:
+				_cv.draw_line(at + Vector2(-r * 0.2, -r * 0.3), at + Vector2(-r * 0.5, -r * 1.1), _c("rebar"), maxf(1.0, half * 0.02))
+		return
 	for k in 5:
 		var at := top + Vector2((_rand(cell, k) - 0.5) * half * 1.0, (_rand(cell, k + 9) - 0.5) * half * 0.5)
 		var r := half * (0.06 + 0.06 * _rand(cell, k + 3))
-		_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(0, -r * 0.9), at + Vector2(r, 0), at + Vector2(0, r * 0.5)]), Style.RUBBLE.lightened(0.1 * k / 5.0))
-
+		_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-r, 0), at + Vector2(0, -r * 0.9), at + Vector2(r, 0), at + Vector2(0, r * 0.5)]), _c("rubble").lightened(0.1 * k / 5.0))
 
 ## A box on the board: `at` is the middle of its foot, `w` its half-width (of a tile's
 ## half), `h` its height in pixels.
@@ -602,12 +769,24 @@ func prism(at: Vector2, w: float, h: float, colour: Color) -> void:
 	_cv.draw_colored_polygon(_diamond(at + lift_v, w), colour)
 
 
+## Ruins: broken walls (in the city, the shells of ruined blocks, "ruins_city").
 func _draw_ruins(cell: Vector2i, top: Vector2) -> void:
-	if not _draw_structure("ruins", cell, top).is_empty():
+	if not _draw_structure(scenery("ruins"), cell, top).is_empty():
 		return
 	for k in 3:
 		var at := top + Vector2((_rand(cell, k) - 0.5) * half * 0.8, (_rand(cell, k + 5) - 0.5) * half * 0.35)
-		prism(at, 0.16 + 0.08 * _rand(cell, k + 2), half * (0.2 + 0.35 * _rand(cell, k + 7)), Style.RUINS)
+		prism(at, 0.16 + 0.08 * _rand(cell, k + 2), half * (0.2 + 0.35 * _rand(cell, k + 7)), _c("ruins"))
+
+
+## The structure kind the board draws for `kind` in this map's theme: "<kind>_<theme>"
+## when that has art (the city's ruins and salvage yards), else `kind`.
+func scenery(kind: String) -> String:
+	if _theme == "":
+		_use_theme()
+	if not _scenery.has(kind):
+		var themed := kind + "_" + _theme
+		_scenery[kind] = themed if _theme != "rust" and Art.has_structure(themed) else kind
+	return _scenery[kind]
 
 
 ## Draws a structure sprite on its tile; returns it ({} if there's no art).
@@ -627,7 +806,7 @@ func _draw_building(b: int) -> void:
 	var top := cell_top(building.cell)
 	var owner := int(building.owner)
 	var colour: Color = Style.TEAM[owner] if owner >= 0 else Style.NEUTRAL
-	var sprite := _draw_structure(str(building.kind), building.cell, top)
+	var sprite := _draw_structure(scenery(str(building.kind)), building.cell, top)
 	if not sprite.is_empty():
 		var k: float = sprite.k
 		if sprite.flag != Vector2.INF:
@@ -656,7 +835,7 @@ func _draw_building_shape(building: Dictionary, top: Vector2, owner: int, colour
 		"yard":
 			for k in 3:
 				var at := top + Vector2((float(k) - 1.0) * half * 0.28, (float(k % 2)) * half * 0.12)
-				_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 0.22, 0), at + Vector2(0, -half * 0.32), at + Vector2(half * 0.22, 0)]), Style.RUBBLE.lightened(0.15 * k))
+				_cv.draw_colored_polygon(PackedVector2Array([at + Vector2(-half * 0.22, 0), at + Vector2(0, -half * 0.32), at + Vector2(half * 0.22, 0)]), _c("rubble").lightened(0.15 * k))
 			_flag(top + Vector2(half * 0.3, -half * 0.25), owner, 0.9)
 
 

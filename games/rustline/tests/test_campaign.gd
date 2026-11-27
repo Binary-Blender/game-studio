@@ -1,8 +1,10 @@
 extends RefCounted
 ## The campaign (docs/campaign.md): data/campaign.json names only maps and commanders that
 ## exist; every mission map is sound (rectangular, heights to match, buildings on building
-## tiles, units where they can stand, both commanders, factory lists of real units); and the
-## walkthrough bot wins every mission within 40 rounds with its commander standing. Each
+## tiles, units where they can stand, both commanders (the act's enemy), factory lists of real
+## units, a known theme); and the walkthrough bot wins every mission within 40 rounds with its
+## commander standing, against the enemy at the act's (or the mission's) rank. A mission with
+## a commander choice is played with each commander unlocked by then, at rank 1. Each
 ## mission's result is printed beside its par, which is set from these runs.
 
 const Battle := preload("res://scripts/rules/battle.gd")
@@ -10,6 +12,9 @@ const AI := preload("res://scripts/rules/ai.gd")
 const DB := preload("res://scripts/db.gd")
 
 const ROUNDS := 40
+## Each act's enemy commander, and the map themes (docs/campaign.md).
+const ENEMIES := {"act1": "grist", "act2": "sable"}
+const THEMES := ["rust", "city", "frost"]
 
 ## Missions to play through (all when empty), and the [bot caution, enemy caution] to play
 ## them at: the bot plays a bolder game than the enemy AI (0.6). data/maps/src/playtest.gd
@@ -38,6 +43,8 @@ func run(t) -> void:
 	for act: Dictionary in acts:
 		t.check(str(act.get("title", "")) != "" and str(act.get("about", "")) != "", "act %s has a title and a line" % act.get("id", "?"))
 		var missions: Array = act.get("missions", [])
+		var act_rank := int(act.get("enemy_rank", 1))
+		t.check(act_rank in range(1, 4), "act %s's enemy rank is 1-3 (%d)" % [act.get("id", "?"), act_rank])
 		t.check(not missions.is_empty(), "act %s has missions" % act.get("id", "?"))
 		for m: Dictionary in missions:
 			var id := str(m.get("id", ""))
@@ -57,17 +64,19 @@ func run(t) -> void:
 			if not FileAccess.file_exists(path):
 				continue
 			var map := DB.map(map_id)
-			_check_map(t, map_id, map, rules)
+			_check_map(t, map_id, map, rules, str(ENEMIES.get(str(act.get("id", "")), "")))
+			var enemy_rank := int(m.get("enemy_rank", act_rank))
+			t.check(enemy_rank in range(1, 4), "%s's enemy rank is 1-3 (%d)" % [id, enemy_rank])
 			# With a choice, the bot wins with each commander the player could pick.
 			var choices := [str(commander)] if commander != null else unlocked.filter(func(c: String) -> bool: return commanders.has(c))
 			if only.is_empty() or only.has(id):
 				for who: String in choices:
 					for setting: Array in settings:
-						_walkthrough(t, id, map, who, par, float(setting[0]), float(setting[1]))
+						_walkthrough(t, id, map, who, par, float(setting[0]), float(setting[1]), enemy_rank)
 
 
 ## A map that loads and plays: the shape, the tiles, the buildings and the units.
-func _check_map(t, id: String, map: Dictionary, rules: Dictionary) -> void:
+func _check_map(t, id: String, map: Dictionary, rules: Dictionary, enemy: String) -> void:
 	for key in ["id", "name", "tiles", "heights", "buildings", "units", "commanders"]:
 		t.check(map.has(key), "%s has %s" % [id, key])
 	if not (map.has("tiles") and map.has("heights")):
@@ -128,7 +137,9 @@ func _check_map(t, id: String, map: Dictionary, rules: Dictionary) -> void:
 			heads[int(u.side)] += 1
 	t.check(heads == [1, 1], "%s: one commander a side (%s)" % [id, heads])
 	var names: Array = map.commanders
-	t.check(names.size() == 2 and rules.commanders.has(str(names[0])) and str(names[1]) == "grist", "%s's commanders %s are in rules.json (the enemy is Grist)" % [id, names])
+	t.check(names.size() == 2 and rules.commanders.has(str(names[0])) and rules.commanders.has(str(names[1])), "%s's commanders %s are in rules.json" % [id, names])
+	t.check(enemy == "" or (names.size() == 2 and str(names[1]) == enemy), "%s's enemy is the act's (%s)" % [id, enemy])
+	t.check(str(map.get("theme", "rust")) in THEMES, "%s's theme %s is known" % [id, map.get("theme", "rust")])
 	var buildable: Array = map.get("buildable", rules.buildable)
 	var real := not buildable.is_empty()
 	for type in buildable:
@@ -139,9 +150,9 @@ func _check_map(t, id: String, map: Dictionary, rules: Dictionary) -> void:
 
 
 ## The bot (your side) against the enemy AI, at these cautions.
-func _walkthrough(t, mission: String, map: Dictionary, commander: String, par: Dictionary, bot_caution: float, enemy_caution: float) -> void:
+func _walkthrough(t, mission: String, map: Dictionary, commander: String, par: Dictionary, bot_caution: float, enemy_caution: float, enemy_rank := 1) -> void:
 	var id := mission if settings.size() == 1 and maps.is_empty() else "%s %s %.2f/%.2f" % [mission, maps.get(mission, ""), bot_caution, enemy_caution]
-	var b := _start(map, commander, mission)
+	var b := _start(map, commander, mission, enemy_rank)
 	var bot := AI.new()
 	bot.caution = bot_caution
 	var enemy := AI.new()
@@ -172,14 +183,14 @@ func _walkthrough(t, mission: String, map: Dictionary, commander: String, par: D
 
 ## A battle on the mission's map with this commander. Uses setup()'s options when battle.gd
 ## has them (0.4); before that, applies the map's factory list and starting scrap by hand.
-func _start(map: Dictionary, commander: String, mission: String) -> Battle:
+func _start(map: Dictionary, commander: String, mission: String, enemy_rank := 1) -> Battle:
 	var b := Battle.new()
 	var args := 2
 	for m: Dictionary in b.get_script().get_script_method_list():
 		if str(m.name) == "setup":
 			args = (m.args as Array).size()
 	if args >= 3:
-		b.callv("setup", [map, DB.rules(), {"commanders": [commander, str(map.commanders[1])], "mission": mission}])
+		b.callv("setup", [map, DB.rules(), {"commanders": [commander, str(map.commanders[1])], "ranks": [1, enemy_rank], "mission": mission}])
 		return b
 	var rules := DB.rules().duplicate(true)
 	if map.has("buildable"):

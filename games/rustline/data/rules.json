@@ -59,6 +59,8 @@
     "brann": {"name": "Brann", "ability": "bulwark", "ability_name": "Bulwark", "charge": 20, "amount": 0.3, "per_rank": 0.05,
               "about": "Your units take 30% less damage until your next turn starts (5% more per rank above 1)."},
     "grist": {"name": "Grist", "ability": "overclock", "ability_name": "Scrap Rush", "charge": 22, "amount": 2, "per_rank": 1,
-              "about": "Every raider that hasn't moved gets 2 more move points this turn (one more per rank above 1)."}
+              "about": "Every raider that hasn't moved gets 2 more move points this turn (one more per rank above 1)."},
+    "sable": {"name": "Sable", "ability": "bulwark", "ability_name": "Iron Veil", "charge": 22, "amount": 0.3, "per_rank": 0.05,
+              "about": "Sable's whole garrison takes 30% less damage until her next turn starts (5% more per rank above 1)."}
   }
 }

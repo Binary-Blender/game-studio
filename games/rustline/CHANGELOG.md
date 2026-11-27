@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.6.0
+
+Act two: The Hollow City.
+- **Five new missions** in the ruined city of Halden: The Outer Wards, Okon's Battery,
+  The Flooded Underpass, Signal Tower and Sable's Citadel. Act two opens once Grist's
+  Yard is won.
+- **Sable**, a new enemy warlord with her own armoured model. Her **Iron Veil** shields
+  her army (like Bulwark), and in her citadel she fights at rank 2.
+- **Okon joins** after Okon's Battery, with his Barrage; from The Flooded Underpass on
+  you choose who leads.
+- **The city**: cracked concrete and asphalt streets with faded lane marks, oily canals,
+  ruined city blocks and abandoned car lots for salvage yards.
+
 ## 0.5.0
 
 Skirmish: endless battles on new maps, for a score.

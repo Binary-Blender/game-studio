@@ -215,6 +215,7 @@ func start_mission(mission: String, commander: String, brief := true) -> void:
 	var rank: int = get_tree().root.get_node("Saves").rank(commander)
 	var act := DB.act_index(mission)
 	var enemy_rank := int(DB.campaign().acts[act].get("enemy_rank", 1)) if act >= 0 else 1
+	enemy_rank = int(m.get("enemy_rank", enemy_rank))   # a mission may set its own
 	var options := {"commanders": [commander, enemy], "ranks": [rank, enemy_rank], "mission": mission}
 	show_game({}, brief, str(m.get("map", Game.SKIRMISH_MAP)), options)
 

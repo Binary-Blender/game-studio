@@ -1,0 +1,323 @@
+{
+ "_comment": "Okon's Battery (act two, mission 7): Okon's crew (two artillery, two lancers and a mender) is pinned in a walled plaza in the middle of the map, two levels above the streets with a gate on each side, and holds a salvage yard there. Sable's raiders press it from the north and east. Vell's column starts at the south edge with the headquarters and a factory: reach the plaza, hold it, then counter-attack Sable's headquarters in the north-east. An empty factory waits in the east. Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Sable) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Sable]. Made by data/maps/src/make_act_two.py.",
+ "id": "m07",
+ "name": "Okon's Battery",
+ "theme": "city",
+ "commanders": [
+  "vell",
+  "sable"
+ ],
+ "buildable": [
+  "scavenger",
+  "scout",
+  "brawler",
+  "artillery",
+  "lancer",
+  "mender",
+  "flyer",
+  "siege"
+ ],
+ "starting_scrap": [
+  60,
+  80
+ ],
+ "tiles": [
+  "#..:..#=..#....#",
+  ".Y..#..=..F.=H..",
+  "..#....======:Y.",
+  ".:..##.=..#..#..",
+  "..#....=.:....#.",
+  ".Y.#.##=###.....",
+  "...:.#.=..#.#.Y.",
+  "================",
+  "..#..#.=.Y#....:",
+  ".Y...#.=..#..#..",
+  "..#..##=###.:...",
+  "....#..=...#..F.",
+  ".:#....=.:..#.Y.",
+  ".#======..:..#..",
+  ".YH.F..=..#..:..",
+  "#.....:=......#."
+ ],
+ "heights": [
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000022122200000",
+  "0000021111200000",
+  "0000011111100000",
+  "0000021111200000",
+  "0000021111200000",
+  "0000022122200000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000",
+  "0000000000000000"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    1,
+    1
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    10,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    13,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    14,
+    2
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    1,
+    5
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    14,
+    6
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    9,
+    8
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    1,
+    9
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    14,
+    11
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    14,
+    12
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    14
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    2,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    4,
+    14
+   ],
+   "owner": 0
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    3,
+    14
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    7,
+    5
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    8,
+    6
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    10,
+    7
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    6,
+    8
+   ]
+  },
+  {
+   "type": "mender",
+   "side": 0,
+   "cell": [
+    8,
+    8
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    4,
+    12
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    5,
+    13
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 0,
+   "cell": [
+    6,
+    13
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    0,
+    14
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    13,
+    2
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    3,
+    3
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    6,
+    3
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 1,
+   "cell": [
+    7,
+    3
+   ]
+  },
+  {
+   "type": "flyer",
+   "side": 1,
+   "cell": [
+    3,
+    4
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    9,
+    4
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    12,
+    4
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    4,
+    6
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 1,
+   "cell": [
+    11,
+    6
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 1,
+   "cell": [
+    12,
+    7
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    11,
+    9
+   ]
+  }
+ ]
+}

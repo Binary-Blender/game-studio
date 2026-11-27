@@ -1,0 +1,227 @@
+{
+ "_comment": "The Outer Wards (act two, mission 6): the edge of Halden. Two long avenues cross the wards between blocks of broken buildings that wheels can't enter and treads only crawl through, so buggies keep to the streets while infantry fight from the blocks. A raised car deck in the middle looks down on both avenues. Vell's crew comes in from the south-west; Sable's scouts and lancers hold the north-east with a factory. Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Sable) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Sable]. Made by data/maps/src/make_act_two.py.",
+ "id": "m06",
+ "name": "The Outer Wards",
+ "theme": "city",
+ "commanders": [
+  "vell",
+  "sable"
+ ],
+ "buildable": [
+  "scavenger",
+  "scout",
+  "brawler",
+  "artillery",
+  "lancer",
+  "mender",
+  "flyer",
+  "siege"
+ ],
+ "starting_scrap": [
+  100,
+  0
+ ],
+ "tiles": [
+  "#.:..=.##..=.#",
+  "....#=..:.F=H.",
+  "..#..=.##..==.",
+  "##.:.=.##.#=..",
+  "#...:=....#=..",
+  "=============.",
+  ".:#..=.:#..#..",
+  ".Y#..=..#.Y#..",
+  "###..=.##..#:.",
+  "..===========.",
+  "..=.#..:..#.Y.",
+  "..=F#.##..#...",
+  ".H==.:##.Y..:.",
+  "..=..:Y.....#."
+ ],
+ "heights": [
+  "00000001100000",
+  "00000000000000",
+  "00000001100000",
+  "00000001100000",
+  "00000000000000",
+  "00000000000000",
+  "00000011110000",
+  "00000011110000",
+  "00000011110000",
+  "00000000000000",
+  "00000000000000",
+  "00000011000000",
+  "00000011000000",
+  "00000000000000"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    10,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    12,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    1,
+    7
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    10,
+    7
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    12,
+    10
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    3,
+    11
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    1,
+    12
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    9,
+    12
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    6,
+    13
+   ],
+   "owner": -1
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    2,
+    11
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    0,
+    9
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    3,
+    10
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    3,
+    12
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    0,
+    13
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 0,
+   "cell": [
+    2,
+    13
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    4,
+    13
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    12,
+    2
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    13,
+    2
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 1,
+   "cell": [
+    5,
+    3
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    9,
+    4
+   ]
+  },
+  {
+   "type": "scout",
+   "side": 1,
+   "cell": [
+    11,
+    4
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    13,
+    5
+   ]
+  }
+ ]
+}

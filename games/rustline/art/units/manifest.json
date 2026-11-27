@@ -429,6 +429,36 @@
      118
     ]
    }
+  ],
+  "commander_sable": [
+   {
+    "files": [
+     "commander_sable_0_0.png",
+     "commander_sable_0_1.png",
+     "commander_sable_0_2.png",
+     "commander_sable_0_3.png"
+    ],
+    "top": [
+     116,
+     116,
+     116,
+     116
+    ]
+   },
+   {
+    "files": [
+     "commander_sable_1_0.png",
+     "commander_sable_1_1.png",
+     "commander_sable_1_2.png",
+     "commander_sable_1_3.png"
+    ],
+    "top": [
+     116,
+     116,
+     116,
+     116
+    ]
+   }
   ]
  }
 }

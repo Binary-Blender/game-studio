@@ -78,13 +78,23 @@ func has_battle() -> bool:
 	return data.battle != null and str(data.battle.get("state", "playing")) == "playing" and _ground_unchanged(data.battle)
 
 
-## A skirmish's map is made again from its seed on Continue; if this version would make
-## different ground (a changed generator), the battle can't continue on it.
+## A battle's map is loaded again on Continue (a skirmish's made again from its seed); if
+## this version has different ground there (a retuned mission, a changed generator), the
+## battle can't continue on it. A save from before the fingerprint continues as it is.
 static func _ground_unchanged(battle: Dictionary) -> bool:
-	var settings: Variant = battle.get("skirmish", {})
-	if str(battle.get("map", "")) != "skirmish" or not settings is Dictionary or not battle.get("ground") is float and not battle.get("ground") is int:
+	if not battle.get("ground") is float and not battle.get("ground") is int:
 		return true
-	var map := DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")))
+	var id := str(battle.get("map", ""))
+	var map := {}
+	if id == "skirmish":
+		var settings: Variant = battle.get("skirmish", {})
+		if not settings is Dictionary:
+			return true
+		map = DB.skirmish_map(int(settings.get("seed", 0)), str(settings.get("size", "")), str(settings.get("style", "")))
+	else:
+		map = DB.map(id)
+		if map.is_empty():
+			return true
 	return Battle.map_digest(map) == int(battle.ground)
 
 

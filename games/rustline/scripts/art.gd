@@ -53,6 +53,11 @@ static func unit_icon(type: String, side: int) -> Texture2D:
 	return icon
 
 
+## True when `kind` has structure art (the board's themed scenery, "ruins_city").
+static func has_structure(kind: String) -> bool:
+	return not manifest(STRUCTURES).get("structures", {}).get(kind, []).is_empty()
+
+
 ## A structure's sprite (a building, ruins) seen from view turn `turn`, or {}:
 ## {"texture", "top", "anchor", "half_tile_px", "flag", "star"}. `pick` chooses among
 ## its designs.

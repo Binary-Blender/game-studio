@@ -1,6 +1,6 @@
 """Rustline's robots: the nine unit types (the generic commander is Vell for the player
 and Grist for the enemy) and each commander's own model (commander_<id>: Vell, Mira,
-Okon, Brann, Grist), all in both sides' colours, rendered from four headings into art/units/,
+Okon, Brann, Grist, Sable), all in both sides' colours, rendered from four headings into art/units/,
 plus art/units/manifest.json for scripts/board.gd.
 
     B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
@@ -380,6 +380,66 @@ def commander_brann(side):
         box((0.006, 0.06, 0.07), (0.022, 0.1, 0.33), mat(RUST, 0.95), 0.0, name="rust")
     placed(shield, (0.15, -0.27, 0.02), -35)
 
+VISOR_COLD = "#bfeaff"
+PLATE_DARK = "#3a3d43"
+
+
+def commander_sable(side):
+    """Sable, the warlord of the Hollow City: tall and armoured, a long coat of plates
+    hanging to her knees, a high collar, a smooth helm with one cold visor slit, and a
+    heavy rifle held across her (no horns, unlike Grist)."""
+    leg(-0.06, 0.3, 0.045, (0.1, 0.055, 0.03), 0.022, mat(METAL))
+    leg(0.06, 0.3, 0.045, (0.1, 0.055, 0.03), 0.022, mat(METAL))
+    box((0.1, 0.17, 0.05), (0, 0, 0.29), mat(DARK), name="hips")
+    box((0.15, 0.2, 0.2), (0.0, 0, 0.33), team(side), 0.025, name="chest")
+    wear((0.0, 0, 0.33), (0.15, 0.2, 0.2), 3, 121 + side)
+    star(0.078, 0.42, 0.065)
+    # The coat: two tiers of plates in her colour hung around her back and sides, open at
+    # the front, flaring out toward a dark hem.
+    for tier, (z, h, r, w) in enumerate(((0.2, 0.15, 0.11, 0.075), (0.06, 0.17, 0.135, 0.085))):
+        for ang in range(75 + tier * 0, 286, 30):
+
+            def plate(h=h, w=w, ang=ang, tier=tier):
+                b = box((0.016, w, h), (0, 0, 0), team(side), 0.005, name="coat")
+                hem = box((0.02, w, 0.022), (0, 0, 0), mat(PLATE_DARK, 0.6), 0.004, name="hem")
+                hem.parent = b
+                rivet = sphere(0.006, (0.009, 0, h - 0.018), mat(DARK, 0.5), name="bolt")
+                rivet.parent = b
+                if (ang // 30 + tier) % 3 == 0:
+                    patch = box((0.004, w * 0.45, h * 0.35), (0.009, w * 0.15, h * 0.3), mat(RUST, 0.95), 0.0, name="rust")
+                    patch.parent = b
+                b.rotation_euler = (0, -0.18, 0)
+            placed(plate, (r * math.cos(math.radians(ang)) - 0.015, r * math.sin(math.radians(ang)), z), ang)
+    box((0.05, 0.24, 0.035), (-0.02, 0, 0.345), mat(DARK, 0.6), 0.008, name="belt")
+    # The high collar, up to the jaw on both sides and behind.
+    box((0.12, 0.2, 0.04), (-0.01, 0, 0.53), mat(METAL), 0.012, name="collar")
+    for y in (-0.075, 0.075):
+        box((0.1, 0.03, 0.09), (-0.01, y, 0.55), team(side), 0.008, name="gorget")
+    box((0.03, 0.15, 0.1), (-0.06, 0, 0.55), team(side), 0.008, name="gorget")
+    # The helm: tall and smooth, one cold slit across it.
+    box((0.095, 0.1, 0.12), (0.015, 0, 0.57), mat(LIGHT, 0.4), 0.025, name="helm")
+    box((0.012, 0.085, 0.012), (0.064, 0, 0.63), glow(VISOR_COLD, 5.0), name="visor")
+    box((0.1, 0.06, 0.02), (0.0, 0, 0.69), mat(METAL, 0.5), 0.008, name="helm_ridge")
+    # Layered pauldrons.
+    for y in (-0.14, 0.14):
+        box((0.13, 0.08, 0.05), (0.0, y, 0.47), team(side), 0.018, name="pauldron")
+        box((0.11, 0.07, 0.04), (0.0, y * 1.07, 0.43), mat(PLATE_DARK, 0.6), 0.012, name="pauldron")
+    # The heavy rifle, held across her right side, barrel forward.
+    gy = 0.12
+    box((0.2, 0.045, 0.055), (0.07, gy, 0.33), mat(DARK, 0.55), 0.01, name="rifle")
+    box((0.08, 0.035, 0.045), (-0.06, gy, 0.32), mat(OLIVE, 0.7), 0.008, name="stock")
+    rod((0.17, gy, 0.36), (0.36, gy, 0.37), 0.014, mat(METAL, 0.45), name="barrel")
+    rod((0.34, gy, 0.37), (0.38, gy, 0.372), 0.02, mat(DARK), name="muzzle")
+    box((0.04, 0.03, 0.08), (0.08, gy, 0.25), mat(DARK, 0.6), 0.006, name="magazine")
+    rod((0.03, gy, 0.405), (0.13, gy, 0.405), 0.013, mat(DARK), name="scope")
+    sphere(0.01, (0.135, gy, 0.405), glow(VISOR_COLD, 3.0), name="scope_lens")
+    # Arms: the right on the grip, the left reaching across to the fore-end.
+    rod((0.0, 0.14, 0.47), (0.03, 0.15, 0.37), 0.02, mat(METAL), name="arm")
+    rod((0.03, 0.15, 0.37), (0.06, gy, 0.33), 0.018, mat(METAL), name="forearm")
+    rod((0.0, -0.14, 0.47), (0.06, -0.13, 0.38), 0.02, mat(METAL), name="arm")
+    rod((0.06, -0.13, 0.38), (0.17, gy - 0.03, 0.35), 0.018, mat(METAL), name="forearm")
+
+
 def lancer(side):
     """Anti-armour infantry: a lean walker shouldering a long shaped-charge lance."""
     leg(-0.05, 0.18, 0.03, (0.08, 0.05, 0.025), 0.017, mat(METAL))
@@ -463,6 +523,7 @@ MODELS = {
     "commander_okon": commander_okon,
     "commander_brann": commander_brann,
     "commander_grist": commander_grist,
+    "commander_sable": commander_sable,
 }
 
 

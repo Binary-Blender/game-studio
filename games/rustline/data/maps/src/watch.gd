@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays one mission, the walkthrough bot (0.35) against the enemy AI, printing the board
 ## (upper case: yours; a digit: hit points; ': a neutral building) after every turn.
 ##   godot --headless --path . -s res://data/maps/src/watch.gd -- m03 [rounds] [map id] [commander]
+## The enemy plays at the mission's rank (its own `enemy_rank`, else its act's), as in the campaign.
 const Battle := preload("res://scripts/rules/battle.gd")
 const AI := preload("res://scripts/rules/ai.gd")
 const DB := preload("res://scripts/db.gd")
@@ -13,7 +14,10 @@ func _initialize() -> void:
 	var upto := int(args[1]) if args.size() > 1 else 40
 	var test = load("res://tests/test_campaign.gd").new()
 	var map := DB.map(args[2] if args.size() > 2 else id)
-	var b: Battle = test._start(map, args[3] if args.size() > 3 else "vell", id)
+	var act := DB.act_index(id)
+	var rank := int(DB.campaign().acts[act].get("enemy_rank", 1)) if act >= 0 else 1
+	rank = int(DB.mission(id).get("enemy_rank", rank))
+	var b: Battle = test._start(map, args[3] if args.size() > 3 else "vell", id, rank)
 	var bot := AI.new()
 	bot.caution = 0.35
 	var enemy := AI.new()

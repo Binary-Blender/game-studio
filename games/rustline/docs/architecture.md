@@ -33,11 +33,15 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 - `data/campaign.json`: acts of missions (docs/campaign.md): each mission's map, title,
   briefing, commander (or null for a choice), par and unlocks.
 - `data/maps/src/make_missions.py` writes m01-m05 from grids and checks every move class
-  can reach Grist's headquarters; `playtest.gd -- m02 [all]` and `watch.gd -- m03` (run
+  can reach the enemy's headquarters; its `main(missions)` is shared (theme, commanders,
+  `reach_also`) and `make_act_two.py` writes m06-m10 with it; `playtest.gd -- m02 [all]` and `watch.gd -- m03` (run
   with `godot --headless --path . -s res://data/maps/src/<tool>.gd`) tune them.
 - `data/maps/<id>.json`: `tiles` (one character a cell), `heights` (a digit a cell, 0-3),
   `buildings` ([x, y] and owner: 0 you, 1 enemy, -1 nobody), `units` (type, side, cell),
-  `commanders` (the two sides'). Outpost is 180-degree symmetric (a test checks).
+  `commanders` (the two sides'), and optionally `theme` (`rust`, `city`; the board's
+  ground palette from `Style.theme_colours()`, docs/campaign.md), `buildable`,
+  `starting_scrap`. Outpost is 180-degree symmetric (a test checks). `watch.gd` plays a
+  mission at its enemy rank.
 
 ## Art
 Blender scripts in `art_src/` ([stack/04](../../../stack/04-art-and-audio.md)), run with
@@ -45,10 +49,12 @@ the pinned Blender under the GPU lock:
 - `kit.py`: the camera (true 2:1 isometric, matching the board), light, shadow catcher,
   materials and shapes, adapted from Iron East's `toytown.py`. A tile is 256 px wide.
 - `robots.py` → `art/units/<type>_<side>_<heading>.png`: the nine robots in each side's
-  colours (Vell's crest and Grist's horns differ), with rust and bolts, from four
+  colours (Vell's crest and Grist's horns differ; each commander, Sable included, has
+  its own model), with rust and bolts, from four
   headings (k × 90° from board +x toward +y). The board draws them at `UNIT_SCALE`.
 - `structures.py` → `art/structures/<kind>_<design>_<turn>.png`: the headquarters,
-  factory, two salvage yards and three ruins, in neutral colours from four sides, with
+  factory, two salvage yards and three ruins, plus the city's `ruins_city` (four block
+  shells) and `yard_city` (two car lots), in neutral colours from four sides, with
   `flag` and `star` points for the board to draw the owner on.
 Each folder's `manifest.json` gives the canvas, anchor and tile scale. Re-render after a
 model change, look at every sprite, then `--import` (Linux Godot headless).
@@ -75,7 +81,9 @@ skipped with a warning, once. Buses (`default_bus_layout.tres`): Master, Music, 
 "battle": Battle.to_dict() or null}`, saved at the start of each of your turns and on
 leaving. Written to `.tmp` and renamed; the previous copy is kept as `.bak` and loaded if
 the main file is damaged; a damaged file is renamed `.damaged-<time>`, never deleted. A
-finished battle is dropped. A save names its map and mission; units and building states
+finished battle is dropped. Its `ground` fingerprint (`Battle.map_digest`) must match the
+map as this version has it (a mission's file, a skirmish remade from its seed), else
+Continue isn't offered. A save names its map and mission; units and building states
 load onto it; the battle's own part is version 2 (commanders, ranks, buildable, Bulwark)
 and a 0.3 save still loads. `user://saves/campaign.json` holds the campaign progress
 (docs/campaign.md) and `user://saves/skirmish.json` the skirmish top fives
@@ -98,7 +106,7 @@ style and difficulty, not its map, which is rebuilt on Continue.
 | File | What it proves |
 |---|---|
 | `tests/test_rules.gd` | Small hand-made maps for the later units: flyers (any tile at cost 1, no cover, who can hit them), siege range, menders (who, when, how much), the forecast matching attack() for every pairing, saves with every type; each ability at ranks 1-3 (Barrage never kills, Bulwark until the next turn with an exact forecast), rank-scaled charge, setup options, map buildable and starting scrap, 0.3 saves. Outpost is fair; moving (costs, cliffs, water, ruins, friends and enemies, undo); damage, the forecast matching the result, counters; ranged units and high ground; capturing and income; building; Overclock; turns; every way a battle ends; saves. |
-| `tests/test_campaign.gd` | campaign.json and every mission map are well formed; the walkthrough bot wins every mission within 40 rounds (m03 with each commander). |
+| `tests/test_campaign.gd` | campaign.json and every mission map are well formed; the walkthrough bot wins every mission within 40 rounds (m03 with each commander; act two's choice missions with Vell, Mira and Okon at rank 1); each act's enemy, theme and enemy rank. |
 | `tests/test_mapgen.gd` | Generated maps: determinism, symmetry, validity over many seeds of every size and style, speed, and the walkthrough bot winning most of a dozen seeds per size (36 games on worker threads, ~80 s); one map is pinned by hash. |
 | `tests/test_ai.gd` | The walkthrough at three caution settings (Vell at rank 2 against Grist at rank 1, since Scrap Rush makes the mirror a coin flip) (bot vs enemy AI): every AI action is legal, the bot wins within 40 rounds with its commander alive; both sides build a mixed army (three or more kinds, two of the later four, no kind over two in three), lancers/flyers/siege walkers attack, menders mend; the AI decides quickly; each side uses its ability; each ability is used in a suitable set-up and held otherwise; an idle player loses. |
 | `tests/test_art.gd` | Every robot, commander and structure sprite exists from every side; facing (rest, moving, attacking); shells keep the board busy and wrecks wait for them; picking and the turn horns play their sounds. |

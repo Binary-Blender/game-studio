@@ -8,6 +8,7 @@ const Art := preload("res://scripts/art.gd")
 const Board := preload("res://scripts/board.gd")
 const Battle := preload("res://scripts/rules/battle.gd")
 const DB := preload("res://scripts/db.gd")
+const Style := preload("res://scripts/ui/style.gd")
 
 
 func run(t) -> void:
@@ -39,6 +40,43 @@ func run(t) -> void:
 				ok = ok and s.flag != Vector2.INF
 		t.check(ok, "%s has a sprite from all four sides%s" % [kind, "" if kind == "ruins" else ", with its flag"])
 	t.check(Art.structure("hq", 0).star != Vector2.INF and Art.structure("factory", 0).star == Vector2.INF, "only the headquarters carries the star")
+	var sable_missing := 0
+	for side in 2:
+		for heading in 4:
+			var sprite := Art.unit("commander_sable", side, heading)
+			if sprite.is_empty() or sprite.texture == null:
+				sable_missing += 1
+	t.check(sable_missing == 0, "Sable has her own sprite for both sides and four headings (%d missing)" % sable_missing)
+
+	# Themes: every palette has every colour the board asks for; rust is act one's look.
+	var source := FileAccess.get_file_as_string("res://scripts/board.gd")
+	var keys := {}
+	var re := RegEx.create_from_string("_c\\(\"(\\w+)\"\\)")
+	for m: RegExMatch in re.search_all(source):
+		keys[m.get_string(1)] = true
+	var gaps: Array = []
+	for name: String in Style.THEMES + ["frost"]:
+		for key: String in keys:
+			if not Style.theme_colours(name).has(key) or not Style.theme_colours(name)[key] is Color:
+				gaps.append("%s.%s" % [name, key])
+	t.check(keys.size() >= 15 and gaps.is_empty(), "every theme's palette has each of the board's %d colours (missing: %s)" % [keys.size(), gaps])
+	var rust := Style.theme_colours("rust")
+	t.check(rust.ground == Style.GROUND and rust.water == Style.WATER and rust.road == Style.ROAD and rust.rubble == Style.RUBBLE, "the rust theme keeps act one's colours")
+	t.check(Style.theme_colours("frost") == rust and Style.theme_colours("nonsense") == rust, "a reserved or unknown theme draws as rust")
+	var city := Style.theme_colours("city")
+	t.check(city.ground != rust.ground and city.road.v < city.ground.v and city.water.v < city.ground.v, "the city is its own: asphalt streets and dark water below the concrete")
+	var readable := true
+	for c: Color in [Style.TEAM[0], Style.TEAM[1], Style.MOVE, Style.ATTACK]:
+		readable = readable and absf(c.s - city.ground.s) > 0.4
+	t.check(readable, "the sides' colours and the lit tiles stand out on the city's grey (saturation)")
+	var city_ok := true
+	for kind: String in ["ruins_city", "yard_city"]:
+		for turn in 4:
+			var s := Art.structure(kind, turn, turn)
+			city_ok = city_ok and not s.is_empty() and s.texture != null
+			if kind == "yard_city":
+				city_ok = city_ok and s.flag != Vector2.INF
+	t.check(city_ok and Art.has_structure("ruins_city") and not Art.has_structure("ruins_frost"), "the city's ruined blocks and car lots have sprites from all four sides")
 
 	# Facing.
 	t.check(Board.dir_index(Vector2i(2, 1)) == 0 and Board.dir_index(Vector2i(0, 3)) == 1 and Board.dir_index(Vector2i(-1, 0)) == 2 and Board.dir_index(Vector2i(1, -4)) == 3, "directions round to the longer axis")
@@ -106,7 +144,28 @@ func run(t) -> void:
 	t.check(board.unit_sprite(vell).texture == Art.unit("commander", 0, heading).texture, "and one without art with the generic commander")
 	board.reset_battle()
 	t.check(board.facing.is_empty(), "a new battle forgets which way the last one's units faced")
+	t.check(board.theme() == "rust" and board.scenery("ruins") == "ruins" and board.scenery("yard") == "yard", "a map without a theme is rust, with act one's ruins and yards")
 	board.queue_free()
+
+	# A city map: the board draws its ruins as ruined blocks and its yards as car lots.
+	var city_map := DB.map("outpost").duplicate(true)
+	city_map["theme"] = "city"
+	var city_battle := Battle.new()
+	city_battle.setup(city_map, rules)
+	var city_board := Board.new()
+	city_board.battle = city_battle
+	t.add_child(city_board)
+	city_board.fit(Rect2(0, 0, 1280, 720))
+	t.check(city_board.theme() == "city" and city_board.scenery("ruins") == "ruins_city" and city_board.scenery("yard") == "yard_city" and city_board.scenery("hq") == "hq", "on a city map the board draws ruined blocks and car lots (buildings stay)")
+	var ruin := Vector2i(-1, -1)
+	for y in city_battle.height:
+		for x in city_battle.width:
+			if city_battle.tile(Vector2i(x, y)) == "#" and ruin.x < 0:
+				ruin = Vector2i(x, y)
+	var sprite := Art.structure(city_board.scenery("ruins"), city_board.rotation_steps, absi(ruin.x * 7 + ruin.y * 13))
+	t.check(ruin.x >= 0 and not sprite.is_empty() and (sprite.texture as Texture2D).resource_path.get_file().begins_with("ruins_city_"), "a ruin on a city map is drawn with a city sprite")
+	await t.get_tree().process_frame
+	city_board.queue_free()
 
 	# A battle's sounds.
 	var audio: Node = t.get_tree().root.get_node("Audio")

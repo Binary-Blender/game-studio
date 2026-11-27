@@ -22,6 +22,46 @@ const NEUTRAL := Color("a4a9ae")
 const MOVE := Color("4aa8ff")
 const ATTACK := Color("ff4a3a")
 
+## The ground's palettes, by a map's "theme" (docs/campaign.md): the board reads every
+## ground colour from theme_colours(). "rust" is act one's frontier (the constants above,
+## exactly as before themes); "city" is act two's ruined city: concrete and asphalt greys
+## with rust stains, kept mid-light and only slightly warm so the teal and red-orange
+## robots and the blue and red lit tiles stand out on it. "frost" (act three) is
+## reserved: until it has its own palette it draws as rust.
+const THEMES := ["rust", "city"]
+const _THEME_COLOURS := {
+	"rust": {
+		"ground": GROUND, "ground_alt": GROUND_ALT,
+		"road": ROAD, "bridge": BRIDGE, "rubble": RUBBLE, "ruins": RUINS,
+		"water": WATER, "water_alt": WATER_ALT,
+		# Block edges and the layer lines down a cliff face.
+		"edge": Color(0, 0, 0, 0.25), "cliff_edge": Color(0, 0, 0, 0.2), "layer": Color(0, 0, 0, 0.12),
+		# Open ground: pebbles, dry cracks, scrub.
+		"speck": Color(0.3, 0.2, 0.12, 0.35), "crack": Color(0.25, 0.16, 0.1, 0.4), "weed": Color(0.45, 0.42, 0.22, 0.8),
+		"shimmer": Color(1, 1, 1, 0.18),
+		# The city's detail (rust stains, litter, lane marks, slab seams, rebar, an oily
+		# sheen); the rust theme doesn't draw them.
+		"stain": Color(0.45, 0.24, 0.12, 0.0), "litter": Color(0.8, 0.76, 0.66, 0.0), "lane": Color(0.86, 0.8, 0.6, 0.0),
+		"seam": Color(0, 0, 0, 0.0), "rebar": Color("8e4f2c"), "sheen": Color(0.6, 0.4, 0.8, 0.0),
+	},
+	"city": {
+		"ground": Color("8e8b85"), "ground_alt": Color("878480"),
+		"road": Color("3e3f43"), "bridge": Color("5f6266"), "rubble": Color("7c7a76"), "ruins": Color("8a8781"),
+		"water": Color("263238"), "water_alt": Color("2a363d"),
+		"edge": Color(0, 0, 0, 0.32), "cliff_edge": Color(0, 0, 0, 0.28), "layer": Color(0, 0, 0, 0.2),
+		"speck": Color(0.25, 0.24, 0.23, 0.35), "crack": Color(0.16, 0.15, 0.15, 0.55), "weed": Color(0.42, 0.5, 0.24, 0.85),
+		"shimmer": Color(0.75, 0.8, 0.85, 0.16),
+		"stain": Color(0.52, 0.28, 0.13, 0.3), "litter": Color(0.82, 0.78, 0.68, 0.7), "lane": Color(0.86, 0.8, 0.58, 0.38),
+		"seam": Color(0, 0, 0, 0.14), "rebar": Color("8e4f2c"), "sheen": Color(0.62, 0.42, 0.78, 0.22),
+	},
+}
+
+
+## The ground palette for a map's theme (an unknown or reserved theme draws as "rust").
+static func theme_colours(name: String) -> Dictionary:
+	return _THEME_COLOURS.get(name, _THEME_COLOURS.rust)
+
+
 const PANEL := Color("1f2733")
 const PANEL_LIGHT := Color("2c3747")
 const TEXT := Color("f5f1e6")

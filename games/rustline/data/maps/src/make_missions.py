@@ -333,18 +333,25 @@ def check_and_build(m, rules):
             if mark.lower() in UNIT_LETTERS:
                 units.append({"type": UNIT_LETTERS[mark.lower()], "side": 0 if mark.isupper() else 1, "cell": [x, y]})
     units.sort(key=lambda u: (u["side"], u["type"] != "commander", u["cell"][1], u["cell"][0]))
-    return {
-        "_comment": m["comment"] + " Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Grist) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Grist]. Made by data/maps/src/make_missions.py.",
+    commanders = m.get("commanders", ["vell", "grist"])
+    enemy = rules["commanders"][commanders[1]]["name"]
+    data = {
+        "_comment": m["comment"] + f" Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 ({enemy}) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, {enemy}]. Made by data/maps/src/{m.get('made_by', 'make_missions.py')}.",
         "id": m["id"],
         "name": m["name"],
-        "commanders": ["vell", "grist"],
+    }
+    if "theme" in m:
+        data["theme"] = m["theme"]
+    data.update({
+        "commanders": commanders,
         "buildable": m["buildable"],
         "starting_scrap": m["starting_scrap"],
         "tiles": tiles,
         "heights": heights,
         "buildings": buildings,
         "units": units,
-    }
+    })
+    return data
 
 
 def reach(data, rules, move_class, start):
@@ -390,22 +397,26 @@ def view(data):
     return "\n".join(lines)
 
 
-def main():
+def main(missions=MISSIONS):
+    """Writes each mission's map after checking that every ground class can walk from your
+    headquarters to the enemy's (and, with `reach_also`, to those cells too)."""
     with open(RULES, encoding="utf-8") as f:
         rules = json.load(f)
-    for m in MISSIONS:
+    for m in missions:
         data = check_and_build(m, rules)
         hqs = {b["owner"]: tuple(b["cell"]) for b in data["buildings"]
                if rules["terrain"][data["tiles"][b["cell"][1]][b["cell"][0]]].get("building") == "hq" and b["owner"] >= 0}
         for move_class in ("foot", "treads", "wheels"):
             seen = reach(data, rules, move_class, hqs[0])
-            assert hqs[1] in seen, f"{m['id']}: {move_class} can't reach Grist's headquarters"
+            assert hqs[1] in seen, f"{m['id']}: {move_class} can't reach the enemy's headquarters"
+            for cell in m.get("reach_also", []):
+                assert tuple(cell) in seen, f"{m['id']}: {move_class} can't reach {cell}"
         path = os.path.join(MAPS, m["id"] + ".json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(data, f, indent=1)
             f.write("\n")
         print(f"{m['id']} {m['name']} ({len(data['tiles'][0])} x {len(data['tiles'])})")
-        print("    (you: upper case; Grist's buildings and units: lower case)")
+        print("    (you: upper case; the enemy's buildings and units: lower case)")
         print(view(data))
         print()
 

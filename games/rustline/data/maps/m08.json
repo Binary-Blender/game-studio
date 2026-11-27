@@ -1,0 +1,262 @@
+{
+ "_comment": "The Flooded Underpass (act two, mission 8): a canal cuts the city in two. Ground units cross it on the two bridges at the edges or down the sunken road in the middle, a trench two levels below the raised blocks on either side, half drowned where it runs under the canal. Guns on the raised blocks look straight down into it, and flyers cross wherever they like. The ground is symmetric but for the buildings: Sable holds the north with one factory, flyers and guns on her blocks; you start in the south with two factories. Format as Outpost's: tiles one character a cell (rules.json terrain); heights 0-3 a cell; buildings: owner 0 (you), 1 (Sable) or -1 (neutral); units start where listed; buildable: what the factories build here; starting_scrap: [you, Sable]. Made by data/maps/src/make_act_two.py.",
+ "id": "m08",
+ "name": "The Flooded Underpass",
+ "theme": "city",
+ "commanders": [
+  "vell",
+  "sable"
+ ],
+ "buildable": [
+  "scavenger",
+  "scout",
+  "brawler",
+  "artillery",
+  "lancer",
+  "mender",
+  "flyer",
+  "siege"
+ ],
+ "starting_scrap": [
+  120,
+  0
+ ],
+ "tiles": [
+  "#..:..##...#..#.",
+  ".....#..F..=H.Y.",
+  "..#..=====.=..:.",
+  ".:.#..#==#.:..#.",
+  "..=..##==##..=..",
+  ".Y=..:.==.:..=..",
+  "..=..#.==.#..=..",
+  "~~b~~~~::~~~~b~~",
+  "~~b~~~~::~~~~b~~",
+  "..=..#.==.#..=..",
+  ".Y=..:.==.:..=Y.",
+  "..=..##==##..=..",
+  ".#..:F#==#..#.:.",
+  ".:..=.=====..#..",
+  ".Y.H=.....#...F.",
+  ".#..#...##..:..#"
+ ],
+ "heights": [
+  "1111111111111111",
+  "1111111111111111",
+  "1111111111111111",
+  "1111111111111111",
+  "1111122002211111",
+  "1111122002211111",
+  "1111122002211111",
+  "0010000000000100",
+  "0010000000000100",
+  "1111122002211111",
+  "1111122002211111",
+  "1111122002211111",
+  "1111111111111111",
+  "1111111111111111",
+  "1111111111111111",
+  "1111111111111111"
+ ],
+ "buildings": [
+  {
+   "cell": [
+    8,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    12,
+    1
+   ],
+   "owner": 1
+  },
+  {
+   "cell": [
+    14,
+    1
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    5
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    1,
+    10
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    14,
+    10
+   ],
+   "owner": -1
+  },
+  {
+   "cell": [
+    5,
+    12
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    1,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    3,
+    14
+   ],
+   "owner": 0
+  },
+  {
+   "cell": [
+    14,
+    14
+   ],
+   "owner": 0
+  }
+ ],
+ "units": [
+  {
+   "type": "commander",
+   "side": 0,
+   "cell": [
+    3,
+    13
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    2,
+    12
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 0,
+   "cell": [
+    6,
+    12
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 0,
+   "cell": [
+    12,
+    12
+   ]
+  },
+  {
+   "type": "mender",
+   "side": 0,
+   "cell": [
+    4,
+    13
+   ]
+  },
+  {
+   "type": "flyer",
+   "side": 0,
+   "cell": [
+    5,
+    13
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 0,
+   "cell": [
+    7,
+    13
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 0,
+   "cell": [
+    8,
+    13
+   ]
+  },
+  {
+   "type": "commander",
+   "side": 1,
+   "cell": [
+    12,
+    2
+   ]
+  },
+  {
+   "type": "flyer",
+   "side": 1,
+   "cell": [
+    4,
+    2
+   ]
+  },
+  {
+   "type": "brawler",
+   "side": 1,
+   "cell": [
+    8,
+    3
+   ]
+  },
+  {
+   "type": "flyer",
+   "side": 1,
+   "cell": [
+    10,
+    3
+   ]
+  },
+  {
+   "type": "scavenger",
+   "side": 1,
+   "cell": [
+    13,
+    3
+   ]
+  },
+  {
+   "type": "lancer",
+   "side": 1,
+   "cell": [
+    2,
+    4
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    9,
+    4
+   ]
+  },
+  {
+   "type": "artillery",
+   "side": 1,
+   "cell": [
+    6,
+    5
+   ]
+  }
+ ]
+}

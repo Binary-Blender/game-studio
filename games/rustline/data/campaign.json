@@ -72,6 +72,77 @@
      "unlocks": []
     }
    ]
+  },
+  {
+   "id": "act2",
+   "title": "The Hollow City",
+   "about": "Grist's maps lead into Halden, a dead city that Sable has made her fortress, block by block.",
+   "enemy_rank": 1,
+   "missions": [
+    {
+     "id": "m06",
+     "map": "m06",
+     "title": "The Outer Wards",
+     "briefing": "Grist's maps all point to Halden, and Halden belongs to Sable now. Her scouts and lancers watch the outer wards from the north-east. Buggies can't get into the broken blocks, so keep them on the avenues and fight from the rubble with everything else. Take her post's headquarters and you have a way in.",
+     "commander": "vell",
+     "par": {
+      "rounds": 22,
+      "lost": 6
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m07",
+     "map": "m07",
+     "title": "Okon's Battery",
+     "briefing": "An artillery chief called Okon is pinned in a walled plaza in the middle of the ward, what's left of a crew Sable scattered. His guns and lancers hold the gates for now, but her raiders are closing from the north and east. Reach the plaza, hold it, then hit back and take her headquarters. Get him out and he's yours.",
+     "commander": "vell",
+     "par": {
+      "rounds": 12,
+      "lost": 4
+     },
+     "unlocks": [
+      "okon"
+     ]
+    },
+    {
+     "id": "m08",
+     "map": "m08",
+     "title": "The Flooded Underpass",
+     "briefing": "A canal splits the city, and Sable holds the far bank. The bridges at the edges are long and exposed; the sunken road in the middle is quick, but her guns on the raised blocks look straight down into it. Her drones fly over all of it, so bring lancers and drones of your own. Cross, and take her headquarters.",
+     "commander": null,
+     "par": {
+      "rounds": 20,
+      "lost": 10
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m09",
+     "map": "m09",
+     "title": "Signal Tower",
+     "briefing": "The old signal tower stands on a raised block in the middle of the district, and Sable has a siege walker on top of it that reaches nearly everything. The block has one ramp on each side. Take the heights and the guns are yours to use; then take her headquarters in the north-west.",
+     "commander": null,
+     "par": {
+      "rounds": 22,
+      "lost": 10
+     },
+     "unlocks": []
+    },
+    {
+     "id": "m10",
+     "map": "m10",
+     "title": "Sable's Citadel",
+     "briefing": "Sable's citadel: a canal, walls two levels high, guns in nests on the roofs and two factories. The west gate and the south gate are bridged, and the south wall is broken where rubble fills the canal. She is ready for you this time, and her Iron Veil is stronger. Take her headquarters or bring her down, and Halden is free.",
+     "commander": null,
+     "par": {
+      "rounds": 22,
+      "lost": 10
+     },
+     "unlocks": [],
+     "enemy_rank": 2
+    }
+   ]
   }
  ]
 }

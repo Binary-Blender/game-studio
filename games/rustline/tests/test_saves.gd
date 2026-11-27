@@ -61,6 +61,13 @@ func run(t) -> void:
 	back.setup(DB.map("outpost"), DB.rules())
 	back.from_dict(saves.data.battle)
 	t.check(back.mission == "t02" and back.commanders[0] == "mira" and back.ranks[0] == 2, "and loads back with its commander and rank")
+	# A mission whose map has changed since the save (a retuned map) isn't offered to continue.
+	var moved: Dictionary = saves.data.battle.duplicate(true)
+	t.check(saves._ground_unchanged(moved), "a mission's save matches its map as shipped")
+	moved.ground = int(moved.ground) + 1
+	t.check(not saves._ground_unchanged(moved), "a mission save on changed ground can't continue")
+	moved.erase("ground")
+	t.check(saves._ground_unchanged(moved), "a save from before the fingerprint continues")
 	# A skirmish keeps its settings (not its map); older saves and malformed ones.
 	var sk := Battle.new()
 	var settings := {"seed": 4242, "size": "small", "style": "ridges", "difficulty": "hard"}
