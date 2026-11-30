@@ -3,6 +3,14 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.9.1
+
+Clearer captures (from the owner's playtest: a half-taken salvage yard looked won).
+- After a Capture that doesn't finish, a note says the building isn't yours yet, how
+  many points are left, and to capture again next turn with the same unit.
+- A building's card says who is capturing it and how many of its points are left.
+- The capture bar fills up in the capturing side's colour as the capture goes on.
+
 ## 0.9.0
 
 Polish and accessibility.

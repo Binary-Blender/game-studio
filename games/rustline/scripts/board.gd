@@ -972,7 +972,9 @@ func _draw_building(b: int) -> void:
 			_cv.draw_colored_polygon(Style.star_points(top + sprite.star * k, half * 0.13), Style.GOLD)
 	else:
 		_draw_building_shape(building, top, owner, colour)
-	_draw_capture_bar(building, top, colour)
+	# The bar in the capturing side's colour: whose it is becoming, not whose it is.
+	var taker := battle.unit_by_id(int(building.capturer))
+	_draw_capture_bar(building, top, Style.TEAM[int(battle.units[taker].side)] if taker >= 0 else colour)
 
 
 func _draw_building_shape(building: Dictionary, top: Vector2, owner: int, colour: Color) -> void:
@@ -995,10 +997,10 @@ func _draw_building_shape(building: Dictionary, top: Vector2, owner: int, colour
 			_flag(top + Vector2(half * 0.3, -half * 0.25), owner, 0.9)
 
 
-## Capture under way: a bar of what's left to take.
+## Capture under way: a bar filling with what's been taken so far.
 func _draw_capture_bar(building: Dictionary, top: Vector2, colour: Color) -> void:
 	if int(building.capture) < int(battle.rules.capture_points):
-		var k := float(building.capture) / float(battle.rules.capture_points)
+		var k := 1.0 - float(building.capture) / float(battle.rules.capture_points)
 		var bar := Rect2(top + Vector2(-half * 0.45, half * 0.2), Vector2(half * 0.9, maxf(4.0, half * 0.1)))
 		_cv.draw_rect(bar, Color(0, 0, 0, 0.7))
 		_cv.draw_rect(Rect2(bar.position, Vector2(bar.size.x * k, bar.size.y)), colour)

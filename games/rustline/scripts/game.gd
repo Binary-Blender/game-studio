@@ -916,6 +916,10 @@ func _play_events() -> void:
 			"capturing":
 				board.popup(e.cell, "%d left" % int(e.left), Style.TEXT)
 				sound("capture_tick")
+				# A capture takes more than one turn: say so, or a half-taken yard looks won.
+				var by := battle.unit_by_id(int(e.unit))
+				if by >= 0 and int(battle.units[by].side) == 0 and auto_player == null:
+					_note("Not yours yet: %d points left. Capture again next turn with the same unit." % int(e.left))
 			"repaired":
 				board.popup(e.cell, "+%d" % int(e.amount), Style.GOOD)
 				sound("repair")
@@ -1048,6 +1052,15 @@ func _show_info(cell: Vector2i) -> void:
 		var owner := int(battle.buildings[b].owner)
 		ground += "  ·  %s, pays %d" % ["yours" if owner == 0 else ("the enemy's" if owner == 1 else "nobody's"), int(battle.rules.income.get(str(battle.buildings[b].kind), 0))]
 	lines.append(ground)
+	if b >= 0:
+		var building: Dictionary = battle.buildings[b]
+		var taker := battle.unit_by_id(int(building.capturer))
+		if taker >= 0 and int(building.capture) < int(battle.rules.capture_points):
+			var points := "%d of %d points left" % [int(building.capture), int(battle.rules.capture_points)]
+			if int(battle.units[taker].side) == 0:
+				lines.append("You're capturing it: %s. Capture again each turn until it's yours." % points)
+			else:
+				lines.append("The enemy is capturing it: %s. Drive them off to stop it." % points)
 	if b >= 0 and str(battle.buildings[b].kind) == "hq":
 		lines.append("Capture it to win." if int(battle.buildings[b].owner) == 1 else "If it's captured, you lose.")
 	_info_label.text = "\n".join(lines)
@@ -1123,6 +1136,12 @@ func _say(text: String) -> void:
 	sound("error")
 	_toast.text = text
 	_toast_left = 2.5
+
+
+## A quiet note at the bottom (no error sound), for a few seconds.
+func _note(text: String) -> void:
+	_toast.text = text
+	_toast_left = 3.5
 
 
 func _save() -> void:

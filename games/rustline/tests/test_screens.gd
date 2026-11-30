@@ -112,6 +112,11 @@ func run(t) -> void:
 	t.check(game._capture_button.visible and game._capture_button.text.contains("20 → 10"), "on a yard, Capture shows what it will take")
 	game.capture_pressed()
 	t.check(int(battle.buildings[battle.building_at(Vector2i(1, 8))].capture) == 10, "Capture works on it")
+	for i in 3:
+		await t.get_tree().process_frame
+	t.check(game._toast.text.begins_with("Not yours yet: 10 points left"), "a half-done capture says it isn't yours yet, and to capture again next turn")
+	game._show_info(Vector2i(1, 8))
+	t.check(game._info_label.text.contains("nobody's") and game._info_label.text.contains("You're capturing it: 10 of 20 points left"), "the yard's card says who is capturing it and what's left")
 
 	# Build at the factory.
 	game.click_cell(Vector2i(3, 12))
