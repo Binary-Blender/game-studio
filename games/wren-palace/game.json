@@ -1,0 +1,11 @@
+{
+  "id": "wren-palace",
+  "title": "The Wren Palace",
+  "tagline": "Save what you can of a mind that is forgetting.",
+  "description": "A text adventure in the Chrononautics setting. Ottilie Wren built a palace out of her memories, and now that she is forgetting, it is falling into the dark. Go in as a salvager and save what you can. Every room exists at more than one moment: dive into the past, carry what you find back up into the present, and set forgotten things back where they belong. Painted scenes, clickable words, no typing. Played entirely with the mouse.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.png",
+  "exe": "TheWrenPalace.exe",
+  "accent": "#e8b867"
+}

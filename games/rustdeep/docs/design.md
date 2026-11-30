@@ -1,5 +1,9 @@
 # Rustdeep: design
 
+> **Shelved (2026-11-30).** The owner played the 0.1 prototype: "it's what I imagined,
+but it just doesn't play out like i thought it would" — too confusing to steer three
+robots in real time. Uninstalled from Arcade; the code stays here for reference.
+
 The game's single source of truth for *what* we're making. Every session reads it
 before building; change it in the same commit as any change to the plan. The owner
 approved the idea on 2026-11-30 ("our best idea yet") and chose three crew, an

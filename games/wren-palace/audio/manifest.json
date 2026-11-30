@@ -1,0 +1,12 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up. music: the owner's Suno tracks, none yet.",
+  "sounds": {
+    "click": {"file": "sfx/click.wav", "volume_db": -4, "min_gap_ms": 0},
+    "page": {"file": "sfx/page.wav", "volume_db": -6, "min_gap_ms": 80},
+    "take": {"file": "sfx/take.wav", "volume_db": -3, "min_gap_ms": 80},
+    "shift": {"file": "sfx/shift.wav", "volume_db": 0, "min_gap_ms": 300},
+    "chime": {"file": "sfx/chime.wav", "volume_db": -2, "min_gap_ms": 200},
+    "reclaim": {"file": "sfx/reclaim.wav", "volume_db": 0, "min_gap_ms": 500}
+  },
+  "music": {}
+}
