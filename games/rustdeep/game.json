@@ -1,0 +1,11 @@
+{
+  "id": "rustdeep",
+  "title": "Rustdeep",
+  "tagline": "Take a salvage crew down into the dark.",
+  "description": "A real-time roguelike RPG: lead a salvage crew of three robots down into the buried war-factories. They fight on their own; take one over whenever you like. Prototype: one room, three waves.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.png",
+  "exe": "Rustdeep.exe",
+  "accent": "#e0812f"
+}

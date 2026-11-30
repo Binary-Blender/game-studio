@@ -1,0 +1,13 @@
+{
+  "_doc": "Enemy types. Same fields as chassis; keep (m) is the distance a ranged enemy tries to stay at.",
+  "crawler": {
+    "name": "Crawler", "blurb": "A scuttling cutter. Rushes the nearest robot.",
+    "hp": 48, "armour": 0, "speed": 3.0, "radius": 0.4,
+    "attack": {"damage": 12, "range": 1.2, "cooldown": 0.9}
+  },
+  "spitter": {
+    "name": "Spitter", "blurb": "Lobs molten slag from range and backs away from a fight.",
+    "hp": 36, "armour": 0, "speed": 2.6, "radius": 0.4, "keep": 5.0,
+    "attack": {"damage": 11, "range": 6.5, "cooldown": 1.4}
+  }
+}

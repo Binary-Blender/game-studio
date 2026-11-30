@@ -1,0 +1,15 @@
+{
+  "_doc": "Rooms. size [w, d] in metres (x across, y deep); pillars [x, y, w, d] block movement and shots; crew_start [x, y]; spawns: points enemies enter from; waves: lists of [enemy id, count].",
+  "foundry_hall": {
+    "name": "Foundry hall",
+    "size": [24, 16],
+    "pillars": [[7, 4, 1.5, 1.5], [15.5, 4, 1.5, 1.5], [7, 10.5, 1.5, 1.5], [15.5, 10.5, 1.5, 1.5], [11.25, 7.25, 1.5, 1.5]],
+    "crew_start": [3.5, 8],
+    "spawns": [[22, 2.5], [22, 13.5], [21, 8], [12, 1.2], [12, 14.8]],
+    "waves": [
+      [["crawler", 6]],
+      [["crawler", 5], ["spitter", 3]],
+      [["crawler", 9], ["spitter", 4]]
+    ]
+  }
+}

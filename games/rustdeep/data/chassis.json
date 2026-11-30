@@ -1,0 +1,21 @@
+{
+  "_doc": "Crew chassis. hp, armour (flat damage off each hit), speed (m/s), radius (m); attack: damage, range (m), cooldown (s); abilities: ids in data/abilities.json. role steers the AI: tank, ranged or support.",
+  "bulwark": {
+    "name": "Bulwark", "role": "tank", "blurb": "A slab of armour on legs. Holds the line and pulls enemies onto itself.",
+    "hp": 240, "armour": 4, "speed": 3.2, "radius": 0.55,
+    "attack": {"damage": 16, "range": 1.5, "cooldown": 0.9},
+    "abilities": ["taunt", "brace"]
+  },
+  "gunner": {
+    "name": "Gunner", "role": "ranged", "blurb": "A long rifle on quick legs. Keeps its distance and picks enemies off.",
+    "hp": 130, "armour": 1, "speed": 3.8, "radius": 0.45,
+    "attack": {"damage": 13, "range": 7.0, "cooldown": 0.6},
+    "abilities": ["volley", "roll"]
+  },
+  "mender": {
+    "name": "Mender", "role": "support", "blurb": "A hovering repair drone. Keeps the crew running from behind.",
+    "hp": 120, "armour": 1, "speed": 3.6, "radius": 0.45,
+    "attack": {"damage": 6, "range": 6.0, "cooldown": 0.8},
+    "abilities": ["mend", "field"]
+  }
+}

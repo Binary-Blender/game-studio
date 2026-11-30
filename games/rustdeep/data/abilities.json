@@ -1,0 +1,15 @@
+{
+  "_doc": "Abilities. target: self (no aim), ally (click a crew robot), point (click the floor). cooldown (s); the other fields are read by scripts/sim/abilities.gd.",
+  "taunt": {"name": "Taunt", "target": "self", "cooldown": 12.0, "radius": 6.0, "duration": 4.0,
+    "blurb": "Every enemy within 6 m attacks the Bulwark for 4 s."},
+  "brace": {"name": "Brace", "target": "self", "cooldown": 14.0, "duration": 4.0, "factor": 0.5,
+    "blurb": "Takes half damage for 4 s."},
+  "volley": {"name": "Volley", "target": "point", "cooldown": 10.0, "range": 8.0, "radius": 2.5, "damage": 34,
+    "blurb": "A burst that hits every enemy within 2.5 m of a point."},
+  "roll": {"name": "Roll", "target": "point", "cooldown": 7.0, "range": 4.5,
+    "blurb": "Dashes up to 4.5 m, out of trouble."},
+  "mend": {"name": "Mend", "target": "ally", "cooldown": 5.0, "range": 7.0, "amount": 60,
+    "blurb": "Repairs one robot for 60."},
+  "field": {"name": "Repair field", "target": "self", "cooldown": 16.0, "radius": 6.0, "amount": 40,
+    "blurb": "Repairs every robot within 6 m for 40, and brings a wreck back with that much."}
+}
