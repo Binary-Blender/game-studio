@@ -97,12 +97,14 @@ A counter web, not a ladder: each unit has a job and a natural prey.
 | Mender | Repair drone; mends 2 hp on each unit beside it at your turn's start; can't attack | — | Everything |
 | Siege walker | Long-range artillery (3-5) | Slow units | Everything up close |
 
-## Commanders (1.0: 4; 0.1 has 1)
+## Commanders (1.0: 4 of yours, 3 enemy warlords)
 Each is a unit on the board with one ability. In the campaign they gain ranks (more
 health, a stronger ability). A destroyed commander loses the mission.
 - **Vell** (0.1): *Overclock*: every unit gets 2 more move points this turn.
-- Three more, chosen with the campaign (for example a repair surge, an artillery
-  barrage, a shield).
+- **Mira**: *Patchwork* (mends every unit); **Okon**: *Barrage* (hurts every enemy near
+  him); **Brann**: *Bulwark* (less damage until your next turn). The enemy warlords
+  Grist (*Scrap Rush*), Sable (*Iron Veil*) and Marrow (*Cold Forge*) lead acts one to
+  three and are skirmish foes (docs/campaign.md).
 
 ## Progression and structure
 - **Campaign:** about 15 handcrafted missions in three acts (one per terrain set), each
@@ -113,12 +115,13 @@ health, a stronger ability). A destroyed commander loses the mission.
   in Boomtown's Endless mode.
 
 ## Content scope (first release)
-- 8 unit types, 4 commanders.
+- 8 unit types plus the commanders; 4 commanders of yours and 3 enemy warlords.
 - 15 campaign missions in 3 terrain sets (rust desert, ruined city, frozen scrapyard).
 - Skirmish map generator, 3 sizes.
 - Buildings: headquarters, factory, salvage yard.
 - Terrain: open ground, road, rubble, ruins, ridges (height 0-3), water, bridges.
-- The owner's Suno theme; about 20 synthesised effects.
+- About 20 synthesised effects. (Music, the owner's Suno theme and battle loop, comes
+  in a 1.x update: see Out of scope.)
 
 ## Milestones
 - **0.1 (vertical slice):** one map (about 14x14), 4 unit types (scavenger, scout,
@@ -154,7 +157,8 @@ scrap clinks for income, a power-up for abilities. No voice.
 ## Out of scope
 Fog of war (it fights pillar 1; maybe later); multiplayer or online anything; random
 hit chances; real-time anything; animated robot skeletons (lunges and effects instead);
-anything that needs the keyboard.
+anything that needs the keyboard. Music is not in 1.0: the owner's Suno tracks
+(docs/music-brief.md) can be added in a 1.x update without changing the game.
 
 ## Risks and open questions
 - **The enemy AI** must feel smart without cheating; the walkthrough bot plays every

@@ -3,6 +3,44 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.0.0
+
+Rustline 1.0: the same game as 0.9.1, signed off by the owner after playing it from
+Arcade (2026-11-30: "i like it... let's ship it"), which completes the 1.0 checklist
+below.
+- A turn-based tactics game of salvaged war robots on an isometric board with height:
+  eight machines and their commanders in a counter web, capture and scrap, factories,
+  an exact forecast, undo.
+- The campaign: fifteen missions in three acts (the Rust Frontier, the Hollow City, the
+  Frozen Scrapyard) against Grist, Sable and Marrow; Vell, Mira, Okon and Brann join,
+  each with an ability and three ranks; grades and replays; an epilogue.
+- Skirmish: generated maps from a seed in three sizes and four styles, three looks,
+  three enemy warlords and three difficulties, with dated top-five scores.
+- A Field guide, large text, calm effects, and shapes as well as colours throughout.
+- From here on, saves and campaign progress keep loading in every 1.x release
+  (stack/10-release.md).
+
+**The 1.0 checklist** (stack/10), measured on this PC with the installed exe, fullscreen:
+- [x] The design's scope exists: 15 missions in 3 terrain sets, 8 machines, 4 commanders
+  (and 3 enemy warlords), skirmish with 3 sizes, about 20 effects. Music is the one gap:
+  the owner's Suno tracks come in a 1.x update, now under "Out of scope" in
+  docs/design.md.
+- [x] The walkthrough bot wins every campaign mission within 40 rounds with every leader
+  the player could have, and most generated skirmish maps of every size.
+- [x] Budgets: 60 fps in the busiest scenes (Marrow's Heart, 20 × 20, the AI playing both
+  sides: average 16.67 ms, 95th percentile 17.5 ms, 3 of 1199 frames over 20 ms; a large
+  frost skirmish: 17.5 ms, 6 of 899); first screen in 1.2 s; RAM 666 MB (budget 1.5 GB);
+  video memory 113 MB (budget 1 GB); install 110 MB.
+- [x] The trust and accessibility baseline (stack/11): offline, saves written safely
+  with a backup and damaged files kept, mouse only with keyboard shortcuts as extras,
+  every attack forecast before it's made, undo, pause anywhere, text size and calm
+  effects, never colour alone (flags, reticles, turn text); audited in 0.9.
+- [x] A save from the previous release loads: battle saves from 0.3 on and campaign and
+  skirmish files continue (tested), with the ground fingerprint refusing a map that
+  changed.
+- [x] docs/credits.md is complete: everything is made in this repo.
+- [x] The owner played it from Arcade and said yes (2026-11-30).
+
 ## 0.9.1
 
 Clearer captures (from the owner's playtest: a half-taken salvage yard looked won).
