@@ -1,5 +1,16 @@
 # The Wren Palace: design
 
+> **Moved to the web (2026-11-30).** The owner: "let's move this game out of the Arcade
+> launcher and instead make it playable on our Chrononautics website... it makes more
+> sense there." The game now lives in the `chrononautics-website` repo at
+> `public/wren-palace/` (plain HTML/JS, played at chrononautics.fun/wren-palace/), with
+> the same story.json, plates and sounds; it was uninstalled from Arcade. This Godot
+> project is kept for reference and **is no longer developed**. The prompts and
+> candidate tools for new plates (`art_src/`, [art.md](art.md)) are still the source for
+> art: choose here, then convert to WebP for the site. The design below still holds,
+> except where it mentions Arcade, Godot, the Windows serif, settings files or
+> `%APPDATA%` (the site uses its own fonts and saves in the browser).
+
 The game's single source of truth for *what* we're making. Every session reads it
 before building; change it in the same commit as any change to the plan. The owner
 approved the pitch, the story and the look on 2026-11-30 ("the images look good. you
