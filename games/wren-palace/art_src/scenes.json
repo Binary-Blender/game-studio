@@ -217,6 +217,22 @@
     "cellar_then": {
       "size": "1344x768",
       "prompt": "a dry swept stone cellar cold store lit by a hanging lantern, wooden racks of apples wrapped in newspaper, sacks of potatoes, shelves of preserving jars each glowing softly from inside, one jar full of swirling falling snow on the coldest shelf by an iron grating, warm amber light"
+    },
+    "garden_tree": {
+      "size": "1344x768",
+      "prompt": "a ruined walled garden at night, an old enormous bent apple tree with ridged silver bark standing in the middle of the lawn with a single pale blossom on one branch, frost on the grass, dead black espaliered fruit trees on the high brick walls, a weathered bench, moonlight and fog"
+    },
+    "epilogue_reclaim": {
+      "size": "1344x768",
+      "prompt": "a small hospice garden in early spring morning light, a wooden bench, snowdrops, a newly planted young apple sapling tied to a stake with a brown paper label, a window with half-open blinds behind, hopeful and quiet"
+    },
+    "epilogue_release": {
+      "size": "1344x768",
+      "prompt": "close-up of an antique brass hand lantern with a small glass window and a hinged shutter, standing on a child's bedside table at night, the shutter open a crack, and inside the lantern glass, like a snow globe, a tiny glowing summer garden with a long party table and bunting, warm golden light spilling onto a patchwork quilt, dark cosy bedroom"
+    },
+    "epilogue_inherit": {
+      "size": "1344x768",
+      "prompt": "a tall narrow old grey stone house on a hill in silver fog at dusk, every window warmly lit, the wrought-iron garden gate standing open, a lamp glowing on the gatepost, a tended garden path climbing to the open front door, welcoming"
     }
   }
 }

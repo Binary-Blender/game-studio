@@ -178,7 +178,11 @@ The game saves itself after every turn (one story, Continue on the title).
   up to the study and the root arch back to the nest join the whole palace up, so
   players already in parts two and three can come back for them; the map gained a
   tab for each area.
-- **Then:** an epilogue; a proof-read.
+- **Epilogue and proof-read (done, 2026-12-01):** each ending has an "Afterwards" page
+  with its own plate, fuller for what you reclaimed; a place's picture can now be a
+  rule (the walled garden shows its tree once restored); the whole text was
+  proof-read (ages and years made consistent, curly quotes, multi-paragraph speech).
+- **Then:** music, when the owner's Suno tracks are ready.
 
 ## Art direction
 Painted plates from the studio's Flux generator ([art.md](art.md)), made ahead of time
