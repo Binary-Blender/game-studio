@@ -125,6 +125,74 @@
     "garden_door": {
       "size": "1344x768",
       "prompt": "deep underground, a wall of tangled roots parting like curtains to reveal a glowing doorway onto a luminous garden of impossible flowers and branching paths, green and gold light spilling into the violet dark"
+    },
+    "arbour_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, an archway of knotted tree roots opening from darkness onto a garden path that climbs uphill between wild beds, a weathered stone sundial on a plinth beside the path, seed heads drifting in the air"
+    },
+    "arbour_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, a green-painted wooden garden gate under a trained climbing rose, a small hand-painted wooden sign on the gatepost, a neat gravel path climbing uphill between tidy flower beds"
+    },
+    "beds_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, long brick-edged vegetable beds gone wild, foxgloves taller than a man, bolted cabbages, bean poles fallen over, a green wooden bench at the end of the path with a straw hat left on it, one freshly raked empty bed"
+    },
+    "beds_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, long brick-edged vegetable beds perfectly tended, bean poles in neat rows, sweet peas, lettuces like green rosettes, bees, a green wooden bench with a straw hat on it, a trowel and seed trays in the earth"
+    },
+    "lawn_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, a long lawn grown into hay, a long party table down the middle with a grey rotted tablecloth, cups full of rainwater and leaves, chairs fallen over in the grass except one wicker chair upright at the head of the table, a blank bleached cloth banner strung between two trees"
+    },
+    "lawn_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, a summer birthday party on a long lawn, a long table with a crisp white tablecloth, a tiered cake, teacups and jam jars, bunting and a long cloth banner strung between two trees, wicker chairs, one empty chair with a cushion at the head of the table, an old camera on the table"
+    },
+    "orchard_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, an old orchard in long grass, the grass strewn with hundreds of fallen apples made of dull clouded glass, one huge ancient smooth-barked apple tree in the middle, a single glowing glass apple at its very top"
+    },
+    "orchard_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, an old orchard at dusk, every tree heavy with apples of clear glass each lit from inside with a tiny warm scene, a tall wooden ladder leaning against the biggest oldest tree in the middle"
+    },
+    "pond_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, a round black perfectly still pond that reflects a white winter sky with falling snow that is not in the garden itself, an old red cast-iron pillar box leaning half sunk in the water at the far edge, rusted, choked with weed"
+    },
+    "pond_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, winter, a round garden pond frozen hard and white, gentle snow falling, a swept ring on the ice for skating, an upright bright red cast-iron pillar box with a cap of snow at the far edge of the pond, a lantern glow"
+    },
+    "hedge_now": {
+      "size": "1344x768",
+      "prompt": "an overgrown dreamlike garden under a pale pear-green twilight sky, gone to seed, a great black-green yew hedge grown so tall and thick it has swallowed the garden path, a tiny low gap at the bottom like a rabbit run, long grass, the hint of a hill beyond"
+    },
+    "hedge_might": {
+      "size": "1344x768",
+      "prompt": "a lovingly kept dreamlike garden in long golden evening light with a faint silvery-green shimmer, as if seen in a happy dream, a tall yew hedge clipped smooth as a wall, a neat arch cut through it, a small topiary bird clipped on top of the arch, a path running through the arch up a grassy hill toward a lone white door standing at the top"
+    },
+    "hill_now": {
+      "size": "1344x768",
+      "prompt": "the crown of a grassy hill under a vast pale pear-green twilight sky, long grass blowing in the wind, a single white wooden door in its frame standing alone in the grass with no walls and no house, the door painted all over with small brown wrens and an empty painted oval in the middle, far below a dreamlike garden and a yew hedge"
+    },
+    "nursery_now": {
+      "size": "1344x768",
+      "prompt": "a small child's nursery under a sloping attic ceiling, every wall painted with little brown wrens, a child's bed with a patchwork quilt, a wooden rocking horse, an empty rocking chair with a knitted cardigan over it by an open window showing a pear-green twilight sky and a garden, a lamp lit on a small table, tender and quiet"
+    },
+    "ending_reclaim": {
+      "size": "1344x768",
+      "prompt": "a hospice visitors' room at dawn, pale grey light through half-open blinds, an armchair beside a bed, two cups of tea on a small table, a brass lamp on the windowsill still faintly glowing gold, a small inked wren drawn on a notepad, hopeful and quiet"
+    },
+    "ending_release": {
+      "size": "1344x768",
+      "prompt": "a dreamlike palace of rooms and gardens folding gently away into soft golden light like pages of a letter closing, doors closing one by one into the dusk, in the foreground a brass salvager's lamp on a windowsill holding a tiny warm glowing summer scene inside its glass"
+    },
+    "ending_inherit": {
+      "size": "1344x768",
+      "prompt": "a green wooden garden bench at dusk with a ring of old iron keys and a straw hat lying on it, behind it a dreamlike old grey stone house with every window warmly lit and a tended garden, a small ink-black wren perched on the bench arm, peaceful"
     }
   }
 }

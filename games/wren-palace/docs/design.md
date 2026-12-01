@@ -162,8 +162,13 @@ The game saves itself after every turn (one story, Continue on the title).
   The story jumped straight from the study floor into the Compost, so the rest of Act 1
   (attic, cellar, garden, the nursery tease) moves to a later update as optional side
   rooms with their own memories to reclaim.
-- **Part three:** Act 3, the Probable Garden: Dream (Might-be layers); the nursery door;
-  the three endings.
+- **Part three (done, 2026-11-30, on the website):** Act 3, the Probable Garden: eight
+  places (arch, beds, lawn, orchard, pond, hedge, hilltop, nursery), 17 plates, Dream
+  (the Might-be layer, learned by blowing Tobias's dandelion clock), three more memories
+  (the glass apple, the tenth-birthday letter, the photograph "All of us. After." that
+  opens the painted nursery door), and the three endings, each with lines that appear
+  only for what you reclaimed. Part two now flows straight into part three, as part
+  one does into part two. The story is complete from start to end.
 - **Then:** Act 1's side rooms; reclaiming everything; an epilogue; a proof-read.
 
 ## Art direction
@@ -200,4 +205,4 @@ hunger or light-source timers; deaths; typing or a parser of any kind; voice.
   walkthrough test proves the whole slice can be finished.
 - **Layer consistency** of the plates: chosen by hand; the text describes what matters.
 - **Writing volume:** about 40 locations of good prose, written per act and proof-read.
-- Open: music; whether Might-be has its own drift rules.
+- Open: music. (Might-be drifts exactly like Then: decided in part three.)
