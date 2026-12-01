@@ -193,6 +193,30 @@
     "ending_inherit": {
       "size": "1344x768",
       "prompt": "a green wooden garden bench at dusk with a ring of old iron keys and a straw hat lying on it, behind it a dreamlike old grey stone house with every window warmly lit and a tended garden, a small ink-black wren perched on the bench arm, peaceful"
+    },
+    "attic_now": {
+      "size": "1344x768",
+      "prompt": "a dark attic under the bare rafters of an old English house at night, slates slipped and silver fog curling in between the rafters, old trunks, a dressmaker's dummy, a folded cot, in the middle on a tea chest a crushed cardboard model of a tall narrow house made from cereal boxes, moonlight, dust"
+    },
+    "attic_then": {
+      "size": "1344x768",
+      "prompt": "a cosy attic on a rainy afternoon, rain on the skylight, a paraffin heater glowing orange, a children's den made of a white sheet draped over two chairs with cushions inside, a biscuit tin of buttons, on a tea chest a new cardboard model of a tall narrow house made from cereal boxes, a tiny painted cardboard room drying on newspaper on the floor, warm lamplight"
+    },
+    "garden_now": {
+      "size": "1344x768",
+      "prompt": "a ruined walled garden at night, high old brick walls with dead black espaliered fruit trees, paths lost under frost and weeds, a toppled sundial, a bare hollow of earth in the middle of the lawn, a weathered bench with a pair of old gardening gloves on it, brambles choking a door in the wall, moonlight and fog"
+    },
+    "garden_then": {
+      "size": "1344x768",
+      "prompt": "a walled garden on a spring evening, brick walls hung with white blossom, freshly dug beds, a newly planted young apple sapling tied to a stake with a brown paper label in the middle of the lawn, a spade stuck in the earth, an old-fashioned black pram with its hood up in the shade of the wall, golden evening light"
+    },
+    "cellar_now": {
+      "size": "1344x768",
+      "prompt": "stone cellar steps descending into still black water in the dark, the water reaching almost to the top steps, under the water faint drowned shelves of glowing jars like a sunken larder, cold blue light, a door at the top of the steps"
+    },
+    "cellar_then": {
+      "size": "1344x768",
+      "prompt": "a dry swept stone cellar cold store lit by a hanging lantern, wooden racks of apples wrapped in newspaper, sacks of potatoes, shelves of preserving jars each glowing softly from inside, one jar full of swirling falling snow on the coldest shelf by an iron grating, warm amber light"
     }
   }
 }

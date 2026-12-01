@@ -169,7 +169,16 @@ The game saves itself after every turn (one story, Continue on the title).
   opens the painted nursery door), and the three endings, each with lines that appear
   only for what you reclaimed. Part two now flows straight into part three, as part
   one does into part two. The story is complete from start to end.
-- **Then:** Act 1's side rooms; reclaiming everything; an epilogue; a proof-read.
+- **Side rooms (done, 2026-12-01, on the website):** Wren House's attic (a cereal-box
+  model of the house, its nursery room drying in Then: blow on the paint), walled
+  garden (behind the conservatory's brambles, open in Then: the label from the apple
+  tree Tobias planted the day Edmund was born) and cellar (flooded in the Now: the
+  snow-day jar, too cold to hold without Tobias's gloves from the garden). Three more
+  memories, 11 in all, each with lines in the endings. A rope of roots from the Spill
+  up to the study and the root arch back to the nest join the whole palace up, so
+  players already in parts two and three can come back for them; the map gained a
+  tab for each area.
+- **Then:** an epilogue; a proof-read.
 
 ## Art direction
 Painted plates from the studio's Flux generator ([art.md](art.md)), made ahead of time
