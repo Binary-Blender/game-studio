@@ -2,22 +2,129 @@
   "_comment": "Prompts for the scene plates (docs/art.md). art_src/dream.py makes candidates under builds/art/wren-palace/<id>_<n>.png; the chosen one is copied to art/scenes/<id>.jpg by art_src/pick.py. Every prompt ends with the shared style.",
   "style": "painterly digital illustration, oil paint texture, muted palette of deep indigo, slate blue, amber lamplight and pale gold, soft volumetric light, dreamlike and quiet, melancholy, literary fantasy book plate, wide establishing shot, no text, no lettering, no people",
   "scenes": {
-    "title": {"size": "1344x768", "prompt": "a tall narrow old house of grey stone standing alone on a hill in silver fog at night, one warm amber window lit, a small brown wren bird perched on a wrought-iron garden gate in the foreground, stars, the edges of the house dissolving into mist"},
-    "cover": {"size": "832x1216", "prompt": "a tall narrow old house of grey stone standing alone on a hill in silver fog at night, one warm amber window lit, a small brown wren bird perched on a wrought-iron garden gate in the foreground, stars, the edges of the house dissolving into mist, empty misty sky in the upper third"},
-    "gate_now": {"size": "1344x768", "prompt": "a wrought-iron garden gate standing half open in thick silver fog at night, a weed-grown flagstone path leading up to a tall narrow grey stone house with a single dim amber window, a cracked brass nameplate on the stone gatepost, ivy and brambles, moonlight"},
-    "hall_now": {"size": "1344x768", "prompt": "the entrance hall of an old English country house abandoned at night, a tall grandfather clock against the left wall, a wide wooden staircase on the right with its middle steps collapsed into rubble, black and white checkered floor cracked and dusty, cobwebs, moonlight through a fanlight over the door, faint drifting motes of pale light"},
-    "hall_then": {"size": "1344x768", "prompt": "the entrance hall of an old English country house on a warm summer afternoon, a tall grandfather clock against the left wall, a wide polished wooden staircase on the right with a runner carpet, black and white checkered floor gleaming, a vase of fresh flowers on a side table, golden sunlight through a fanlight over the door"},
-    "parlour_now": {"size": "1344x768", "prompt": "an old English sitting room abandoned at night, armchairs and a sofa under white dust sheets, an upright piano against the wall, a stone fireplace with an empty gilt picture frame on the mantelpiece, a tall window with torn curtains and moonlight, dust"},
-    "parlour_then": {"size": "1344x768", "prompt": "an old English sitting room during a family birthday tea in warm lamplight, armchairs and a sofa with cushions, an upright piano against the wall with sheet music, a stone fireplace with a framed photograph on the mantelpiece, a cake with lit candles on a low table, paper streamers"},
-    "kitchen_now": {"size": "1344x768", "prompt": "an old farmhouse kitchen abandoned at night, a cold black iron range stove, a long scrubbed wooden table, tarnished copper pans hanging from a rack, shelves of glass jars glowing faintly from within, cobwebs, moonlight through a small window"},
-    "kitchen_then": {"size": "1344x768", "prompt": "an old farmhouse kitchen on a snowy winter morning, a black iron range stove lit and glowing, a brass key on a red ribbon hanging from a hook beside the stove, a long wooden table dusted with flour with loaves of bread, gleaming copper pans hanging from a rack, shelves of jars of preserves, steam, warm light"},
-    "conservatory_now": {"size": "1344x768", "prompt": "a ruined Victorian glass conservatory at night, broken glass panes in a black iron frame, overgrown with tangled vines and pale luminous flowers, a swarm of small glowing moths made of glass circling, an overturned wicker chair, a small wooden music box half hidden among roots, moonlight"},
-    "conservatory_then": {"size": "1344x768", "prompt": "a Victorian glass conservatory on a warm summer evening, a black iron frame with clean glass panes, potted ferns and geraniums and little orange trees, a wicker chair beside an old wooden radio set on a small table, golden sunset light"},
-    "landing_now": {"size": "1344x768", "prompt": "the upstairs landing of an old English country house abandoned at night, sagging floorboards, a broken banister over a black stairwell, three doors: a doorway lined with bookshelves on the left, a heavy oak door hanging off its hinges on the right, and a small door at the end painted with faded little birds, moonlight through a round window"},
-    "landing_then": {"size": "1344x768", "prompt": "the upstairs landing of an old English country house on a summer afternoon, polished floorboards and a runner rug, a wooden banister over the stairwell, three doors: an open doorway into a library on the left, a heavy closed oak door on the right, and a small white door at the end painted with little brown wrens, sunlight through a round window"},
-    "library_now": {"size": "1344x768", "prompt": "an old private library abandoned at night, floor to ceiling bookshelves, pale blank pages drifting loose in the air like falling leaves, a wooden reading stand with a large open ledger, a library ladder, moonlight, dust"},
-    "library_then": {"size": "1344x768", "prompt": "an old private library in warm late afternoon light, floor to ceiling bookshelves of leather-bound books, a wooden reading stand with a large open ledger, a library ladder, a green-shaded reading lamp, a cup of tea on a side table"},
-    "study_now": {"size": "1344x768", "prompt": "an old writer's study abandoned at night, a heavy oak desk with drawers, architectural drawings and plans of a house pinned to the walls and peeling away, a jagged crack across the floorboards glowing with faint violet light from below, moonlight through a tall window"},
-    "below": {"size": "1344x768", "prompt": "looking down through a jagged hole in old floorboards into an immense dim cavern far below, filled with drifting heaps of faded objects, broken furniture, old toys and letters half sunk in pale violet mist, faint lights moving in the depths, vertigo"}
+    "title": {
+      "size": "1344x768",
+      "prompt": "a tall narrow old house of grey stone standing alone on a hill in silver fog at night, one warm amber window lit, a small brown wren bird perched on a wrought-iron garden gate in the foreground, stars, the edges of the house dissolving into mist"
+    },
+    "cover": {
+      "size": "832x1216",
+      "prompt": "a tall narrow old house of grey stone standing alone on a hill in silver fog at night, one warm amber window lit, a small brown wren bird perched on a wrought-iron garden gate in the foreground, stars, the edges of the house dissolving into mist, empty misty sky in the upper third"
+    },
+    "gate_now": {
+      "size": "1344x768",
+      "prompt": "a wrought-iron garden gate standing half open in thick silver fog at night, a weed-grown flagstone path leading up to a tall narrow grey stone house with a single dim amber window, a cracked brass nameplate on the stone gatepost, ivy and brambles, moonlight"
+    },
+    "hall_now": {
+      "size": "1344x768",
+      "prompt": "the entrance hall of an old English country house abandoned at night, a tall grandfather clock against the left wall, a wide wooden staircase on the right with its middle steps collapsed into rubble, black and white checkered floor cracked and dusty, cobwebs, moonlight through a fanlight over the door, faint drifting motes of pale light"
+    },
+    "hall_then": {
+      "size": "1344x768",
+      "prompt": "the entrance hall of an old English country house on a warm summer afternoon, a tall grandfather clock against the left wall, a wide polished wooden staircase on the right with a runner carpet, black and white checkered floor gleaming, a vase of fresh flowers on a side table, golden sunlight through a fanlight over the door"
+    },
+    "parlour_now": {
+      "size": "1344x768",
+      "prompt": "an old English sitting room abandoned at night, armchairs and a sofa under white dust sheets, an upright piano against the wall, a stone fireplace with an empty gilt picture frame on the mantelpiece, a tall window with torn curtains and moonlight, dust"
+    },
+    "parlour_then": {
+      "size": "1344x768",
+      "prompt": "an old English sitting room during a family birthday tea in warm lamplight, armchairs and a sofa with cushions, an upright piano against the wall with sheet music, a stone fireplace with a framed photograph on the mantelpiece, a cake with lit candles on a low table, paper streamers"
+    },
+    "kitchen_now": {
+      "size": "1344x768",
+      "prompt": "an old farmhouse kitchen abandoned at night, a cold black iron range stove, a long scrubbed wooden table, tarnished copper pans hanging from a rack, shelves of glass jars glowing faintly from within, cobwebs, moonlight through a small window"
+    },
+    "kitchen_then": {
+      "size": "1344x768",
+      "prompt": "an old farmhouse kitchen on a snowy winter morning, a black iron range stove lit and glowing, a brass key on a red ribbon hanging from a hook beside the stove, a long wooden table dusted with flour with loaves of bread, gleaming copper pans hanging from a rack, shelves of jars of preserves, steam, warm light"
+    },
+    "conservatory_now": {
+      "size": "1344x768",
+      "prompt": "a ruined Victorian glass conservatory at night, broken glass panes in a black iron frame, overgrown with tangled vines and pale luminous flowers, a swarm of small glowing moths made of glass circling, an overturned wicker chair, a small wooden music box half hidden among roots, moonlight"
+    },
+    "conservatory_then": {
+      "size": "1344x768",
+      "prompt": "a Victorian glass conservatory on a warm summer evening, a black iron frame with clean glass panes, potted ferns and geraniums and little orange trees, a wicker chair beside an old wooden radio set on a small table, golden sunset light"
+    },
+    "landing_now": {
+      "size": "1344x768",
+      "prompt": "the upstairs landing of an old English country house abandoned at night, sagging floorboards, a broken banister over a black stairwell, three doors: a doorway lined with bookshelves on the left, a heavy oak door hanging off its hinges on the right, and a small door at the end painted with faded little birds, moonlight through a round window"
+    },
+    "landing_then": {
+      "size": "1344x768",
+      "prompt": "the upstairs landing of an old English country house on a summer afternoon, polished floorboards and a runner rug, a wooden banister over the stairwell, three doors: an open doorway into a library on the left, a heavy closed oak door on the right, and a small white door at the end painted with little brown wrens, sunlight through a round window"
+    },
+    "library_now": {
+      "size": "1344x768",
+      "prompt": "an old private library abandoned at night, floor to ceiling bookshelves, pale blank pages drifting loose in the air like falling leaves, a wooden reading stand with a large open ledger, a library ladder, moonlight, dust"
+    },
+    "library_then": {
+      "size": "1344x768",
+      "prompt": "an old private library in warm late afternoon light, floor to ceiling bookshelves of leather-bound books, a wooden reading stand with a large open ledger, a library ladder, a green-shaded reading lamp, a cup of tea on a side table"
+    },
+    "study_now": {
+      "size": "1344x768",
+      "prompt": "an old writer's study abandoned at night, a heavy oak desk with drawers, architectural drawings and plans of a house pinned to the walls and peeling away, a jagged crack across the floorboards glowing with faint violet light from below, moonlight through a tall window"
+    },
+    "below": {
+      "size": "1344x768",
+      "prompt": "looking down through a jagged hole in old floorboards into an immense dim cavern far below, filled with drifting heaps of faded objects, broken furniture, old toys and letters half sunk in pale violet mist, faint lights moving in the depths, vertigo"
+    },
+    "spill_now": {
+      "size": "1344x768",
+      "prompt": "the bottom of a vast dim cavern deep under the earth, a great heap of forgotten faded objects, broken chairs, bundles of letters, old toys, picture frames, a rocking horse, piled beneath a shaft of pale violet light falling from a jagged hole far above, violet mist"
+    },
+    "lostrooms_now": {
+      "size": "1344x768",
+      "prompt": "a grey misty plain inside a vast underground cavern where dozens of old front doors stand alone in their doorframes without any walls, half sunk in grey ash, some ajar, violet mist and faint drifting lights"
+    },
+    "lostrooms_then": {
+      "size": "1344x768",
+      "prompt": "a quiet English village street on a warm summer evening, a row of terraced cottages with brightly painted front doors, a child's crayon drawing of a little brown bird taped to one blue door, golden evening light, swallows in the sky"
+    },
+    "hut_now": {
+      "size": "1344x768",
+      "prompt": "a small ramshackle hut built from salvaged old doors, window frames and faded shop signs in a misty underground cavern, a lantern glowing in its window, crates of carefully sorted objects stacked around it, a crooked tin chimney with smoke, violet mist"
+    },
+    "shore_now": {
+      "size": "1344x768",
+      "prompt": "the shore of a still grey sea made of mist and dissolving shapes inside a vast cavern, a rotten wooden pier stub that ends after a few yards, far across the water a small rocky island with a lighthouse glowing faintly, violet and grey"
+    },
+    "shore_then": {
+      "size": "1344x768",
+      "prompt": "a Victorian seaside pier on a bright summer afternoon, a long wooden boardwalk stretching out over a calm blue sea, a small striped lost property booth on the pier, bunting, gulls, the far end of the pier fading into white haze"
+    },
+    "island_now": {
+      "size": "1344x768",
+      "prompt": "a small rocky island in a grey misty underground sea, an old stone lighthouse whose great lens glows pale violet, a long wooden pier reaching back across the water to a distant shore"
+    },
+    "island_then": {
+      "size": "1344x768",
+      "prompt": "inside the lamp room at the top of an old lighthouse at dusk, a huge glass fresnel lens glowing warm gold, polished brass fittings, the darkening sea through tall windows"
+    },
+    "schoolroom_now": {
+      "size": "1344x768",
+      "prompt": "an old village schoolroom half sunk in grey ash inside a misty underground cavern, rows of small wooden desks tilted and buried, a blackboard with faded chalk drawings of birds, violet mist"
+    },
+    "schoolroom_then": {
+      "size": "1344x768",
+      "prompt": "an old village schoolroom on a winter morning, rows of small wooden desks with inkwells, a blackboard with chalk drawings of birds, a coal stove glowing, a nature table by the window covered with feathers, birds nests and pinecones"
+    },
+    "passage_now": {
+      "size": "1344x768",
+      "prompt": "a long narrow tunnel of tangled roots and grey stone deep underground, a cold wind visibly tearing through it, scraps of paper and torn photographs swirling in the air, violet light at the far end"
+    },
+    "passage_then": {
+      "size": "1344x768",
+      "prompt": "an old farmhouse kitchen late on a winter night, a single lamp on the long table, two cups of cold tea, a chair pushed back and fallen over, a round kitchen clock on the wall, rain on the dark window, tense and sad"
+    },
+    "nest_now": {
+      "size": "1344x768",
+      "prompt": "a hollow beneath the roots of a great ancient tree deep underground, a nest woven from roots, ribbons and old letters, in it a small sleeping glow of warm golden light, tiny brown feathers drifting, violet mist around, tender and quiet"
+    },
+    "garden_door": {
+      "size": "1344x768",
+      "prompt": "deep underground, a wall of tangled roots parting like curtains to reveal a glowing doorway onto a luminous garden of impossible flowers and branching paths, green and gold light spilling into the violet dark"
+    }
   }
 }

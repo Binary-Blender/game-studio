@@ -155,16 +155,16 @@ The game saves itself after every turn (one story, Continue on the title).
 - Length: 2 to 4 hours.
 
 ## Milestones
-- **0.1 (vertical slice):** the engine (clickable text, the layered rooms, drift, inventory, journal, map, autosave), the title and settings, and
-  Act 1's first eight locations with their final plates. A walkthrough test plays it from
-  start to end. It answers: is clicking through a text
-  adventure pleasant, and do the layers make good puzzles?
-- **0.2:** the rest of Act 1 (the nursery tease, the attic, the cellar, the garden);
-  sound; the cover art.
-- **0.3-0.4:** Act 2, the Compost: Anchor and Witness.
-- **0.5-0.6:** Act 3, the Probable Garden: Dream; the endings.
-- **0.7:** reclaiming everything, the score, an epilogue page.
-- **0.9:** polish, accessibility, a full proof-read.
+- **0.1 (done, 2026-11-30):** the engine and Act 1's first eight locations, Wren House.
+  Released to Arcade, then moved to the website.
+- **Part two (done, 2026-11-30, on the website):** Act 2, the Compost: eight places, 14
+  plates, Anchor and Witness, three more memories, the reveal that you are the wren.
+  The story jumped straight from the study floor into the Compost, so the rest of Act 1
+  (attic, cellar, garden, the nursery tease) moves to a later update as optional side
+  rooms with their own memories to reclaim.
+- **Part three:** Act 3, the Probable Garden: Dream (Might-be layers); the nursery door;
+  the three endings.
+- **Then:** Act 1's side rooms; reclaiming everything; an epilogue; a proof-read.
 
 ## Art direction
 Painted plates from the studio's Flux generator ([art.md](art.md)), made ahead of time

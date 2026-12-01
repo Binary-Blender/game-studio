@@ -2,8 +2,13 @@
 from builds/art/wren-palace/ to art/scenes/<id>.jpg, and makes the Arcade cover.png
 (600x900, the title lettered on) from the cover plate.
 
-    python3 art_src/pick.py
+    python3 art_src/pick.py [--web DIR]
+
+--web DIR also writes the web game's pictures (the game now lives on the Chrononautics
+site): DIR/<id>.webp (1344 x 768) and DIR/<id>-sm.webp (672 x 384), e.g.
+--web /mnt/c/Users/chris/Documents/_Dev/chrononautics-website/public/wren-palace/art
 """
+import sys
 import json, pathlib
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
@@ -14,6 +19,7 @@ FONT = "/mnt/c/Windows/Fonts/georgiab.ttf"
 
 
 def main():
+    web = pathlib.Path(sys.argv[sys.argv.index("--web") + 1]) if "--web" in sys.argv else None
     picks = json.loads((HERE / "picks.json").read_text())
     out = GAME / "art" / "scenes"
     out.mkdir(parents=True, exist_ok=True)
@@ -23,6 +29,9 @@ def main():
             cover(im)
             continue
         im.save(out / f"{sid}.jpg", quality=88, optimize=True)
+        if web:
+            im.save(web / f"{sid}.webp", "WEBP", quality=80, method=6)
+            im.resize((672, 384), Image.LANCZOS).save(web / f"{sid}-sm.webp", "WEBP", quality=78, method=6)
         print(sid, n)
 
 
