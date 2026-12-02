@@ -53,7 +53,7 @@ accepts a new budget for that game in its design doc.
   use Forward+. The budgets above still apply, unless its design doc records a
   different one the owner accepted. Today only Hard Shoulder
   has one (owner, 2026-12-01: its look depends on Forward+ shadows and ambient
-  occlusion, and it holds about 55 fps in a full swarm).
+  occlusion, and it holds about 55 fps in a full swarm). 3D habits: [13](13-3d-games.md).
 - Few dynamic lights; bake or fake shadows (a drop-shadow sprite costs nothing).
 - Textures at display size, lossy imports ([04](04-art-and-audio.md)), atlases for
   many small sprites.

@@ -15,7 +15,8 @@ the game's `docs/credits.md`.
   models built from primitives, rendered as toon-banded "painted card" sprites with a
   cream cut edge and a drop shade, as horizontal strips of animation frames. Read
   `tools/blender/README.md`. A new game may choose a different look. Its design doc
-  says which, and its helpers live in its own `art_src/`.
+  says which, and its helpers live in its own `art_src/`. A game in real 3D builds
+  `.glb` models from one script instead of rendering sprites ([13](13-3d-games.md)).
 - Each game keeps art scripts in `art_src/`, rendered PNGs in `art/`, and an
   `art/<kind>/manifest.json` giving each sprite's frames, animations, frame rates,
   frame `height` and drawn `model_height` (frames have headroom; scale by the model).

@@ -6,7 +6,8 @@ something playable from Arcade.
 ## 1. Pitch (owner approval)
 
 One page in the game's `docs/design.md` (or a message before the folder exists): the
-pitch, three pillars, the core loop, the look by mood, the rough size, and the risks.
+pitch, three pillars, the core loop, the look by mood, 2D or 3D ([13](13-3d-games.md)),
+the rough size, and the risks.
 The owner approves, changes or kills it. **Nothing gets built before that yes.**
 
 ## 2. Start the project

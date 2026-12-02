@@ -15,7 +15,7 @@ outside what was asked. The building is done by AI agents, often several at once
 | `templates/godot-game/` | The starter every new game is made from (`tools\new-game.ps1`). |
 | `tools/` | PowerShell: setup, editor, check, export, install, new game. `versions.json` pins every tool. `blender/` is the art helper. |
 | `scripts/` | Node: `check.mjs` (the gate), `release.mjs`, `setup-linux.mjs` (WSL and CI). |
-| `stack/` | How we build: thirteen short pages (map below). |
+| `stack/` | How we build: fourteen short pages (map below). |
 
 The repo lives at `Z:\game-studio`, the shared drive `\\office-desktop\_Dev` (WSL:
 `/mnt/z/game-studio`, mounted through /etc/fstab). Keep it on a Windows drive: Windows Godot
@@ -146,4 +146,5 @@ Co-Authored-By: <the model> <its noreply address>
 | [10 Versions and releases](stack/10-release.md) | Bumping a version or making a release. |
 | [11 Player trust](stack/11-player-trust.md) | Saves, settings, accessibility, anything that could leave the PC. |
 | [12 Lessons](stack/12-lessons.md) | Before "simplifying" a rule away. |
+| [13 3D games](stack/13-3d-games.md) | Pitching or building a game in real 3D: when it fits, the renderer choice, Blender models, code shape. |
 <!-- studio:end -->
