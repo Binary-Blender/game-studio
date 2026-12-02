@@ -135,7 +135,8 @@ health, a stronger ability). A destroyed commander loses the mission.
 - **0.9:** polish, accessibility pass.
 
 ## Art direction
-A miniature wargame table: chunky Blender robots at about a tile's size, rendered from
+Since 1.1 (2026-12-01, the studio's graphics upgrade) a shader gives the ground grain
+and moves slow light across the water. A miniature wargame table: chunky Blender robots at about a tile's size, rendered from
 the four headings a unit can move along (a grid has no diagonals, so eight would never
 show); worn team paint with rust patches; isometric terrain blocks with visible height
 steps; a rust, ochre and slate palette with your units in teal and the enemy in red-orange

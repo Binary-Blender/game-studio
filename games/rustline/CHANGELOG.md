@@ -3,6 +3,16 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.1.0
+
+- The ground has grain (dirt, concrete or snow, by the map) and slow light moves across
+  the water; both pan, zoom and turn with the board (the studio's graphics upgrade,
+  2026-12-01). Robots, buildings and ruins are unchanged.
+- Saves from 1.0 load unchanged.
+- `--bench` (exported exe on the Iris Xe laptop, fullscreen, mission 12 with the AI
+  playing both sides, live): 16.67 ms average (60 fps), 95th percentile 17.13 ms,
+  first screen 2.6 s, video memory 110 MB.
+
 ## 1.0.0
 
 Rustline 1.0: the same game as 0.9.1, signed off by the owner after playing it from

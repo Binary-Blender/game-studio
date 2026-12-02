@@ -109,7 +109,17 @@ var _flakes: PackedVector4Array = PackedVector4Array()
 const SNOW_DENSITY := 44.0
 
 
+## Ground and water tops are drawn with these alphas (invisible), which the ground shader
+## looks for: it textures them and leaves the sprites and marks drawn in the same pass alone.
+const GROUND_TAG := 0.996
+const WATER_TAG := 0.993
+const GROUND_SHADER := preload("res://art/shaders/ground.gdshader")
+
+
 func _ready() -> void:
+	var look := ShaderMaterial.new()
+	look.shader = GROUND_SHADER
+	material = look
 	mouse_filter = MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	clip_contents = true
@@ -148,6 +158,8 @@ func _place() -> void:
 	var centre := size / 2.0 + pan
 	# The view's middle cell sits at the centre.
 	origin = centre - Vector2(float(dims.x - dims.y) * 0.5 * half, float(dims.x + dims.y - 2) * 0.25 * half + 0.375 * half * 0.5)
+	(material as ShaderMaterial).set_shader_parameter("origin", origin)
+	(material as ShaderMaterial).set_shader_parameter("half", half)
 	queue_redraw()
 	refresh()
 
@@ -585,7 +597,8 @@ func _draw_block(cell: Vector2i) -> void:
 	var face := colour if _face.a <= 0.0 or ch == "~" else colour.lerp(Color(_face, 1.0), _face.a)
 	_cv.draw_colored_polygon(left, _shade(face, 0.3))
 	_cv.draw_colored_polygon(right, _shade(face, 0.45))
-	_cv.draw_colored_polygon(_diamond(top), colour)
+	# Tagged by its alpha, so art/shaders/ground.gdshader textures this top and nothing else.
+	_cv.draw_colored_polygon(_diamond(top), Color(colour, WATER_TAG if ch == "~" else GROUND_TAG))
 	# Thin edges so heights read clearly.
 	_cv.draw_polyline(PackedVector2Array([top + Vector2(-half, 0), top + Vector2(0, hy), top + Vector2(half, 0)]), _c("edge"), 1.0)
 	if battle.level(cell) > 0:
