@@ -140,10 +140,7 @@ func toggle_pause() -> void:
 # --- the screen -----------------------------------------------------------------------
 
 func _build() -> void:
-	var sky := ColorRect.new()
-	sky.color = Style.SKY
-	sky.set_anchors_preset(PRESET_FULL_RECT)
-	sky.mouse_filter = MOUSE_FILTER_IGNORE
+	var sky := Style.sky()
 	add_child(sky)
 
 	board = Board.new()

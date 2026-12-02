@@ -43,11 +43,17 @@ So tests and the walkthrough bot play the real rules without a window.
   to the board (one tile = a 128 x 64 px diamond centred on the anchor (112, 300) of a
   224 x 336 canvas; board cell (x, y) is Blender (x, -y)), a screen-fixed sun, a shadow
   catcher, and box/gable/cylinder/window helpers.
-- `art_src/buildings.py` models two designs per zone and stage and renders each from
+- `art_src/buildings.py` models five designs per zone and stage (four power plants and
+  four parks) and renders each from
   four sides to `art/buildings/<zone>_<stage>_<design>_<side>.png`, plus `manifest.json`
   (per side: the drawn top, in px above the anchor, and chimney points for smoke).
-  `-- names` re-renders just those. All 72 take about 6 minutes on the laptop; hold
-  the GPU lock.
+  `-- names` re-renders just those. All 53 take about 12 minutes on the laptop; hold
+  the GPU lock. Turn a tilted part with `tilt(obj, angles, pivot)`, not
+  `rotation_euler`, which turns it about the tile centre. A smoky type's designs need
+  `smoke` markers; homes, shops and parks don't smoke.
+- `art/shaders/ground.gdshader` textures the board's ground layer (noise on grass and
+  asphalt, moving light on anything clearly blue: water); `sky.gdshader` is the
+  gradient behind it (`Style.sky()`). Neither uses texture files.
 - `scripts/art.gd` picks a lot's design and facing from its cell (stable), and the side
   from `(map turn + facing) % 4`. `board.building_height()` (the sprite's top, scaled)
   places badges and flames and sizes the fire hit-box. `board.occludes()` decides

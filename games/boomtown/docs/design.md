@@ -131,12 +131,19 @@ It answers one question: "is it catchy?"
 - score, combo, stars, best score saved
 
 Sound and music arrived in 0.3. Blender-rendered buildings arrived in 0.4: two designs
-per zone and stage, from four sides.
+per zone and stage, from four sides. 1.1 (2026-12-01) made the town look like a real
+city: five designs per zone and stage and four each of power plants and parks (the owner:
+"put some variety in the building designs in Boomtown so it looks more like a real
+city"), a sky that fades to haze at the horizon, and grass, asphalt and water textured
+by a shader.
 
 ## Art direction
 A sunny toy-town diorama, isometric: chunky bevelled toy buildings rendered in Blender
 (`art_src/`), lit from the upper left, with soft contact shadows; the ground, roads and
-effects drawn in code. Green, blue and yellow zone colours, cream walls,
+effects drawn in code, with a noise shader for grass and asphalt texture and light
+moving on the water. A street mixes cottages, bungalows, row houses and brick walk-ups,
+diners and filling stations, cinemas and market halls, glass, round and art-deco towers;
+power plants are coal, gas and cooling towers, all smoky as the rules say. Green, blue and yellow zone colours, cream walls,
 red roofs, grey roads. Buildings visibly grow taller and fuller with each stage, and
 score pops float up from the buildings. Nostalgic for classic city builders by mood
 only: none of SimCity's names, its demand bars, advisors, monster disaster or look.

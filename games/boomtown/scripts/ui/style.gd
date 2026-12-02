@@ -34,6 +34,23 @@ const GOOD := Color("7ddc6f")
 const BAD := Color("ff6b5b")
 const ACCENT := Color("ff8a3d")
 
+const SKY_SHADER := preload("res://art/shaders/sky.gdshader")
+
+
+## The full-screen sky: a gradient from deeper blue at the top to haze at the horizon.
+static func sky() -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = SKY
+	var look := ShaderMaterial.new()
+	look.shader = SKY_SHADER
+	look.set_shader_parameter("top_colour", SKY.darkened(0.12))
+	look.set_shader_parameter("horizon_colour", SKY.lightened(0.45))
+	rect.material = look
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
 static var _fonts := {}
 ## The smallest text anywhere, at 1280 x 720 (stack/11-player-trust.md).
 const MIN_TEXT := 18.0

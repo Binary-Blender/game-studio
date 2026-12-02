@@ -3,6 +3,21 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.1.0
+
+The town looks like a real city.
+- Five building designs per zone and stage instead of two: cottages, bungalows with a
+  car in the drive, row houses, brick walk-ups with water towers, terraced blocks, diners,
+  bakeries, filling stations, cinemas, market halls, art-deco, glass and round towers,
+  grain silos, sawtooth works, refineries and a clean modern plant. Power plants add coal
+  and gas; parks add a playground and a fountain plaza.
+- A sky that fades to haze at the horizon; grass and roads have texture, and light moves
+  on the water.
+- Saves from 1.0 load unchanged.
+- `--bench` (exported exe on the Iris Xe laptop, fullscreen): level 10 after 15 minutes
+  of bot play, live: 16.67 ms average (60 fps), 95th percentile 17.49 ms, board draw
+  0.92 ms, first screen 1.4 s, video memory 106 MB (58 MB in 1.0).
+
 ## 1.0.0
 
 Boomtown 1.0: the first finished Binary Blender game. The same game as 0.8.1, signed off

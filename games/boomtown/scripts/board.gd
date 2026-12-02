@@ -300,6 +300,10 @@ func _popup(cell: Vector2i, text: String, color: Color, life := 1.1) -> void:
 ## when something grows or the hovered tile changes (see-through); badges when
 ## something grows; effects (smoke, flames, fire timers, the hover outline, popups)
 ## every frame, and they're cheap. stack/05-performance.md: 60 fps on the Iris Xe.
+## Grass and asphalt texture and moving light on the water, drawn over the flat ground.
+const GROUND_SHADER := preload("res://art/shaders/ground.gdshader")
+
+
 class Layer extends Node2D:
 	var paint: Callable
 
@@ -325,6 +329,10 @@ func _make_layers() -> void:
 		var layer := Layer.new()
 		layer.name = name
 		layer.paint = Callable(self, "_paint_" + name)
+		if name == "ground":
+			var look := ShaderMaterial.new()
+			look.shader = GROUND_SHADER
+			layer.material = look
 		add_child(layer)
 		_layers[name] = layer
 
@@ -332,6 +340,7 @@ func _make_layers() -> void:
 ## Redraws each layer whose inputs changed since it last drew.
 func _refresh_layers() -> void:
 	var placed := "%s|%s|%d" % [origin, half, turns]
+	(_layers.ground.material as ShaderMaterial).set_shader_parameter("tile_px", half.x)
 	var wanted := {
 		"ground": "%s|%d" % [placed, city.layout_version],
 		"hover": "%s|%s|%s|%s" % [placed, hover, tool, interactive],
