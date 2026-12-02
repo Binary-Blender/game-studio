@@ -3,6 +3,15 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.1.0
+
+- The ground has a soft felt texture and slow light moves across the water; both pan
+  and zoom with the map (the studio's graphics upgrade, 2026-12-01).
+- Saves from 1.0 load unchanged.
+- `--bench` (exported exe on the Iris Xe laptop, fullscreen, after 10 minutes of bot
+  play, live): 16.65 ms average (60 fps), 95th percentile 17.39 ms, board draw
+  1.57 ms, first screen 3.3 s, video memory 69 MB.
+
 ## 1.0.0
 
 Iron East 1.0: the same game as 0.12.1, signed off by the owner after playing it from

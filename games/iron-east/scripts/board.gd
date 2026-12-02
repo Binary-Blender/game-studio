@@ -85,6 +85,10 @@ var _tri_colours := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
+## Grass texture and moving light on the water, drawn over the flat ground.
+const GROUND_SHADER := preload("res://art/shaders/ground.gdshader")
+
+
 class Layer extends Node2D:
 	var paint: Callable
 
@@ -100,6 +104,10 @@ func _ready() -> void:
 		var layer := Layer.new()
 		layer.name = name
 		layer.paint = Callable(self, "_paint_" + name)
+		if name == "ground":
+			var look := ShaderMaterial.new()
+			look.shader = GROUND_SHADER
+			layer.material = look
 		add_child(layer)
 		_layers[name] = layer
 
@@ -423,6 +431,9 @@ func _process(delta: float) -> void:
 	draw_usec = _draw_accum
 	_draw_accum = 0
 	var placed := "%s|%s" % [origin, half]
+	var look := _layers.ground.material as ShaderMaterial
+	look.set_shader_parameter("origin", origin)
+	look.set_shader_parameter("half", half)
 	var wanted := {
 		"ground": "%s|%d|%s" % [placed, world.unlocked, winter],
 		"track": "%s|%d|%d" % [placed, world.version, selected_line],

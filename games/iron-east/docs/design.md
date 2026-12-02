@@ -178,7 +178,9 @@ and stations; the owner's theme; local high scores (best score).
 
 ## Art direction
 A toy train set on a table: chunky Blender towns and trains, felt-green ground, painted
-blue water, hills as soft bumps, track with little sleepers, smoke puffs. Nostalgic by
+blue water, hills as soft bumps, track with little sleepers, smoke puffs. Since 1.1
+(2026-12-01, the studio's graphics upgrade) a shader gives the felt a soft texture and
+moves slow light across the water, pinned to the map so it pans and zooms with it. Nostalgic by
 mood only: none of any real tycoon game's names, look or systems, and no real railroad
 company's name: the player's railroad is their own.
 
