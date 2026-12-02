@@ -45,7 +45,8 @@ works badly with projects inside WSL's file system.
    the keyboard is an owner-approved exception. ([stack/03](stack/03-gdscript.md))
 8. **Static types in GDScript.** Never `:=` on an untyped value. `preload` constants,
    not `class_name`. ([stack/03](stack/03-gdscript.md))
-9. **Low-end first.** Compatibility renderer; the budgets hold on an Iris Xe laptop.
+9. **Low-end first.** Compatibility renderer (exceptions only with the owner's yes in
+   `game.json`); the budgets hold on an Iris Xe laptop.
    ([stack/05](stack/05-performance.md))
 10. **Keep the launcher contract.** `game.json`, the exe and the save folder follow
    [stack/02](stack/02-launcher-contract.md); installed games keep working.

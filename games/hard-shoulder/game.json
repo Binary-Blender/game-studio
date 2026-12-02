@@ -1,0 +1,14 @@
+{
+  "id": "hard-shoulder",
+  "title": "Hard Shoulder",
+  "tagline": "Guard the convoy. Your guns aim themselves; you drive.",
+  "description": "An arcade convoy escort on a ruined desert highway. Build an armored car in the garage, then ride shotgun for the cargo rigs while raiders swarm in from every side. The guns pick their own targets: your job is driving, turning fresh armor and loaded guns toward the threat, dodging bomb bikes and hunting the rocket truck before it hits the rigs. Played entirely with the mouse.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.png",
+  "exe": "HardShoulder.exe",
+  "accent": "#e8a03a",
+  "exceptions": {
+    "renderer": "Forward+ instead of Compatibility, for its soft shadows, ambient occlusion and glossy paint; it holds about 55 fps in a full swarm on the Iris Xe laptop. Approved by the owner 2026-12-01."
+  }
+}

@@ -58,5 +58,5 @@ game to C# is an owner decision, made before the game starts.
 | Godot addons, asset-store plugins, GDExtensions | Godot covers it. Every addon is code nobody here wrote and one more version to pin. |
 | Online services in games (accounts, leaderboards, analytics, crash upload, ads, AI) | The player's PC is theirs ([11](11-player-trust.md)); games work offline. |
 | AI image, music or voice generators used by agents | Art is Blender scripts and sound effects are code ([04](04-art-and-audio.md)). Music is the owner's own Suno tracks (paid plan). The Dream Machine is for comics, not games. |
-| Forward+ / Mobile renderers | Low-end first ([05](05-performance.md)). |
+| Forward+ / Mobile renderers | Low-end first ([05](05-performance.md)). The owner can approve an exception for one game ([05](05-performance.md), "Habits"). |
 | Installers, launchers other than Arcade, DRM | Arcade is the storefront for now ([10](10-release.md)). |

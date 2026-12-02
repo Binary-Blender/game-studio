@@ -104,6 +104,7 @@ for (const f of tracked.filter((f) => /^(games|templates|launcher)\/.*\.(gd|tscn
 // --- 1e. Every project has the shape the launcher and the tools expect ----------------------
 
 const [major, minor] = pins.godot.version.split(".");
+const isTemplateOrLauncher = (p) => p === "launcher" || p.startsWith("templates/");
 const projects = ["launcher", ...list("games").map((g) => `games/${g}`), ...list("templates").map((t) => `templates/${t}`)].filter((p) => statSync(join(ROOT, p)).isDirectory());
 for (const p of projects) {
   const has = (f) => existsSync(join(ROOT, p, f));
@@ -111,7 +112,11 @@ for (const p of projects) {
   if (!has("project.godot")) continue;
   const project = read(`${p}/project.godot`);
   const setting = (key) => project.match(new RegExp(`^${key}="([^"]*)"`, "m"))?.[1];
-  ok(project.includes('rendering_method="gl_compatibility"'), `${p}/project.godot: must use the Compatibility renderer (stack/05-performance.md)`);
+  // A game may use another renderer only with the owner's yes recorded in its game.json
+  // as "exceptions": {"renderer": "<why, who approved, when>"} (stack/05-performance.md).
+  let rendererException = false;
+  try { rendererException = typeof JSON.parse(read(`${p}/game.json`)).exceptions?.renderer === "string"; } catch {}
+  ok(project.includes('rendering_method="gl_compatibility"') || (rendererException && !isTemplateOrLauncher(p)), `${p}/project.godot: must use the Compatibility renderer, or record the owner's approval as game.json "exceptions.renderer" (stack/05-performance.md)`);
   ok(project.includes(`config/features=PackedStringArray("${major}.${minor}"`), `${p}/project.godot: features must say Godot ${major}.${minor} (tools/versions.json)`);
   ok(has("tests/run_tests.tscn") && has("tests/run_tests.gd"), `${p}: needs tests/run_tests.tscn and tests/run_tests.gd`);
   ok(list(`${p}/tests`).some((f) => /^test_.*\.gd$/.test(f)), `${p}: needs at least one tests/test_*.gd`);

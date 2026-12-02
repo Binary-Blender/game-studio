@@ -47,6 +47,13 @@ accepts a new budget for that game in its design doc.
 ## Habits that keep it fast
 
 - Compatibility renderer only (the check enforces it). No Forward+ features.
+  The one way round it is the owner's yes, before the work, recorded in the game's
+  `game.json` as `"exceptions": {"renderer": "<why, who approved, when>"}`, with the
+  measured frame rate on the laptop in the design doc. The check then lets that game
+  use Forward+. The budgets above still apply, unless its design doc records a
+  different one the owner accepted. Today only Hard Shoulder
+  has one (owner, 2026-12-01: its look depends on Forward+ shadows and ambient
+  occlusion, and it holds about 55 fps in a full swarm).
 - Few dynamic lights; bake or fake shadows (a drop-shadow sprite costs nothing).
 - Textures at display size, lossy imports ([04](04-art-and-audio.md)), atlases for
   many small sprites.
