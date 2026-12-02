@@ -17,6 +17,9 @@ while building Return to Sender (now at Harry's World). Read this before
 | An enemy could steal a quest item, blocking the story forever. | Quest items can't be stolen, sold or used up; the walkthrough plays the whole game. Ask "can this block the story?" ([07](07-testing-and-qa.md)). |
 | Fleeing a fight kept stolen loot, so loot could be farmed. A review found it. | Rewards only on a win; a second read for rule changes. Ask "can a player repeat this?" |
 | Renders wider than ~5000 px came back blank. | Keep strips under 5000 px. |
+| Turbine blades, solar panels and a conveyor flew off their buildings: `rotation_euler` turned them about the tile centre, since the toy-town shapes have their origin there. | Turn a part about its own pivot (Boomtown's `tilt(obj, angles, pivot)`), and look at every new model from all four sides ([04](04-art-and-audio.md)). |
+| A clean wind farm and solar farm were modelled for Boomtown's power plants, which the rules make smoky. | Art follows the rules: if a building blocks growth with smoke, it looks smoky. |
+| From the shared drive, Boomtown took 20 s to its first screen run from the project folder, against a 5 s budget. The exported exe from local disk took 1.4 s. | Measure start-up with the exported exe copied to local disk, as players run it ([05](05-performance.md)). |
 | Lossless art made a 230 MB build. | Lossy WebP imports (113 → 32 MB), enforced by the check ([04](04-art-and-audio.md)). |
 | "Whatever version is installed" made builds drift between machines. | Every tool pinned with a checksum ([01](01-tech-stack.md)). |
 | When the pins moved into `tools/versions.json`, Arcade still found the repo (and its Godot) by `tools/godot-version.txt`, which no longer existed, so it would have stopped listing source games. | The launcher contract is a page ([02](02-launcher-contract.md)), and Arcade's tests check repo detection against `tools/versions.json`. |

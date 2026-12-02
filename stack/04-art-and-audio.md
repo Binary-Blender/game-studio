@@ -37,6 +37,26 @@ Rules from experience:
 - **Look at every render** at full size, and in the game beside the existing cast,
   before calling it done.
 
+## 2D polish in Godot
+
+What the 2026-12-01 graphics upgrade gave Boomtown, Iron East and Rustline, on the
+Compatibility renderer and at no cost to the frame rate. Copy from those games.
+
+- **Variety is art, not code.** If the game picks a design from the cell
+  (`Art.pick_for()` in Boomtown), more designs per kind just appear. Five per kind
+  made a toy town read as a city.
+- **A ground shader on the code-drawn ground layer**
+  (`art/shaders/ground.gdshader`): value noise for grass, dirt or asphalt grain, and
+  slow glints moving on anything clearly blue (water). No texture files.
+- **Pin the noise to the tiles** when the map pans or zooms: pass the view's
+  `origin` and half-tile size as uniforms and turn `VERTEX` into tile coordinates in
+  `vertex()` (Iron East, Rustline). Noise in screen space swims as the map moves.
+- **Tag what the shader may touch** when ground and sprites share one draw pass (so
+  depth sorting works): draw the ground with an invisible alpha such as 0.996 and
+  have the shader act only on that alpha (Rustline's `GROUND_TAG`).
+- **A sky gradient** instead of a flat colour (Boomtown's `Style.sky()`).
+- Keep glints sparse and soft: zoomed out, fine noise turns into speckle.
+
 ## Imports
 
 - Painted art imports as **lossy WebP at quality 0.85** (`compress/mode=1`): set in
