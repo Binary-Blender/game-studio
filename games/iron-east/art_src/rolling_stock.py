@@ -4,7 +4,7 @@ plus art/trains/manifest.json for scripts/board.gd.
 
     B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
-      -P 'C:\\dev\\game-studio\\games\\iron-east\\art_src\\rolling_stock.py' [-- names...]
+      -P 'Z:\\game-studio\\games\\iron-east\\art_src\\rolling_stock.py' [-- names...]
 
 With names, only those are rendered (the manifest keeps the others).
 

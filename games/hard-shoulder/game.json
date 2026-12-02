@@ -8,7 +8,5 @@
   "cover": "cover.png",
   "exe": "HardShoulder.exe",
   "accent": "#e8a03a",
-  "exceptions": {
-    "renderer": "Forward+ instead of Compatibility, for its soft shadows, ambient occlusion and glossy paint; it holds about 55 fps in a full swarm on the Iris Xe laptop. Approved by the owner 2026-12-01."
-  }
+  "graphics": "3d"
 }

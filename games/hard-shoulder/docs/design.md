@@ -165,8 +165,9 @@ And in `sim.gd`: `CRATE_CHANCE` and `CHAIN_WINDOW`.
 ## Targets
 
 - Platform: Windows 10/11, launched from Arcade.
-- **Renderer: Forward+**, an owner-approved exception to the studio's Compatibility
-  rule (2026-12-01, recorded in `game.json`). Its look depends on Forward+ soft
+- **Renderer: Forward+** (`game.json` `"graphics": "3d"`). The owner chose it for
+  this game on 2026-12-01, and the same day made Forward+ the studio's renderer for
+  every 3D game ([stack/13](../../../stack/13-3d-games.md)). Its look depends on Forward+ soft
   shadows and ambient occlusion. A Compatibility test render came out washed out
   and flat.
 - Performance: the budgets in [stack/05](../../../stack/05-performance.md), on the

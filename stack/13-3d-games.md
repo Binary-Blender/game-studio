@@ -23,18 +23,20 @@ painted look. 2D is cheaper to make and to run.
 
 ## The renderer
 
-Compatibility is still the default ([05](05-performance.md)). A 3D game should
-**render the same scene both ways early**, at the vertical slice, measure both on the
-Iris Xe laptop, and take the pictures to the owner. Hard Shoulder's test:
+**3D games use Forward+** (the owner, 2026-12-01, after Hard Shoulder): set
+`renderer/rendering_method="forward_plus"` and put `"graphics": "3d"` in `game.json`.
+2D games stay on Compatibility ([05](05-performance.md)). Measure the busiest scene on
+the Iris Xe laptop at the vertical slice and record it in the design doc; if it can't
+hold the budget, cut effects ("Performance habits" below) before anything else.
+Hard Shoulder's comparison, which settled it:
 
 | | Compatibility | Forward+ |
 |---|---|---|
 | Look | Washed out and flat: no ambient occlusion, harder shadows, dull paint | Soft shadows, ambient occlusion (SSAO), clearcoat paint, cleaner glow |
 | Frame rate (Iris Xe, busy fight) | Not measured cleanly: one capture run, spoiled by first-use shader stutter | About 55 fps in a full swarm, 60 on quieter screens |
 
-The owner chose Forward+ for Hard Shoulder. Any other game needs its own yes,
-recorded in its `game.json` as `"exceptions": {"renderer": "<why, who, when>"}`,
-with the measured numbers in the design doc. The check refuses Forward+ without it.
+The check refuses Forward+ in a game without `"graphics": "3d"`, and in the
+launcher and the template.
 
 Forward+ settings that earned their cost (`project.godot` and the `Environment`):
 

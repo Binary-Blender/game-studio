@@ -1,7 +1,7 @@
 ; Engine configuration file.
 ; Hard Shoulder: convoy escort on a ruined highway (Godot 4.7).
-; Forward+ is an owner-approved exception to the studio's Compatibility rule
-; (game.json "exceptions.renderer", docs/design.md "Targets").
+; Forward+, the studio's renderer for 3D games (game.json "graphics": "3d",
+; stack/13-3d-games.md, docs/design.md "Targets").
 
 config_version=5
 

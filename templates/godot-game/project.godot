@@ -1,6 +1,7 @@
 ; Engine configuration file.
 ; Made from templates/godot-game by tools\new-game.ps1. Edit in the Godot editor
-; (Editor.cmd games\<id>) or by hand; keep the Compatibility renderer.
+; (Editor.cmd games\<id>) or by hand. 2D games keep the Compatibility renderer; a 3D
+; game switches to Forward+ and says "graphics": "3d" in game.json (stack/13).
 
 config_version=5
 

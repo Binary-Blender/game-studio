@@ -46,14 +46,15 @@ accepts a new budget for that game in its design doc.
 
 ## Habits that keep it fast
 
-- Compatibility renderer only (the check enforces it). No Forward+ features.
-  The one way round it is the owner's yes, before the work, recorded in the game's
-  `game.json` as `"exceptions": {"renderer": "<why, who approved, when>"}`, with the
-  measured frame rate on the laptop in the design doc. The check then lets that game
-  use Forward+. The budgets above still apply, unless its design doc records a
-  different one the owner accepted. Today only Hard Shoulder
-  has one (owner, 2026-12-01: its look depends on Forward+ shadows and ambient
-  occlusion, and it holds about 55 fps in a full swarm). 3D habits: [13](13-3d-games.md).
+- **The renderer follows the game** (the owner, 2026-12-01: "we'll use what makes
+  sense for each game"). 2D games use Compatibility: Forward+ adds nothing a sprite
+  can show, and costs start-up time and older graphics cards. 3D games use Forward+
+  and say `"graphics": "3d"` in `game.json`; the check enforces both. A 3D game
+  records its measured frame rate on the laptop in its design doc. The budgets above
+  still apply, unless its design doc records a different one the owner accepted
+  (Hard Shoulder: about 55 fps in a full swarm). 3D habits: [13](13-3d-games.md).
+- **2D games get their richness from Blender**, not the renderer: path-traced sprites
+  already carry soft shadows, ambient occlusion and glossy materials ([04](04-art-and-audio.md)).
 - Few dynamic lights; bake or fake shadows (a drop-shadow sprite costs nothing).
 - Textures at display size, lossy imports ([04](04-art-and-audio.md)), atlases for
   many small sprites.

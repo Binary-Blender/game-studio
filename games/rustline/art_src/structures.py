@@ -7,7 +7,7 @@ scripts/board.gd.
 
     B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
-      -P 'C:\\dev\\game-studio\\games\\rustline\\art_src\\structures.py' [-- kinds...]
+      -P 'Z:\\game-studio\\games\\rustline\\art_src\\structures.py' [-- kinds...]
 
 With kinds, only those are rendered (the manifest keeps the others).
 

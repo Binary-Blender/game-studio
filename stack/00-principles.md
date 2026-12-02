@@ -39,7 +39,8 @@ finished ([03](03-gdscript.md)).
 ## 6. Low-end first
 
 The reference machine is a laptop with Intel Iris Xe graphics. Compatibility
-renderer, modest textures, a steady frame rate. A game that only runs well on a
+renderer for 2D (Forward+ for 3D, [13](13-3d-games.md)), modest textures, a steady
+frame rate. A game that only runs well on a
 gaming PC isn't done ([05](05-performance.md)).
 
 ## 7. The player's PC is theirs

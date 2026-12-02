@@ -112,11 +112,11 @@ for (const p of projects) {
   if (!has("project.godot")) continue;
   const project = read(`${p}/project.godot`);
   const setting = (key) => project.match(new RegExp(`^${key}="([^"]*)"`, "m"))?.[1];
-  // A game may use another renderer only with the owner's yes recorded in its game.json
-  // as "exceptions": {"renderer": "<why, who approved, when>"} (stack/05-performance.md).
-  let rendererException = false;
-  try { rendererException = typeof JSON.parse(read(`${p}/game.json`)).exceptions?.renderer === "string"; } catch {}
-  ok(project.includes('rendering_method="gl_compatibility"') || (rendererException && !isTemplateOrLauncher(p)), `${p}/project.godot: must use the Compatibility renderer, or record the owner's approval as game.json "exceptions.renderer" (stack/05-performance.md)`);
+  // 2D games use Compatibility; a game whose game.json says "graphics": "3d" may use
+  // Forward+, the default for 3D since 2026-12-01 (stack/05-performance.md, stack/13-3d-games.md).
+  let is3d = false;
+  try { is3d = JSON.parse(read(`${p}/game.json`)).graphics === "3d"; } catch {}
+  ok(project.includes('rendering_method="gl_compatibility"') || (is3d && !isTemplateOrLauncher(p) && project.includes('rendering_method="forward_plus"')), `${p}/project.godot: a 2D game must use the Compatibility renderer; only a game.json "graphics": "3d" game may use Forward+ (stack/05-performance.md)`);
   ok(project.includes(`config/features=PackedStringArray("${major}.${minor}"`), `${p}/project.godot: features must say Godot ${major}.${minor} (tools/versions.json)`);
   ok(has("tests/run_tests.tscn") && has("tests/run_tests.gd"), `${p}: needs tests/run_tests.tscn and tests/run_tests.gd`);
   ok(list(`${p}/tests`).some((f) => /^test_.*\.gd$/.test(f)), `${p}: needs at least one tests/test_*.gd`);

@@ -33,7 +33,7 @@ enforces every rule here.
 | `cover` | A file beside `game.json`: PNG or SVG, portrait 2:3 (600×900 is plenty). |
 | `exe` | `PascalCase.exe`, matching the save folder (`config/custom_user_dir_name="BinaryBlender/<Exe>"`). |
 | `accent` | `#rrggbb`: the colour of the card's placeholder and highlights. |
-| `exceptions` | Optional, normally absent. `{"renderer": "..."}`: the owner's approval to leave the Compatibility renderer, with why, who and when ([05](05-performance.md)). |
+| `graphics` | Optional: `"3d"` for a game in real 3D, which uses the Forward+ renderer ([13](13-3d-games.md)). Absent means 2D and Compatibility. |
 | `permissions` | Optional, normally absent. `{"network": "..."}` or `{"processes": "..."}`, each with why, who approved and when ([11](11-player-trust.md)). |
 
 Arcade ignores a manifest it can't parse, and an id it doesn't like, rather than
@@ -41,8 +41,8 @@ crashing, so one broken game never hides the others.
 
 ## The exe
 
-- One file: `binary_format/embed_pck=true`, x86_64, Compatibility renderer (unless the
-  owner approved an exception, [05](05-performance.md)).
+- One file: `binary_format/embed_pck=true`, x86_64, Compatibility renderer (Forward+
+  for a `"graphics": "3d"` game, [05](05-performance.md)).
 - `tests/*` is excluded from the export; `*.json` is included (Godot doesn't treat
   data JSON as a resource and would leave it out).
 - It starts with no arguments. Arcade passes none today. Demo arguments

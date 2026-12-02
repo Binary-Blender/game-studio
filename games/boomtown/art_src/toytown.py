@@ -4,7 +4,7 @@ Run by art_src/buildings.py inside the pinned Blender (stack/04-art-and-audio.md
 
     B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \
-      -P 'C:\\dev\\game-studio\\games\\boomtown\\art_src\\buildings.py' [-- names...]
+      -P 'Z:\\game-studio\\games\\boomtown\\art_src\\buildings.py' [-- names...]
 
 The camera is a true 2:1 isometric view that matches scripts/board.gd exactly: one tile
 (1 x 1 Blender units) is a diamond 128 px wide and 64 px tall, centred on ANCHOR in a
