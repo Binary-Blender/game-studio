@@ -67,8 +67,13 @@ class Brain:
 		return seen_pos + seen_vel * (sim.time - seen_t)
 
 	## The velocity to match: never slower than a crawl down the road.
-	func seen_v(sim: Sim) -> Vector2:
-		return Vector2(maxf(seen_vel.x, sim.convoy_speed * 0.6), seen_vel.y)
+	func seen_v(sim: Sim, tv: Vehicle) -> Vector2:
+		return sim.floor_v(seen_vel, tv.rs, sim.convoy_speed * 0.6)
+
+	## Where the raider wants to be: an offset from where it thinks the target is,
+	## in the road's frame there (x along the road, y across it).
+	func near(sim: Sim, tv: Vehicle, off: Vector2) -> Vector2:
+		return seen(sim, tv) + sim.road.rel(tv.rs, off)
 
 	## Hurt by the player: sometimes turn on them.
 	func on_hurt(sim: Sim, v: Vehicle, src: int) -> void:
@@ -78,10 +83,10 @@ class Brain:
 
 	## Nothing to chase: cruise behind the convoy.
 	func idle(sim: Sim, v: Vehicle) -> void:
-		Driver.pursue(v, Vector2(sim.anchor_x - 40.0, v.pos.y), Vector2(sim.convoy_speed, 0.0))
+		Driver.pursue(v, sim.road.to_world(sim.anchor_x - 40.0, v.rd), sim.convoy_v(sim.anchor_x - 40.0))
 
 
-## Offsets are in the road's frame: x down the road, y across it.
+## Offsets are in the road's frame: x down the road, y across it (see Brain.near).
 class Tail:
 	extends Brain
 	## Bikes don't camp: tail for a few seconds, then blast past alongside and pick
@@ -100,7 +105,7 @@ class Tail:
 		if sim.time > until:
 			passing = not passing
 			if passing:
-				lat_side = 1.0 if v.pos.y > tv.pos.y else -1.0
+				lat_side = 1.0 if v.rd > tv.rd else -1.0
 				until = sim.time + sim.rng.randf_range(2.5, 3.5)
 			else:
 				target = sim.pick_target(v, aggro(v))
@@ -110,12 +115,12 @@ class Tail:
 				if tv == null:
 					return
 		if passing:
-			var p := seen(sim, tv) + Vector2(tv.length * 0.5 + 14.0, lat_side * (tv.width * 0.5 + 3.0))
-			Driver.pursue(v, p, seen_v(sim), 1.2)
+			var p := near(sim, tv, Vector2(tv.length * 0.5 + 14.0, lat_side * (tv.width * 0.5 + 3.0)))
+			Driver.pursue(v, p, seen_v(sim, tv), 1.2)
 			return
 		var back := tv.length * 0.5 + v.length * 0.5 + 5.0 + 2.0 * sin(sim.time * 0.4 + phase)
 		var lat := sin(sim.time * 0.8 + phase) * 1.8
-		Driver.pursue(v, seen(sim, tv) + Vector2(-back, lat), seen_v(sim), 1.0)
+		Driver.pursue(v, near(sim, tv, Vector2(-back, lat)), seen_v(sim, tv), 1.0)
 
 
 class Flank:
@@ -130,7 +135,7 @@ class Flank:
 		var s := -1.0 if gun_right else 1.0
 		var d := tv.width * 0.5 + v.width * 0.5 + 3.5
 		var along := sin(sim.time * 0.45 + phase) * tv.length * 0.35
-		Driver.pursue(v, seen(sim, tv) + Vector2(along, s * d), seen_v(sim), 0.9)
+		Driver.pursue(v, near(sim, tv, Vector2(along, s * d)), seen_v(sim, tv), 0.9)
 
 
 class Standoff:
@@ -143,7 +148,7 @@ class Standoff:
 			return
 		var back := tv.length * 0.5 + 24.0 + 4.0 * sin(sim.time * 0.3 + phase)
 		var lat := sin(sim.time * 0.5 + phase) * 4.0
-		Driver.pursue(v, seen(sim, tv) + Vector2(-back, lat), seen_v(sim), 0.8)
+		Driver.pursue(v, near(sim, tv, Vector2(-back, lat)), seen_v(sim, tv), 0.8)
 
 
 ## Line up alongside, flash the lights, swerve in, back off, repeat.
@@ -161,20 +166,19 @@ class Ram:
 			idle(sim, v)
 			return
 		t += dt
-		var tp := seen(sim, tv)
 		var gap := tv.width * 0.5 + 7.0
 		match state:
 			"line":
-				side = 1.0 if v.pos.y > tv.pos.y else -1.0
-				var p := tp + Vector2(0.0, side * gap)
-				Driver.pursue(v, p, seen_v(sim), 1.0)
+				side = 1.0 if v.rd > tv.rd else -1.0
+				var p := near(sim, tv, Vector2(0.0, side * gap))
+				Driver.pursue(v, p, seen_v(sim, tv), 1.0)
 				if (v.pos.distance_to(p) < 3.5 and t > 1.0) or t > 7.0:
 					state = "windup"
 					t = 0.0
 					sim.emit({"t": "telegraph", "id": v.id})
 			"windup":
 				v.telegraph = 0.8 - t
-				Driver.pursue(v, tp + Vector2(0.0, side * gap), seen_v(sim), 1.0)
+				Driver.pursue(v, near(sim, tv, Vector2(0.0, side * gap)), seen_v(sim, tv), 1.0)
 				if t > 0.8:
 					state = "charge"
 					t = 0.0
@@ -183,12 +187,12 @@ class Ram:
 					aim = tv.pos + tv.vel * 0.45
 			"charge":
 				v.boost = 1.3
-				Driver.charge(v, aim + Vector2(sim.convoy_speed * t, 0.0))
+				Driver.charge(v, aim + sim.convoy_v(v.rs) * t)
 				if crashed or t > 1.8:
 					state = "recover"
 					t = 0.0
 			"recover":
-				Driver.pursue(v, tp + Vector2(-6.0, side * (gap + 5.0)), seen_v(sim), 0.7)
+				Driver.pursue(v, near(sim, tv, Vector2(-6.0, side * (gap + 5.0))), seen_v(sim, tv), 0.7)
 				if t > 2.2:
 					state = "line"
 					t = 0.0
@@ -210,26 +214,25 @@ class Bomber:
 			idle(sim, v)
 			return
 		t += dt
-		var tp := seen(sim, tv)
 		match state:
 			"close":
-				side = 1.0 if v.pos.y > tv.pos.y else -1.0
-				var p := tp + Vector2(-tv.length * 0.5 - 6.0, side * (tv.width * 0.5 + 5.0))
-				Driver.pursue(v, p, seen_v(sim), 1.1)
+				side = 1.0 if v.rd > tv.rd else -1.0
+				var p := near(sim, tv, Vector2(-tv.length * 0.5 - 6.0, side * (tv.width * 0.5 + 5.0)))
+				Driver.pursue(v, p, seen_v(sim, tv), 1.1)
 				if (v.pos.distance_to(p) < 4.0 and t > 0.8) or t > 9.0:
 					state = "windup"
 					t = 0.0
 					sim.emit({"t": "telegraph", "id": v.id})
 			"windup":
 				v.telegraph = 0.6 - t
-				Driver.pursue(v, tp + Vector2(-tv.length * 0.5 - 6.0, side * (tv.width * 0.5 + 5.0)), seen_v(sim), 1.1)
+				Driver.pursue(v, near(sim, tv, Vector2(-tv.length * 0.5 - 6.0, side * (tv.width * 0.5 + 5.0))), seen_v(sim, tv), 1.1)
 				if t > 0.6:
 					state = "charge"
 					t = 0.0
 					aim = tv.pos + tv.vel * 0.4
 			"charge":
 				v.boost = 1.35
-				Driver.charge(v, aim + Vector2(sim.convoy_speed * t, 0.0))
+				Driver.charge(v, aim + sim.convoy_v(v.rs) * t)
 				if t > 1.3:
 					state = "close"
 					t = 0.0
@@ -252,11 +255,10 @@ class Siege:
 			idle(sim, v)
 			return
 		if side == 0.0:
-			side = 1.0 if v.pos.y >= tv.pos.y else -1.0
+			side = 1.0 if v.rd >= tv.rd else -1.0
 		t += dt
-		var tp := seen(sim, tv)
-		var p := tp + Vector2(-tv.length * 0.5 - 24.0 + 5.0 * sin(sim.time * 0.3 + phase), side * 10.0)
-		Driver.pursue(v, p, seen_v(sim), 0.8)
+		var p := near(sim, tv, Vector2(-tv.length * 0.5 - 24.0 + 5.0 * sin(sim.time * 0.3 + phase), side * 10.0))
+		Driver.pursue(v, p, seen_v(sim, tv), 0.8)
 		if v.mounts.is_empty():
 			return
 		var m: Vehicle.Mount = v.mounts[0]
@@ -297,6 +299,6 @@ class Boss:
 		if tv == null:
 			idle(sim, v)
 			return
-		var s := 1.0 if v.pos.y > tv.pos.y else -1.0
+		var s := 1.0 if v.rd > tv.rd else -1.0
 		var along := sin(sim.time * 0.25 + phase) * 4.0
-		Driver.pursue(v, seen(sim, tv) + Vector2(along, s * (tv.width * 0.5 + v.width * 0.5 + 4.0)), seen_v(sim), 0.6)
+		Driver.pursue(v, near(sim, tv, Vector2(along, s * (tv.width * 0.5 + v.width * 0.5 + 4.0))), seen_v(sim, tv), 0.6)

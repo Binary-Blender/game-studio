@@ -1,12 +1,13 @@
 extends RefCounted
-## The rules, with no graphics: armor sides, damage, station keeping, gun arcs, guns
-## knocked out, the save round trip, and the bot (mouse orders only) getting haul 1
-## through the swarm.
+## The rules, with no graphics: armor sides, damage, the curving road, station keeping
+## (on straights and through bends), gun arcs, guns knocked out, the save round trip,
+## and the bot (mouse orders only) getting haul 1 through the swarm.
 
 const Bot := preload("res://sim/bot.gd")
 const Career := preload("res://sim/career.gd")
 const Defs := preload("res://sim/defs.gd")
 const Haul := preload("res://sim/haul.gd")
+const Road := preload("res://sim/road.gd")
 const Sim := preload("res://sim/sim.gd")
 const Vehicle := preload("res://sim/vehicle.gd")
 
@@ -47,22 +48,26 @@ func run(t) -> void:
 	sim.damage(pl, Defs.FRONT, 3.0, -1, "bullet")
 	ok("other sides untouched", pl.armor[Defs.RIGHT] == other)
 
+	_road_tests()
+
 	# Station keeping: click a spot beside the truck, the car settles there and rides along.
 	sim = Sim.new(Haul.make(1, 2), c.build_vehicle(), 2)
 	sim.haul.waves.clear()
-	sim.set_station(Vector2(sim.anchor_x + 12.0, 6.0))
+	sim.set_station(sim.at(12.0, 6.0))
 	for i in 60 * 7:
 		sim.step()
 	var want := sim.station_point()
-	ok("car settles on the clicked station", sim.player.pos.distance_to(want) < 1.5, "off by %.2f" % sim.player.pos.distance_to(want))
-	ok("and moves with the convoy", absf(sim.player.vel.x - sim.convoy_speed) < 1.0 and absf(sim.player.vel.y) < 0.8)
-	ok("it faces down the road", absf(sim.player.h) < 0.1)
+	var pl2 := sim.player
+	var along := sim.road.tangent(pl2.rs)
+	ok("car settles on the clicked station", pl2.pos.distance_to(want) < 1.5, "off by %.2f" % pl2.pos.distance_to(want))
+	ok("and moves with the convoy", absf(pl2.vel.dot(along) - sim.convoy_speed) < 1.0 and absf(pl2.vel.cross(along)) < 0.8)
+	ok("it faces down the road", absf(_off_road_line(sim, pl2)) < 0.1)
 	# A spot behind: the car eases off instead of turning round.
-	sim.set_station(Vector2(sim.anchor_x - 30.0, 6.0))
+	sim.set_station(sim.at(-30.0, 6.0))
 	var turned := false
 	for i in 60 * 6:
 		sim.step()
-		if absf(sim.player.h) > 1.2:
+		if absf(_off_road_line(sim, sim.player)) > 1.2:
 			turned = true
 	ok("dropping back never turns the car round", not turned)
 	ok("and it gets there", sim.player.pos.distance_to(sim.station_point()) < 2.0)
@@ -139,6 +144,27 @@ func run(t) -> void:
 			ok("the rocket truck locks on", locks > 0, notes[-1])
 	ok("bot delivers haul 1 on 4 of 5 seeds", delivered >= 4, " | ".join(notes))
 
+	# Through a bend: the rig keeps its lane and the car keeps its station all the way round.
+	var hb := Haul.make(2, 5)
+	sim = Sim.new(hb, Career.fresh(5).build_vehicle(), 5)
+	sim.haul.waves.clear()
+	sim.next_trickle = INF
+	var bend := sim.road.next_bend(0.0)
+	sim.set_station(sim.at(-6.0, -6.0))
+	var worst_car := 0.0
+	var worst_rig := 0.0
+	var swing := 0.0
+	var h0 := sim.road.angle(0.0)
+	while sim.anchor_x < bend + 150.0 and not sim.finished:
+		sim.step()
+		if sim.time > 6.0:
+			worst_car = maxf(worst_car, sim.player.pos.distance_to(sim.station_point()))
+			worst_rig = maxf(worst_rig, absf(sim.trucks[0].rd - Defs.TRUCK_LANE_Y))
+		swing = maxf(swing, absf(sim.trucks[0].h - h0))
+	ok("the road really turns", swing > 0.3, "the rig swung %.2f rad" % swing)
+	ok("the rig holds its lane round the bend", worst_rig < 1.2, "%.2f m off" % worst_rig)
+	ok("the car holds its station round the bend", worst_car < 3.0, "%.2f m off" % worst_car)
+
 	# Saves are written safely and survive a damaged file (stack/11).
 	Career.wipe()
 	var first := Career.fresh(7)
@@ -156,3 +182,36 @@ func run(t) -> void:
 	ok("a save missing fields still loads", Career.from_dict({"v": 1}).money == 2500)
 	Career.wipe()
 	ok("wipe leaves no save", not Career.has_save())
+
+
+## How far a car points off the road's line where it is.
+func _off_road_line(sim: Sim, v: Vehicle) -> float:
+	return wrapf(v.h - sim.road.angle(v.rs), -PI, PI)
+
+
+func _road_tests() -> void:
+	var bent := 0
+	var worst := 0.0
+	var seam := 0.0
+	var max_h := 0.0
+	for idx in [1, 4, 9]:
+		for sd in [1, 2, 3]:
+			var r := Road.make(idx, sd, 3000.0)
+			for i in r.curv.size():
+				if r.curv[i] != 0.0:
+					bent += 1
+				max_h = maxf(max_h, absf(r.ang[i]))
+				if i > 0:
+					seam = maxf(seam, absf(r.pts[i].distance_to(r.pts[i - 1]) - Road.STEP))
+			ok("haul %d seed %d starts straight" % [idx, sd], r.next_bend(-400.0) > Road.START_STRAIGHT)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = idx * 10 + sd
+			for k in 200:
+				var s := rng.randf_range(0.0, 3000.0)
+				var d := rng.randf_range(-40.0, 40.0)
+				var back := r.to_road(r.to_world(s, d), s + rng.randf_range(-80.0, 80.0))
+				worst = maxf(worst, Vector2(s, d).distance_to(back))
+	ok("roads have bends", bent > 1000, "%d bent samples" % bent)
+	ok("and never swing round on themselves", max_h <= Road.MAX_HEADING + 0.01, "%.2f rad" % max_h)
+	ok("samples are evenly spaced", seam < 0.01, "%.4f" % seam)
+	ok("world to road and back", worst < 0.05, "worst %.3f m" % worst)

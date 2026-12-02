@@ -1,6 +1,7 @@
 extends RefCounted
 ## One car, bike or truck in the simulation. Pure data plus a little geometry.
-## Frame: world x runs down the road, world y is across it. Heading 0 = +x.
+## Frame: the world plane, heading 0 = +x (the road's direction at the start line).
+## rs and rd are where the car is on the road (see Road), refreshed by the sim each tick.
 ## In the car's own frame x is forward and y is to the right.
 
 const Defs := preload("res://sim/defs.gd")
@@ -36,6 +37,8 @@ var name := ""
 var pos := Vector2.ZERO
 var vel := Vector2.ZERO
 var h := 0.0
+var rs := 0.0          # distance along the road
+var rd := 0.0          # offset across it, positive to the right of travel
 var top := 30.0
 var accel := 8.0
 var turn := 2.5

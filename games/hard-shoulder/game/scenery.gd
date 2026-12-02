@@ -1,23 +1,38 @@
 extends Node3D
-## Streams roadside props in and out around the camera. Each 20 m cell is seeded by
-## its index, so the same stretch of road always looks the same.
-## The drivable band (|z| < 26) only gets low scrub that cars roll over.
+## Streams roadside props in and out around the camera. Each 20 m cell of road is
+## seeded by its index, so the same stretch of road always looks the same. Props are
+## placed in road coordinates (s along, d across) and follow the bends.
+## The drivable band (|d| < 26) only gets low scrub that cars roll over.
 
 const Look := preload("res://game/look.gd")
+const Road := preload("res://sim/road.gd")
 
 const CELL := 20.0
 const AHEAD := 260.0
 const BEHIND := 140.0
 
 var seed := 1
+var road: Road
 var cells := {}   # index -> Array[Node3D]
 var _pool := {}   # model name -> Array[Node3D]
-var weeds: Array = []   # rolling tumbleweeds {node, vel}
+var weeds: Array = []   # rolling tumbleweeds {node, s, d, vs, vd}
 
 
-func update(cam_x: float, dt: float) -> void:
-	var lo := int(floor((cam_x - BEHIND) / CELL))
-	var hi := int(floor((cam_x + AHEAD) / CELL))
+## A new haul: a new road, so every cell is rebuilt.
+func reset(r: Road, seed_: int) -> void:
+	for k in cells:
+		for n in cells[k]:
+			_release(n)
+	cells.clear()
+	road = r
+	seed = seed_
+
+
+func update(cam_s: float, dt: float) -> void:
+	if road == null:
+		return
+	var lo := int(floor((cam_s - BEHIND) / CELL))
+	var hi := int(floor((cam_s + AHEAD) / CELL))
 	for k in cells.keys():
 		if k < lo or k > hi:
 			for n in cells[k]:
@@ -28,12 +43,16 @@ func update(cam_x: float, dt: float) -> void:
 			cells[i] = _build(i)
 	for w in weeds:
 		var n: Node3D = w["node"]
-		var vel: Vector3 = w["vel"]
-		n.position += vel * dt
-		n.rotate_object_local(Vector3(vel.z, 0, -vel.x).normalized(), vel.length() * dt / 0.5)
-		n.position.y = 0.5 + absf(sin(n.position.z * 0.7)) * 0.4
-		if n.position.x < cam_x - BEHIND or absf(n.position.z) > 80.0:
-			n.position = Vector3(cam_x + AHEAD * randf_range(0.3, 0.9), 0.5, -60.0 if vel.z > 0.0 else 60.0)
+		w["s"] += float(w["vs"]) * dt
+		w["d"] += float(w["vd"]) * dt
+		if float(w["s"]) < cam_s - BEHIND or absf(float(w["d"])) > 80.0:
+			w["s"] = cam_s + AHEAD * randf_range(0.3, 0.9)
+			w["d"] = -60.0 if float(w["vd"]) > 0.0 else 60.0
+		var p := road.to_world(w["s"], w["d"])
+		var vel2 := road.rel(w["s"], Vector2(w["vs"], w["vd"]))
+		var vel := Vector3(vel2.x, 0.0, vel2.y)
+		n.rotate(Vector3(vel.z, 0, -vel.x).normalized(), vel.length() * dt / 0.5)
+		n.position = Vector3(p.x, 0.5 + absf(sin(float(w["d"]) * 0.7)) * 0.4, p.y)
 
 
 func _take(name: String) -> Node3D:
@@ -56,10 +75,12 @@ func _release(n: Node3D) -> void:
 	_pool[name].append(n)
 
 
+## x along the road, z across it (the road's s and d); rot is relative to the road.
 func _place(out: Array, name: String, x: float, z: float, rot: float, sc := 1.0) -> Node3D:
 	var n := _take(name)
-	n.position = Vector3(x, 0.0, z)
-	n.rotation = Vector3(0, rot, 0)
+	var p := road.to_world(x, z)
+	n.position = Vector3(p.x, 0.0, p.y)
+	n.rotation = Vector3(0, rot - road.angle(x), 0)
 	n.scale = Vector3.ONE * sc
 	out.append(n)
 	return n
@@ -102,9 +123,9 @@ func _build(i: int) -> Array:
 	return out
 
 
-func add_weeds(n: int, cam_x: float) -> void:
+func add_weeds(n: int, cam_s: float) -> void:
 	for k in n:
 		var w := Look.model("tumbleweed")
 		add_child(w)
-		w.position = Vector3(cam_x + randf_range(-50, 200), 0.5, randf_range(-60, 60))
-		weeds.append({"node": w, "vel": Vector3(randf_range(-1.0, 1.0), 0, randf_range(2.0, 4.0) * (1.0 if randf() < 0.7 else -1.0))})
+		weeds.append({"node": w, "s": cam_s + randf_range(-50, 200), "d": randf_range(-60, 60),
+			"vs": randf_range(-1.0, 1.0), "vd": randf_range(2.0, 4.0) * (1.0 if randf() < 0.7 else -1.0)})

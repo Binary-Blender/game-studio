@@ -23,14 +23,14 @@ func tick(sim: Sim) -> void:
 	for r: Vehicle in sim.raiders():
 		if (r.brain is Brains.Ram or r.brain is Brains.Bomber) and r.brain.target == p.id \
 				and (r.telegraph > 0.0 or r.brain.state == "charge") and r.pos.distance_to(p.pos) < 30.0:
-			sim.set_station(p.pos - Vector2(18.0, 0.0))
+			sim.set_station(sim.shift(p.pos, -18.0))
 			return
 	# Grab a crate when it's close, or when hurt and it's not too far back.
 	var hurt: bool = p.structure < p.structure_max * 0.6 or float(p.armor.min()) < 3.0
 	for c: Sim.Crate in sim.crates:
 		var d := c.pos.distance_to(p.pos)
 		if d < 14.0 or (hurt and d < 45.0):
-			sim.set_station(c.pos + Vector2(4.0, 0.0))
+			sim.set_station(sim.shift(c.pos, 4.0))
 			return
 	var threat: Vehicle = null
 	var bd := INF
@@ -45,14 +45,14 @@ func tick(sim: Sim) -> void:
 			bd = d
 			threat = r
 	if threat == null:
-		sim.set_station(Vector2(sim.anchor_x - 2.0, -5.5))
+		sim.set_station(sim.at(-2.0, -5.5))
 		return
 	# Badly hurt: tuck in beside the lead rig, on the side away from the threat.
 	if p.structure < p.structure_max * 0.4:
 		for t: Vehicle in sim.trucks:
 			if not t.dead:
-				var away := 1.0 if threat.pos.y < t.pos.y else -1.0
-				sim.set_station(t.pos + Vector2(2.0, away * 4.2))
+				var away := 1.0 if threat.rd < t.rd else -1.0
+				sim.set_station(sim.shift(t.pos, 2.0, away * 4.2))
 				return
 	# Bring the side with the most firepower left to bear, favouring the one already facing it.
 	var facing := p.side_toward(threat.pos)
@@ -66,24 +66,24 @@ func tick(sim: Sim) -> void:
 			best = fp
 			side = s
 	if best <= 0.0:
-		sim.set_station(Vector2(sim.anchor_x - 30.0, -12.0))
+		sim.set_station(sim.at(-30.0, -12.0))
 		return
 	# A tailgater where nothing bears: stamp on the brakes so it overshoots.
 	if facing == Defs.BACK and p.firepower(Defs.BACK) <= 0.0 and p.pos.distance_to(threat.pos) < 14.0:
-		sim.set_station(p.pos - Vector2(25.0, 0.0))
+		sim.set_station(sim.shift(p.pos, -25.0))
 		return
 	match side:
 		Defs.FRONT:
 			sim.tail(threat.id)
 		Defs.RIGHT:
-			sim.set_station(threat.pos + Vector2(0.0, -7.0))
+			sim.set_station(sim.shift(threat.pos, 0.0, -7.0))
 		Defs.LEFT:
-			sim.set_station(threat.pos + Vector2(0.0, 7.0))
+			sim.set_station(sim.shift(threat.pos, 0.0, 7.0))
 		_:
 			if facing == Defs.BACK:
 				sim.set_station(p.pos)
 			else:
-				sim.set_station(threat.pos + Vector2(12.0, 0.0))
+				sim.set_station(sim.shift(threat.pos, 12.0))
 
 
 ## Between hauls: repair, reload, then spend on armor, guns and a bigger chassis.

@@ -3,6 +3,7 @@ extends RefCounted
 
 const Defs := preload("res://sim/defs.gd")
 const Haul := preload("res://sim/haul.gd")
+const Road := preload("res://sim/road.gd")
 
 const PLACES: Array[String] = [
 	"Saltpan", "Cinder Wells", "Gravel Bend", "Rustwater", "Halfway Hollow", "Dry Fork",
@@ -26,6 +27,7 @@ var waves: Array = []   # [{at, spawns: [{kind, from, side, i}]}]
 var boss := false
 var trickle_every := 4.0   # seconds between trickle spawns
 var cap := 7               # the trickle tops the pack up to this many raiders
+var road: Road
 
 
 static func make(idx: int, seed_: int) -> Haul:
@@ -45,6 +47,7 @@ static func make(idx: int, seed_: int) -> Haul:
 	hl.pay = 2400 + 900 * idx + 700 * (hl.trucks - 1)
 	hl.scale = 1.0 + 0.08 * float(idx - 1)
 	hl.boss = idx > 1 and (idx - 1) % 3 == 0
+	hl.road = Road.make(idx, seed_, hl.length)
 	# Between surges a steady trickle keeps a pack on the convoy (see Sim._trickle).
 	hl.trickle_every = maxf(1.6, 4.0 - 0.2 * float(idx - 1))
 	hl.cap = mini(7 + (idx - 1) / 2, 14)

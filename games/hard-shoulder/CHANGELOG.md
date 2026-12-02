@@ -3,6 +3,12 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.0
+
+- The highway bends. Every haul has its own straights, bends and S-bends, and later
+  hauls bend tighter. The convoy, the raiders and your station all follow the road,
+  cars lean through the turns, and the camera swings round with you.
+
 ## 0.1.0
 
 The first build in Arcade. It moved here from `Documents\_Dev\hard-shoulder-godot`.

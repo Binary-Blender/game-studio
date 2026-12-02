@@ -84,19 +84,27 @@ Forward+ settings that earned their cost (`project.godot` and the `Environment`)
   in-between point with `Engine.get_physics_interpolation_fraction()`. Tests, the
   bot and the balance runs use the sim headless, thousands of times faster than
   real time.
-- **Coordinates.** The sim works on the ground plane, with x down the road and y
-  across it. Godot maps sim `(x, y)` to `(x, 0, y)` and heading `h` to
-  `rotation.y = -h`. Write this down on day one; mixing it up costs hours.
+- **Coordinates.** The sim works on the ground plane. Godot maps sim `(x, y)` to
+  `(x, 0, y)` and heading `h` to `rotation.y = -h`. Write this down on day one;
+  mixing it up costs hours.
+- **A track that bends gets its own coordinates.** Keep the centre line as samples
+  every couple of metres, with `s` (distance along) and `d` (offset across), and
+  convert both ways (Hard Shoulder's `sim/road.gd`). Every "ahead of", "behind" and
+  "beside" goes through it. Hard Shoulder started on a straight road with x meaning
+  "down the road" everywhere, and adding bends meant finding every one of those.
+  If bends are even a maybe, start with road coordinates.
 - **Mouse-first picking.** Cast a ray from the camera to the ground plane
   (`ground_point()`). Hover meets the ray at body height (1 m up) and takes the unit
   whose footprint is nearest, within 1.4 m of slack (`raider_at()`). That's forgiving
   and needs no physics bodies. `screen_of()` goes the other way,
   so tests can click a world position. Orders are relative ("this spot beside the
   convoy"), so a click stays meaningful while everything moves.
-- **The ground is one shader.** A world-space `ground.gdshader` on a big plane that
-  follows the camera in 8 m steps draws the desert, shoulders, asphalt, markings and cracks from
-  noise. It has no tiles, no seams and no texture files.
-- **Scenery streams in cells.** The road is cut into 20 m cells, each seeded by its
+- **The ground is one shader.** A big desert plane follows the camera in 8 m steps,
+  and the road is a flat ribbon mesh laid along the centre line, with UV set to
+  `(s, d)`. Both use `ground.gdshader`: the plane sets `desert_only`, and the ribbon
+  draws shoulders, asphalt, markings and cracks from `d`. Its outer edge is plain
+  desert, so the two meet with no seam. It has no tiles and no texture files.
+- **Scenery streams in cells.** The road is cut into 20 m cells of `s`, each seeded by its
   index (so the same stretch always looks the same), and nodes come from a pool as
   cells enter and leave view (`game/scenery.gd`).
 - **One `WorldEnvironment`.** A second scene, such as a garage, uses its own camera

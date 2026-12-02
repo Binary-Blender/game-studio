@@ -34,16 +34,15 @@ func _run() -> void:
 	await _wait(1.0)
 	var sim: Sim = main.world.sim
 	sim.haul.waves.clear()
-	sim.set_station(Vector2(sim.anchor_x - 4.0, -6.5))
+	sim.set_station(sim.at(-4.0, -6.5))
 	await _wait(3.0)
 	for i in 14:
 		var side := -1 if i % 2 == 0 else 1
 		var v := sim.spawn_raider(["scrapper", "hothead", "buzzard"][i % 3], "behind", side, i)
-		v.pos = Vector2(sim.anchor_x - 16.0 + i * 3.0, -9.0 - float((i * 7) % 5) * 3.2) if i < 10 else Vector2(sim.anchor_x - 10.0 - i, 5.0)
-		v.vel = Vector2(sim.convoy_speed + 4.0, 0)
+		var ps := Vector2(-16.0 + i * 3.0, -9.0 - float((i * 7) % 5) * 3.2) if i < 10 else Vector2(-10.0 - i, 5.0)
+		sim._place(v, sim.anchor_x + ps.x, ps.y, 0.0, sim.convoy_speed + 4.0)
 	var ls := sim.spawn_raider("longshot", "behind", 1, 0)
-	ls.pos = Vector2(sim.anchor_x + 6.0, -22.0)
-	ls.vel = Vector2(sim.convoy_speed, 0)
+	sim._place(ls, sim.anchor_x + 6.0, -22.0, 0.0, sim.convoy_speed)
 	main.world.zoom = 40.0
 	await _wait(2.5)
 	main.hud.visible = false

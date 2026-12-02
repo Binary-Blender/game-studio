@@ -20,10 +20,11 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 | `sim/driver.gd` | Turns "be at this point" into steering. The mouse and every raider drive through it. |
 | `sim/brains.gd` | Raider behaviour (Tail, Bomber, Siege, Ram and the rest). |
 | `sim/haul.gd` | A route, its rigs, the trickle and the surge waves. |
+| `sim/road.gd` | The highway's centre line: straights and bends from the haul's seed. World point to road coordinates and back. |
 | `sim/career.gd` | Money, the car design, damage carried between hauls, the save. |
 | `sim/bot.gd` | Plays using only mouse orders. Used by the tests and the title screen's attract mode. |
 | `game/main.gd` (`main.tscn`) | Screens and flow: title (with a live fight behind it), garage, haul, results. Mouse input. |
-| `game/world_view.gd` | The 3D highway, camera, picking, crates, lock beams. |
+| `game/world_view.gd` | The 3D highway (the road ribbon), camera, picking, crates, lock beams. |
 | `game/vehicle_view.gd`, `fx.gd`, `scenery.gd`, `ground.gdshader` | Vehicles, effects, streamed roadside props, the one ground shader. |
 | `game/hud.gd`, `car_diagram.gd`, `garage.gd`, `ui.gd` | Everything on screen, built in code. |
 | `game/sfx.gd` | Every sound, synthesised at start-up. No audio files. |
@@ -31,8 +32,16 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 
 ## Conventions
 
-- **Coordinates.** The sim works in the plane: x down the road, y across it. Godot
-  maps sim `(x, y)` to `(x, 0, y)`, and heading `h` to `rotation.y = -h`. Models face +X.
+- **Coordinates.** The sim works in the world plane; heading 0 is +x, the road's
+  direction at the start line. Godot maps sim `(x, y)` to `(x, 0, y)`, and heading `h`
+  to `rotation.y = -h`. Models face +X.
+- **Road coordinates.** `s` is distance along the road and `d` the offset across it,
+  positive to the right of travel (`Road.to_world(s, d)`, `Road.to_road(p, hint)`).
+  The convoy's `anchor_x` is an `s`, and every vehicle carries its `rs` and `rd`,
+  refreshed each tick. Anything meant "along the road" goes through the road: stations
+  (`Sim.at(ahead, across)`), raider offsets (`Brain.near`), the bot's orders
+  (`Sim.shift`), scenery cells, the off-road and edge-of-desert checks. Never add a
+  bare `Vector2(x, 0)` to mean "ahead"; on a bend it points into the desert.
 - **Models** come from `assets/blender/build_models.py` (works with the studio's pinned
   Blender, 5.2.4). Blender +X is forward, +Y is left, Z is up. Objects named
   `armor_front/right/back/left`, `wheel_*` and `socket_*` are found by name in Godot.
@@ -71,7 +80,7 @@ every haul. Tests set `Career.save_path` to their own file.
 
 | File | What it proves or does |
 |---|---|
-| `tests/test_sim.gd` | Armor sides, damage, station keeping, gun arcs, guns knocked out, the save round trip, safe saves, and the bot delivering haul 1 through the swarm on 4 of 5 seeds. |
+| `tests/test_sim.gd` | Armor sides, damage, the road builder (bends, no seams, world to road and back), station keeping on straights and round a bend, gun arcs, guns knocked out, the save round trip, safe saves, and the bot delivering haul 1 through the swarm on 4 of 5 seeds. |
 | `tests/test_screens.gd` | Every screen opens and a real click sets a station. |
 | `tests/balance.gd` | The bot plays careers haul by haul and reports where the damage came from. |
 | `tests/swarm.gd` | Haul 1 on five seeds: pack size, kills, damage by source. |

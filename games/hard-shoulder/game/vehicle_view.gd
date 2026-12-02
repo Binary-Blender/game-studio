@@ -251,7 +251,7 @@ func update(alpha: float, dt: float, now: float) -> void:
 	smoke.emitting = v.dead or frac_s < 0.55
 	smoke.amount_ratio = 1.0 if v.dead else clampf(1.2 - frac_s * 1.8, 0.2, 1.0)
 	fire.emitting = (v.dead and now - v.died_at < 9.0) or (not v.dead and (frac_s < 0.25 or v.burn > 0.0))
-	var off := absf(v.pos.y) > Defs.SHOULDER
+	var off := absf(v.rd) > Defs.SHOULDER
 	dust.emitting = not v.dead and absf(speed) > 4.0
 	dust.amount_ratio = clampf(absf(speed) / 30.0, 0.15, 1.0) * (1.0 if off else 0.35)
 	if lamp != null:

@@ -7,6 +7,7 @@ const Brains := preload("res://sim/brains.gd")
 const Defs := preload("res://sim/defs.gd")
 const Fx := preload("res://game/fx.gd")
 const Look := preload("res://game/look.gd")
+const Road := preload("res://sim/road.gd")
 const Scenery := preload("res://game/scenery.gd")
 const Sim := preload("res://sim/sim.gd")
 const Vehicle := preload("res://sim/vehicle.gd")
@@ -26,6 +27,10 @@ var cam: Camera3D
 var fx: Fx
 var scenery: Scenery
 var ground: MeshInstance3D
+var road_mesh: MeshInstance3D
+var _road: Road             # the road road_mesh was built for
+var focus_s := 0.0          # where the camera's focus is along the road
+var cam_yaw := 0.0          # the road's heading the camera has swung round to
 var sun: DirectionalLight3D
 var views := {}             # vehicle id -> VehicleView
 var _tracers: Array[MeshInstance3D] = []
@@ -51,22 +56,21 @@ var alpha := 0.0
 
 func _ready() -> void:
 	_build_environment()
+	# Desert everywhere, a hair below the road ribbon that's laid over it per haul.
 	ground = MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(700, 520)
-	pm.subdivide_width = 1
-	pm.subdivide_depth = 1
+	pm.size = Vector2(720, 720)
 	ground.mesh = pm
-	var gm := ShaderMaterial.new()
-	gm.shader = load("res://game/ground.gdshader")
-	gm.set_shader_parameter("noise_big", Look.noise_tex(101, 0.01, 512, false, null, 5))
-	gm.set_shader_parameter("noise_fine", Look.noise_tex(102, 0.05, 512))
-	gm.set_shader_parameter("noise_normal", Look.noise_tex(103, 0.03, 512, true))
-	gm.set_shader_parameter("road_half", Defs.ROAD_HALF)
-	gm.set_shader_parameter("shoulder", Defs.SHOULDER)
+	var rm := _ground_mat()
+	var gm := rm.duplicate() as ShaderMaterial
+	gm.set_shader_parameter("desert_only", true)
 	ground.material_override = gm
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ground)
+	road_mesh = MeshInstance3D.new()
+	road_mesh.material_override = rm
+	road_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(road_mesh)
 	scenery = Scenery.new()
 	add_child(scenery)
 	fx = Fx.new()
@@ -124,6 +128,53 @@ func _ready() -> void:
 		_locks.append(lr)
 	arcs = Node3D.new()
 	add_child(arcs)
+
+
+func _ground_mat() -> ShaderMaterial:
+	var gm := ShaderMaterial.new()
+	gm.shader = load("res://game/ground.gdshader")
+	gm.set_shader_parameter("noise_big", Look.noise_tex(101, 0.01, 512, false, null, 5))
+	gm.set_shader_parameter("noise_fine", Look.noise_tex(102, 0.05, 512))
+	gm.set_shader_parameter("noise_normal", Look.noise_tex(103, 0.03, 512, true))
+	gm.set_shader_parameter("road_half", Defs.ROAD_HALF)
+	gm.set_shader_parameter("shoulder", Defs.SHOULDER)
+	return gm
+
+
+## The road surface: a flat ribbon down the centre line, UV = (s, d). Its outer edges
+## are plain desert in the shader, so it melts into the ground plane.
+func _build_road(road: Road) -> void:
+	_road = road
+	const W := 15.0
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var s := road.s0
+	var n := 0
+	while s <= road.end_s():
+		for d: float in [-W, W]:
+			var p := road.to_world(s, d)
+			verts.append(Vector3(p.x, 0.0, p.y))
+			normals.append(Vector3.UP)
+			tangents.append_array([1.0, 0.0, 0.0, 1.0])
+			uvs.append(Vector2(s, d))
+		if n > 0:
+			var a := (n - 1) * 2
+			idx.append_array([a, a + 2, a + 1, a + 2, a + 3, a + 1])
+		n += 1
+		s += Road.STEP
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	road_mesh.mesh = am
 
 
 func _build_environment() -> void:
@@ -213,14 +264,19 @@ func start(s: Sim, demo := false) -> void:
 	sim = s
 	attract = demo
 	bot = Bot.new() if demo else null
-	scenery.seed = s.haul.seed * 31 + s.haul.index
+	if sim.road != _road:
+		_build_road(sim.road)
+	scenery.reset(sim.road, s.haul.seed * 31 + s.haul.index)
 	for v: Vehicle in sim.vehicles:
 		_add_view(v)
-	focus = Vector3(sim.player.pos.x + 8.0, 0, sim.player.pos.y)
+	var f := sim.shift(sim.player.pos, 8.0)
+	focus = Vector3(f.x, 0, f.y)
+	focus_s = sim.player.rs + 8.0
+	cam_yaw = sim.road.angle(focus_s)
 	running = true
 	paused = false
 	if scenery.weeds.is_empty():
-		scenery.add_weeds(5, focus.x)
+		scenery.add_weeds(5, focus_s)
 	_build_arcs()
 
 
@@ -418,8 +474,8 @@ func _process(dt: float) -> void:
 	_update_markers(dt)
 	_update_crates_and_locks()
 	_update_camera(dt)
-	scenery.update(focus.x, dt)
-	ground.global_position = Vector3(snappedf(focus.x, 8.0), 0.0, snappedf(focus.z, 8.0))
+	scenery.update(focus_s, dt)
+	ground.global_position = Vector3(snappedf(focus.x, 8.0), -0.03, snappedf(focus.z, 8.0))
 
 
 func _draw_shots() -> void:
@@ -648,23 +704,37 @@ func _update_markers(dt: float) -> void:
 
 func _update_camera(dt: float) -> void:
 	var p := sim.player
-	var anchor := Vector2(sim.anchor_x - float(sim.haul.trucks - 1) * Defs.TRUCK_GAP * 0.5, Defs.TRUCK_LANE_Y)
+	var road := sim.road
+	var anchor := sim.at(-float(sim.haul.trucks - 1) * Defs.TRUCK_GAP * 0.5, Defs.TRUCK_LANE_Y)
 	var me := anchor
 	var pv: VehicleView = views.get(p.id) if p != null else null
 	if pv != null and not (p.dead and sim.time - p.died_at > 2.0):
 		me = Vector2(pv.position.x, pv.position.z)
-	var want := me.lerp(anchor, 0.3) + Vector2(7.0, 0.0)
+	var f2 := Vector2(focus.x, focus.z)
+	focus_s = road.to_road(f2, focus_s).x
+	var fwd := road.tangent(focus_s)
+	var want := me.lerp(anchor, 0.3) + fwd * 7.0
 	var spread := me.distance_to(anchor)
 	var h := zoom + clampf(spread - 20.0, 0.0, 40.0) * 0.6
 	if attract:
 		h = 40.0
-	focus = focus.lerp(Vector3(want.x, 0, want.y), clampf(dt * 3.0, 0.0, 1.0))
-	focus.x = maxf(focus.x, want.x - 4.0) if not attract else focus.x
+	f2 = f2.lerp(want, clampf(dt * 3.0, 0.0, 1.0))
+	if not attract:
+		# Never let the view fall more than a few metres behind down the road.
+		var lag := (want - f2).dot(fwd) - 4.0
+		if lag > 0.0:
+			f2 += fwd * lag
+	focus = Vector3(f2.x, 0, f2.y)
+	# Swing round with the road, but slowly: in a bend you see the road sweep across
+	# the screen, and on the next straight the convoy runs left to right again.
+	cam_yaw = lerp_angle(cam_yaw, road.angle(focus_s), clampf(dt * 0.22, 0.0, 1.0))
+	var t := Vector2.from_angle(cam_yaw)
+	var side := Vector2(-t.y, t.x)   # the camera sits off the right of travel, looking across
 	var cur_h := cam.position.y if cam.position.y > 1.0 else h
 	cur_h = lerpf(cur_h, h, clampf(dt * 1.5, 0.0, 1.0))
 	shake = maxf(0.0, shake - dt * 1.8)
 	var jit := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * shake * shake * 1.2
-	cam.position = focus + Vector3(0, cur_h, cur_h * 0.5) + jit
+	cam.position = focus + Vector3(side.x * cur_h * 0.5, cur_h, side.y * cur_h * 0.5) + jit
 	cam.look_at(focus + jit * 0.5, Vector3.UP)
 
 

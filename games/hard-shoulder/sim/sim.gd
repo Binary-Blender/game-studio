@@ -6,6 +6,7 @@ const Brains := preload("res://sim/brains.gd")
 const Defs := preload("res://sim/defs.gd")
 const Driver := preload("res://sim/driver.gd")
 const Haul := preload("res://sim/haul.gd")
+const Road := preload("res://sim/road.gd")
 const Vehicle := preload("res://sim/vehicle.gd")
 
 const DT := 1.0 / 60.0
@@ -42,6 +43,7 @@ class Crate:
 	var id := 0
 	var pos := Vector2.ZERO
 	var kind := "ammo"      # ammo, armor, repair
+	var s := 0.0            # distance along the road
 	var dies_at := 0.0
 
 const CRATE_KINDS: Array[String] = ["armor", "armor", "ammo", "ammo", "repair"]
@@ -53,13 +55,14 @@ var crates: Array = []
 var pickups := 0
 var rng := RandomNumberGenerator.new()
 var haul: Haul
+var road: Road
 var vehicles: Array = []
 var by_id := {}
 var next_id := 1
 var projectiles: Array = []
 var mines: Array = []
 var events: Array = []
-var anchor_x := 0.0
+var anchor_x := 0.0       # the convoy's distance along the road (an s; see Road)
 var convoy_speed := Defs.CONVOY_SPEED
 var player: Vehicle
 var trucks: Array = []
@@ -80,19 +83,49 @@ const MAX_RAIDERS := 26
 
 func _init(h: Haul, p: Vehicle, seed_: int = 1) -> void:
 	haul = h
+	road = h.road if h.road != null else Road.straight(h.length)
 	rng.seed = seed_
 	for i in h.trucks:
 		var t := _make_rig(i)
-		t.pos = Vector2(anchor_x - float(i) * Defs.TRUCK_GAP, Defs.TRUCK_LANE_Y)
-		t.vel = Vector2(convoy_speed, 0.0)
+		_place(t, anchor_x - float(i) * Defs.TRUCK_GAP, Defs.TRUCK_LANE_Y, 0.0, convoy_speed)
 		add(t)
 		trucks.append(t)
 	player = p
 	player.team = Defs.TEAM_PLAYER
-	player.pos = Vector2(anchor_x - 6.0, -6.0)
-	player.vel = Vector2(convoy_speed, 0.0)
-	player.h = 0.0
+	_place(player, anchor_x - 6.0, -6.0, 0.0, convoy_speed)
 	add(player)
+
+
+## Put a vehicle on the road at (s, d), heading h off the road's line, at a speed.
+func _place(v: Vehicle, s: float, d: float, h: float, speed: float) -> void:
+	v.pos = road.to_world(s, d)
+	v.rs = s
+	v.rd = d
+	v.h = wrapf(road.angle(s) + h, -PI, PI)
+	v.vel = Vector2.from_angle(v.h) * speed
+
+
+## A point in the convoy's frame: `ahead` metres along the road from the anchor, `across` to the right.
+func at(ahead: float, across: float) -> Vector2:
+	return road.to_world(anchor_x + ahead, across)
+
+
+## A world point moved by an offset in the road's frame (x along the road, y across).
+func shift(p: Vector2, ahead: float, across := 0.0) -> Vector2:
+	var s := road.to_road(p, anchor_x).x
+	return p + road.rel(s, Vector2(ahead, across))
+
+
+## The convoy's velocity at s.
+func convoy_v(s: float) -> Vector2:
+	return road.tangent(s) * convoy_speed
+
+
+## A velocity to match, but never slower than `floor` down the road at s.
+func floor_v(vel: Vector2, s: float, floor_: float) -> Vector2:
+	var t := road.tangent(s)
+	var along := vel.dot(t)
+	return vel + t * (floor_ - along) if along < floor_ else vel
 
 
 func add(v: Vehicle) -> void:
@@ -140,7 +173,8 @@ func progress() -> float:
 
 ## Hold a spot relative to the convoy. The spot moves along with it.
 func set_station(world: Vector2) -> void:
-	var off := world - Vector2(anchor_x, 0.0)
+	var rc := road.to_road(world, anchor_x)
+	var off := Vector2(rc.x - anchor_x, rc.y)
 	off.x = clampf(off.x, -70.0, 60.0)
 	off.y = clampf(off.y, -Defs.LIMIT_Y + 2.0, Defs.LIMIT_Y - 2.0)
 	order = {"kind": "station", "offset": off}
@@ -155,7 +189,7 @@ func tail(id: int) -> void:
 
 func station_point() -> Vector2:
 	if order["kind"] == "station":
-		return Vector2(anchor_x, 0.0) + order["offset"]
+		return at(order["offset"].x, order["offset"].y)
 	var v := get_v(order["id"])
 	if v == null:
 		return player.pos
@@ -163,7 +197,7 @@ func station_point() -> Vector2:
 
 
 func _tail_point(v: Vehicle) -> Vector2:
-	return v.pos - Vector2(v.length * 0.5 + player.length * 0.5 + 5.0, 0.0)
+	return v.pos - road.tangent(v.rs) * (v.length * 0.5 + player.length * 0.5 + 5.0)
 
 
 # ---------------------------------------------------------------- building vehicles
@@ -229,21 +263,16 @@ func spawn_raider(kind: String, from: String, side: int, i: int) -> Vehicle:
 	match from:
 		"behind":
 			# A pack roaring up the road, spread across all four lanes.
-			v.pos = Vector2(anchor_x - 85.0 - float(i) * 5.0 - rng.randf() * 10.0,
-				rng.randf_range(-9.0, 9.0))
-			v.vel = Vector2(convoy_speed + 10.0, 0.0)
+			_place(v, anchor_x - 85.0 - float(i) * 5.0 - rng.randf() * 10.0,
+				rng.randf_range(-9.0, 9.0), 0.0, convoy_speed + 10.0)
 		"desert":
 			# Pouring off the dunes at the edge of the screen.
-			v.pos = Vector2(anchor_x + rng.randf_range(-45.0, 35.0) - float(i) * 3.0,
-				float(side) * (Defs.LIMIT_Y - 1.0))
-			v.h = float(side) * -0.6
-			v.vel = Vector2.from_angle(v.h) * (convoy_speed + 4.0)
+			_place(v, anchor_x + rng.randf_range(-45.0, 35.0) - float(i) * 3.0,
+				float(side) * (Defs.LIMIT_Y - 1.0), float(side) * -0.6, convoy_speed + 4.0)
 		_:
 			# Pulling out of side tracks ahead; the convoy runs into them.
-			v.pos = Vector2(anchor_x + 110.0 + float(i) * 7.0 + rng.randf() * 10.0,
-				float(side) * (Defs.SHOULDER + rng.randf() * 6.0))
-			v.h = float(side) * -0.35
-			v.vel = Vector2.from_angle(v.h) * 6.0
+			_place(v, anchor_x + 110.0 + float(i) * 7.0 + rng.randf() * 10.0,
+				float(side) * (Defs.SHOULDER + rng.randf() * 6.0), float(side) * -0.35, 6.0)
 	add(v)
 	return v
 
@@ -337,8 +366,8 @@ func _orders() -> void:
 	for t: Vehicle in trucks:
 		if t.dead:
 			continue
-		var slot := Vector2(anchor_x - float(t.slot_index) * Defs.TRUCK_GAP, Defs.TRUCK_LANE_Y)
-		Driver.pursue(t, slot, Vector2(convoy_speed, 0.0), 0.5)
+		var back := -float(t.slot_index) * Defs.TRUCK_GAP
+		Driver.pursue(t, at(back, Defs.TRUCK_LANE_Y), convoy_v(anchor_x + back), 0.5)
 	if player.dead:
 		return
 	if order["kind"] == "tail":
@@ -346,21 +375,23 @@ func _orders() -> void:
 		if tv == null or tv.dead:
 			set_station(player.pos)
 		else:
-			Driver.pursue(player, _tail_point(tv), Vector2(maxf(tv.vel.x, convoy_speed * 0.6), tv.vel.y), 1.0)
+			Driver.pursue(player, _tail_point(tv), floor_v(tv.vel, tv.rs, convoy_speed * 0.6), 1.0)
 			return
-	Driver.pursue(player, Vector2(anchor_x, 0.0) + order["offset"], Vector2(convoy_speed, 0.0), 0.9)
+	var off: Vector2 = order["offset"]
+	Driver.pursue(player, at(off.x, off.y), convoy_v(anchor_x + off.x), 0.9)
 
 
 func _drive(v: Vehicle, dt: float) -> void:
 	if v.dead:
 		v.vel = v.vel.move_toward(Vector2.ZERO, 8.0 * dt)
 		v.pos += v.vel * dt
+		_locate(v)
 		return
 	if v.team == Defs.TEAM_RAIDER:
 		if not v.awake:
 			v.want_speed = 0.0
 			v.want_heading = v.h
-			if anchor_x > v.pos.x - 45.0:
+			if anchor_x > v.rs - 45.0:
 				v.awake = true
 				emit({"t": "wake", "id": v.id})
 		elif v.brain != null:
@@ -375,7 +406,7 @@ func _drive(v: Vehicle, dt: float) -> void:
 	var r := v.right()
 	vf = v.vel.dot(f)
 	var vl := v.vel.dot(r)
-	var off := absf(v.pos.y) > Defs.SHOULDER
+	var off := absf(v.rd) > Defs.SHOULDER
 	var top := v.top * v.boost * (OFFROAD if off else 1.0)
 	var ts := clampf(v.want_speed, -Driver.REVERSE_TOP, top)
 	var rate := v.accel * (1.3 if v.boost > 1.0 else 1.0)
@@ -386,9 +417,19 @@ func _drive(v: Vehicle, dt: float) -> void:
 	vl *= exp(-GRIP * v.grip * (0.6 if off else 1.0) * dt)
 	v.vel = f * vf + r * vl
 	v.pos += v.vel * dt
-	if absf(v.pos.y) > Defs.LIMIT_Y:
-		v.pos.y = signf(v.pos.y) * Defs.LIMIT_Y
-		v.vel.y *= -0.3
+	_locate(v)
+	if absf(v.rd) > Defs.LIMIT_Y:
+		# The dunes past the edge turn you back.
+		v.rd = signf(v.rd) * Defs.LIMIT_Y
+		v.pos = road.to_world(v.rs, v.rd)
+		var n := road.normal(v.rs)
+		v.vel -= n * v.vel.dot(n) * 1.3
+
+
+func _locate(v: Vehicle) -> void:
+	var rc := road.to_road(v.pos, v.rs)
+	v.rs = rc.x
+	v.rd = rc.y
 
 
 func _collide() -> void:
@@ -670,8 +711,9 @@ func drop_crate(pos: Vector2, kind := "") -> void:
 	var c := Crate.new()
 	c.id = next_id
 	next_id += 1
-	c.pos = pos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5))
-	c.pos.y = clampf(c.pos.y, -Defs.LIMIT_Y + 2.0, Defs.LIMIT_Y - 2.0)
+	var rc := road.to_road(pos + Vector2(rng.randf_range(-1.5, 1.5), rng.randf_range(-1.5, 1.5)), anchor_x)
+	c.s = rc.x
+	c.pos = road.to_world(rc.x, clampf(rc.y, -Defs.LIMIT_Y + 2.0, Defs.LIMIT_Y - 2.0))
 	c.kind = kind if kind != "" else CRATE_KINDS[rng.randi_range(0, CRATE_KINDS.size() - 1)]
 	c.dies_at = time + 45.0
 	crates.append(c)
@@ -681,7 +723,7 @@ func drop_crate(pos: Vector2, kind := "") -> void:
 func _tick_crates() -> void:
 	var keep: Array = []
 	for c: Crate in crates:
-		if time > c.dies_at or c.pos.x < anchor_x - 120.0:
+		if time > c.dies_at or c.s < anchor_x - 120.0:
 			emit({"t": "crate_gone", "id": c.id, "taken": false})
 			continue
 		if not player.dead:
@@ -727,9 +769,9 @@ func _cleanup() -> void:
 	for v: Vehicle in vehicles:
 		var gone := false
 		if v.team == Defs.TEAM_RAIDER:
-			if v.dead and v.pos.x < anchor_x - 140.0:
+			if v.dead and v.rs < anchor_x - 140.0:
 				gone = true
-			elif not v.dead and v.pos.x < anchor_x - 170.0:
+			elif not v.dead and v.rs < anchor_x - 170.0:
 				gone = true
 		if gone:
 			by_id.erase(v.id)

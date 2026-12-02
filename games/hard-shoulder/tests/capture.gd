@@ -59,7 +59,7 @@ func _run() -> void:
 	await _snap("04_haul_start")
 	var sim: Sim = main.world.sim
 	# Real mouse: click a spot ahead of the rig on the far side, then hold and drag.
-	var want := Vector2(sim.anchor_x + 12.0, 6.0)
+	var want := sim.at(12.0, 6.0)
 	var sp: Vector2 = main.world.screen_of(want)
 	Input.warp_mouse(sp)
 	var down := InputEventMouseButton.new()
@@ -77,14 +77,13 @@ func _run() -> void:
 	up.position = sp
 	Input.parse_input_event(up)
 	await _wait(4.0)
-	print("CAR now at offset %s" % str(sim.player.pos - Vector2(sim.anchor_x, 0)))
+	print("CAR now at road offset (%.1f, %.1f)" % [sim.player.rs - sim.anchor_x, sim.player.rd])
 	# Bring a fight to the convoy.
 	var kinds := ["scrapper", "buzzard", "buzzard", "lobber", "rambler", "scrapper"]
 	for i in kinds.size():
 		var v := sim.spawn_raider(kinds[i], "behind", -1 if i % 2 == 0 else 1, i)
-		v.pos = Vector2(sim.anchor_x - 14.0 - i * 6.0, (-1 if i % 2 == 0 else 1) * (4.0 + i))
-		v.vel = Vector2(sim.convoy_speed + 3.0, 0)
-	sim.set_station(Vector2(sim.anchor_x - 6.0, -6.0))
+		sim._place(v, sim.anchor_x - 14.0 - i * 6.0, (-1 if i % 2 == 0 else 1) * (4.0 + i), 0.0, sim.convoy_speed + 3.0)
+	sim.set_station(sim.at(-6.0, -6.0))
 	await _wait(3.5)
 	await _snap("05_fight")
 	var r := sim.raiders()
@@ -102,27 +101,44 @@ func _run() -> void:
 	for i in 10:
 		sim.spawn_raider(["scrapper", "hothead", "scrapper", "buzzard"][i % 4], "desert", -1 if i < 5 else 1, i)
 	var ls := sim.spawn_raider("longshot", "behind", 1, 0)
-	ls.pos = Vector2(sim.anchor_x - 30.0, 10.0)
-	ls.vel = Vector2(sim.convoy_speed, 0)
+	sim._place(ls, sim.anchor_x - 30.0, 10.0, 0.0, sim.convoy_speed)
 	for k in ["armor", "ammo", "repair"]:
-		sim.drop_crate(Vector2(sim.anchor_x + 20.0 + 4.0 * float(["armor", "ammo", "repair"].find(k)), -14.0), k)
+		sim.drop_crate(sim.at(20.0 + 4.0 * float(["armor", "ammo", "repair"].find(k)), -14.0), k)
 	await _wait(3.0)
 	await _snap("07b_swarm")
 	await _wait(3.6)
 	await _snap("07c_lock")
 	# The boss.
 	var b := sim.spawn_raider("ironclad", "behind", 1, 0)
-	b.pos = Vector2(sim.anchor_x - 20.0, 9.0)
-	b.vel = Vector2(sim.convoy_speed + 2.0, 0)
+	sim._place(b, sim.anchor_x - 20.0, 9.0, 0.0, sim.convoy_speed + 2.0)
 	await _wait(4.0)
 	await _snap("08_boss")
 	for v in sim.raiders():
 		sim.kill(v, sim.player.id)
 	await _wait(0.5)
 	await _snap("09_explosions")
-	sim.anchor_x = sim.haul.length - 1.0
+	# A bend: jump the convoy to the run-in of the next one and ride through it.
+	var bend := sim.road.next_bend(sim.anchor_x + 60.0)
+	_jump(sim, bend - 120.0)
+	for i in 6:
+		sim.spawn_raider(["scrapper", "hothead", "buzzard"][i % 3], "behind", -1 if i % 2 == 0 else 1, i)
+	await _wait(5.0)
+	await _snap("09b_bend_in")
+	await _wait(4.0)
+	await _snap("09c_bend_mid")
+	_jump(sim, sim.haul.length - 1.0)
 	await _wait(1.5)
 	await _snap("10_result")
 	main._on_result("garage")
 	await _wait(1.0)
 	quit(0)
+
+
+## Move the convoy (and everyone with it) to a new spot on the road.
+func _jump(sim: Sim, s: float) -> void:
+	var ds := s - sim.anchor_x
+	sim.anchor_x = s
+	for v: Sim.Vehicle in sim.vehicles:
+		var sp := v.vel.length()
+		sim._place(v, v.rs + ds, v.rd, 0.0, sp)
+	sim.crates.clear()
