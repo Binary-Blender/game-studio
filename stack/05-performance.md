@@ -30,7 +30,7 @@ accepts a new budget for that game in its design doc.
   laptop, plugged in:
 
   ```sh
-  /mnt/c/dev/game-studio/builds/<id>/<Exe>.exe -- --bench=30
+  /mnt/z/game-studio/builds/<id>/<Exe>.exe -- --bench=30
   ```
 
   Put the numbers in the release notes ([10](10-release.md)).

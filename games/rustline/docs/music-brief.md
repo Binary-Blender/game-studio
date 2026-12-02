@@ -76,7 +76,7 @@ Play it under the game: Rustline is installed in Arcade.
 
 ## Handing it over
 Download the **MP3** (or the WAV, if the loop has to be perfectly seamless and the MP3
-gap is audible) and put it anywhere I can reach (for example `C:\dev\game-studio\
+gap is audible) and put it anywhere I can reach (for example `Z:\game-studio\
 games\rustline\audio\music\`), then tell me its name and the Suno version if you know it.
 I'll do the rest:
 - set the loop and trim the ending;

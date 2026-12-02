@@ -38,7 +38,7 @@ milestone. Agents build against it and change it only through the lead.
 Each agent gets its own worktree and branch, so nothing collides on disk:
 
 ```sh
-git worktree add ../gs-<role> -b <role> main      # from /mnt/c/dev/game-studio
+git worktree add ../gs-<role> -b <role> main      # from /mnt/z/game-studio
 # agent works in /mnt/c/dev/gs-<role>, commits on its branch
 git worktree remove ../gs-<role> && git branch -d <role>   # after the merge
 ```

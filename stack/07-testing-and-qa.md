@@ -49,9 +49,9 @@ The same `npm run check` runs in GitHub Actions on every push to `main`
 Godot records its own screen to PNGs, with the real Compatibility renderer:
 
 ```sh
-G=/mnt/c/dev/game-studio/tools/.engine/4.7.2-stable/Godot_v4.7.2-stable_win64_console.exe
-flock /tmp/binary-blender-gpu.lock $G --path 'C:\dev\game-studio\games\<id>' \
-  --write-movie 'C:\dev\game-studio\builds\shots\<name>\f.png' --fixed-fps 30 --quit-after 120 \
+G=/mnt/z/game-studio/tools/.engine/4.7.2-stable/Godot_v4.7.2-stable_win64_console.exe
+flock /tmp/binary-blender-gpu.lock $G --path 'Z:\game-studio\games\<id>' \
+  --write-movie 'Z:\game-studio\builds\shots\<name>\f.png' --fixed-fps 30 --quit-after 120 \
   [res://scenes/...tscn] -- <demo args>
 ```
 

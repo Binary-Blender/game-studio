@@ -52,7 +52,7 @@ Play it under the game while you build: Iron East is installed in Arcade.
 4. Does it end cleanly enough to loop?
 
 ## Handing it over
-Download the **MP3** and put it anywhere I can reach (for example `C:\dev\game-studio\
+Download the **MP3** and put it anywhere I can reach (for example `Z:\game-studio\
 games\iron-east\audio\music\`), then tell me its name and the Suno version if you know
 it. I'll do the rest:
 - set the loop and trim the ending;

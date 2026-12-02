@@ -17,8 +17,9 @@ outside what was asked. The building is done by AI agents, often several at once
 | `scripts/` | Node: `check.mjs` (the gate), `release.mjs`, `setup-linux.mjs` (WSL and CI). |
 | `stack/` | How we build: thirteen short pages (map below). |
 
-The repo lives at `C:\dev\game-studio` (WSL: `/mnt/c/dev/game-studio`). Keep it on the
-Windows drive: Windows Godot works badly with projects inside WSL's file system.
+The repo lives at `Z:\game-studio`, the shared drive `\\office-desktop\_Dev` (WSL:
+`/mnt/z/game-studio`, mounted through /etc/fstab). Keep it on a Windows drive: Windows Godot
+works badly with projects inside WSL's file system.
 
 <!-- studio:begin -->
 ## How we build
@@ -69,7 +70,7 @@ A yes covers that action, not the next one.
 
 ### Everyday commands
 
-From WSL (`/mnt/c/dev/game-studio`) unless marked PowerShell:
+From WSL (`/mnt/z/game-studio`) unless marked PowerShell:
 
 ```sh
 npm run check                         # THE gate: rules + every project's import and tests
@@ -77,7 +78,7 @@ npm run check:rules                   # just the repo rules (seconds)
 node scripts/setup-linux.mjs          # the pinned Linux Godot that npm run check uses in WSL
 npm run release -- games/<id> --install   # versioned build, smoke test, zip, tag (stack/10)
 
-# PowerShell, or from WSL: powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\dev\game-studio\tools\<x>.ps1' ...
+# PowerShell, or from WSL: powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'Z:\game-studio\tools\<x>.ps1' ...
 tools\setup.ps1 -All                  # pinned Godot + Windows templates + Blender (checksums checked)
 Arcade.cmd                            # Arcade from source: installed games + games\ from source
 tools\godot.ps1 games\<id> [-Run]     # open in the editor, or play from source
@@ -90,9 +91,9 @@ tools\uninstall.ps1 -Id <id>          # remove a game from Arcade (saves are kep
 Record frames to look at (one GPU job at a time):
 
 ```sh
-G=/mnt/c/dev/game-studio/tools/.engine/4.7.2-stable/Godot_v4.7.2-stable_win64_console.exe
-flock /tmp/binary-blender-gpu.lock $G --path 'C:\dev\game-studio\games\<id>' \
-  --write-movie 'C:\dev\game-studio\builds\shots\<name>\f.png' --fixed-fps 30 --quit-after 120 -- <demo args>
+G=/mnt/z/game-studio/tools/.engine/4.7.2-stable/Godot_v4.7.2-stable_win64_console.exe
+flock /tmp/binary-blender-gpu.lock $G --path 'Z:\game-studio\games\<id>' \
+  --write-movie 'Z:\game-studio\builds\shots\<name>\f.png' --fixed-fps 30 --quit-after 120 -- <demo args>
 ```
 
 Long jobs: wait on a file or an exit code, never `until ! pgrep -f "x"` (it matches

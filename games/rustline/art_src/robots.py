@@ -3,7 +3,7 @@ and Grist for the enemy) and each commander's own model (commander_<id>: Vell, M
 Okon, Brann, Grist, Sable, Marrow), all in both sides' colours, rendered from four headings into art/units/,
 plus art/units/manifest.json for scripts/board.gd.
 
-    B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
+    B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
       -P 'C:\\dev\\game-studio\\games\\rustline\\art_src\\robots.py' [-- types...]
 

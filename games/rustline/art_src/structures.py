@@ -5,7 +5,7 @@ Boneyard's snow-heaped war machine wrecks and snowed-in scrapyards, "ruins_frost
 rendered from the four sides into art/structures/, plus art/structures/manifest.json for
 scripts/board.gd.
 
-    B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
+    B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
       -P 'C:\\dev\\game-studio\\games\\rustline\\art_src\\structures.py' [-- kinds...]
 

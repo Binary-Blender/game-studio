@@ -7,8 +7,8 @@ sprite can be re-rendered after a tweak.
 
 ```sh
 # from WSL (Windows paths for Blender's arguments)
-B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
-$B -b --factory-startup -P 'C:\dev\game-studio\tools\blender\example_robot.py' -- 'C:\dev\game-studio\builds\robot.png'
+B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
+$B -b --factory-startup -P 'Z:\game-studio\tools\blender\example_robot.py' -- 'Z:\game-studio\builds\robot.png'
 ```
 
 `tools\setup.ps1 -Blender` installs the pinned Blender (`tools/versions.json`)

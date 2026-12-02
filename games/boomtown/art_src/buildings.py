@@ -1,7 +1,7 @@
 """Boomtown's buildings: two designs per zone and stage, each rendered from four sides
 into art/buildings/, plus art/buildings/manifest.json for scripts/board.gd.
 
-    B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
+    B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \\
       -P 'C:\\dev\\game-studio\\games\\boomtown\\art_src\\buildings.py' [-- home_1_a shop_3_b ...]
 

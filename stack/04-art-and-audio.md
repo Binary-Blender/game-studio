@@ -22,8 +22,8 @@ the game's `docs/credits.md`.
 - Run Blender from WSL with Windows paths:
 
   ```sh
-  B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
-  $B -b --factory-startup -P 'C:\dev\game-studio\games\<id>\art_src\<script>.py' -- <args>
+  B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
+  $B -b --factory-startup -P 'Z:\game-studio\games\<id>\art_src\<script>.py' -- <args>
   ```
 
 Rules from experience:

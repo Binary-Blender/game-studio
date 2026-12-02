@@ -1,5 +1,5 @@
 import sys, math
-sys.path.append(r"C:\dev\game-studio\tools\blender")
+sys.path.append(r"Z:\game-studio\tools\blender")
 import cutout as C
 C.reset()
 blue, dark, brass, steel, amber = C.toon("#4a7fa0"), C.toon("#1a1e20"), C.toon("#c9a24f"), C.toon("#8c9290"), C.glow("#ffb347", 3)
@@ -18,5 +18,5 @@ C.box("parcel", (0.28, 0.22, 0.22), (0.36, 0.05, 0.72), C.toon("#b78f58"), bevel
 def pose(i):
     body.location.z = 0.78 + 0.02 * math.sin(i * math.pi / 2)
     hub.rotation_euler.y = i * math.pi / 4
-C.render_sprite(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else r"C:\dev\game-studio\builds\example_robot.png", height_px=400, frames=4, pose=pose)
+C.render_sprite(sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else r"Z:\game-studio\builds\example_robot.png", height_px=400, frames=4, pose=pose)
 print("RENDER OK")

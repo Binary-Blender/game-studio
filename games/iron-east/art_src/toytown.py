@@ -6,7 +6,7 @@ reset(), for sharper trains.
 Boomtown's own notes follow. Run by art_src/buildings.py inside the pinned Blender
 (stack/04-art-and-audio.md):
 
-    B=/mnt/c/dev/game-studio/tools/.blender/5.2.4/blender.exe
+    B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
     flock /tmp/binary-blender-gpu.lock $B -b --factory-startup \
       -P 'C:\\dev\\game-studio\\games\\boomtown\\art_src\\buildings.py' [-- names...]
 
