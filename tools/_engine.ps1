@@ -27,5 +27,7 @@ function Initialize-GodotProject([string]$dir) {
 function Resolve-Project([string]$name) {
     $dir = if ([IO.Path]::IsPathRooted($name)) { $name } else { Join-Path $Repo $name }
     if (-not (Test-Path (Join-Path $dir 'project.godot'))) { throw "No Godot project at $dir" }
-    return (Resolve-Path $dir).Path
+    # ProviderPath, not Path: on the network share, Path comes back as
+    # "Microsoft.PowerShell.Core\FileSystem::\\server\...", which Godot can't open.
+    return (Resolve-Path $dir).ProviderPath
 }
