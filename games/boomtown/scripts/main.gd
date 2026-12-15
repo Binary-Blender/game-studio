@@ -7,7 +7,8 @@ extends Node
 ## (stack/07-testing-and-qa.md), after the `--` on the command line. Demo runs save
 ## progress to their own folder, never the player's.
 ##   --demo-level=N          start level N (1-based) instead of the title; one past the
-##                           last level is the endless mode
+##                           last level is the endless mode, two past is 500 Towns
+##   --demo-town=N           with 500 Towns, which town (default 1)
 ##   --demo-play=SECONDS     the walkthrough bot plays that long first, instantly
 ##   --demo-screen=game|intro|pause|settings|results|live   what to show (default: game;
 ##                           live: the bot keeps building in real time);
@@ -44,9 +45,9 @@ func _ready() -> void:
 		var progress: Node = get_tree().root.get_node("Progress")
 		progress.path = "user://demo_saves/progress.json"
 		progress.load_progress()
-		# One past the last level is the endless mode.
-		var index := clampi(int(args.level) - 1, 0, DB.levels().size())
-		show_level(index, 7)
+		# One past the last level is the endless mode, two past is 500 Towns.
+		var index := clampi(int(args.level) - 1, 0, DB.levels().size() + 1)
+		show_level(index, int(args.get("town", "1")) if index == DB.levels().size() + 1 else 7)
 		screen.board.rotate_view(int(args.get("turns", "0")))
 		screen.demo(float(args.get("play", "0")), str(args.get("screen", "game")), str(args.get("tool", "")), args.get("hover", Vector2i(-99, -99)))
 	else:
@@ -123,6 +124,9 @@ func show_level(index: int, seed_value: int = 0) -> void:
 
 
 func _on_level_finished(action: String, index: int) -> void:
+	if index == DB.levels().size() + 1 and action in ["next", "retry"]:
+		show_level(index)   # 500 Towns: whichever town the ladder is on now
+		return
 	match action:
 		"next":
 			show_level(index + 1)
@@ -148,7 +152,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		var key := arg.trim_prefix("--demo-").get_slice("=", 0)
 		var value := arg.get_slice("=", 1)
 		match key:
-			"level", "play", "turns", "bench":
+			"level", "play", "turns", "bench", "town":
 				if value.is_valid_float():
 					out[key] = value
 			"screen", "tool", "text":

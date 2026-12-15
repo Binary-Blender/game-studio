@@ -87,7 +87,7 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 - local high scores
 
 ## Status
-**1.0 released 2026-11-22.** Everything below is in the game.
+**1.0 released 2026-11-22.** Everything below is in the game. 1.2 adds 500 Towns.
 
 ## Campaign
 1. First Street: roads, homes, shops.
@@ -108,6 +108,27 @@ Levels unlock in order; each teaches one idea. Level select shows stars and best
 
 **Endless** (unlocks with a star on Boomtown): a new seeded map each run; every 500
 people adds a minute; trouble speeds up; the run ends when the clock does.
+
+**500 Towns** (1.2, unlocks with a star on Boomtown; the owner asked for "Populous-style"
+progression, where how well you did decides how far you advance): a ladder of 500
+generated towns, harder the higher you climb. Each town has a name (Dunham Harbour,
+Oakwood Flats), a 16 x 16 map of one of five kinds (a river, two rivers, a lake, a coast
+or dry land), a population target and a three-minute clock.
+- **Par** is when the walkthrough bot reached the target. Build the town and you move up
+  one; beat par and you skip ahead: finish in 70% of par to skip five, 78% for four, 86%
+  for three, 94% for two. The results card says how far you moved and what the next jump
+  would have taken.
+- **Up the ladder**: par leaves less spare time (the target is what the bot built by
+  half the clock at town 1, 85% at town 500); fires start at town 4, blackouts at 30,
+  traffic jams at 60, all coming more often higher up; fewer starting coins; more hills;
+  and the skip thresholds tighten by a fifth, so a strong player skips five towns at a
+  time early on and two or three near the top. Everyone slows down where the ladder
+  starts to bite.
+- **No punishment**: run out of time and you try the same town again (same map, same
+  trouble). The ladder never moves down.
+- The first five towns with a new trouble say what it is and how to fix it.
+- Every number is in `data/levels.json` `towns`; the targets and pars are made by the bot
+  (`data/make_towns.gd`), so every town is winnable by construction.
 
 **High scores**: each level's top five (score, stars, date) are kept on this PC and
 shown on the results card.

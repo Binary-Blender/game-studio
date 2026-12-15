@@ -10,6 +10,13 @@ const DB := preload("res://scripts/db.gd")
 const City := preload("res://scripts/city/city.gd")
 const Board := preload("res://scripts/board.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Towns := preload("res://scripts/city/towns.gd")
+## What each trouble is, for a 500 Towns intro in the first few towns that have it.
+const TROUBLE_HINTS := {
+	"fires": "Fires: click one to put it out",
+	"blackouts": "Blackouts: click a broken power plant to repair it",
+	"jams": "Traffic jams: click one to clear it",
+}
 const TOP_BAR := 64.0
 const TOOL_BAR := 86.0
 const NEEDS := {
@@ -30,6 +37,9 @@ var board: Board
 ## "intro", "playing", "paused" or "over"
 var phase := "intro"
 var new_best := false
+## 500 Towns: the town being played, and (once built) how many towns it moved you up.
+var town := 0
+var town_jump := 0
 
 var _timer: Label
 var _pop_bar: ProgressBar
@@ -72,7 +82,14 @@ func start(index: int, seed_value: int = 0) -> void:
 	const Mapgen := preload("res://scripts/city/mapgen.gd")
 	level_index = index
 	var seed_used := seed_value if seed_value != 0 else randi()
-	level = DB.level(index) if index < DB.levels().size() else Mapgen.endless_level(seed_used, DB.endless())
+	if index == DB.levels().size() + 1:
+		# 500 Towns: the town the ladder is on (or the one asked for), on its own seed.
+		town = seed_value if seed_value > 0 else int(get_tree().root.get_node("Progress").town())
+		level = Towns.level(town)
+		town = int(level.town)
+		seed_used = int(level.seed)
+	else:
+		level = DB.level(index) if index < DB.levels().size() else Mapgen.endless_level(seed_used, DB.endless())
 	city = City.new()
 	city.setup(level, DB.buildings(), seed_used)
 	for child in get_children():
@@ -97,7 +114,11 @@ func _process(delta: float) -> void:
 			# Saved the moment it's won (or an endless run ends), not when the results
 			# appear a second later.
 			# (An endless run where nothing was built isn't a score worth keeping.)
-			if city.state == "won" or (city.state == "ended" and city.score > 0):
+			if towns():
+				if city.state == "won":
+					town_jump = Towns.jump(city.time_left, float(level.time), float(level.par), town)
+					get_tree().root.get_node("Progress").record_town(town, town_jump)
+			elif city.state == "won" or (city.state == "ended" and city.score > 0):
 				new_best = get_tree().root.get_node("Progress").record(str(level.id), city.stars(), city.score)
 	elif phase == "over" and _overlay == null:
 		_over_delay -= delta
@@ -160,7 +181,7 @@ func _build() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 22)
 	top.add_child(row)
-	row.add_child(Style.label(level.name if endless() else "%d. %s" % [level_index + 1, level.name], 20, Style.TEXT, true))
+	row.add_child(Style.label(_short_title(), 20, Style.TEXT, true))
 	_timer = Style.label("3:00", 30, Style.TEXT, true)
 	row.add_child(_timer)
 	var pop := VBoxContainer.new()
@@ -323,6 +344,9 @@ func _refresh_hud() -> void:
 	_pop_bar.max_value = target
 	_pop_bar.value = mini(pop, target)
 	_pop_text.text = ("Population %s   ·   next minute at %s" if endless() else "Population %s / %s") % [Style.thousands(pop), Style.thousands(target)]
+	if towns():
+		var par_left := float(level.time) - float(level.par)
+		_pop_text.text += "   ·   par %s" % clock(par_left) if city.time_left >= par_left or city.state == "won" else "   ·   past par"
 	_coins.text = "%s coins  +%.1f/s" % [Style.thousands(int(city.coins)), city.income_per_second()]
 	_score.text = "Score %s" % Style.thousands(city.score)
 	_combo.text = "x%d" % city.multiplier if city.multiplier > 1 else ""
@@ -372,13 +396,30 @@ func info_text() -> String:
 
 func _show_intro() -> void:
 	phase = "intro"
-	var body := _open_overlay(str(level.name) if endless() else "Level %d: %s" % [level_index + 1, level.name])
+	var title := str(level.name) if endless() else "Level %d: %s" % [level_index + 1, level.name]
+	if towns():
+		title = "Town %d of %d: %s" % [town, Towns.count(), level.name]
+	var body := _open_overlay(title)
 	var blurb := Style.label(level.blurb, 20, Style.TEXT)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(560, 0)
 	body.add_child(blurb)
 	if endless():
 		body.add_child(Style.label("Every %s people adds a minute. How big can it get?" % Style.thousands(int(level.milestone)), 22, Style.GOLD, true))
+	elif towns():
+		body.add_child(Style.label("Reach %s people in %s." % [Style.thousands(int(level.target)), clock(float(level.time))], 22, Style.GOLD, true))
+		var best: Array = Towns.jump_times(float(level.par), town)[0]
+		body.add_child(Style.label("Par: finish with %s still on the clock. Finish with %s left to skip %d towns." % [clock(float(level.time) - float(level.par)), clock(float(level.time) - float(best[1])), int(best[0])], 17, Style.TEXT))
+		var trouble := Towns.trouble_for(town)
+		if not trouble.is_empty():
+			var lines := []
+			for kind: String in trouble:
+				if town < int(Towns.settings()[kind].from) + 5:
+					lines.append("New: " + TROUBLE_HINTS[kind])
+			if lines.is_empty():
+				lines.append("Trouble here: " + ", ".join(trouble.map(func(k: String) -> String: return "traffic jams" if k == "jams" else k)))
+			for line: String in lines:
+				body.add_child(Style.label(line, 17, Style.ACCENT))
 	else:
 		body.add_child(Style.label("Reach %s people in %d:%02d." % [Style.thousands(int(level.target)), int(level.time) / 60, int(level.time) % 60], 22, Style.GOLD, true))
 	body.add_child(Style.label("Left-click or drag to build  ·  right-click to bulldoze  ·  hover to see what anything needs", 15, Style.MUTED))
@@ -399,7 +440,10 @@ func _show_results() -> void:
 	var won := city.state == "won"
 	var ended := city.state == "ended"
 	var stars := city.stars()
-	var body := _open_overlay("Boomtown!" if won else ("What a town!" if ended else "Time's up"))
+	var body := _open_overlay(("Town built!" if towns() else "Boomtown!") if won else ("What a town!" if ended else "Time's up"))
+	if towns():
+		_town_results(body, won)
+		return
 	if not ended:
 		body.add_child(Style.stars(3, stars, 54.0))
 	for i in stars:
@@ -429,6 +473,53 @@ func _show_results() -> void:
 		var b: Button = Style.primary(item[0]) if row.get_child_count() == 0 else Style.button(item[0], Vector2(160, 60))
 		b.pressed.connect(func() -> void: finished.emit(item[1]))
 		row.add_child(b)
+
+
+## 500 Towns' results: how fast against par, how many towns that moved you up and
+## which town is next; or, when time ran out, that it's the same town again.
+func _town_results(body: VBoxContainer, won: bool) -> void:
+	body.add_child(Style.label("Score %s" % Style.thousands(city.score), 26, Style.TEXT, true))
+	var progress: Node = get_tree().root.get_node("Progress")
+	if won:
+		var par_left := float(level.time) - float(level.par)
+		body.add_child(Style.label("Built with %s left   ·   par %s" % [clock(city.time_left), clock(par_left)], 20, Style.GOOD))
+		for i in mini(town_jump, 3):
+			get_tree().create_timer(0.3 + 0.3 * i).timeout.connect(_audio.play.bind("star", 1.0 + 0.12 * i))
+		body.add_child(Style.label("Up %d town%s!" % [town_jump, "" if town_jump == 1 else "s"], 34, Style.GOLD, true))
+		# What the next jump up would have taken, so there's always something to chase.
+		for step: Array in Towns.jump_times(float(level.par), town):
+			if int(step[0]) == town_jump + 1:
+				body.add_child(Style.label("Finish with %s left to skip %d." % [clock(float(level.time) - float(step[1])), int(step[0])], 16, Style.MUTED))
+		if town >= Towns.count():
+			body.add_child(Style.label("You've built all %d towns!" % Towns.count(), 24, Style.GOLD, true))
+		else:
+			var next := Towns.level(progress.town())
+			body.add_child(Style.label("Next: Town %d, %s" % [int(next.town), next.name], 18, Style.TEXT))
+	else:
+		body.add_child(Style.label("Population %s of %s" % [Style.thousands(city.population()), Style.thousands(int(level.target))], 18, Style.MUTED))
+		body.add_child(Style.label("Same town again: same map, same trouble.", 16, Style.MUTED))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(row)
+	var first := "Play again" if won and town >= Towns.count() else ("Next town" if won else "Try again")
+	for item in [[first, "next" if won else "retry"], ["Levels", "levels"]]:
+		var b: Button = Style.primary(item[0]) if row.get_child_count() == 0 else Style.button(item[0], Vector2(160, 60))
+		b.pressed.connect(func() -> void: finished.emit(item[1]))
+		row.add_child(b)
+
+
+## Seconds as m:ss, rounded up like the clock.
+static func clock(seconds: float) -> String:
+	var secs := int(ceil(seconds - 0.001))
+	return "%d:%02d" % [secs / 60, secs % 60]
+
+
+## The level's name for the top bar.
+func _short_title() -> String:
+	if towns():
+		return "Town %d: %s" % [town, level.name]
+	return str(level.name) if endless() else "%d. %s" % [level_index + 1, level.name]
 
 
 ## The level's top scores (best first), with this run's entry highlighted if it landed.
@@ -475,6 +566,10 @@ func _banner(text: String) -> void:
 
 func endless() -> bool:
 	return level.get("endless", false)
+
+
+func towns() -> bool:
+	return int(level.get("town", 0)) > 0
 
 
 ## The Settings card over the pause menu (or anything else); returns it for tests.

@@ -129,6 +129,28 @@ So tests and the walkthrough bot play the real rules without a window.
   `last_rank`, which the results card's table highlights. `unlocked()` opens Endless
   with a star on its `unlock_after` level.
 
+## 500 Towns
+- The index two past the last level. `scripts/city/towns.gd` builds town N from
+  `levels.json` `towns`: every `[first, last]` pair is slid by `difficulty(N)` (0 at town
+  1, 1 at the last); `kind_for()` picks the land (river, twin, lake, coast, dry) from the
+  seed, `name_for()` gives a unique name (29 starts x 23 ends, both prime), and
+  `trouble_for()` adds each trouble from its `from` town. `mapgen.town_land()` draws the
+  map, with the highways on different banks wherever there are banks.
+- The target and par come from `data/towns.json` (`[seed, target, par]` per town),
+  made by `data/make_towns.gd` (about 5 minutes): `Towns.par_for()` has the bot play the
+  whole clock, takes its population at `par_fraction` of it (rounded down to 10) as the
+  target and the moment it got there as par, so the bot always wins with
+  `time - par` to spare. A seed where that's under `min_target` is skipped.
+  `tests/test_towns.gd` replays a spread of towns and fails if any no longer matches,
+  so **rerun the maker after changing the rules, the towns settings, mapgen or the bot**.
+- `Towns.jump()`: towns moved up on a win, by the clock as shown (whole seconds) against
+  `par x jumps[i][0] x jump_tighten`; the bot, at par, always gets 1.
+- Generated levels (endless and towns) say `generated: true`, which makes the bot put its
+  first power plant near the highway.
+- `Progress` save version 3 adds `towns: {town, highest, built, done}`; `record_town()`
+  moves up, never past the last town; an older save starts at town 1. The game screen
+  records a won town instead of a level score (towns keep no top-five table).
+
 ## Undo and accessibility
 - `city.begin_stroke()` (the board calls it on every press) starts a stroke; `click()`
   records each tile's before and after; `undo()` restores the befores and refunds, but
@@ -151,14 +173,16 @@ So tests and the walkthrough bot play the real rules without a window.
 - Winning ends the level at once and adds `time_bonus_per_second` × seconds left.
 
 ## Saves
-`user://saves/progress.json`: `{"version": 1, "levels": {id: {"stars", "best"}}}`.
+`user://saves/progress.json`: `{"version": 3, "levels": {id: {"stars", "best", "top"}},
+"towns": {"town", "highest", "built", "done"}}`.
 Written to `.tmp`, the old file kept as `.bak`, then renamed into place; a damaged file
 falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo_saves/`.
 
 ## Demo arguments
 | Argument | What it shows |
 |---|---|
-| `--demo-level=N` | Level N (1-based), on a fixed seed |
+| `--demo-level=N` | Level N (1-based), on a fixed seed; one past the last is Endless, two past is 500 Towns |
+| `--demo-town=N` | With 500 Towns, town N (default 1) |
 | `--demo-play=SECONDS` | The bot plays that long first, instantly |
 | `--demo-screen=game\|intro\|pause\|settings\|results` | Which screen to hold on (default: game) |
 | `--demo-tool=shop` | Selects a tool |
@@ -175,6 +199,7 @@ falls back to the `.bak`. Tests use `user://test_saves/`, demo runs `user://demo
 | `tests/test_data.gd` | The data files fit together (tools exist, highways on the edge, stars ascend). |
 | `tests/test_walkthrough.gd` | The bot wins every level with time to spare, and scores below two stars (prints its scores for tuning). |
 | `tests/test_screens.gd` | Title cards and unlocking, building with real mouse events, drag painting (and across the HUD), clicking fires by their flames, turning the map (picking at all four turns, buttons, Q), hover info, Esc pause, results saving. |
+| `tests/test_towns.gd` | 500 Towns: a row, seed and name per town, the same number makes the same town, the ladder gets harder, the jump rule (by the shown clock, tightening), saves (old, clamped, damaged), playing a town through the screens, and the bot replaying a spread of towns to the table's exact target and par. |
 | `tests/test_progress.gd` | Saves round-trip, backups rescue a damaged file, values are clamped, levels unlock in order. |
 | `tests/test_audio.gd` | Every sound exists and is used, buses and volume settings, rate limiting, event-to-sound mapping, a live level's sounds, the theme loops, the Settings panel (on a test file). |
 | `tests/test_settings.gd` | Settings save, load, clamp and fall back. |

@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.2.0
+
+500 Towns: a ladder of 500 generated towns that get harder as you climb.
+- Each town has its own name and map: a river, two rivers, a lake, a coast or open
+  fields, with more hills higher up.
+- Build a town to move up one; beat par to skip ahead, up to five towns at once. The
+  results card shows how far you moved and what the next jump would have taken.
+- Fires arrive at town 4, blackouts at 30 and traffic jams at 60, and they come more
+  often the higher you go. Starting coins fall, and skipping ahead gets harder near the top.
+- Run out of time and you replay the same town: you never move back down.
+- Opens with a star on Boomtown, beside Endless on the title screen.
+- Saves from 1.0 and 1.1 load unchanged and start the ladder at town 1.
+
 ## 1.1.0
 
 The town looks like a real city.

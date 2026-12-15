@@ -18,6 +18,16 @@ static func endless() -> Dictionary:
 	return _load("res://data/levels.json").get("endless", {})
 
 
+## 500 Towns' settings (scripts/city/towns.gd builds each town from them).
+static func towns() -> Dictionary:
+	return _load("res://data/levels.json").get("towns", {})
+
+
+## Each town's [seed, target, par], town 1 first (data/towns.json, made by data/make_towns.gd).
+static func town_table() -> Array:
+	return _load("res://data/towns.json").get("towns", [])
+
+
 ## The level at a 0-based index, or {} if there isn't one.
 static func level(index: int) -> Dictionary:
 	var all := levels()

@@ -1,6 +1,7 @@
 extends Control
 ## The title screen: a town the bot has built as the backdrop, the Boomtown logo, one
-## card per level (stars, best score, locked or not), and Fullscreen and Quit buttons.
+## card per level (stars, best score, locked or not), cards for the endless mode and 500
+## Towns under them, and Fullscreen, Settings and Quit buttons.
 
 signal level_chosen(index: int)
 ## The text size changed: main shows a fresh title.
@@ -11,6 +12,7 @@ const City := preload("res://scripts/city/city.gd")
 const Board := preload("res://scripts/board.gd")
 const Bot := preload("res://scripts/city/bot.gd")
 const Style := preload("res://scripts/ui/style.gd")
+const Towns := preload("res://scripts/city/towns.gd")
 
 var cards: Array = []
 var _board: Board
@@ -69,19 +71,24 @@ func _ready() -> void:
 	gap.custom_minimum_size = Vector2(0, 6)
 	column.add_child(gap)
 
-	# Four cards to a row: room for the whole campaign.
+	# Five cards to a row: the campaign in three rows, the two modes centred under it.
 	var row := GridContainer.new()
-	row.columns = 4
+	row.columns = 5
 	row.add_theme_constant_override("h_separation", 14)
 	row.add_theme_constant_override("v_separation", 14)
 	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(row)
 	_menu.append(row)
+	var modes := HBoxContainer.new()
+	modes.add_theme_constant_override("separation", 14)
+	modes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(modes)
+	_menu.append(modes)
 	var progress: Node = get_tree().root.get_node("Progress")
-	# Every level, then the endless mode.
-	for i in DB.levels().size() + 1:
+	# Every level, then the endless mode, then 500 Towns.
+	for i in DB.levels().size() + 2:
 		var card := _card(i, progress)
-		row.add_child(card)
+		(row if i < DB.levels().size() else modes).add_child(card)
 		cards.append(card)
 
 	var corner := HBoxContainer.new()
@@ -139,12 +146,13 @@ func _fit() -> void:
 
 
 func _card(index: int, progress: Node) -> Button:
-	var endless := index >= DB.levels().size()
-	var level := DB.endless() if endless else DB.level(index)
+	var towns := index == DB.levels().size() + 1
+	var endless := index >= DB.levels().size()   # (a mode: the endless mode or 500 Towns)
+	var level := DB.towns() if towns else DB.endless() if endless else DB.level(index)
 	var id: String = "endless" if endless else str(level.id)
 	var open: bool = progress.unlocked(index)
 	var card := Button.new()
-	card.custom_minimum_size = Vector2(236, 92)
+	card.custom_minimum_size = Vector2(230, 92)
 	card.focus_mode = FOCUS_NONE
 	card.disabled = not open
 	var edge := Style.GOLD if endless else Style.ACCENT
@@ -173,12 +181,17 @@ func _card(index: int, progress: Node) -> Button:
 		row.add_child(Style.stars(3, progress.stars(id), 20.0))
 	var best: int = progress.best(id)
 	var note := ""
+	if towns:
+		best = 0
 	if not open:
-		var after: String = str(DB.endless().get("unlock_after", "")) if endless else ""
+		var after: String = str(level.get("unlock_after", "")) if endless else ""
 		note = "Star on %s" % _name_of(after) if endless else "Locked"
+	elif towns:
+		var at: int = progress.town()
+		note = "All %d built!" % Towns.count() if progress.data.towns.done else ("Start at town 1" if int(progress.data.towns.built) == 0 else "Next: town %d" % at)
 	else:
 		note = ("Best %s" % Style.thousands(best)) if best > 0 else ("New map every time" if endless else "Not played")
-	row.add_child(Style.label(note, 15, Style.GOLD if best > 0 else Style.MUTED))
+	row.add_child(Style.label(note, 15, Style.GOLD if best > 0 or (towns and open and int(progress.data.towns.built) > 0) else Style.MUTED))
 	return card
 
 

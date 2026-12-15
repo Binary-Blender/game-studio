@@ -6,14 +6,19 @@ extends Node
 ## at their own file first.
 
 ## 2 added each level's top scores; a version-1 save loads with its best as the only entry.
-const VERSION := 2
+## 3 added 500 Towns; an older save starts the ladder at town 1.
+const VERSION := 3
 const TOP_SIZE := 5
 const DB := preload("res://scripts/db.gd")
+const Towns := preload("res://scripts/city/towns.gd")
 
 var path := "user://saves/progress.json"
-## {"version": 2, "levels": {level_id: {"stars": int, "best": int,
-##   "top": [{"score": int, "stars": int, "date": "YYYY-MM-DD"}, ...]}}}  (best first, at most 5)
-var data := {"version": VERSION, "levels": {}}
+## {"version": 3, "levels": {level_id: {"stars": int, "best": int,
+##   "top": [{"score": int, "stars": int, "date": "YYYY-MM-DD"}, ...]}},  (best first, at most 5)
+##  "towns": {"town": int, "highest": int, "built": int, "done": bool}}
+## towns: 500 Towns' next town, the highest reached, how many were built, and whether the
+## last one has been built.
+var data := {"version": VERSION, "levels": {}, "towns": fresh_towns()}
 ## Whether the main file loaded; a damaged one must never be rotated over the good .bak.
 var _main_ok := false
 ## Where the last record() landed in that level's top scores: 1 for first, 0 for not at all.
@@ -28,17 +33,22 @@ func _ready() -> void:
 ## interrupted mid-rename, then the .bak. A copy with any malformed entry counts as
 ## damaged, so one bad value never wipes the rest.
 func load_progress() -> void:
-	data = {"version": VERSION, "levels": {}}
+	data = {"version": VERSION, "levels": {}, "towns": fresh_towns()}
 	_main_ok = false
 	for candidate: String in [path, path + ".tmp", path + ".bak"]:
-		var levels: Variant = _read(candidate)
-		if levels != null:
-			data.levels = levels
+		var loaded: Variant = _read(candidate)
+		if loaded != null:
+			data.levels = loaded.levels
+			data.towns = loaded.towns
 			_main_ok = candidate == path
 			return
 
 
-## The levels from one file, or null when it's missing or damaged in any way.
+static func fresh_towns() -> Dictionary:
+	return {"town": 1, "highest": 1, "built": 0, "done": false}
+
+
+## {"levels", "towns"} from one file, or null when it's missing or damaged in any way.
 func _read(file_path: String) -> Variant:
 	if not FileAccess.file_exists(file_path):
 		return null
@@ -72,7 +82,17 @@ func _read(file_path: String) -> Variant:
 		if not top.is_empty():
 			best_score = maxi(best_score, int(top[0].score))   # a best that disagrees with the table can't stand
 		levels[id] = {"stars": star_count, "best": best_score, "top": top.slice(0, TOP_SIZE)}
-	return levels
+	var towns := fresh_towns()
+	var saved_towns = parsed.get("towns", null)
+	if saved_towns != null:
+		if not (saved_towns is Dictionary and _is_number(saved_towns.get("town")) and _is_number(saved_towns.get("highest")) and _is_number(saved_towns.get("built")) and saved_towns.get("done") is bool):
+			return null
+		var last := Towns.count()
+		towns.town = clampi(int(saved_towns.town), 1, last)
+		towns.highest = clampi(maxi(int(saved_towns.highest), towns.town), 1, last)
+		towns.built = maxi(0, int(saved_towns.built))
+		towns.done = saved_towns.done
+	return {"levels": levels, "towns": towns}
 
 
 func _is_number(value: Variant) -> bool:
@@ -88,8 +108,11 @@ func best(level_id: String) -> int:
 
 
 ## A level is open when it's the first, or the one before it has at least a star. The
-## endless mode (the index after the last level) opens with a star on its unlock_after.
+## endless mode (the index after the last level) and 500 Towns (the one after that) open
+## with a star on their unlock_after.
 func unlocked(index: int) -> bool:
+	if index == DB.levels().size() + 1:
+		return stars(str(DB.towns().get("unlock_after", ""))) > 0
 	if index >= DB.levels().size():
 		return stars(str(DB.endless().get("unlock_after", ""))) > 0
 	return index == 0 or stars(str(DB.level(index - 1).get("id", ""))) > 0
@@ -117,6 +140,23 @@ func record(level_id: String, star_count: int, score: int) -> bool:
 	data.levels[level_id] = {"stars": maxi(stars(level_id), star_count), "best": maxi(best(level_id), score), "top": scores}
 	save()
 	return new_best
+
+
+## 500 Towns: the town to play next.
+func town() -> int:
+	return int(data.towns.town)
+
+
+## Records a built town and moves up `jump` towns (never past the last). Building the
+## last town marks the ladder done; it stays on the last town, to play again.
+func record_town(built: int, jump: int) -> void:
+	var towns: Dictionary = data.towns
+	towns.built = int(towns.built) + 1
+	if built >= Towns.count():
+		towns.done = true
+	towns.town = clampi(maxi(int(towns.town), built + jump), 1, Towns.count())
+	towns.highest = maxi(int(towns.highest), int(towns.town))
+	save()
 
 
 func save() -> void:

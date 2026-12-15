@@ -106,12 +106,12 @@ static func _place_power(city: City, lots: Dictionary, first: Vector2i) -> void:
 	var uncovered := {}
 	for cell: Vector2i in lots:
 		uncovered[cell] = true
-	# On endless maps the first plant goes near the highway, where building starts:
-	# generated maps can put the greedy first choice far away, so the first lots wait for
-	# power, earn nothing, and the town never gets going (seeds 10, 28, 54, 63 did). The
-	# campaign levels are tuned against the greedy choice, so they keep it.
+	# On generated maps (endless, 500 Towns) the first plant goes near the highway, where
+	# building starts: they can put the greedy first choice far away, so the first lots
+	# wait for power, earn nothing, and the town never gets going (endless seeds 10, 28,
+	# 54, 63 did). The campaign levels are tuned against the greedy choice, so they keep it.
 	var nearest := Vector2i(-1, -1)
-	for cell: Vector2i in (lots if city.level.get("endless", false) else {}):
+	for cell: Vector2i in (lots if city.level.get("generated", false) else {}):
 		var d := _distance(cell, first)
 		if d >= 2 and (nearest == Vector2i(-1, -1) or d < _distance(nearest, first)):
 			nearest = cell

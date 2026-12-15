@@ -1,5 +1,5 @@
 {
-  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player. Terrain \"^\" is a hill. blackouts: seconds until the first and between them (a plant stays out until clicked). jams: first, every, and last (seconds a jam lasts if nobody clicks it). endless: the endless mode's settings (its map comes from scripts/city/mapgen.gd): every `milestone` people adds `extra_time` seconds; trouble gaps shrink over `escalate_seconds` to `min_gap_factor` of their start; it unlocks with a star on `unlock_after`.",
+  "_comment": "The levels, in order; each unlocks the next. entries are highway tiles on the map edge ([x, y]); the bot runs a main street from each, and its cross streets from the first. stars: the score for two and three stars (finishing earns one). fires: seconds until the first, seconds between, and seconds a fire burns before the building is lost. terrain (optional): one string per row, \".\" grass, \"~\" water, \"=\" highway over water. power: true makes every lot need a power plant nearby to grow. grant: coins a second the town gives regardless (power levels, and River Bend where bridges are dear), so spending everything at the wrong moment can't trap the player. Terrain \"^\" is a hill. blackouts: seconds until the first and between them (a plant stays out until clicked). jams: first, every, and last (seconds a jam lasts if nobody clicks it). endless: the endless mode's settings (its map comes from scripts/city/mapgen.gd): every `milestone` people adds `extra_time` seconds; trouble gaps shrink over `escalate_seconds` to `min_gap_factor` of their start; it unlocks with a star on `unlock_after`. towns: 500 Towns (scripts/city/towns.gd); every [first, last] pair slides from town 1 to the last town; a trouble starts at town `from`; jumps: [elapsed / par, towns moved up], fastest first, the ratios multiplied by jump_tighten (sliding) so skipping gets harder up the ladder; the targets and pars are in data/towns.json, made by data/make_towns.gd (rerun it after changing anything here or in the rules).",
   "levels": [
     {
       "id": "first_street",
@@ -293,5 +293,25 @@
     "fires": {"first": 45, "every": 18, "burn": 8},
     "blackouts": {"first": 60, "every": 24},
     "jams": {"first": 40, "every": 16, "last": 8}
+  },
+  "towns": {
+    "name": "500 Towns",
+    "blurb": "A new town on a new map. Build it to move up the ladder; build it faster than par to skip ahead.",
+    "unlock_after": "boomtown",
+    "count": 500,
+    "time": 180,
+    "coins": [1300, 1000],
+    "par_fraction": [0.5, 0.85],
+    "min_target": 400,
+    "hills": [0.5, 4.5],
+    "twin_from": 10,
+    "tools": ["road", "home", "shop", "factory", "power", "park", "bulldoze"],
+    "power": true,
+    "grant": 3,
+    "fires": {"from": 4, "first": [45, 30], "every": [20, 12], "burn": [9, 7]},
+    "blackouts": {"from": 30, "first": [60, 40], "every": [28, 15]},
+    "jams": {"from": 60, "first": [50, 30], "every": [20, 11], "last": 8},
+    "jumps": [[0.7, 5], [0.78, 4], [0.86, 3], [0.94, 2]],
+    "jump_tighten": [1.0, 0.8]
   }
 }
