@@ -8,12 +8,12 @@ graphics).
 | Folder | What it is |
 |---|---|
 | `launcher/` | **Arcade**: a shelf of covers, Play, play time. |
-| `games/` | One Godot project per game. Empty until the next game's pitch is approved. |
+| `games/` | One Godot project per game. |
 | `templates/godot-game/` | The starter for every new game. |
 | `tools/`, `scripts/` | Install the pinned tools, check everything, build, release. |
 | `stack/` | How we build: the rules every agent follows ([start here](stack/00-principles.md)). |
 
-AI agents: read [AGENTS.md](AGENTS.md) first.
+**New to making games with AI? [Start here](START-HERE.md).** AI agents: read [AGENTS.md](AGENTS.md) first.
 
 ## Getting set up (Windows + WSL)
 
