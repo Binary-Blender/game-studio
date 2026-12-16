@@ -40,7 +40,7 @@ more go.
 ## What each zone needs to grow
 | Zone | Stage 1 | Stage 2 | Stage 3 |
 |---|---|---|---|
-| **Homes** (green) | a road that reaches the highway | + a shop nearby, and no smoke nearby (factories and power plants smoke; a park touching the home clears it) | + jobs nearby (a factory, or a stage-2 shop) |
+| **Homes** (pink) | a road that reaches the highway | + a shop nearby, and no smoke nearby (factories and power plants smoke; a park touching the home clears it) | + jobs nearby (a factory, or a stage-2 shop) |
 | **Shops** (blue) | a road, and some people nearby | more people nearby | lots of people nearby |
 | **Factories** (yellow) | a road | workers (people) nearby | more workers nearby |
 
@@ -164,7 +164,7 @@ A sunny toy-town diorama, isometric: chunky bevelled toy buildings rendered in B
 effects drawn in code, with a noise shader for grass and asphalt texture and light
 moving on the water. A street mixes cottages, bungalows, row houses and brick walk-ups,
 diners and filling stations, cinemas and market halls, glass, round and art-deco towers;
-power plants are coal, gas and cooling towers, all smoky as the rules say. Green, blue and yellow zone colours, cream walls,
+power plants are coal, gas and cooling towers, all smoky as the rules say. Pink, blue and yellow zone colours, cream walls,
 red roofs, grey roads. Buildings visibly grow taller and fuller with each stage, and
 score pops float up from the buildings. Nostalgic for classic city builders by mood
 only: none of SimCity's names, its demand bars, advisors, monster disaster or look.

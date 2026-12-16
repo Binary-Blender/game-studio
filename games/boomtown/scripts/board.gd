@@ -500,7 +500,7 @@ func _draw_ground_batched() -> void:
 			"home", "shop", "factory", "power", "park":
 				_tri_diamond(tris, tri_colours, c, 1.0, grass)
 				var zone: Color = Style.ZONE[t.type]
-				_tri_diamond(tris, tri_colours, c, 0.86, Color(zone, 0.45))
+				_tri_diamond(tris, tri_colours, c, 0.86, Color(zone, 0.6))
 				_line_diamond(thin, thin_colours, c, 0.86, zone.darkened(0.15))
 			_:
 				_tri_diamond(tris, tri_colours, c, 1.0, grass)

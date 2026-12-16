@@ -3,6 +3,11 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.2.1
+
+- Homes zones are pink now, so empty home lots stand out from the grass. All zone
+  lots are drawn a little stronger.
+
 ## 1.2.0
 
 500 Towns: a ladder of 500 generated towns that get harder as you climb.

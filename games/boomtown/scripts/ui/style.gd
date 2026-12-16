@@ -17,7 +17,7 @@ const HILL := Color("9bbf6a")
 const HILL_ALT := Color("93b862")
 const BRIDGE := Color("a07a52")
 
-const ZONE := {"home": Color("5fbf5a"), "shop": Color("4f8fd6"), "factory": Color("e0b13a"), "power": Color("9aa0a8"), "park": Color("3f9a3a")}
+const ZONE := {"home": Color("e06fa8"), "shop": Color("4f8fd6"), "factory": Color("e0b13a"), "power": Color("9aa0a8"), "park": Color("3f9a3a")}
 const WALL := {"home": Color("f3e6c8"), "shop": Color("dceaf7"), "factory": Color("dccb9f"), "power": Color("c7c2b8"), "park": Color("5fa84f")}
 const ROOF := {"home": Color("c8553f"), "shop": Color("3f78bd"), "factory": Color("8c9097"), "power": Color("6b6f75"), "park": Color("4f9a46")}
 const WINDOW := Color("6b8fb0")
