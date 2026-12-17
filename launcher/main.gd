@@ -28,7 +28,10 @@ var _settings := ConfigFile.new()
 var _stats := ConfigFile.new()
 var _font := SystemFont.new()
 var _font_bold := SystemFont.new()
+var _all_games: Array = []
 var _games: Array = []
+var _active_shelf: String = Library.DEFAULT_SHELF
+var _shelf_btns := {}   # shelf id -> Button
 var _cards: Array = []
 var _selected := -1
 var _running := {}   # game id -> {"pid": int, "started": float}
@@ -82,11 +85,24 @@ func repo_dir() -> String:
 	return Library.detect_repo_dir()
 
 
+func set_shelf(shelf: String) -> void:
+	if not (shelf in Library.SHELVES):
+		return
+	_active_shelf = shelf
+	_rebuild_shelf()
+
+
 func refresh_library() -> void:
+	_all_games = Library.scan(library_dir(), repo_dir())
+	_rebuild_shelf()
+
+
+func _rebuild_shelf() -> void:
 	var keep_id := ""
 	if _selected >= 0 and _selected < _games.size():
 		keep_id = _games[_selected].id
-	_games = Library.scan(library_dir(), repo_dir())
+	_games = Library.filter_shelf(_all_games, _active_shelf)
+	_update_shelf_tabs()
 	for card in _cards:
 		card.queue_free()
 	_cards.clear()
@@ -96,6 +112,10 @@ func refresh_library() -> void:
 		_cards.append(card)
 
 	_empty.visible = _games.is_empty()
+	if _active_shelf == "kettle-creek":
+		_empty.text = "No Kettle Creek games on this shelf yet.\n\nAdd \"shelf\": \"kettle-creek\" to a game's game.json in games\\ to show it here."
+	else:
+		_empty.text = "No games installed.\n\nInstall one with  tools\\export.ps1 games\\<id> -Install,\nor run Arcade from the repo (Arcade.cmd) to play the games in games\\ from source."
 	_detail.visible = not _games.is_empty()
 	_status.text = "%d %s   ·   %s" % [_games.size(), "game" if _games.size() == 1 else "games", library_dir()]
 	_selected = -1
@@ -107,6 +127,22 @@ func refresh_library() -> void:
 			index = i
 	_select(index)
 	_cards[index].grab_focus.call_deferred()
+
+
+func _update_shelf_tabs() -> void:
+	var labels := {"studio": "Studio", "kettle-creek": "Kettle Creek"}
+	for shelf_id in Library.SHELVES:
+		if not _shelf_btns.has(shelf_id):
+			continue
+		var btn: Button = _shelf_btns[shelf_id]
+		var count: int = Library.filter_shelf(_all_games, shelf_id).size()
+		btn.text = "%s (%d)" % [labels.get(shelf_id, shelf_id), count]
+		var active: bool = shelf_id == _active_shelf
+		btn.add_theme_stylebox_override("normal", _box(ACCENT if active else CARD, 8, Color.TRANSPARENT, 0, 10))
+		btn.add_theme_stylebox_override("hover", _box(ACCENT.lightened(0.1) if active else CARD_HOVER, 8, Color.TRANSPARENT, 0, 10))
+		btn.add_theme_stylebox_override("pressed", _box(ACCENT.darkened(0.1) if active else CARD_HOVER, 8, Color.TRANSPARENT, 0, 10))
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			btn.add_theme_color_override(state, INK if active else TEXT)
 
 
 func _process(delta: float) -> void:
@@ -250,6 +286,20 @@ func _build_ui() -> void:
 	studio.add_theme_font_override("font", spaced)
 	brand.add_child(studio)
 	brand.add_child(_label(APP, 40, TEXT, true))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	tabs.size_flags_vertical = SIZE_SHRINK_CENTER
+	header.add_child(tabs)
+	for shelf_id in Library.SHELVES:
+		var tbtn := Button.new()
+		tbtn.custom_minimum_size = Vector2(138, 38)
+		tbtn.add_theme_font_override("font", _font_bold)
+		tbtn.add_theme_font_size_override("font_size", 15)
+		tbtn.focus_mode = FOCUS_CLICK
+		var captured: String = shelf_id
+		tbtn.pressed.connect(func(): set_shelf(captured))
+		tabs.add_child(tbtn)
+		_shelf_btns[shelf_id] = tbtn
 	var gap := Control.new()
 	gap.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(gap)

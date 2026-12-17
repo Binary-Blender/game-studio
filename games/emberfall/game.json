@@ -1,0 +1,13 @@
+{
+  "id": "emberfall",
+  "title": "Emberfall Miniatures",
+  "tagline": "Command painted warbands on a 3D skirmish table.",
+  "description": "A standalone 3D tabletop miniatures skirmish wargame from Kettle Creek. Build 100-point warbands across four distinct factions (28 miniature kits), sculpt your own 3D battlefield with pine woods, crag rocks, stone ruins and glowing Ember Shards, fight across five tactical scenarios, or enter the three-round Saturday Store Cup tournament. Played entirely with the mouse.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.svg",
+  "exe": "EmberfallMiniatures.exe",
+  "accent": "#e0812f",
+  "graphics": "3d",
+  "shelf": "kettle-creek"
+}

@@ -1,0 +1,12 @@
+{
+  "id": "banners-of-brindle",
+  "title": "Banners of Brindle",
+  "tagline": "Conquer the Brindle Isles in a 2-to-4 player dice war.",
+  "description": "A brisk medieval area-control wargame from Kettle Creek for 2, 3, or 4 houses. Muster armies across 26 island territories and six bonus regions, cross dashed sea routes, clash with 4+ attack vs 3+ defense dice, and hold enough land to claim the isles—or finish on top after 12 seasons. Mix and match up to three AI rival generals with distinct skill levels. Played entirely with the mouse.",
+  "developer": "Binary Blender",
+  "version": "0.1.0",
+  "cover": "cover.svg",
+  "exe": "BannersOfBrindle.exe",
+  "accent": "#c8463e",
+  "shelf": "kettle-creek"
+}

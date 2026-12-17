@@ -18,6 +18,12 @@ func _manifest_parsing(t) -> void:
 	t.check(game.id == "robo-quest", "a valid manifest keeps its id")
 	t.check(game.developer == "Binary Blender", "developer defaults to the studio")
 	t.check(game.accent == "#e0812f", "a missing accent gets the default")
+	t.check(game.shelf == "studio", "a missing shelf defaults to studio")
+	t.check(Library.parse_manifest('{"id": "ef", "title": "Emberfall", "shelf": "kettle-creek"}').shelf == "kettle-creek", "kettle-creek shelf is preserved")
+	t.check(Library.parse_manifest('{"id": "ef", "title": "Emberfall", "shelf": "unknown"}').shelf == "studio", "an unknown shelf falls back to studio")
+	var sample := [{"id": "a", "shelf": "studio"}, {"id": "b", "shelf": "kettle-creek"}]
+	t.check(Library.filter_shelf(sample, "studio").size() == 1, "filter_shelf keeps studio games")
+	t.check(Library.filter_shelf(sample, "kettle-creek").size() == 1, "filter_shelf keeps kettle-creek games")
 	t.check(Library.parse_manifest('{"title": "No Id"}').is_empty(), "a manifest without an id is rejected")
 	t.check(Library.parse_manifest('{"id": "x", "title": ""}').is_empty(), "a manifest without a title is rejected")
 	t.check(Library.parse_manifest('{"id": "Bad Id!", "title": "T"}').is_empty(), "an id with spaces or capitals is rejected")

@@ -8,6 +8,8 @@ extends RefCounted
 
 const MANIFEST := "game.json"
 const _ID_PATTERN := "^[a-z0-9]+(-[a-z0-9]+)*$"
+const SHELVES := ["studio", "kettle-creek"]
+const DEFAULT_SHELF := "studio"
 
 
 ## %LOCALAPPDATA%\BinaryBlender\Library on Windows; the user data dir elsewhere.
@@ -49,6 +51,9 @@ static func parse_manifest(text: String) -> Dictionary:
 	var accent := str(data.get("accent", ""))
 	if not Color.html_is_valid(accent):
 		accent = "#e0812f"
+	var shelf := str(data.get("shelf", DEFAULT_SHELF)).strip_edges().to_lower()
+	if not (shelf in SHELVES):
+		shelf = DEFAULT_SHELF
 	return {
 		"id": id,
 		"title": title,
@@ -59,7 +64,18 @@ static func parse_manifest(text: String) -> Dictionary:
 		"cover": str(data.get("cover", "")),
 		"exe": str(data.get("exe", "")),
 		"accent": accent,
+		"shelf": shelf,
 	}
+
+
+static func filter_shelf(games: Array, shelf: String) -> Array:
+	if shelf == "" or shelf == "all":
+		return games.duplicate()
+	var out := []
+	for g in games:
+		if str(g.get("shelf", DEFAULT_SHELF)) == shelf:
+			out.append(g)
+	return out
 
 
 static func read_manifest(dir: String) -> Dictionary:

@@ -37,8 +37,23 @@ func run(t) -> void:
 	t.check(main._play.text == "PLAY", "an installed game offers PLAY")
 	t.check(main._d_stats.text == "Not played yet", "a new game has no play time")
 
+	# A Kettle Creek shelf game appears under the Kettle Creek tab, not the Studio tab.
+	var kc_dir := library.path_join("emberfall")
+	DirAccess.make_dir_recursive_absolute(kc_dir)
+	var kfile := FileAccess.open(kc_dir.path_join("game.json"), FileAccess.WRITE)
+	kfile.store_string('{"id": "emberfall", "title": "Emberfall", "tagline": "3D Skirmish.", "exe": "Emberfall.exe", "version": "0.1.0", "shelf": "kettle-creek"}')
+	kfile.close()
+	main.refresh_library()
+	await t.get_tree().process_frame
+	t.check(main._games.size() == 1 and main._games[0].id == "alpha", "Studio tab only lists studio games")
+	main.set_shelf("kettle-creek")
+	await t.get_tree().process_frame
+	t.check(main._games.size() == 1 and main._games[0].id == "emberfall", "Kettle Creek tab lists kettle-creek games")
+
 	main.queue_free()
 	await t.get_tree().process_frame
+	DirAccess.remove_absolute(kc_dir.path_join("game.json"))
+	DirAccess.remove_absolute(kc_dir)
 	DirAccess.remove_absolute(game_dir.path_join("game.json"))
 	DirAccess.remove_absolute(game_dir)
 	DirAccess.remove_absolute(library)
