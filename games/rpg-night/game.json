@@ -1,0 +1,12 @@
+{
+  "id": "rpg-night",
+  "title": "RPG Night",
+  "tagline": "Three tabletop RPG rulebooks, three GMs, one turn-based roguelike engine.",
+  "description": "Pull up a chair at Third Shelf Games in Kettle Creek. Pick a Game Master and rulebook—Bramble & Bone (1983, d20, Torchlight), Chrome Corridor 2094 (1996, 2d6, Sec-Alert), or Shadows of Saltmarsh (1989, d100, Sanity)—choose your class, and delve through 3-floor procedural roguelike dungeons alongside bantering AI party companions, traps, loot chests, live dice rolls, and boss fights. Playable with mouse or keyboard.",
+  "developer": "Binary Blender",
+  "shelf": "kettle-creek",
+  "version": "0.1.0",
+  "cover": "cover.svg",
+  "exe": "RPGNight.exe",
+  "accent": "#d97b29"
+}
