@@ -3,6 +3,13 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 1.2.0
+
+- Music: "Dust and Gears" plays on the title screen and "Piston Pulse" through every
+  battle, both made by the owner in Suno. The battle loop skips its quiet intro when it
+  repeats, so the pulse never drops out. Turn it down or off under Settings, Music.
+- Saves from 1.0 and 1.1 load unchanged.
+
 ## 1.1.0
 
 - The ground has grain (dirt, concrete or snow, by the map) and slow light moves across

@@ -28,8 +28,14 @@ func run(t) -> void:
 		t.check(audio.has_track(id), "music %s loads" % id)
 
 	t.check(AudioServer.get_bus_index("Music") >= 0 and AudioServer.get_bus_index("Effects") >= 0, "the Music and Effects buses exist")
-	t.check(not audio.play_music("theme"), "no theme yet: asking for it is refused, not an error")
-	t.check(not audio.play_music("theme"), "and asking again is just as quiet")
+	t.check(audio.play_music("theme") and audio.current_track == "theme", "the title theme plays")
+	t.check(audio.play_music("theme"), "asking again keeps it going")
+	t.check(audio.play_music("battle") and audio.current_track == "battle", "the battle loop plays")
+	t.check(not audio.play_music("no_such_track"), "an unknown track is refused, not an error")
+	for id: String in ["theme", "battle"]:
+		var stream: AudioStreamMP3 = load("res://audio/" + str(manifest.music[id].file))
+		t.check(stream.loop, "music %s loops" % id)
+		t.check(stream.loop_offset < stream.get_length() - 60.0, "music %s loops back to near its start" % id)
 
 	t.check(not audio.play("no_such_sound"), "an unknown sound is skipped")
 	t.check(audio.play("hit") and audio.last_played == "hit", "a known sound plays")

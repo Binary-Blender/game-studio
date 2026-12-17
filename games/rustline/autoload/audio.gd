@@ -4,7 +4,7 @@ extends Node
 ## within its min_gap_ms is skipped, so the enemy's turn (many moves and hits close
 ## together) doesn't become a wall of noise. An unknown id is skipped with a warning
 ## (stack/04-art-and-audio.md). Made from Iron East's.
-## Music (the owner's Suno tracks, "music" in the manifest; none yet) plays on the Music
+## Music (the owner's Suno tracks, "music" in the manifest: theme and battle) plays on the Music
 ## bus and carries on across screens; each track's looping is set in its .import file.
 
 const MANIFEST := "res://audio/manifest.json"

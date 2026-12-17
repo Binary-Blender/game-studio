@@ -77,9 +77,12 @@ skipped with a warning, once. Buses (`default_bus_layout.tres`): Master, Music, 
   `hit`, `artillery`, `wreck`, `capture_tick`, `captured`, `income`, `build`, `ability`,
   `repair`, `your_turn`, `enemy_turn`, `win`, `lose`. Change a recipe, rerun, and check
   that git shows only the files you meant to change.
-- **Music:** none yet (`docs/music-brief.md` asks the owner for a title theme and a battle
-  loop). `Audio.play_music("theme")` returns false and warns once until a track is in
-  the manifest's `music`.
+- **Music:** the owner's Suno tracks, in the manifest's `music`: `theme` ("Dust and
+  Gears", title, settings and briefing screens) and `battle` ("Piston Pulse", battles).
+  Each `.import` sets `loop=true`; the battle loop's `loop_offset=4.66` skips its quiet
+  two-bar intro on every repeat. Trailing silence trimmed (no re-encode); `volume_db`
+  (-0.5 and -1.5) matches their loudness to Iron East's theme. An unknown track id
+  returns false and warns once.
 
 ## Saves
 `user://saves/battle.json` (`%APPDATA%\BinaryBlender\Rustline\saves\`): `{"version": 1,

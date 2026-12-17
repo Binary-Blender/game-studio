@@ -120,8 +120,8 @@ health, a stronger ability). A destroyed commander loses the mission.
 - Skirmish map generator, 3 sizes.
 - Buildings: headquarters, factory, salvage yard.
 - Terrain: open ground, road, rubble, ruins, ridges (height 0-3), water, bridges.
-- About 20 synthesised effects. (Music, the owner's Suno theme and battle loop, comes
-  in a 1.x update: see Out of scope.)
+- About 20 synthesised effects, and the owner's Suno title theme and battle loop
+  (added in 1.2).
 
 ## Milestones
 - **0.1 (vertical slice):** one map (about 14x14), 4 unit types (scavenger, scout,
@@ -145,7 +145,8 @@ muzzle flashes, sparks, smoke, a damage number. Inspired by miniature wargames a
 tactics games by mood only: none of any existing game's names, units or look (stack/00).
 
 ## Audio direction
-The owner's Suno theme (a brief in `docs/music-brief.md` when we get there). Effects
+The owner's Suno tracks (brief: `docs/music-brief.md`): "Dust and Gears" on the title
+and "Piston Pulse" in battle. Effects
 synthesised: servo whirs for moves, cannon thumps, artillery whistles, a capture chime,
 scrap clinks for income, a power-up for abilities. No voice.
 
@@ -158,8 +159,8 @@ scrap clinks for income, a power-up for abilities. No voice.
 ## Out of scope
 Fog of war (it fights pillar 1; maybe later); multiplayer or online anything; random
 hit chances; real-time anything; animated robot skeletons (lunges and effects instead);
-anything that needs the keyboard. Music is not in 1.0: the owner's Suno tracks
-(docs/music-brief.md) can be added in a 1.x update without changing the game.
+anything that needs the keyboard. Music was not in 1.0; the owner's Suno tracks
+arrived in 1.2.
 
 ## Risks and open questions
 - **The enemy AI** must feel smart without cheating; the walkthrough bot plays every

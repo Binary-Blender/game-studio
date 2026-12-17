@@ -1,5 +1,5 @@
 {
-  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up when many things happen at once (the enemy's moves, a round of income). music: the owner's Suno tracks (stack/04, docs/music-brief.md), none yet; looping set in each .import, played on the Music bus (Audio.play_music(id)).",
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up when many things happen at once (the enemy's moves, a round of income). music: the owner's Suno tracks (stack/04, docs/music-brief.md); looping set in each .import (the battle loop's loop_offset skips its quiet intro on repeats), volume_db matches their loudness to Iron East's theme, played on the Music bus (Audio.play_music(id)).",
   "sounds": {
     "click": {
       "file": "sfx/click.wav",
@@ -102,5 +102,14 @@
       "min_gap_ms": 500
     }
   },
-  "music": {}
+  "music": {
+    "theme": {
+      "file": "music/dust_and_gears.mp3",
+      "volume_db": -0.5
+    },
+    "battle": {
+      "file": "music/piston_pulse.mp3",
+      "volume_db": -1.5
+    }
+  }
 }
