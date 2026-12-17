@@ -19,12 +19,12 @@ const CHART: Array[String] = [
 
 const REGION_IDS: Array[String] = ["a", "b", "c", "d", "e", "f"]
 const REGIONS := {
-	"a": {"name": "Northmoor", "bonus": 2, "color": Color(0.73, 0.80, 0.84)},
-	"b": {"name": "Heartlands", "bonus": 3, "color": Color(0.72, 0.81, 0.54)},
-	"c": {"name": "The Skerries", "bonus": 2, "color": Color(0.84, 0.76, 0.63)},
-	"d": {"name": "Eastmarch", "bonus": 3, "color": Color(0.89, 0.71, 0.45)},
-	"e": {"name": "Southfen", "bonus": 2, "color": Color(0.61, 0.78, 0.66)},
-	"f": {"name": "Sunport", "bonus": 2, "color": Color(0.94, 0.82, 0.48)},
+	"a": {"name": "Northmoor", "bonus": 2, "color": Color(0.66, 0.79, 0.89)},
+	"b": {"name": "Heartlands", "bonus": 3, "color": Color(0.72, 0.84, 0.52)},
+	"c": {"name": "The Skerries", "bonus": 2, "color": Color(0.88, 0.84, 0.74)},
+	"d": {"name": "Eastmarch", "bonus": 3, "color": Color(0.90, 0.69, 0.48)},
+	"e": {"name": "Southfen", "bonus": 2, "color": Color(0.84, 0.70, 0.74)},
+	"f": {"name": "Sunport", "bonus": 2, "color": Color(0.96, 0.87, 0.48)},
 }
 
 const NAMES := {

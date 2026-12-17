@@ -29,6 +29,7 @@ var _ai_token: int = 0
 
 var _selected_t: int = -1
 var _hovered_t: int = -1
+var _hovered_region: String = ""
 var _muster_all: bool = false
 var _attack_all: bool = true
 var _last_arrow: Dictionary = {} # {from, to, color, took}
@@ -71,6 +72,7 @@ func start_match(cfg: Dictionary) -> void:
 	_recorded = false
 	_selected_t = -1
 	_hovered_t = -1
+	_hovered_region = ""
 	_muster_all = false
 	_attack_all = true
 	_last_arrow = {}
@@ -327,21 +329,18 @@ func _draw_map() -> void:
 			shadow.append(_to_screen(pt) + Vector2(3.5, 4.5))
 		_map_canvas.draw_colored_polygon(shadow, Color(0.06, 0.16, 0.24, 0.55))
 
-	# Voronoi island polygons
+	# Voronoi island polygons (pure region colors so bonus groups are unmistakable!)
 	for i in range(terrs.size()):
 		var t: Dictionary = terrs[i]
+		var reg := str(t["region"])
 		var poly_raw: PackedVector2Array = t["shape"]
 		var poly_s := PackedVector2Array()
 		for pt in poly_raw:
 			poly_s.append(_to_screen(pt))
-		var reg_col: Color = EngineLogic.REGIONS[str(t["region"])]["color"] as Color
-		var o := int(own[i])
+		var reg_col: Color = EngineLogic.REGIONS[reg]["color"] as Color
 		var fill := reg_col
-		if o >= 0:
-			var hcol: Color = Catalog.get_house(o)["color"] as Color
-			fill = reg_col.lerp(hcol, 0.32)
-		else:
-			fill = reg_col.darkened(0.08)
+		if _hovered_region != "" and reg != _hovered_region:
+			fill = reg_col.darkened(0.18)
 
 		var is_sel := (i == _selected_t)
 		var is_atk_target := false
@@ -351,21 +350,57 @@ func _draw_map() -> void:
 				is_atk_target = true
 			elif phase == "march" and EngineLogic.can_march(_state, _selected_t, i):
 				is_march_target = true
-		if is_sel or is_atk_target or is_march_target or i == _hovered_t:
+		if is_sel or is_atk_target or is_march_target or i == _hovered_t or (_hovered_region != "" and reg == _hovered_region):
 			fill = fill.lightened(0.14)
 
 		_map_canvas.draw_colored_polygon(poly_s, fill)
-		var border_col := Color(0.20, 0.17, 0.14, 0.80)
-		var border_w := 1.6
-		if is_sel or is_march_target:
-			border_col = GOLD
-			border_w = 3.6
-		elif is_atk_target:
-			border_col = ATK_RING
-			border_w = 3.6
-		var closed := PackedVector2Array(poly_s)
-		closed.append(poly_s[0])
-		_map_canvas.draw_polyline(closed, border_col, border_w, true)
+
+	# Pass 2a: Thin interior borders between territories in the SAME region
+	for i in range(terrs.size()):
+		var t: Dictionary = terrs[i]
+		var reg := str(t["region"])
+		var reg_col: Color = EngineLogic.REGIONS[reg]["color"] as Color
+		var poly_raw: PackedVector2Array = t["shape"]
+		var cnt := poly_raw.size()
+		for e in range(cnt):
+			var a_raw := poly_raw[e]
+			var b_raw := poly_raw[(e + 1) % cnt]
+			if _edge_same_region(terrs, i, reg, a_raw, b_raw):
+				_map_canvas.draw_line(_to_screen(a_raw), _to_screen(b_raw), reg_col.darkened(0.36), 1.4, true)
+
+	# Pass 2b: Bold dark ink borders along coastlines & between DIFFERENT regions
+	for i in range(terrs.size()):
+		var t: Dictionary = terrs[i]
+		var reg := str(t["region"])
+		var poly_raw: PackedVector2Array = t["shape"]
+		var cnt := poly_raw.size()
+		var region_lit := (_hovered_region != "" and reg == _hovered_region)
+		for e in range(cnt):
+			var a_raw := poly_raw[e]
+			var b_raw := poly_raw[(e + 1) % cnt]
+			if not _edge_same_region(terrs, i, reg, a_raw, b_raw):
+				var bcol := GOLD if region_lit else Color(0.14, 0.11, 0.08, 0.92)
+				var bw := 3.8 if region_lit else 3.2
+				_map_canvas.draw_line(_to_screen(a_raw), _to_screen(b_raw), bcol, bw, true)
+
+	# Pass 2c: Selection & attack/march target highlight outlines
+	for i in range(terrs.size()):
+		var is_sel := (i == _selected_t)
+		var is_atk_target := false
+		var is_march_target := false
+		if your_turn and _selected_t >= 0:
+			if phase == "attack" and EngineLogic.can_attack(_state, _selected_t, i):
+				is_atk_target = true
+			elif phase == "march" and EngineLogic.can_march(_state, _selected_t, i):
+				is_march_target = true
+		if not (is_sel or is_atk_target or is_march_target):
+			continue
+		var poly_raw: PackedVector2Array = terrs[i]["shape"]
+		var closed := PackedVector2Array()
+		for pt in poly_raw:
+			closed.append(_to_screen(pt))
+		closed.append(closed[0])
+		_map_canvas.draw_polyline(closed, GOLD if (is_sel or is_march_target) else ATK_RING, 3.8, true)
 
 	# Last battle arrow
 	if not _last_arrow.is_empty():
@@ -382,28 +417,35 @@ func _draw_map() -> void:
 			var head := PackedVector2Array([p2 + dir * 5.0, p2 - dir * 8.0 + perp * 7.0, p2 - dir * 8.0 - perp * 7.0])
 			_map_canvas.draw_colored_polygon(head, acol.lightened(0.2))
 
-	# Banner shields, army counts, territory names
+	# Banner shields, army counts, territory names (ownership lives on bold House medallions!)
 	var font := ThemeDB.fallback_font
 	for i in range(terrs.size()):
 		var t: Dictionary = terrs[i]
 		var center := _to_screen(t["at"] as Vector2)
 		var o := int(own[i])
-		var badge_col := (Catalog.get_house(o)["color"] as Color) if o >= 0 else NEU_COL
 		var is_sel := (i == _selected_t)
 
-		if is_sel:
-			_map_canvas.draw_circle(center, 19.0, GOLD)
-		_map_canvas.draw_circle(center, 15.0, Color(0.12, 0.10, 0.08))
-		_map_canvas.draw_circle(center, 12.8, badge_col)
+		if o >= 0:
+			var badge_col: Color = Catalog.get_house(o)["color"] as Color
+			if is_sel:
+				_map_canvas.draw_circle(center, 22.0, GOLD)
+			_map_canvas.draw_circle(center + Vector2(1.5, 2.2), 18.0, Color(0.05, 0.04, 0.03, 0.45))
+			_map_canvas.draw_circle(center, 18.0, Color(0.12, 0.10, 0.08))
+			_map_canvas.draw_circle(center, 16.0, Color(0.98, 0.96, 0.90))
+			_map_canvas.draw_circle(center, 14.0, badge_col)
+		else:
+			_map_canvas.draw_circle(center, 13.5, Color(0.18, 0.16, 0.14, 0.85))
+			_map_canvas.draw_circle(center, 11.5, NEU_COL)
 
 		var a_txt := str(int(arm[i]))
-		var tw := font.get_string_size(a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		_map_canvas.draw_string(font, center + Vector2(-tw * 0.5, 5.2), a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		var fsz := 15 if o >= 0 else 13
+		var tw := font.get_string_size(a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+		_map_canvas.draw_string(font, center + Vector2(-tw * 0.5, 5.5), a_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color.WHITE)
 
 		var tname := str(t["name"])
 		var nw := font.get_string_size(tname, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		var npos := center + Vector2(-nw * 0.5, 27.0)
-		_map_canvas.draw_string(font, npos + Vector2(1.2, 1.2), tname, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.06, 0.05, 0.04, 0.90))
+		var npos := center + Vector2(-nw * 0.5, 30.0 if o >= 0 else 25.0)
+		_map_canvas.draw_string(font, npos + Vector2(1.2, 1.2), tname, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.06, 0.05, 0.04, 0.92))
 		_map_canvas.draw_string(font, npos, tname, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.99, 0.96, 0.88))
 
 	# Subtle compass rose in bottom-right corner
@@ -412,6 +454,24 @@ func _draw_map() -> void:
 	_map_canvas.draw_line(cc + Vector2(0, -24), cc + Vector2(0, 24), Color(0.88, 0.94, 0.98, 0.40), 1.5)
 	_map_canvas.draw_line(cc + Vector2(-24, 0), cc + Vector2(24, 0), Color(0.88, 0.94, 0.98, 0.40), 1.5)
 	_map_canvas.draw_string(font, cc + Vector2(-4.5, -26), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.95, 0.92, 0.82, 0.70))
+
+
+func _edge_same_region(terrs: Array, tid: int, reg: String, a: Vector2, b: Vector2) -> bool:
+	for nb_v in (terrs[tid]["land"] as Array):
+		var other: Dictionary = terrs[int(nb_v)]
+		if str(other["region"]) != reg:
+			continue
+		var opoly: PackedVector2Array = other["shape"]
+		var has_a := false
+		var has_b := false
+		for pt in opoly:
+			if absf(pt.x - a.x) < 0.08 and absf(pt.y - a.y) < 0.08:
+				has_a = true
+			if absf(pt.x - b.x) < 0.08 and absf(pt.y - b.y) < 0.08:
+				has_b = true
+		if has_a and has_b:
+			return true
+	return false
 
 
 func _hit_territory(pos: Vector2) -> int:
@@ -713,10 +773,21 @@ func _refresh_regions() -> void:
 				owner_seat = s
 				break
 		var rcol: Color = rd["color"] as Color
-		var bd: Color = (Catalog.get_house(owner_seat)["color"] as Color) if owner_seat >= 0 else rcol.darkened(0.32)
+		var bd: Color = (Catalog.get_house(owner_seat)["color"] as Color) if owner_seat >= 0 else rcol.darkened(0.38)
 		var chip := PanelContainer.new()
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_stylebox_override("panel", _style(rcol.lightened(0.18), 6, 6, 4, bd, 3 if owner_seat >= 0 else 1))
+		chip.mouse_filter = Control.MOUSE_FILTER_STOP
+		chip.add_theme_stylebox_override("panel", _style(rcol, 6, 6, 4, bd, 3 if owner_seat >= 0 else 2))
+		var cap_r := r
+		chip.mouse_entered.connect(func() -> void:
+			_hovered_region = cap_r
+			_map_canvas.queue_redraw()
+		)
+		chip.mouse_exited.connect(func() -> void:
+			if _hovered_region == cap_r:
+				_hovered_region = ""
+				_map_canvas.queue_redraw()
+		)
 		var l := _lbl("%s +%d" % [str(rd["name"]), int(rd["bonus"])], 11, INK)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.clip_text = true
