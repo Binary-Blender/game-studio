@@ -5,6 +5,7 @@ signal session_selected(module_id: String, class_idx: int)
 signal quit_requested
 
 const RpgCatalog := preload("res://scripts/catalog.gd")
+const SpriteCache := preload("res://scripts/sprite_cache.gd")
 
 const BG_DARK := Color(0.11, 0.09, 0.08)
 const WOOD := Color(0.18, 0.13, 0.10)
@@ -157,7 +158,7 @@ func _refresh() -> void:
 
 		var card_btn := Button.new()
 		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card_btn.custom_minimum_size = Vector2(320, 214)
+		card_btn.custom_minimum_size = Vector2(320, 198)
 		var bg := Color(1.0, 0.98, 0.91) if is_sel else PAPER_2
 		var bcol := TEAL if is_sel else BORDER
 		card_btn.add_theme_stylebox_override("normal", _style(bg, 12, 12, 10, bcol, 3 if is_sel else 2))
@@ -289,16 +290,36 @@ func _refresh() -> void:
 		cvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cbtn.add_child(cvb)
 
-		var chdr := _lbl("[%s]  %s%s" % [str(cls["glyph"]), str(cls["name"]), "  ★" if is_sel else ""], 16, ccol.darkened(0.22))
+		var top_cls := HBoxContainer.new()
+		top_cls.add_theme_constant_override("separation", 10)
+		top_cls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cvb.add_child(top_cls)
+
+		var spr_rect := TextureRect.new()
+		spr_rect.custom_minimum_size = Vector2(48, 48)
+		spr_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		spr_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		spr_rect.texture = SpriteCache.hero_tex(_selected_mod_id, str(cls["id"]))
+		spr_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_cls.add_child(spr_rect)
+
+		var hdr_vb := VBoxContainer.new()
+		hdr_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hdr_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hdr_vb.add_theme_constant_override("separation", 2)
+		hdr_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_cls.add_child(hdr_vb)
+
+		var chdr := _lbl("%s%s" % [str(cls["name"]), "  ★" if is_sel else ""], 16, ccol.darkened(0.22))
 		chdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cvb.add_child(chdr)
+		hdr_vb.add_child(chdr)
 
 		var atk_str := "%d%%" % int(cls["atk"]) if str(active_mod["dice_system"]) == "d100" else "+%d" % int(cls["atk"])
 		var stat_l := _lbl("HP %d  •  ATK %s  •  AC %d  •  DMG %d–%d" % [
 			int(cls["hp"]), atk_str, int(cls["ac"]), int(cls["dmg_min"]), int(cls["dmg_max"])
-		], 13, INK)
+		], 12, INK)
 		stat_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cvb.add_child(stat_l)
+		hdr_vb.add_child(stat_l)
 
 		for sk_v in (cls["skills"] as Array):
 			var sk: Dictionary = sk_v

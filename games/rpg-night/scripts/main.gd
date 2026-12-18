@@ -74,6 +74,8 @@ func _apply_demo_args() -> void:
 	_table.set("_module_id", mod_id)
 	_table.set("_class_idx", cls_idx)
 	_table.set("_reported_end", false)
+	_table.set("_cam_snap", true)
+	_table.call("_apply_window_theme")
 	var st: Dictionary = RpgEngine.new_run(mod_id, cls_idx, seed_val)
 	# Take a few exploratory steps so fog-of-war reveals a room/corridor & action
 	for dir in [Vector2i(1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, 0)]:
