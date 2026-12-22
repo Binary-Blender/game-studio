@@ -175,6 +175,9 @@ func _take_events(silent: bool) -> void:
 				_shake = 0.8
 				if not silent:
 					_audio("play", "die")
+			"spark":
+				if not silent:
+					_audio("play", "ping")
 			"bomb":
 				_shake = 0.6
 				if not silent:

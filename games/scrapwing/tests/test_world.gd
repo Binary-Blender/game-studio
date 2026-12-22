@@ -175,6 +175,23 @@ func run(t) -> void:
 	t.check(w.level == 3 and w.sub == "", "and two weapon levels and a sub-weapon level")
 	t.check(w.bombs == int(data.player.bombs) and w.safe > 0.0, "back at once with 3 bombs and a moment's safety")
 	t.check(w.bullets.is_empty(), "the bullets are cleared")
+	# Nothing passes through the ship: off the fuselage, or while it's safe, a bullet
+	# bursts against the hull.
+	var graze := _quiet()
+	graze.safe = 0.0
+	graze._add_bullet(graze.player + Vector2(22, 0), Vector2.ZERO)
+	graze.step(graze.player)
+	t.check(graze.deaths == 0 and graze.bullets.is_empty() and graze.events.any(func(e: Dictionary) -> bool: return e.type == "spark"), "a bullet on a wingtip bursts on the hull without costing a life")
+	var shielded := _quiet()
+	shielded.safe = 2.0
+	shielded._add_bullet(shielded.player, Vector2.ZERO)
+	shielded.step(shielded.player)
+	t.check(shielded.deaths == 0 and shielded.bullets.is_empty(), "while safe, a bullet bursts instead of passing through")
+	var fuselage := _quiet()
+	fuselage.safe = 0.0
+	fuselage._add_bullet(fuselage.player + Vector2(0, -10), Vector2.ZERO)
+	fuselage.step(fuselage.player)
+	t.check(fuselage.deaths == 1, "a bullet on the fuselage costs a life")
 	w._add_bullet(w.player, Vector2.ZERO)
 	w.step(w.player)
 	t.check(w.lives == int(data.player.lives) - 1, "nothing hits during the safety")

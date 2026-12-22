@@ -37,6 +37,7 @@ class Bullet:
 	var vel: Vector2
 	var radius := 6.0
 	var big := false
+	var gone := false
 
 
 ## A boss's separately destroyable piece: a claw, a cannon.
@@ -877,15 +878,30 @@ func _add_bullet(at: Vector2, vel: Vector2, big := false) -> void:
 	bullets.append(b)
 
 
+## A bullet that reaches the fuselage costs a life. One that touches the rest of the ship
+## (a wingtip, or any of it while it's safe after a respawn or during a bomb) bursts
+## against the hull: nothing ever passes through the ship.
 func _move_bullets() -> void:
 	var hit := float(tuning.player.radius)
+	var hull := float(tuning.player.hull_radius)
 	for b: Bullet in bullets:
 		b.pos += b.vel * STEP
-		if b.pos.distance_to(player) < hit + b.radius * 0.75:
+		var d := b.pos.distance_to(player)
+		if d < hit + b.radius * 0.75 and state != "over":
 			_hit_player()
 			if state == "over" or bullets.is_empty():
 				return
+			if not b.gone:
+				_spark(b)
+		elif d < hull + b.radius * 0.5 and state != "over":
+			_spark(b)
+	bullets = bullets.filter(func(b: Bullet) -> bool: return not b.gone)
 	bullets = bullets.filter(func(b: Bullet) -> bool: return b.pos.x > -20 and b.pos.x < field.x + 20 and b.pos.y > -20 and b.pos.y < field.y + 20)
+
+
+func _spark(b: Bullet) -> void:
+	b.gone = true
+	events.append({"type": "spark", "pos": b.pos})
 
 
 func _on_screen(at: Vector2, margin: float) -> bool:

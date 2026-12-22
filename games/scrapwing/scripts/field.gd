@@ -103,6 +103,10 @@ func show_event(e: Dictionary) -> void:
 				_fx.append({"pos": at, "age": -k * 0.18, "life": 1.0, "size": randf_range(50, 90), "kind": "fire"})
 		"bomb":
 			_fx.append({"pos": e.pos, "age": 0.0, "life": 1.4, "size": 700.0, "kind": "bomb"})
+		"spark":
+			_fx.append({"pos": e.pos, "age": 0.0, "life": 0.22, "size": 16.0, "kind": "flash"})
+			for k in 4:
+				_fx.append({"pos": e.pos, "age": 0.0, "life": randf_range(0.15, 0.3), "size": 2.0, "kind": "spark", "vel": Vector2.from_angle(randf() * TAU) * randf_range(60, 160)})
 		"medal":
 			_fx.append({"pos": e.pos, "age": 0.0, "life": 0.35, "size": 30.0, "kind": "flash"})
 

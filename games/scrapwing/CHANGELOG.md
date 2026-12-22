@@ -3,6 +3,12 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.1.1
+
+- Enemy bullets no longer pass over the ship: one that reaches the body costs a life (the
+  deadly area is bigger than before), and one that clips a wingtip, or hits while the
+  ship is shielded after a respawn or during a bomb, bursts against the hull with a spark.
+
 ## 0.1.0
 
 The first playable stage, for the owner to try the mouse controls.

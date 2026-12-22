@@ -75,6 +75,11 @@
       "file": "sfx/warning.wav",
       "volume_db": 0,
       "min_gap_ms": 1000
+    },
+    "ping": {
+      "file": "sfx/ping.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
     }
   },
   "music": {

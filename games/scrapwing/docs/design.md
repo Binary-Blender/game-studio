@@ -62,7 +62,8 @@ cursor); it's released whenever the game pauses.
 - **Extra lives** at 200,000 and 500,000 points, then every 500,000.
 
 ## Lives, continues and difficulty
-- 3 lives. A hit costs a life, 2 main-weapon levels and 1 sub-weapon level; you return
+- 3 lives. A bullet that reaches the ship's body costs a life; one that clips a wingtip
+  bursts on the hull with a spark (nothing passes through the ship). A hit costs a life, 2 main-weapon levels and 1 sub-weapon level; you return
   at once with 2 seconds of safety and 3 bombs.
 - Each stage has two checkpoints: halfway, and the boss. Game over offers a continue
   (unlimited) from the last checkpoint, with 3 lives and the score reset to zero.

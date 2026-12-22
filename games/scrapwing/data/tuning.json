@@ -1,10 +1,11 @@
 {
-  "_comment": "Scrapwing's numbers in one place (docs/design.md). The playfield is 540 x 720 units; speeds are units per second, times in seconds. player.follow is how hard the ship chases the mouse (higher: less lag), player.speed its top speed. difficulty scales enemy bullet speed and how often enemies fire. weapons: one row per level (1-8 for the main weapons, 1-4 for the sub-weapons).",
+  "_comment": "Scrapwing's numbers in one place (docs/design.md). The playfield is 540 x 720 units; speeds are units per second, times in seconds. player.follow is how hard the ship chases the mouse (higher: less lag), player.speed its top speed; player.radius is the fuselage a bullet must reach to cost a life, hull_radius the whole ship (bullets touching it burst). difficulty scales enemy bullet speed and how often enemies fire. weapons: one row per level (1-8 for the main weapons, 1-4 for the sub-weapons).",
   "field": [540, 720],
   "player": {
     "speed": 620,
     "follow": 16.0,
-    "radius": 4.5,
+    "radius": 8,
+    "hull_radius": 26,
     "body_radius": 20,
     "pickup_radius": 28,
     "start": [270, 620],

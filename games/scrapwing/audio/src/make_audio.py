@@ -234,6 +234,12 @@ def warning():
     return lowpass(out, 3000)
 
 
+def ping():
+    # A bullet bursting on the hull: a short metallic tick.
+    length = 0.12
+    return (tone(2400, length) + 0.6 * tone(3710, length)) * decay(0.018, length, attack=0.0005) + 0.4 * highpass(noise(length, 12), 4000) * decay(0.008, length)
+
+
 SOUNDS = {
     "click": (click, -12),
     "shot": (shot, -22),
@@ -250,6 +256,7 @@ SOUNDS = {
     "medal": (medal, -12),
     "extend": (extend, -8),
     "warning": (warning, -14),
+    "ping": (ping, -18),
 }
 
 def write(name, samples, peak_db):

@@ -7,7 +7,7 @@ extends RefCounted
 
 const SettingsPanel := preload("res://scripts/ui/settings_panel.gd")
 ## Every sound the game has; game.gd plays them by these ids (world events carry them).
-const IDS := ["click", "shot", "enemy_shot", "arc", "dart", "buster", "explode", "explode_big", "explode_boss", "bomb", "die", "powerup", "medal", "extend", "warning"]
+const IDS := ["click", "shot", "enemy_shot", "arc", "dart", "buster", "explode", "explode_big", "explode_boss", "bomb", "die", "powerup", "medal", "extend", "warning", "ping"]
 ## Every track: the title, the three stage tracks, the boss, the ending.
 const TRACKS := ["title", "stage_1", "stage_2", "stage_3", "boss", "ending"]
 const SETTINGS_PATH := "user://test_saves/audio_settings.cfg"
