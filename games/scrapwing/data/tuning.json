@@ -1,0 +1,51 @@
+{
+  "_comment": "Scrapwing's numbers in one place (docs/design.md). The playfield is 540 x 720 units; speeds are units per second, times in seconds. player.follow is how hard the ship chases the mouse (higher: less lag), player.speed its top speed. difficulty scales enemy bullet speed and how often enemies fire. weapons: one row per level (1-8 for the main weapons, 1-4 for the sub-weapons).",
+  "field": [540, 720],
+  "player": {
+    "speed": 620,
+    "follow": 16.0,
+    "radius": 4.5,
+    "body_radius": 20,
+    "pickup_radius": 28,
+    "start": [270, 620],
+    "safe_time": 2.0,
+    "lives": 3,
+    "bombs": 3,
+    "max_bombs": 6,
+    "lose_levels": 2,
+    "continue_level": 3
+  },
+  "bomb": {"time": 1.5, "dps": 40, "boss_dps": 22},
+  "difficulty": {
+    "easy": {"bullet_speed": 0.8, "fire": 0.6, "name": "Easy"},
+    "normal": {"bullet_speed": 1.0, "fire": 1.0, "name": "Normal"},
+    "hard": {"bullet_speed": 1.2, "fire": 1.35, "name": "Hard"}
+  },
+  "fairness": {"no_fire_below": 0.72, "no_fire_within": 110, "first_shot_after": 0.5},
+  "extends": [200000, 500000],
+  "extend_every": 500000,
+  "medals": [100, 200, 500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000],
+  "max_bonus": 5000,
+  "pickup": {"cycle": 1.6, "drift": 46, "life": 11.0},
+  "weapons": {
+    "scatter": {
+      "every": 0.085, "speed": 1000, "damage": 1.0,
+      "shots": [3, 4, 5, 5, 6, 7, 8, 9],
+      "spread": [8, 12, 16, 20, 26, 30, 36, 42]
+    },
+    "lance": {
+      "width": [10, 12, 15, 18, 22, 26, 30, 36],
+      "dps": [34, 40, 47, 55, 63, 72, 82, 95]
+    },
+    "arc": {
+      "every": 0.08,
+      "range": [280, 300, 320, 340, 360, 380, 400, 430],
+      "chains": [1, 2, 2, 3, 3, 4, 5, 6],
+      "chain_range": 150,
+      "damage": [2.4, 2.6, 2.8, 3.0, 3.2, 3.4, 3.6, 3.9]
+    },
+    "darts": {"every": [0.7, 0.55, 0.5, 0.4], "count": [2, 2, 4, 4], "speed": 520, "turn": 7.0, "damage": 2.5},
+    "busters": {"every": [0.8, 0.65, 0.6, 0.5], "count": [1, 2, 3, 4], "reach": 170, "radius": 42, "damage": 9.0}
+  },
+  "score": {"no_miss": 50000, "bomb_held": 5000}
+}

@@ -1,0 +1,85 @@
+{
+  "_comment": "Made by art_src/sprites.py. Rendered at 1.5 px per playfield unit (scripts/art.gd); frames side by side.",
+  "sprites": {
+    "player": {
+      "file": "player.png",
+      "frames": 5
+    },
+    "gnat": {
+      "file": "gnat.png",
+      "frames": 1
+    },
+    "kite": {
+      "file": "kite.png",
+      "frames": 1
+    },
+    "hornet": {
+      "file": "hornet.png",
+      "frames": 1
+    },
+    "carrier": {
+      "file": "carrier.png",
+      "frames": 1
+    },
+    "turret_base": {
+      "file": "turret_base.png",
+      "frames": 1
+    },
+    "turret_gun": {
+      "file": "turret_gun.png",
+      "frames": 1
+    },
+    "crawler": {
+      "file": "crawler.png",
+      "frames": 1
+    },
+    "crawler_gun": {
+      "file": "crawler_gun.png",
+      "frames": 1
+    },
+    "boat": {
+      "file": "boat.png",
+      "frames": 1
+    },
+    "depot": {
+      "file": "depot.png",
+      "frames": 1
+    },
+    "shrike": {
+      "file": "shrike.png",
+      "frames": 1
+    },
+    "hulkbreaker": {
+      "file": "hulkbreaker.png",
+      "frames": 1
+    },
+    "hulk_claw": {
+      "file": "hulk_claw.png",
+      "frames": 1
+    },
+    "hulk_cannon": {
+      "file": "hulk_cannon.png",
+      "frames": 1
+    },
+    "pickup": {
+      "file": "pickup.png",
+      "frames": 1
+    },
+    "pickup_darts": {
+      "file": "pickup_darts.png",
+      "frames": 1
+    },
+    "pickup_busters": {
+      "file": "pickup_busters.png",
+      "frames": 1
+    },
+    "pickup_bomb": {
+      "file": "pickup_bomb.png",
+      "frames": 1
+    },
+    "medal": {
+      "file": "medal.png",
+      "frames": 1
+    }
+  }
+}

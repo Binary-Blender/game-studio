@@ -1,0 +1,721 @@
+{
+  "_comment": "Made by data/src/scrap_coast.py; edit that and rerun. Times in seconds; x is across the playfield (0 left, 1 right); ground waves appear at the top edge and ride the scroll. zones and road are in ground units from the start of the stage (art_src/ground.py draws them).",
+  "id": "scrap_coast",
+  "number": 1,
+  "name": "Scrap Coast",
+  "music": "stage_1",
+  "boss_music": "boss",
+  "scroll": 36.0,
+  "boss_at": 250.0,
+  "checkpoints": [
+    0.0,
+    128.0,
+    250.0
+  ],
+  "ground": {
+    "art": "scrap_coast",
+    "slice": 540,
+    "slices": 19
+  },
+  "zones": [
+    [
+      "sea",
+      0,
+      2520
+    ],
+    [
+      "surf",
+      2520,
+      2900
+    ],
+    [
+      "beach",
+      2900,
+      4750
+    ],
+    [
+      "flats",
+      4750,
+      5600
+    ],
+    [
+      "road",
+      5600,
+      7750
+    ],
+    [
+      "docks",
+      7750,
+      9000
+    ],
+    [
+      "basin",
+      9000,
+      9800
+    ]
+  ],
+  "road": {
+    "from": 5450,
+    "to": 7900,
+    "x": 270,
+    "amp": 80,
+    "period": 1500,
+    "width": 70
+  },
+  "boss": {
+    "enemy": "hulkbreaker"
+  },
+  "waves": [
+    {
+      "t": 2.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 5.5,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 8.0,
+      "enemy": "boat",
+      "x": 0.25,
+      "vx": 14
+    },
+    {
+      "t": 9.5,
+      "enemy": "boat",
+      "x": 0.72,
+      "vx": -14
+    },
+    {
+      "t": 12.0,
+      "enemy": "kite",
+      "x": 0.3,
+      "count": 3,
+      "gap": 0.9,
+      "dx": 110
+    },
+    {
+      "t": 15.0,
+      "enemy": "carrier",
+      "x": 0.5
+    },
+    {
+      "t": 19.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 21.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 24.0,
+      "enemy": "boat",
+      "x": 0.18,
+      "vx": 12
+    },
+    {
+      "t": 25.4,
+      "enemy": "boat",
+      "x": 0.5,
+      "vx": 12
+    },
+    {
+      "t": 26.8,
+      "enemy": "boat",
+      "x": 0.82,
+      "vx": 12
+    },
+    {
+      "t": 28.0,
+      "enemy": "hornet",
+      "x": 0.3
+    },
+    {
+      "t": 31.0,
+      "enemy": "kite",
+      "x": 0.6,
+      "count": 3,
+      "gap": 0.9,
+      "dx": -110
+    },
+    {
+      "t": 34.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 36.0,
+      "enemy": "boat",
+      "x": 0.4,
+      "vx": 10
+    },
+    {
+      "t": 38.5,
+      "enemy": "hornet",
+      "x": 0.72
+    },
+    {
+      "t": 40.0,
+      "enemy": "boat",
+      "x": 0.85,
+      "vx": -16
+    },
+    {
+      "t": 43.0,
+      "enemy": "carrier",
+      "x": 0.3
+    },
+    {
+      "t": 46.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 47.5,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 52.0,
+      "enemy": "depot",
+      "x": 0.15,
+      "drop": "medal"
+    },
+    {
+      "t": 52.6,
+      "enemy": "depot",
+      "x": 0.3,
+      "drop": "medal"
+    },
+    {
+      "t": 53.2,
+      "enemy": "depot",
+      "x": 0.7,
+      "drop": "bomb"
+    },
+    {
+      "t": 53.8,
+      "enemy": "depot",
+      "x": 0.85,
+      "drop": "medal"
+    },
+    {
+      "t": 55.0,
+      "enemy": "kite",
+      "x": 0.5,
+      "count": 4,
+      "gap": 0.7,
+      "dx": 0
+    },
+    {
+      "t": 60.0,
+      "enemy": "turret",
+      "x": 0.2
+    },
+    {
+      "t": 62.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 65.0,
+      "enemy": "turret",
+      "x": 0.8
+    },
+    {
+      "t": 66.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 66.5,
+      "enemy": "turret",
+      "x": 0.5
+    },
+    {
+      "t": 70.0,
+      "enemy": "turret",
+      "x": 0.2
+    },
+    {
+      "t": 70.0,
+      "enemy": "hornet",
+      "x": 0.5
+    },
+    {
+      "t": 75.0,
+      "enemy": "turret",
+      "x": 0.8
+    },
+    {
+      "t": 75.0,
+      "enemy": "carrier",
+      "x": 0.7,
+      "drop": "darts"
+    },
+    {
+      "t": 78.0,
+      "enemy": "kite",
+      "x": 0.25,
+      "count": 3,
+      "gap": 0.8,
+      "dx": 120
+    },
+    {
+      "t": 80.0,
+      "enemy": "turret",
+      "x": 0.2
+    },
+    {
+      "t": 81.5,
+      "enemy": "turret",
+      "x": 0.5
+    },
+    {
+      "t": 82.0,
+      "enemy": "depot",
+      "x": 0.35
+    },
+    {
+      "t": 82.3,
+      "enemy": "depot",
+      "x": 0.42
+    },
+    {
+      "t": 82.6,
+      "enemy": "depot",
+      "x": 0.58
+    },
+    {
+      "t": 82.9,
+      "enemy": "depot",
+      "x": 0.65
+    },
+    {
+      "t": 85.0,
+      "enemy": "turret",
+      "x": 0.8
+    },
+    {
+      "t": 85.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 86.5,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 90.0,
+      "enemy": "turret",
+      "x": 0.2
+    },
+    {
+      "t": 90.0,
+      "enemy": "hornet",
+      "x": 0.25
+    },
+    {
+      "t": 92.0,
+      "enemy": "hornet",
+      "x": 0.75
+    },
+    {
+      "t": 95.0,
+      "enemy": "turret",
+      "x": 0.8
+    },
+    {
+      "t": 96.5,
+      "enemy": "turret",
+      "x": 0.5
+    },
+    {
+      "t": 97.0,
+      "enemy": "carrier",
+      "x": 0.5
+    },
+    {
+      "t": 100.0,
+      "enemy": "turret",
+      "x": 0.2
+    },
+    {
+      "t": 101.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 104.0,
+      "enemy": "kite",
+      "x": 0.7,
+      "count": 3,
+      "gap": 0.8,
+      "dx": -120
+    },
+    {
+      "t": 105.0,
+      "enemy": "turret",
+      "x": 0.8
+    },
+    {
+      "t": 110.0,
+      "enemy": "shrike",
+      "x": 0.5,
+      "y": -120
+    },
+    {
+      "t": 118.0,
+      "enemy": "depot",
+      "x": 0.12,
+      "drop": "bomb"
+    },
+    {
+      "t": 124.0,
+      "enemy": "depot",
+      "x": 0.88
+    },
+    {
+      "t": 138.0,
+      "enemy": "crawler",
+      "x": 0.634,
+      "count": 3,
+      "gap": 1.1,
+      "vy": 18
+    },
+    {
+      "t": 140.0,
+      "enemy": "carrier",
+      "x": 0.3
+    },
+    {
+      "t": 143.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 146.0,
+      "enemy": "turret",
+      "x": 0.823
+    },
+    {
+      "t": 150.0,
+      "enemy": "crawler",
+      "x": 0.531,
+      "count": 4,
+      "gap": 1.1,
+      "vy": 18
+    },
+    {
+      "t": 152.0,
+      "enemy": "turret",
+      "x": 0.301
+    },
+    {
+      "t": 153.0,
+      "enemy": "kite",
+      "x": 0.5,
+      "count": 4,
+      "gap": 0.7
+    },
+    {
+      "t": 158.0,
+      "enemy": "turret",
+      "x": 0.59
+    },
+    {
+      "t": 158.0,
+      "enemy": "hornet",
+      "x": 0.3
+    },
+    {
+      "t": 162.0,
+      "enemy": "crawler",
+      "x": 0.352,
+      "count": 3,
+      "gap": 1.1,
+      "vy": 18
+    },
+    {
+      "t": 164.0,
+      "enemy": "turret",
+      "x": 0.151
+    },
+    {
+      "t": 165.0,
+      "enemy": "depot",
+      "x": 0.139
+    },
+    {
+      "t": 166.0,
+      "enemy": "depot",
+      "x": 0.148
+    },
+    {
+      "t": 167.0,
+      "enemy": "depot",
+      "x": 0.161
+    },
+    {
+      "t": 167.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 170.0,
+      "enemy": "turret",
+      "x": 0.638
+    },
+    {
+      "t": 170.0,
+      "enemy": "carrier",
+      "x": 0.7,
+      "drop": "busters"
+    },
+    {
+      "t": 174.0,
+      "enemy": "crawler",
+      "x": 0.539,
+      "count": 5,
+      "gap": 1.1,
+      "vy": 18
+    },
+    {
+      "t": 176.0,
+      "enemy": "turret",
+      "x": 0.36
+    },
+    {
+      "t": 178.0,
+      "enemy": "hornet",
+      "x": 0.7
+    },
+    {
+      "t": 181.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 182.5,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 186.0,
+      "enemy": "crawler",
+      "x": 0.63,
+      "count": 4,
+      "gap": 1.1,
+      "vy": 18
+    },
+    {
+      "t": 189.0,
+      "enemy": "kite",
+      "x": 0.3,
+      "count": 3,
+      "gap": 0.8,
+      "dx": 110
+    },
+    {
+      "t": 196.0,
+      "enemy": "carrier",
+      "x": 0.5
+    },
+    {
+      "t": 198.0,
+      "enemy": "turret",
+      "x": 0.15
+    },
+    {
+      "t": 203.0,
+      "enemy": "turret",
+      "x": 0.85
+    },
+    {
+      "t": 203.0,
+      "enemy": "boat",
+      "x": 0.25,
+      "vx": 10
+    },
+    {
+      "t": 205.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 208.0,
+      "enemy": "turret",
+      "x": 0.35
+    },
+    {
+      "t": 209.0,
+      "enemy": "hornet",
+      "x": 0.3
+    },
+    {
+      "t": 211.0,
+      "enemy": "boat",
+      "x": 0.75,
+      "vx": -10
+    },
+    {
+      "t": 211.0,
+      "enemy": "hornet",
+      "x": 0.7
+    },
+    {
+      "t": 213.0,
+      "enemy": "turret",
+      "x": 0.65
+    },
+    {
+      "t": 216.0,
+      "enemy": "depot",
+      "x": 0.45,
+      "drop": "bomb"
+    },
+    {
+      "t": 216.4,
+      "enemy": "depot",
+      "x": 0.55,
+      "drop": "medal"
+    },
+    {
+      "t": 218.0,
+      "enemy": "turret",
+      "x": 0.15
+    },
+    {
+      "t": 219.0,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 222.0,
+      "enemy": "kite",
+      "x": 0.5,
+      "count": 5,
+      "gap": 0.6
+    },
+    {
+      "t": 223.0,
+      "enemy": "turret",
+      "x": 0.85
+    },
+    {
+      "t": 226.0,
+      "enemy": "carrier",
+      "x": 0.3
+    },
+    {
+      "t": 228.0,
+      "enemy": "turret",
+      "x": 0.35
+    },
+    {
+      "t": 230.0,
+      "enemy": "gnat",
+      "x": 0.22,
+      "count": 5,
+      "gap": 0.28,
+      "dir": 1
+    },
+    {
+      "t": 231.5,
+      "enemy": "gnat",
+      "x": 0.78,
+      "count": 5,
+      "gap": 0.28,
+      "dir": -1
+    },
+    {
+      "t": 233.0,
+      "enemy": "turret",
+      "x": 0.65
+    },
+    {
+      "t": 235.0,
+      "enemy": "hornet",
+      "x": 0.5
+    },
+    {
+      "t": 240.0,
+      "enemy": "depot",
+      "x": 0.2
+    },
+    {
+      "t": 240.5,
+      "enemy": "depot",
+      "x": 0.4
+    },
+    {
+      "t": 241.0,
+      "enemy": "depot",
+      "x": 0.6
+    },
+    {
+      "t": 241.5,
+      "enemy": "depot",
+      "x": 0.8
+    }
+  ]
+}

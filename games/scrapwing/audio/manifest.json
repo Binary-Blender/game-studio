@@ -1,0 +1,106 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound in-game without regenerating it; min_gap_ms stops one sound stacking up (shots fire every 85 ms). music: the owner's Suno tracks (stack/04), looping set in each .import, played on the Music bus (Audio.play_music(id)); volume_db evens their loudness out (all within 1 dB already).",
+  "sounds": {
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "shot": {
+      "file": "sfx/shot.wav",
+      "volume_db": 0,
+      "min_gap_ms": 70
+    },
+    "enemy_shot": {
+      "file": "sfx/enemy_shot.wav",
+      "volume_db": 0,
+      "min_gap_ms": 90
+    },
+    "arc": {
+      "file": "sfx/arc.wav",
+      "volume_db": 0,
+      "min_gap_ms": 80
+    },
+    "dart": {
+      "file": "sfx/dart.wav",
+      "volume_db": 0,
+      "min_gap_ms": 120
+    },
+    "buster": {
+      "file": "sfx/buster.wav",
+      "volume_db": 0,
+      "min_gap_ms": 120
+    },
+    "explode": {
+      "file": "sfx/explode.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "explode_big": {
+      "file": "sfx/explode_big.wav",
+      "volume_db": 0,
+      "min_gap_ms": 150
+    },
+    "explode_boss": {
+      "file": "sfx/explode_boss.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "bomb": {
+      "file": "sfx/bomb.wav",
+      "volume_db": 0,
+      "min_gap_ms": 300
+    },
+    "die": {
+      "file": "sfx/die.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "powerup": {
+      "file": "sfx/powerup.wav",
+      "volume_db": 0,
+      "min_gap_ms": 100
+    },
+    "medal": {
+      "file": "sfx/medal.wav",
+      "volume_db": 0,
+      "min_gap_ms": 40
+    },
+    "extend": {
+      "file": "sfx/extend.wav",
+      "volume_db": 0,
+      "min_gap_ms": 500
+    },
+    "warning": {
+      "file": "sfx/warning.wav",
+      "volume_db": 0,
+      "min_gap_ms": 1000
+    }
+  },
+  "music": {
+    "title": {
+      "file": "music/title.mp3",
+      "volume_db": 0
+    },
+    "stage_1": {
+      "file": "music/stage_1.mp3",
+      "volume_db": 0
+    },
+    "stage_2": {
+      "file": "music/stage_2.mp3",
+      "volume_db": -0.7
+    },
+    "stage_3": {
+      "file": "music/stage_3.mp3",
+      "volume_db": 0
+    },
+    "boss": {
+      "file": "music/boss.mp3",
+      "volume_db": 0
+    },
+    "ending": {
+      "file": "music/ending.mp3",
+      "volume_db": 0
+    }
+  }
+}

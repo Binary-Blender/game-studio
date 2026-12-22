@@ -20,7 +20,8 @@ the game's `docs/credits.md`.
 - Each game keeps art scripts in `art_src/`, rendered PNGs in `art/`, and an
   `art/<kind>/manifest.json` giving each sprite's frames, animations, frame rates,
   frame `height` and drawn `model_height` (frames have headroom; scale by the model).
-- Run Blender from WSL with Windows paths:
+- Run Blender from a local copy of the pinned version (the network drive can hang it,
+  [12](12-lessons.md)), from WSL with Windows paths:
 
   ```sh
   B=/mnt/z/game-studio/tools/.blender/5.2.4/blender.exe
