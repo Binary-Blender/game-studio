@@ -35,6 +35,7 @@ var grip := 1.0                 # how much forward speed this club's landings ke
 var flew := false               # has it left the ground since the shot?
 
 var _still := 0.0
+var _hopping := false           # on its way up from a bounce: the ground lets go of it
 var _loaded_for := 0.0
 var _cannon := {}
 var _rails: Array = []          # [a, b, middle, reach] for each piece of rail
@@ -89,6 +90,7 @@ func strike(velocity: Vector3, side_push := Vector3.ZERO, club_grip := 1.0) -> v
 	grounded = velocity.y < 0.5
 	flew = false
 	flight = 0.0
+	_hopping = false
 	wind = _hole_wind()       # a cannon shot turned it off; the next swing has it back
 	_still = 0.0
 
@@ -147,8 +149,17 @@ func _touch(up: Vector3, ground: int, dt: float) -> void:
 	var g: Dictionary = Defs.GROUND[ground]
 	var into := vel.dot(up)
 	var along := vel - up * into
-	if into < -maxf(1.2, course.gravity * 0.16):
-		vel = along * lerpf(1.0, g.keep * grip, clampf(-into / 8.0, 0.0, 1.0)) - up * into * float(g.bounce)
+	if _hopping and into > 0.0:
+		return
+	_hopping = into < -maxf(1.2, course.gravity * 0.16)
+	if _hopping:
+		var bounce := float(g.bounce)
+		var keep := float(g.keep)
+		if g.has("soft"):
+			var hard := clampf((-into - Defs.HARD_FROM) / (Defs.HARD_AT - Defs.HARD_FROM), 0.0, 1.0)
+			bounce = lerpf(bounce, g.soft[0], hard)
+			keep = lerpf(keep, g.soft[1], hard)
+		vel = along * lerpf(1.0, keep * grip, clampf(-into / 8.0, 0.0, 1.0)) - up * into * bounce
 		events.append(["land", pos, -into, ground])
 		curve = Vector3.ZERO
 		return

@@ -167,8 +167,9 @@ def perfect():
 
 
 def land():
-    length = 0.2
-    return thump(length, 150, 70, 0.035, 6) + 0.5 * band(noise(length, 7), 300, 1800) * decay(0.025, length, 0.001)
+    """A ball into turf: a dull thud and a brush of grass, with no click at the front."""
+    length = 0.24
+    return lowpass(thump(length, 105, 50, 0.045, 6), 500) + 0.6 * band(noise(length, 7), 200, 900) * decay(0.04, length, 0.006)
 
 
 def stone():

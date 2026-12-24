@@ -452,7 +452,7 @@ func _hear() -> void:
 					Audio.play("sand" if ground == Defs.SAND else "stone" if ground == Defs.STONE else "land", randf_range(0.93, 1.07))
 				if hard > 4.0:
 					fx.burst(_dirt(ground), at - Vector3(0, 0.3, 0), Vector3.UP, hard / 14.0)
-					rig.shake(hard * 0.006)
+					rig.shake(hard * (0.002 if ground == Defs.GREEN else 0.006))
 			"rail", "knock": Audio.play("knock", clampf(1.2 - hard * 0.015, 0.8, 1.2))
 			"swat":
 				Audio.play("knock", 0.7)

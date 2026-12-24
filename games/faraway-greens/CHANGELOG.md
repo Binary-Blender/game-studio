@@ -3,6 +3,14 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.1
+
+- Greens feel like grass. A high shot lands with a thud, takes a short hop and checks, instead
+  of skipping on as if the green were concrete, so more good shots stay on.
+- Small bounces die away naturally on every kind of ground. Before, the ball stopped dead
+  after its first hop.
+- The landing sound on grass is softer, and the picture shakes less when a ball hits a green.
+
 ## 0.2.0
 
 - A golfer now swings the club. Their arms rise with the bar and the club meets the ball as

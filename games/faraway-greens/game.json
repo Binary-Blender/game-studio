@@ -4,7 +4,7 @@
   "tagline": "Giant mini golf in impossible places.",
   "description": "Mini golf blown up to the size of a landscape. Drive off a mountain ledge, roll through a windmill the size of a house, get fired between islands by an old cannon, and play through a giant stone arch in a red-rock canyon. Point at a spot, then click for power and click for accuracy. Three courses, nine holes, all with the mouse.",
   "developer": "Binary Blender",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "cover": "cover.png",
   "exe": "FarawayGreens.exe",
   "accent": "#4fb04a",

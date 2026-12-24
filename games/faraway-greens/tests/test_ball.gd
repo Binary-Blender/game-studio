@@ -76,6 +76,21 @@ func _plain(t) -> void:
 			var path := Swing.arc(b.course, [], b.pos, Swing.velocity(b.course, club, Defs.FAIRWAY, dir, power))
 			t.check(path[-1].distance_to(target) < 3.0, "%s: a %s aimed at a spot lands on it (%.1f m off)" % [id, Defs.CLUBS[club].name, path[-1].distance_to(target)])
 
+	# A green gives way under a hard landing: a thud and a short hop, not a skip off concrete.
+	for drop: Array in [[20.9, 18.8, 0.2, 0.6], [11.5, 17.0, 0.2, 0.6], [6.0, 5.0, 0.04, 0.4]]:
+		var b := _ball("cloudpine", 0)
+		var way := Vector3(1, 0, 0)
+		b.place(b.cup - way * 9.0 + Vector3(0, 0, 4.0))
+		t.check(b.lie() == Defs.GREEN, "the landing test starts on the green")
+		b.strike(way * drop[0] + Vector3(0, 1.0, 0))
+		b.vel.y = -drop[1]
+		b.grounded = false
+		var top := 0.0
+		for i in 120:
+			b.step()
+			top = maxf(top, b.pos.y - Defs.BALL_R - b.course.height(b.pos.x, b.pos.z))
+		t.check(top > drop[2] and top < drop[3], "a ball coming down at %.0f m/s hops %.2f m off the green" % [drop[1], top])
+
 	# A late click goes right, an early one left, a gold one dead straight.
 	var ends := []
 	for miss: float in [-1.0, Defs.PERFECT * 0.9, 0.0, 1.0]:
