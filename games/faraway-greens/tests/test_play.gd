@@ -3,6 +3,7 @@ extends RefCounted
 ## three clicks to swing, pause at awkward moments, and the card at the end of a hole.
 
 const Defs := preload("res://sim/defs.gd")
+const Look := preload("res://game/look.gd")
 const Play := preload("res://game/play.gd")
 
 
@@ -41,6 +42,10 @@ func run(t) -> void:
 	t.check(play.phase == Play.INTRO and not main.menus.is_open(), "with a fly-over")
 	play.press()
 	t.check(await _until(t, func() -> bool: return play.phase == Play.AIM), "a click skips it")
+
+	# Only imported fonts reach the exported game (0.1.0 went out without its own).
+	for f: Font in [Look.font(), Look.font(false), Look.title_font()]:
+		t.check(f != null and f.resource_path.begins_with("res://assets/fonts/"), "the game's fonts are loaded the way an exported game can")
 
 	# Aiming picks clubs, and a chosen club stays.
 	var ball := play.round_.ball.pos

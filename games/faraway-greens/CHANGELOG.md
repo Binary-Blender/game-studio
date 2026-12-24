@@ -3,6 +3,11 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.1.1
+
+- The game's own lettering is back. The installed 0.1.0 fell back to a plain Windows font,
+  which also pushed words out of the course cards.
+
 ## 0.1.0
 
 The first playable version, for the owner to try the swing and see the places.

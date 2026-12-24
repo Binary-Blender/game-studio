@@ -76,17 +76,14 @@ static var _tex := {}
 static func font(bold := true) -> Font:
 	var name := "barlow-condensed-700" if bold else "barlow-condensed-500"
 	if not _fonts.has(name):
-		var f := FontFile.new()
-		f.data = FileAccess.get_file_as_bytes("res://assets/fonts/%s.woff2" % name)
-		_fonts[name] = f
+		# load(), never the file's own bytes: an exported game only holds the imported font.
+		_fonts[name] = load("res://assets/fonts/%s.woff2" % name)
 	return _fonts[name]
 
 
 static func title_font() -> Font:
 	if not _fonts.has("title"):
-		var f := FontFile.new()
-		f.data = FileAccess.get_file_as_bytes("res://assets/fonts/oswald-600.woff2")
-		_fonts["title"] = f
+		_fonts["title"] = load("res://assets/fonts/oswald-600.woff2")
 	return _fonts["title"]
 
 
