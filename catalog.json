@@ -1,5 +1,21 @@
 {
   "format": 1,
   "arcade": null,
-  "games": []
+  "games": [
+    {
+      "version": "0.1.1",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/scrapwing/v0.1.1/scrapwing-0.1.1-win64.zip",
+      "sha256": "4eac95ebe8b38bb1fa72cc5e34ce995a6c057e233b7787015ae7f4a86aec66eb",
+      "size": 54828096,
+      "unpacked": 126057926,
+      "id": "scrapwing",
+      "title": "Scrapwing",
+      "tagline": "Fly up the valley. Shut the war down.",
+      "description": "A vertical shooter. Decades after the war, the factories still build war machines. Fly a rebuilt gunship up the valley, power up your guns, and shut them down. Mouse only.",
+      "developer": "Binary Blender",
+      "exe": "Scrapwing.exe",
+      "accent": "#e0812f",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/3df0204d4c235501d5142059855aad3cd2352c34/games/scrapwing/cover.png"
+    }
+  ]
 }
