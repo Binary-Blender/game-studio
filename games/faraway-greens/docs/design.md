@@ -32,13 +32,22 @@ Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
 | Verb | Mouse | Keyboard shortcut (optional) |
 |---|---|---|
 | Aim | Move the pointer over the ground: the marker and the arc follow it | |
-| Swing | Click to start, click for power, click for accuracy (putts: no accuracy click) | Space |
+| Swing | Click to start the bar climbing, click at the marker for power, click as it falls to the line for accuracy (putts: no accuracy click) | Space |
 | Cancel a swing | Right click, or the Cancel button, before the power is set | |
 | Look around | Drag with the right button, or the turn buttons | |
 | Change club | The club buttons (the game picks one for you) | |
 | See the whole hole | The Overview button | Tab |
 | Take a shot back | The Mulligan button | |
 | Pause | The Menu button | Esc |
+
+## The swing bar
+One upright bar beside the ball (the owner's choice, 2026-12-24; 0.1.1 had two bars lying
+down). It climbs from the line near its foot; the white marker on it is the power that lands
+on your spot. Once the power is set it falls again, and the third click is judged by how
+close it is to the line: above is early (the ball goes left), below is late (right), the
+gold is dead straight. Miss it altogether and it's the worst late click. The club comes
+down with the bar, so the line is also the moment it meets the ball. Short shots fall
+slower. A putt only climbs.
 
 ## Rules
 - **Clubs**: driver, iron, wedge, putter. The game picks the club that suits the spot you

@@ -10,7 +10,12 @@ const Play := preload("res://game/play.gd")
 const Swing := preload("res://sim/swing.gd")
 const Ui := preload("res://game/ui.gd")
 
-const BAR := Vector2(620, 34)
+## The swing bar stands beside the ball: this wide, this tall from the line to full power,
+## its middle this far right of the picture's, its foot this far up from the bottom.
+const BAR := Vector2(40, 380)
+const BAR_RIGHT := 330.0
+const BAR_FOOT := 60.0
+const LINGER := 0.7              # seconds it stays up after the hit, to show where you clicked
 
 var play: Play
 var club_buttons: Array[Button] = []
@@ -31,6 +36,7 @@ var _words: Tween
 var _clubs: Container
 var _tools: Container
 var _turning := 0.0
+var _shown_at := 0               # when the swing bar was last wanted, in ticks
 
 
 func setup(play_: Play) -> void:
@@ -55,10 +61,11 @@ func setup(play_: Play) -> void:
 	swing_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	swing_button.set_meta("shortcut", "swing")
 	swing_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	swing_button.offset_left = -BAR.x / 2.0
-	swing_button.offset_right = BAR.x / 2.0
-	swing_button.offset_top = -113
-	swing_button.offset_bottom = -69
+	swing_button.offset_left = BAR_RIGHT - BAR.x / 2.0 - 6.0
+	swing_button.offset_right = BAR_RIGHT + BAR.x / 2.0 + 6.0
+	swing_button.offset_bottom = -BAR_FOOT
+	swing_button.offset_top = -BAR_FOOT - BAR.y * (1.0 + Play.UNDER)
+	swing_button.set_meta("see_through", true)      # you can still aim at the ground behind it
 	for style: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		swing_button.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 	swing_button.pressed.connect(play.press)
@@ -73,6 +80,8 @@ func setup(play_: Play) -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.offset_top = -64
+	_hint.offset_bottom = -28
 	add_child(_hint)
 	_big = Ui.title("", 104)
 	_small = Ui.label("", 32, Ui.PAPER)
@@ -193,20 +202,10 @@ func refresh() -> void:
 	overview_button.disabled = not aiming
 	match play.phase:
 		Play.INTRO: _hint.text = "Click to skip"
-		Play.POWER: _hint.text = "Click for power"
-		Play.ACCURACY: _hint.text = "Click in the gold"
+		Play.POWER: _hint.text = "Click at the marker"
+		Play.ACCURACY: _hint.text = "Click at the line"
 		Play.WATCH: _hint.text = "Hold the button to hurry"
 		_: _hint.text = ""
-	# Beside the bars while they're up, so it never sits on the ball.
-	var beside := play.phase in [Play.POWER, Play.ACCURACY]
-	_hint.grow_horizontal = Control.GROW_DIRECTION_END if beside else Control.GROW_DIRECTION_BOTH
-	_hint.offset_left = 236.0 if beside else 0.0
-	_hint.offset_right = _hint.offset_left
-	_hint.offset_top = -178.0 if beside else -64.0
-	_hint.offset_bottom = _hint.offset_top + 36.0
-	if play.phase == Play.AIM:
-		_hint.offset_top = -170.0
-		_hint.offset_bottom = -134.0
 	swing_button.visible = play.phase in [Play.AIM, Play.POWER, Play.ACCURACY]
 	_wind.queue_redraw()
 
@@ -307,43 +306,59 @@ func _draw_wind() -> void:
 	_text(_wind, Vector2(100, 39), words[clampi(int(force.length() / 0.9), 0, 2)], 23, Ui.PAPER)
 
 
+## One bar for the whole swing: it climbs to the marker for power, then falls to the line
+## at its foot for accuracy.
 func _draw_bar() -> void:
 	_wind.queue_redraw()
-	if not play.phase in [Play.AIM, Play.POWER, Play.ACCURACY, Play.DOWNSWING]:
+	if play.phase != Play.WATCH:
+		_shown_at = Time.get_ticks_msec()
+	var since := (Time.get_ticks_msec() - _shown_at) / 1000.0
+	if not play.phase in [Play.AIM, Play.POWER, Play.ACCURACY, Play.DOWNSWING, Play.WATCH] or since > LINGER:
 		return
-	var view := _bar.size
-	var at := Vector2((view.x - BAR.x) / 2.0, view.y - 108.0)
+	_bar.modulate.a = clampf((LINGER - since) * 4.0, 0.0, 1.0)
+	var putting := play.club == Defs.PUTTER
 	var live := play.phase != Play.AIM
 	var dim := 1.0 if live else 0.72
-	_bar.draw_style_box(Ui.box(Color(0.03, 0.1, 0.13, 0.85 * dim), 17, 0, Color(1, 1, 1, 0.3 * dim)), Rect2(at - Vector2(5, 5), BAR + Vector2(10, 10)))
-	var reach := Swing.reach(play.view.course, play.club, play.lie)
+	var left := _bar.size.x / 2.0 + BAR_RIGHT - BAR.x / 2.0
+	var end := _bar.size.y - BAR_FOOT
+	var line := end - BAR.y * Play.UNDER          # power 0, and where accuracy is judged
+	var top := line - BAR.y
+	var foot := line if putting else end          # a putt has no accuracy to judge
+	_bar.draw_style_box(Ui.box(Color(0.03, 0.1, 0.13, 0.85 * dim), 14, 0, Color(1, 1, 1, 0.3 * dim)), Rect2(left - 5, top - 5, BAR.x + 10, foot - top + 10))
+
+	# What's in it: up to the power, then back down.
 	if live:
-		var fill := maxf(BAR.y, BAR.x * play.meter)
-		var c := Color(0.35, 0.85, 0.4).lerp(Color(1.0, 0.8, 0.2), clampf(play.meter * 2.0 - 0.6, 0.0, 1.0)).lerp(Color(1.0, 0.35, 0.2), clampf(play.meter * 3.0 - 2.0, 0.0, 1.0))
-		_bar.draw_style_box(Ui.box(c, 14, 0, Color(1, 1, 1, 0)), Rect2(at, Vector2(fill, BAR.y)))
+		var level := play.mark if play.phase != Play.POWER and not putting else play.meter
+		if level > 0.0:
+			var c := Color(0.35, 0.85, 0.4).lerp(Color(1.0, 0.8, 0.2), clampf(play.meter * 2.0 - 0.6, 0.0, 1.0)).lerp(Color(1.0, 0.35, 0.2), clampf(play.meter * 3.0 - 2.0, 0.0, 1.0))
+			if play.phase != Play.POWER and not putting:
+				c = Color(0.3, 0.68, 0.95)         # falling: nothing like the gold it's falling to
+			_bar.draw_rect(Rect2(left, line - BAR.y * level, BAR.x, BAR.y * level), c)
+
+	var reach := Swing.reach(play.view.course, play.club, play.lie)
 	for i in range(1, 5):
-		var x := at.x + BAR.x * i / 4.0
+		var y := line - BAR.y * i / 4.0
 		if i < 4:
-			_bar.draw_line(Vector2(x, at.y + 3), Vector2(x, at.y + BAR.y - 3), Color(1, 1, 1, 0.35 * dim), 2.0)
-		_text(_bar, Vector2(x - (12 if i == 4 else 0), at.y + BAR.y + 30), "%d m" % roundi(reach * i / 4.0), 19, Color(Ui.SOFT, dim))
+			_bar.draw_line(Vector2(left + 4, y), Vector2(left + BAR.x - 4, y), Color(1, 1, 1, 0.35 * dim), 2.0)
+		_text(_bar, Vector2(left + BAR.x + 14, y + 7), "%d m" % roundi(reach * i / 4.0), 19, Color(Ui.SOFT, dim), false)
+
+	# The line, with the gold either side of it that counts as dead straight.
+	if not putting:
+		var gold := BAR.y * Defs.PERFECT * Play.SPAN
+		_bar.draw_rect(Rect2(left, line - gold, BAR.x, gold * 2.0), Color(Ui.GOLD, dim))
+		_bar.draw_rect(Rect2(left - 12, line - 2, BAR.x + 24, 4), Color(Ui.PAPER, dim))
+
 	# The power that lands on the marker.
 	if not play.too_far():
-		var x := at.x + BAR.x * play.needed
-		_bar.draw_rect(Rect2(x - 2.5, at.y - 5, 5, BAR.y + 10), Ui.PAPER)
-		_bar.draw_colored_polygon(PackedVector2Array([Vector2(x - 11, at.y - 21), Vector2(x + 11, at.y - 21), Vector2(x, at.y - 6)]), Ui.PAPER)
-	if play.phase == Play.POWER or (play.phase == Play.DOWNSWING and play.club == Defs.PUTTER):
-		var x := at.x + BAR.x * play.meter
-		_bar.draw_rect(Rect2(x - 3, at.y - 9, 6, BAR.y + 18), Ui.GOLD)
-	elif live:
-		_draw_accuracy(Vector2(view.x / 2.0, at.y - 52.0))
+		var y := line - BAR.y * play.needed
+		_bar.draw_rect(Rect2(left - 5, y - 2.5, BAR.x + 10, 5), Ui.PAPER)
+		_bar.draw_colored_polygon(PackedVector2Array([Vector2(left - 24, y - 12), Vector2(left - 24, y + 12), Vector2(left - 7, y)]), Ui.PAPER)
 
-
-func _draw_accuracy(mid: Vector2) -> void:
-	var half := 210.0
-	_bar.draw_style_box(Ui.box(Color(0.03, 0.1, 0.13, 0.9), 14, 0, Color(1, 1, 1, 0.3)), Rect2(mid.x - half - 6, mid.y - 15, half * 2 + 12, 30))
-	var ok := half * 0.32
-	_bar.draw_style_box(Ui.box(Color(0.3, 0.75, 0.35, 0.75), 8, 0, Color(1, 1, 1, 0)), Rect2(mid.x - ok, mid.y - 10, ok * 2, 20))
-	var best := half * Defs.PERFECT
-	_bar.draw_rect(Rect2(mid.x - best, mid.y - 12, best * 2, 24), Ui.GOLD)
-	var x := mid.x + half * play.needle
-	_bar.draw_rect(Rect2(x - 3, mid.y - 21, 6, 42), Ui.PAPER)
+	# The moving end, and the power you set once you've set it.
+	if live:
+		var at := line - BAR.y * play.meter
+		if play.phase != Play.POWER and not putting:
+			_bar.draw_rect(Rect2(left, at - 2, BAR.x, 4), Color(1.0, 0.55, 0.25))
+			at = line - BAR.y * play.mark
+		_bar.draw_rect(Rect2(left - 9, at - 4, BAR.x + 18, 8), Color(0.03, 0.1, 0.13))
+		_bar.draw_rect(Rect2(left - 8, at - 3, BAR.x + 16, 6), Ui.PAPER)

@@ -98,9 +98,16 @@ func run(t) -> void:
 	main._resume()
 	t.check(not play.paused and not main.menus.is_open(), "carrying on carries on")
 
+	# The bar climbs, then falls from the power that was set to the line at its foot.
+	t.check(await _until(t, func() -> bool: return play.meter > 0.3), "the bar climbs")
 	play.press()
-	t.check(play.phase == Play.ACCURACY, "the second click sets the power")
+	var set_ := play.power
+	t.check(play.phase == Play.ACCURACY and is_equal_approx(play.mark, set_) and play.needle < 0.0, "the second click sets the power, and the bar starts down from there")
+	t.check(await _until(t, func() -> bool: return play.mark < set_ * 0.5), "the bar falls")
+	t.check(is_equal_approx(play.meter, set_), "without changing the power")
+	t.check(await _until(t, func() -> bool: return play.needle >= -Defs.PERFECT), "until it meets the line")
 	play.press()
+	t.check(absf(play.miss) <= Defs.PERFECT, "a click there is dead straight")
 	t.check(await _until(t, func() -> bool: return play.phase == Play.WATCH), "the third hits the ball")
 	t.check(play.round_.strokes == 1, "for one stroke")
 	play.press()
@@ -119,6 +126,15 @@ func run(t) -> void:
 	settings.text_scale = scale_was
 	settings.changed.emit()
 	t.check(await _until(t, func() -> bool: return play.phase in [Play.AIM, Play.SHOW_PENALTY, Play.OVER]), "until it stops")
+
+	# Never clicking at all is the worst late click; a tiny shot still leaves time to get ready.
+	t.check(await _until(t, func() -> bool: return play.phase == Play.AIM), "ready to swing again")
+	play.take_club(Defs.WEDGE)
+	play.press()
+	play.set_power(0.05)
+	var began := Time.get_ticks_msec()
+	t.check(await _until(t, func() -> bool: return play.needle >= 0.0) and Time.get_ticks_msec() - began > 400, "a short shot's bar doesn't rush")
+	t.check(await _until(t, func() -> bool: return play.phase == Play.WATCH) and is_equal_approx(play.miss, 1.0), "missing the line altogether is as late as it gets")
 
 	# Hole out with a putt, and pause while the cheering is still going on.
 	t.check(await _until(t, func() -> bool: return play.phase == Play.AIM), "ready for the next shot")

@@ -24,7 +24,10 @@ const Toys := preload("res://sim/toys.gd")
 enum { IDLE, INTRO, AIM, POWER, ACCURACY, DOWNSWING, WATCH, SHOW_PENALTY, OVER }
 
 const POWER_TIME := 1.25         # seconds from nothing to full
-const ACCURACY_TIME := 1.15      # seconds from early to late
+const FALL_TIME := 1.1           # seconds back down from full to the line
+const FALL_LEAST := 0.6          # a short shot falls slower, so there's always time to get ready
+const UNDER := 0.2               # how far below the line the bar goes on, as a share of full power
+const SPAN := 0.5                # this far from the line is the worst miss there is
 const DOWN_TIME := 0.11
 const CLUB_LONG := 5.4
 const WHITE := Color(1, 1, 1)
@@ -47,7 +50,8 @@ var lie := 0
 var needed := 0.0                # the power that lands on the marker
 var meter := 0.0                 # the power needle, 0..1
 var power := 0.0
-var needle := -1.0               # the accuracy needle, -1..1
+var mark := 0.0                  # the falling end of the bar: full 1, the line 0, the end -UNDER
+var needle := -1.0               # what a click would score now: -1 early, 0 on the line, 1 late
 var miss := 0.0
 var hurry := false               # the mouse is held down while the ball is away
 
@@ -127,9 +131,8 @@ func _process(delta: float) -> void:
 			if _meter_time >= 2.0:
 				cancel_swing()
 		ACCURACY:
-			_meter_time += delta / ACCURACY_TIME
-			needle = -1.0 + _meter_time * 2.0
-			if needle >= 1.0:
+			_set_mark(mark - delta * power / maxf(FALL_LEAST, FALL_TIME * power))
+			if mark <= -UNDER:
 				_set_accuracy(1.0)
 		DOWNSWING:
 			_meter_time += delta / DOWN_TIME
@@ -214,7 +217,7 @@ func begin_aim() -> void:
 	overview = false
 	hurry = false
 	meter = 0.0
-	needle = -1.0
+	_set_mark(0.0)
 	var ahead := _look_target()
 	rig.start_aim(ball.pos, ahead, lie == Defs.GREEN)
 	target = ahead
@@ -246,7 +249,8 @@ func _follow_mouse() -> void:
 		return
 	if mouse != _last_mouse or overview:
 		_last_mouse = mouse
-		if get_viewport().gui_get_hovered_control() == null:
+		var over := get_viewport().gui_get_hovered_control()
+		if over == null or over.has_meta("see_through"):
 			point_at(mouse)
 
 
@@ -373,13 +377,17 @@ func set_power(p: float) -> void:
 		miss = 0.0
 		_set_phase(DOWNSWING)
 	else:
-		needle = -1.0
+		_set_mark(power)
 		_set_phase(ACCURACY)
+
+
+func _set_mark(m: float) -> void:
+	mark = m
+	needle = clampf(-mark / SPAN, -1.0, 1.0)
 
 
 func _set_accuracy(m: float) -> void:
 	miss = clampf(m, -1.0, 1.0)
-	needle = miss
 	_meter_time = 0.0
 	_set_phase(DOWNSWING)
 
@@ -550,8 +558,9 @@ func _pose_club(delta: float) -> void:
 	var full := deg_to_rad(38.0 if club == Defs.PUTTER else 125.0)
 	var angle := 0.0
 	match phase:
-		POWER, ACCURACY: angle = -full * meter
-		DOWNSWING: angle = lerpf(-full * power, 0.1, _meter_time * _meter_time)
+		POWER: angle = -full * meter
+		ACCURACY: angle = -full * maxf(mark, 0.0)      # it meets the ball as the bar meets the line
+		DOWNSWING: angle = lerpf(-full * (power if club == Defs.PUTTER else maxf(mark, 0.0)), 0.1, _meter_time * _meter_time)
 		WATCH:
 			angle = lerpf(_swung, full * power * 0.8, minf(1.0, delta * 9.0))
 			if angle > full * power * 0.72:

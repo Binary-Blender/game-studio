@@ -31,6 +31,8 @@ func run(main_: Node) -> void:
 	if args.has("picture"):
 		Settings.path = "user://demo/settings.cfg"
 		Settings.picture = int(args.picture)
+		if args.has("screen"):
+			Settings.fullscreen = args.screen == "full"
 		Settings.apply()
 	if args.has("demo-shots"):
 		await _pictures(args["demo-shots"])
@@ -100,6 +102,9 @@ func _bench(seconds: float) -> void:
 	await _wait(3.0)
 	if args.has("shots"):
 		_film(args.shots, seconds)
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var gpu := 0.0
 	var times := PackedFloat32Array()
 	var last := Time.get_ticks_usec()
 	var end := last + int(seconds * 1e6)
@@ -108,6 +113,7 @@ func _bench(seconds: float) -> void:
 		var now := Time.get_ticks_usec()
 		if not _thought:
 			times.append((now - last) / 1000.0)
+			gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
 		_thought = false
 		last = now
 	times.sort()
@@ -120,6 +126,7 @@ func _bench(seconds: float) -> void:
 	print("BENCH %s picture %d %s: %d frames, average %.2f ms (%.1f fps), 95%% under %.2f ms, worst %.1f ms, over 20 ms: %d (%.1f%%)" % [
 		main.course.id, Settings.picture, get_window().size, times.size(), total / times.size(), 1000.0 * times.size() / total,
 		times[int(times.size() * 0.95)], times[times.size() - 1], over, 100.0 * over / times.size()])
+	print("BENCH graphics chip %.1f ms a frame" % (gpu / times.size()))
 	print("BENCH draw calls %d, primitives %d, video memory %.0f MB" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	Audio.quit_game()
 
@@ -191,6 +198,12 @@ func _screens(folder: String) -> void:
 	main.play.set_power(0.7)
 	await _wait(0.4)
 	await _snap(folder, "accuracy")
+	var cup: Vector3 = main.round_.ball.cup
+	main.round_.ball.place(main.course.on_ground(cup.x + 9.0, cup.z + 4.0))
+	main.play.begin_aim()
+	main.play.aim_at(cup)
+	await _wait(1.8)
+	await _snap(folder, "putt")
 	main.round_.card = [2]
 	main.menus.show_card(main.round_, true, false)
 	main.hud.visible = false

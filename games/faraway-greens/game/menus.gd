@@ -247,7 +247,7 @@ func show_help(back: Callable) -> void:
 	v.add_child(Ui.title("How to play", 46))
 	for line: Array in [
 		["Aim", "Point at the ground where you want the ball to land. The game picks a club to suit."],
-		["Swing", "Click to start. Click again when the bar reaches the white marker. Click a third time in the gold for a straight shot."],
+		["Swing", "Click and the bar climbs: click again at the white marker for power. Then it falls: click as it meets the line at the bottom for a straight shot."],
 		["Putt", "On the green it's two clicks, no accuracy. The drifting dots show which way the ground falls."],
 		["Judge it", "The arc allows for hills but not for wind, and the ball rolls on after it lands."],
 		["Look round", "Drag with the right mouse button, or use the arrows. Overview shows the whole hole."],

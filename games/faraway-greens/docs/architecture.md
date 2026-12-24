@@ -70,7 +70,7 @@ After `--`. None of them touch the player's records or settings.
 | `--demo-shots=<folder>` | Pictures of every hole (or the ones named), then quit. |
 | `--demo-screens=<folder>` | Pictures of every menu, then quit; `--large-text` for large text. |
 | `--bench=<seconds>` | The bot plays; print frame times. `--shots=<folder>` films it. |
-| `--picture=<0..2>` | Fast, Balanced or Best. |
+| `--picture=<0..2>` | Fast, Balanced or Best; with it, `--screen=full` or `--screen=window`. |
 
 ## Tests
 | File | What it proves |

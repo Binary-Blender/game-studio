@@ -3,6 +3,14 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.1.2
+
+- The swing is now one upright bar beside the ball. It climbs: click at the white marker
+  for power. Then it falls: click as it meets the line at the bottom for a straight shot.
+  The club comes down with it.
+- The bar stays up for a moment after the hit, so you can see where you clicked.
+- The bottom of the picture is clear, and you can aim at the ground behind the bar.
+
 ## 0.1.1
 
 - The game's own lettering is back. The installed 0.1.0 fell back to a plain Windows font,
