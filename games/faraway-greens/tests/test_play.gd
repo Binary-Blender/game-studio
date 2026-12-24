@@ -92,6 +92,16 @@ func run(t) -> void:
 				t.check(absf(head.dot(away)) < 0.45 and head.dot(ahead) < (0.25 if moment == 2.0 else 0.0) and head.dot(ahead) > -1.0 and absf(head.y) < 0.6, "%s: the head is at the ball (%.2f along, %.2f across, %.2f up)" % [which, head.dot(ahead), head.dot(away), head.y])
 	golfer.take(play.club)
 
+	# In a bunker the feet are on the sand, not in it.
+	var pit: Array = play.view.course.spec.holes[0].sand[0]
+	for turn in 8:
+		var spot := Vector3(pit[0], 0, pit[1]) + Vector3(float(pit[2]) * 0.5, 0, 0).rotated(Vector3.UP, turn * TAU / 8.0)
+		spot.y = play.view.course.height(spot.x, spot.z) + Defs.BALL_R
+		golfer.stand(spot, ahead, play._footing(spot))
+		var feet: Vector3 = golfer.global_transform * Vector3(0, 0, -golfer.REACH / golfer.TALL)
+		var off: float = feet.y - play.view.course.height(feet.x, feet.z)
+		t.check(absf(off) < 0.25, "side %d of the bunker: feet on the ground (%.2f m off)" % [turn, off])
+
 	# Aiming picks clubs, and a chosen club stays.
 	var ball := play.round_.ball.pos
 	play.aim_at(ball + ahead * 30.0)

@@ -9,13 +9,14 @@ const Defs := preload("res://sim/defs.gd")
 const Look := preload("res://game/look.gd")
 
 const TALL := 4.1                 # the course is oversized: so is whoever plays it
+const REACH := 3.3               # from the ball to between the feet
 const FRAMES := 61                # in each style: drive, iron, putt
 const STEP := 20.0                # frames from one moment to the next
 const CLUBS := ["driver", "iron", "wedge", "putter"]
 const CLOTHES := {
 	"skin": {"albedo_map": "golfer_skin", "tint": Color(0.93, 0.84, 0.78), "rough": 0.62, "shine": 0.3, "skin": 1.0},
-	"shirt": {"tint": Color(0.11, 0.42, 0.45), "creases": 0.25, "crease_scale": 1.3, "rough": 0.85, "sheen": 0.25},
-	"trousers": {"tint": Color(0.13, 0.16, 0.21), "creases": 0.22, "crease_scale": 1.2, "rough": 0.9, "sheen": 0.12},
+	"shirt": {"tint": Color(0.11, 0.42, 0.45), "creases": 0.25, "crease_scale": 1.3, "rough": 0.92, "shine": 0.1, "sheen": 0.2},
+	"trousers": {"tint": Color(0.13, 0.16, 0.21), "creases": 0.22, "crease_scale": 1.2, "rough": 0.95, "shine": 0.06, "sheen": 0.1},
 	"belt": {"tint": Color(0.84, 0.84, 0.82), "rough": 0.45, "shine": 0.5},
 	"shoes": {"albedo_map": "golfer_shoes", "tint": Color(1.0, 1.0, 1.0), "rough": 0.5},
 	"cap": {"tint": Color(0.86, 0.87, 0.88), "creases": 0.15, "crease_scale": 6.0, "rough": 0.85, "sheen": 0.1},

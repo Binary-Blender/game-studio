@@ -562,6 +562,20 @@ func _draw_ball(at: Vector3, delta: float) -> void:
 		_ball.position.y -= Defs.BALL_R * (1.0 - BALL_SIZE)
 
 
+## Which way is up for the golfer: the slope from their own feet to the ball, not the one under
+## the ball, or they'd sink into the side of a bunker.
+func _footing(ball: Vector3) -> Vector3:
+	var dir := aim_dir()
+	var side := dir.cross(Vector3.UP)
+	var feet := ball - side * Golfer.REACH
+	var a := feet + dir * 0.9
+	var b := feet - dir * 0.9
+	var ahead := view.course.height(a.x, a.z)
+	var behind := view.course.height(b.x, b.z)
+	var across := (ball.y - Defs.BALL_R - (ahead + behind) * 0.5) / Golfer.REACH
+	return Vector3.UP - dir * (ahead - behind) / 1.8 - side * across
+
+
 func _pose_golfer(delta: float) -> void:
 	golfer.visible = not overview and phase not in [IDLE, OVER]
 	if not golfer.visible:
@@ -571,12 +585,12 @@ func _pose_golfer(delta: float) -> void:
 		INTRO, AIM:
 			golfer.take(club)
 			var ball := round_.ball.pos
-			golfer.stand(ball, aim_dir(), view.course.normal(ball.x, ball.z))
+			golfer.stand(ball, aim_dir(), _footing(ball))
 			golfer.idle(delta)
 			if phase == AIM and golfer.covers(rig.camera, get_viewport().get_mouse_position()):
 				clear = 0.3
 		POWER:
-			golfer.stand(round_.ball.pos, aim_dir(), view.course.normal(round_.ball.pos.x, round_.ball.pos.z))
+			golfer.stand(round_.ball.pos, aim_dir(), _footing(round_.ball.pos))
 			golfer.to(move_toward(golfer.at, meter, delta * 6.0))
 		ACCURACY:
 			# A held breath at the top, then down so the club meets the ball as the bar meets the line.
