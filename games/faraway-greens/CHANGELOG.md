@@ -3,6 +3,12 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.3
+
+- The golfer looks at the ball. The head used to fold right down onto the chest, hiding the face
+  and the peak of the cap.
+- Both hands close round the club, with the thumbs along the grip, and the hair is less shiny.
+
 ## 0.2.2
 
 - Fairways and rough give way under a hard landing, as greens already did. A long drive now

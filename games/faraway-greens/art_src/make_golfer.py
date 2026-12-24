@@ -209,7 +209,7 @@ def tidy(rig, parts):
     tuck(parts)
     drop(parts["shoes"], lambda v, g: v.co.z > 0.12)       # their tongues poke through the trousers
     less = parts["cap"].modifiers.new("less", "DECIMATE")
-    less.ratio = 0.35
+    less.ratio = 0.8
     bpy.context.view_layer.objects.active = parts["cap"]
     bpy.ops.object.modifier_move_to_index(modifier="less", index=0)
     bpy.ops.object.modifier_apply(modifier="less")
@@ -356,7 +356,6 @@ class Poser:
         theta, cock, hips, chest, lean, tilt, shift, arm, gaze, heel = table(PUTT if style == "putt" else FULL, u)
         h, d = self.head, {"Root": Matrix.Identity(4)}
         crouch = 0.045 if style != "putt" else 0.03
-        ball = Vector((st["ball"], 0, 0))                          # moved to the origin at the end
 
         def trunk(lean_, tilt_, hips_, chest_, shift_, rise):
             out = {}
@@ -378,6 +377,8 @@ class Poser:
         butt0 = Vector((st["ball"] - 0.02, 0, st["long"] * math.sin(lie) + 0.004))
         butt0.y = c0.y - (0.10 if style == "putt" else 0.2)
         grip0 = butt0 + shaft0 * 0.09
+        # Out in front, under the middle of the club's face; moved to the origin at the end.
+        ball = Vector((st["ball"], butt0.y - math.cos(lie) * st["long"] - 0.045 * math.sin(lie), 0))
         plane = math.radians(st["plane"])
         axis = Vector((1, 0, 0)).cross(Vector((0, -math.cos(plane), -math.sin(plane)))).normalized()
         if (Matrix.Rotation(0.1, 3, axis) @ shaft0).x > 0:
@@ -414,7 +415,7 @@ class Poser:
             for s, along, palm in (("l", -0.035, -face), ("r", 0.05, face)):
                 palm = (palm + q * (0.25 if s == "l" else -0.1)).normalized()
                 palm = (palm - f * palm.dot(f)).normalized()
-                at = grip_ + shaft * along - f * (self.hand[s][2] * 0.92) - palm * 0.022
+                at = grip_ + shaft * along - f * (self.hand[s][2] * 0.86) - palm * 0.024
                 out_[s] = (at, f, palm)
             return out_, q, face
         for _ in range(12):                                         # keep both arms long enough
@@ -439,12 +440,16 @@ class Poser:
             curl = f.cross(palm).normalized()
             for finger in ("index", "middle", "ring", "pinky", "thumb"):
                 parent = "hand_" + s
-                for k, a in ((1, 60), (2, 74), (3, 46)) if finger != "thumb" else ((1, 0), (2, 10), (3, 14)):
+                for k, a in ((1, 80), (2, 86), (3, 56)) if finger != "thumb" else ((1, 0), (2, 0), (3, 0)):
                     name = "%s_0%d_%s" % (finger, k, s)
                     r = Matrix.Rotation(math.radians(a), 3, curl) @ d[parent].to_3x3()
-                    if finger == "thumb" and k == 1:                # laid along the shaft
+                    if finger == "thumb" and k == 1:                # laid along the top of the grip
                         points = r @ (self.tail["thumb_03_" + s] - h[name])
-                        r = Quaternion().slerp(points.rotation_difference(shaft + palm * 0.12), 0.85).to_matrix() @ r
+                        root = d[parent] @ h[name]
+                        beside = grip + shaft * (root - grip).dot(shaft) + q * 0.024
+                        along = math.sqrt(max(0.0004, points.length_squared - (beside - root).length_squared))
+                        rest_on = beside + shaft * along        # just where its tip reaches
+                        r = points.rotation_difference(rest_on - root).to_matrix() @ r
                     d[name] = about(r, h[name], d[parent] @ h[name])
                     parent = name
         butt = grip - shaft * 0.09
@@ -482,9 +487,8 @@ class Poser:
             self.limb(d, ("thigh_" + s, "calf_" + s, "foot_" + s), hip, ankle, knee)
         d["club"] = Matrix.Translation(butt) @ (Matrix((face, -q, -shaft)).transposed()).to_4x4()
         # The ball to the origin.
-        base = Vector((st["ball"], butt0.y - math.cos(lie) * st["long"] - 0.045 * math.sin(lie), 0))
         for name in d:
-            d[name] = Matrix.Translation(-base) @ d[name]
+            d[name] = Matrix.Translation(-ball) @ d[name]
         return d
 
     def apply(self, d, frame_):
