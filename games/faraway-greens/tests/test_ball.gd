@@ -36,6 +36,7 @@ func _play(b: Ball, most := 60.0) -> Array:
 
 
 func run(t) -> void:
+	_first_light(t)
 	_plain(t)
 	_toys(t)
 
@@ -219,3 +220,26 @@ func _toys(t) -> void:
 		_play(b)
 		over += 1 if b.pos.z < 26.0 and b.state != Ball.WET else 0
 	t.check(over == 3, "a ball rolled at the boost strip clears the gap (%d of 3)" % over)
+
+
+## The owner's shot (2026-12-24): off Cloudpine's ledge, aimed 161 m out, it took one 70 m
+## bounce off the fairway into the lake. A drive onto a fairway stays in play.
+func _first_light(t) -> void:
+	var course: Course = Course.load_course("cloudpine")
+	var tee: Vector3 = course.tee(0)
+	var line: Vector3 = course.cup(0) - tee
+	for turn: float in [-6.0, -3.0, 0.0, 3.0]:
+		var dir := Vector3(line.x, 0, line.z).normalized().rotated(Vector3.UP, -deg_to_rad(turn))
+		var ball := Ball.new()
+		ball.setup(course, 0)
+		var spot: Vector3 = course.on_ground(tee.x + dir.x * 161.0, tee.z + dir.z * 161.0)
+		Swing.strike(ball, Defs.DRIVER, dir, Swing.power_for(course, Defs.DRIVER, ball.lie(), ball.pos, spot), 0.0)
+		var top := 0.0
+		var landed := false
+		while not ball.is_done():
+			ball.step()
+			if landed:
+				top = maxf(top, ball.pos.y - course.height(ball.pos.x, ball.pos.z) - Defs.BALL_R)
+			landed = landed or ball.events.any(func(e: Array) -> bool: return e[0] == "land")
+		t.check(ball.state in [Ball.RESTING, Ball.HOLED], "First Light, 161 m, %+.0f degrees: it stays dry" % turn)
+		t.check(top > 0.3 and top < 1.6, "and hops like a ball on turf (%.1f m)" % top)

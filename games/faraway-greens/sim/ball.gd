@@ -155,11 +155,13 @@ func _touch(up: Vector3, ground: int, dt: float) -> void:
 	if _hopping:
 		var bounce := float(g.bounce)
 		var keep := float(g.keep)
+		var bite := Defs.BITE
 		if g.has("soft"):
 			var hard := clampf((-into - Defs.HARD_FROM) / (Defs.HARD_AT - Defs.HARD_FROM), 0.0, 1.0)
 			bounce = lerpf(bounce, g.soft[0], hard)
 			keep = lerpf(keep, g.soft[1], hard)
-		vel = along * lerpf(1.0, keep * grip, clampf(-into / 8.0, 0.0, 1.0)) - up * into * bounce
+			bite = Defs.TURF_BITE
+		vel = along * lerpf(1.0, keep * grip, clampf(-into / bite, 0.0, 1.0)) - up * into * bounce
 		events.append(["land", pos, -into, ground])
 		curve = Vector3.ZERO
 		return

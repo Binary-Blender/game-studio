@@ -210,6 +210,24 @@ func _look_target() -> Vector3:
 	return best
 
 
+## The ground a player may want to aim at from here: along the line to where the camera
+## looks and the line to the cup, from a short shot to a full one.
+func spots_to_see(from: Vector3, ahead: Vector3) -> PackedVector3Array:
+	var course := view.course
+	var most := Swing.reach(course, Defs.DRIVER, course.ground(from.x, from.z)) * 1.15
+	var out := PackedVector3Array()
+	for to: Vector3 in [ahead, round_.ball.cup]:
+		var flat := Vector3(to.x - from.x, 0, to.z - from.z)
+		if flat.normalized().dot(Vector3(ahead.x - from.x, 0, ahead.z - from.z).normalized()) < 0.9:
+			continue     # round a corner: it's off the screen anyway
+		var far := minf(flat.length(), most)
+		for i in range(4, 11):
+			var p := from + flat.normalized() * far * i / 10.0
+			if not course.is_wet(p.x, p.z) and course.distance_to_play(p.x, p.z, round_.hole) < 12.0:
+				out.append(course.on_ground(p.x, p.z))
+	return out
+
+
 func begin_aim() -> void:
 	var ball := round_.ball
 	_before = ball.pos
@@ -220,7 +238,7 @@ func begin_aim() -> void:
 	meter = 0.0
 	_set_mark(0.0)
 	var ahead := _look_target()
-	rig.start_aim(ball.pos, ahead, lie == Defs.GREEN)
+	rig.start_aim(ball.pos, ahead, lie == Defs.GREEN, spots_to_see(ball.pos, ahead))
 	target = ahead
 	_last_mouse = Vector2(-1, -1)
 	_choose_club()

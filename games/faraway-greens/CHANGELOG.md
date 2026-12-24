@@ -3,6 +3,13 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.2
+
+- Fairways and rough give way under a hard landing, as greens already did. A long drive now
+  hops about a metre and runs on, instead of leaping 70 m over the green and into the water.
+- The view rises when a hill hides the ground ahead, so you can always point at the fairway
+  and the green. From First Light's ledge, none of it was in sight.
+
 ## 0.2.1
 
 - Greens feel like grass. A high shot lands with a thud, takes a short hop and checks, instead

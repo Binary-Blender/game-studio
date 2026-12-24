@@ -14,15 +14,18 @@ enum { ROUGH, FAIRWAY, GREEN, SAND, STONE }
 ## soft: turf that gives way: what bounce and keep fall to when the ball comes in hard
 ## (HARD_FROM to HARD_AT, m/s straight down), so a high shot thuds and checks instead of skipping.
 const GROUND := {
-	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.2, "keep": 0.48, "lie": 0.85},
-	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.36, "keep": 0.66, "lie": 1.0},
-	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.32, "keep": 0.6, "lie": 1.0, "soft": [0.15, 0.42]},
+	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.2, "keep": 0.48, "lie": 0.85, "soft": [0.09, 0.28]},
+	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.32, "keep": 0.6, "lie": 1.0, "soft": [0.13, 0.38]},
+	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.32, "keep": 0.6, "lie": 1.0, "soft": [0.13, 0.36]},
 	SAND: {"name": "Sand", "roll": 11.0, "bounce": 0.04, "keep": 0.28, "lie": 0.65},
 	STONE: {"name": "Stone", "roll": 2.0, "bounce": 0.55, "keep": 0.85, "lie": 0.9},
 }
 
 const HARD_FROM := 3.0
 const HARD_AT := 17.0
+## Coming down at this speed or faster, a landing takes its full share of the forward speed.
+const BITE := 8.0
+const TURF_BITE := 3.5
 
 ## carry: how far it flies in still air at full power, before the course's own multiplier.
 ## A putter's carry is its longest roll on a green. loft: degrees.

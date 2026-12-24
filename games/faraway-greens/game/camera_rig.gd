@@ -8,6 +8,9 @@ const Course := preload("res://sim/course.gd")
 enum { STILL, INTRO, AIM, OVERVIEW, WATCH, ORBIT, TOUR }
 
 const INTRO_SPEED := 52.0
+## [pitch, distance] to try when aiming, lowest first.
+const VIEWS := [Vector2(0.36, 11), Vector2(0.45, 12), Vector2(0.55, 13), Vector2(0.65, 15),
+	Vector2(0.75, 17), Vector2(0.85, 19), Vector2(0.95, 22), Vector2(1.05, 26)]
 
 var course: Course
 var camera: Camera3D
@@ -56,7 +59,7 @@ func zoom(by: float) -> void:
 	away = clampf(away * by, 6.0, 26.0)
 
 
-func start_aim(ball: Vector3, towards: Vector3, putting: bool) -> void:
+func start_aim(ball: Vector3, towards: Vector3, putting: bool, spots := PackedVector3Array()) -> void:
 	mode = AIM
 	_ball = ball
 	_putting = putting
@@ -64,6 +67,36 @@ func start_aim(ball: Vector3, towards: Vector3, putting: bool) -> void:
 	away = 9.0 if putting else 11.0
 	_settle = 0.0
 	face(ball, towards)
+	if not putting:
+		_rise_to_see(spots)
+
+
+## Aiming means pointing at the ground, so ground hidden by the brow of a hill can't be
+## aimed at. Rises, and backs off, only as far as it takes to see every spot (or most).
+func _rise_to_see(spots: PackedVector3Array) -> void:
+	var fewest := spots.size() + 1
+	for view: Vector2 in VIEWS:
+		var hidden := hidden_from(_aim_pos_at(_ball, view.x, view.y), spots)
+		if hidden < fewest:
+			fewest = hidden
+			pitch = view.x
+			away = view.y
+		if hidden == 0:
+			return
+
+
+## How many of these spots on the ground are behind a hill, seen from `eye`.
+func hidden_from(eye: Vector3, spots: PackedVector3Array) -> int:
+	var hidden := 0
+	for spot in spots:
+		var to := spot + Vector3(0, 0.3, 0)
+		var steps := int(eye.distance_to(to))
+		for i in range(1, steps - 1):
+			var p := eye.lerp(to, float(i) / steps)
+			if course.height(p.x, p.z) > p.y:
+				hidden += 1
+				break
+	return hidden
 
 
 func start_overview(ball: Vector3, to: Vector3) -> void:
@@ -154,8 +187,13 @@ func _process(delta: float) -> void:
 
 
 func _aim_pos(ball: Vector3) -> Vector3:
-	var back := Vector3(cos(yaw), 0, sin(yaw)) * -cos(pitch) + Vector3.UP * sin(pitch)
-	return ball + back * away + Vector3(0, 1.0, 0)
+	return _aim_pos_at(ball, pitch, away)
+
+
+func _aim_pos_at(ball: Vector3, tilt: float, back: float) -> Vector3:
+	var pos := ball + (Vector3(cos(yaw), 0, sin(yaw)) * -cos(tilt) + Vector3.UP * sin(tilt)) * back + Vector3(0, 1.0, 0)
+	pos.y = maxf(pos.y, maxf(course.height(pos.x, pos.z), course.water) + 2.0)
+	return pos
 
 
 func _pose(delta: float, now: bool) -> void:
