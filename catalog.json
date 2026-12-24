@@ -48,6 +48,21 @@
       "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/e9231b59b26a335be565c911cb2985938a6d774b/games/iron-east/cover.png"
     },
     {
+      "version": "1.2.0",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/rustline/v1.2.0/rustline-1.2.0-win64.zip",
+      "sha256": "e15fbab4c7863a7cd8c4b3ad1c721d67038c24fa0958ad316c3628b1d5ff42ac",
+      "size": 50250634,
+      "unpacked": 121685950,
+      "id": "rustline",
+      "title": "Rustline",
+      "tagline": "Command salvaged war machines across a ruined frontier.",
+      "description": "Turn-based tactics on a ruined frontier. Command a company of salvaged war machines against a rival warlord: move on an isometric battlefield where height and cover matter, see exactly what every attack will do before you make it, capture salvage yards for scrap and build new units at your factories. Lose your commander and the battle is lost. Played entirely with the mouse.",
+      "developer": "Binary Blender",
+      "exe": "Rustline.exe",
+      "accent": "#e0812f",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/db560607b618589885c4a1aa27f56953517e54c4/games/rustline/cover.png"
+    },
+    {
       "version": "0.1.1",
       "url": "https://github.com/Binary-Blender/game-studio/releases/download/scrapwing/v0.1.1/scrapwing-0.1.1-win64.zip",
       "sha256": "4eac95ebe8b38bb1fa72cc5e34ce995a6c057e233b7787015ae7f4a86aec66eb",
