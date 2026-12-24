@@ -166,6 +166,18 @@ func _pictures(folder: String) -> void:
 			play.toggle_overview()
 			await _wait(1.6)
 			await _snap(folder, "%s_%d_over" % [id, hole + 1])
+			play.toggle_overview()
+			# From the sand, from the wild grass beside the green, and from a long putt.
+			var cup: Vector3 = main.round_.ball.cup
+			var spots := {"rough": Vector2(cup.x - 26.0, cup.z - 20.0), "putt": Vector2(cup.x - 9.0, cup.z - 6.0)}
+			for s: Array in main.course.holes[hole].get("sand", []).slice(0, 1):
+				spots["sand"] = Vector2(s[0], s[1])
+			for spot: String in spots:
+				main.round_.ball.place(main.course.on_ground(spots[spot].x, spots[spot].y))
+				play.begin_aim()
+				play.aim_at(cup)
+				await _wait(1.8)
+				await _snap(folder, "%s_%d_%s" % [id, hole + 1, spot])
 	Audio.quit_game()
 
 

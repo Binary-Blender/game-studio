@@ -5,9 +5,19 @@ extends Node3D
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
 const Look := preload("res://game/look.gd")
+const Plants := preload("res://game/plants.gd")
 const Toys := preload("res://sim/toys.gd")
 
 const TILE := 64.0
+const FIELD := 54.0              # the standing grass covers a square this wide, ahead of the camera
+const CLUMPS := 11500
+## How the realistic trees are coloured: [one tree, another, bark, bars on the bark, sway].
+const TREES := {
+	"pine_a": [Color(1.05, 1.1, 0.9), Color(1.4, 1.36, 1.05), Color(0.31, 0.24, 0.19), false, 0.6],
+	"pine_b": [Color(1.1, 1.2, 0.92), Color(1.5, 1.44, 1.0), Color(0.33, 0.26, 0.2), false, 0.6],
+	"birch": [Color(0.72, 0.78, 0.4), Color(1.0, 0.8, 0.3), Color(0.8, 0.78, 0.73), true, 1.2],
+}
+const TREE_NEAR := 78.0         # past this, and for every shadow, the simpler tree
 const LODS := [[64, 0.0, 120.0], [32, 120.0, 260.0], [16, 260.0, 0.0]]   # quads, from, to
 ## kind: [seen from (m), casts a shadow, sway, leafiness, tint spread, glow]
 const KINDS := {
@@ -30,6 +40,7 @@ var flags: Array[Node3D] = []
 var _clouds: Array[MeshInstance3D] = []
 var _small: Array[GeometryInstance3D] = []   # grass and flowers, for the picture setting
 var _well_spin := 0.0
+var _grass: MultiMeshInstance3D
 
 
 func build(course_: Course) -> void:
@@ -99,7 +110,7 @@ func _sky() -> void:
 	environment.ssao_radius = 1.6
 	environment.ssao_intensity = 1.6
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = 1.12
+	environment.adjustment_saturation = theme.get("saturation", 1.12)
 	environment.adjustment_contrast = 1.04
 	if theme.fog_density > 0.0:
 		environment.fog_enabled = true
@@ -150,16 +161,25 @@ func _land() -> void:
 	var shared := {"noise_map": Look.noise(), "theme": theme.index, "water_level": course.water, "sdf_range": course.sdf_range, "snow_line": theme.snow_line, "trim": theme.trim, "trim_glow": theme.trim_glow}
 	for key: String in ["grass_low", "grass_high", "fairway_a", "fairway_b", "green_a", "green_b", "rock_a", "rock_b", "sand_a", "top_a"]:
 		shared[key] = theme[key]
-	var near := Look.shader("land", shared)
+	var real: bool = theme.get("real", false)
+	if real:
+		shared.erase("theme")
+		shared.erase("trim_glow")
+		shared["ground_colour"] = Look.ground(true)
+		shared["ground_shape"] = Look.ground(false)
+	var kind := "land_real" if real else "land"
+	var near := Look.shader(kind, shared)
 	near.set_shader_parameter("height_map", height)
 	near.set_shader_parameter("light_map", _texture("light", course.n, Image.FORMAT_RGBA8, true))
 	near.set_shader_parameter("edge_map", _texture("edges", course.n, Image.FORMAT_RGBA8, false))
-	var far := Look.shader("land", shared)
+	var far := Look.shader(kind, shared)
 	far.set_shader_parameter("height_map", far_height)
 	far.set_shader_parameter("light_map", _texture("far_light", far_n, Image.FORMAT_RGBA8, true))
 	far.set_shader_parameter("far_land", true)
 	far.set_shader_parameter("half_size", far_half)
 	far.set_shader_parameter("samples", float(far_n))
+	if real:
+		_standing_grass(near)
 	set_meta("height", height)
 	set_meta("far_height", far_height)
 	set_meta("far_n", far_n)
@@ -194,6 +214,30 @@ func _land() -> void:
 			var corner := Vector3(tx * far_tile - far_half, 0, tz * far_tile - far_half)
 			var m := _tile(fine, far, corner, AABB(Vector3(0, -60, 0), Vector3(far_tile, 760, far_tile)))
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Grass that stands up round the camera, matched to the land under it.
+func _standing_grass(land: ShaderMaterial) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Plants.mesh("clump")
+	mm.instance_count = CLUMPS
+	for i in CLUMPS:
+		var turn := Basis(Vector3.UP, rng.randf() * TAU)
+		mm.set_instance_transform(i, Transform3D(turn, Vector3(rng.randf() * FIELD, 0, rng.randf() * FIELD)))
+	_grass = MultiMeshInstance3D.new()
+	_grass.name = "Grass"
+	_grass.multimesh = mm
+	var m := Look.shader("grass", {"field": FIELD})
+	for key: String in ["height_map", "light_map", "edge_map", "noise_map", "sdf_range", "water_level", "snow_line", "grass_low", "grass_high", "rock_b"]:
+		m.set_shader_parameter(key, land.get_shader_parameter(key))
+	_grass.material_override = m
+	_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The shader moves every clump, so the box has to be wherever the camera could look.
+	_grass.custom_aabb = AABB(Vector3(-course.half, -100, -course.half), Vector3(course.half * 2, 600, course.half * 2))
+	add_child(_grass)
 
 
 func _tile(grid: Mesh, m: Material, at: Vector3, box: AABB) -> MeshInstance3D:
@@ -253,6 +297,9 @@ func _water() -> void:
 func _planting() -> void:
 	for kind: String in course.header.scatter:
 		var k: Array = KINDS[kind]
+		var real: bool = theme.get("real", false)
+		if real and kind == "tuft":
+			continue                   # the standing grass does this better
 		var data := course.section("scatter_" + kind).to_float32_array()
 		var m := Look.shader("nature", {"sway": k[2], "leaf": k[3], "tint_spread": k[4], "glow": k[5], "petals": kind == "flowers"})
 		if kind == "tuft":
@@ -262,10 +309,19 @@ func _planting() -> void:
 			m.set_shader_parameter("upright", 0.7)
 		if k[0] > 0.0:
 			m.set_shader_parameter("fade_from", k[0])
+		var shape: Mesh = Look.mesh(kind)
+		if real and TREES.has(kind):
+			var t: Array = TREES[kind]
+			shape = Plants.mesh(kind)
+			m = Look.shader("tree", {"leaves": Look.leaves(), "tint_a": t[0], "tint_b": t[1], "bark": t[2], "banded": t[3], "sway": t[4]})
+		elif real and kind.begins_with("rock"):
+			m = Look.shader("stone", {"ground_colour": Look.ground(true), "rock_a": theme.rock_a, "rock_b": theme.rock_b, "moss": theme.grass_low})
+		elif real and kind == "flowers":
+			m.set_shader_parameter("size", 0.6)
 		for group: Array in course.header.scatter[kind]:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = Look.mesh(kind)
+			mm.mesh = shape
 			mm.instance_count = int(group[2])
 			mm.buffer = data.slice(int(group[1]) * 12, (int(group[1]) + int(group[2])) * 12)
 			var node := MultiMeshInstance3D.new()
@@ -275,8 +331,25 @@ func _planting() -> void:
 			if k[0] > 0.0:
 				node.visibility_range_end = k[0] + 46.0      # measured to the tile's middle
 			add_child(node)
+			if real and TREES.has(kind):
+				_simpler_tree(node, Plants.mesh(kind + "_far"))
 			if kind in ["tuft", "flowers"]:
 				_small.append(node)
+
+
+## The same trees again with a quarter of the leaves: what you see far off, and what casts
+## the shadow close up.
+func _simpler_tree(near: MultiMeshInstance3D, shape: Mesh) -> void:
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near.visibility_range_end = TREE_NEAR
+	for shadow: bool in [false, true]:
+		var node := near.duplicate() as MultiMeshInstance3D
+		node.multimesh = near.multimesh.duplicate()
+		node.multimesh.mesh = shape
+		node.visibility_range_begin = 0.0 if shadow else TREE_NEAR
+		node.visibility_range_end = 0.0
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
 
 
 func _props() -> void:
@@ -537,3 +610,5 @@ func set_picture(level: int) -> void:
 	sun.directional_shadow_max_distance = [80.0, 130.0, 190.0][level]
 	for node in _small:
 		node.visible = level >= 1 or node.multimesh.mesh != Look.mesh("tuft")
+	if _grass != null:
+		_grass.multimesh.visible_instance_count = [CLUMPS / 3, CLUMPS, -1][level]

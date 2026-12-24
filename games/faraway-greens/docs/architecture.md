@@ -46,6 +46,9 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
   15 s a course. Heights, normals, baked shade, turf outlines, rails, plants and what's
   solid. After editing a course's json, bake it and commit both.
 - `data/noise.bin`: from `art_src/make_noise.py`; the one noise texture every shader shares.
+- `assets/textures/*.webp`: from `art_src/make_textures.py <folder>`: the photographed ground
+  as two stacks of five layers (colour, and shape), and the painted leaves. The folder holds
+  the ambientCG downloads named in [credits.md](credits.md), each unpacked in its own folder.
 - `assets/models/*.glb`: from `assets/blender/build_models.py` (add names to build only those).
 - `audio/sfx/*.wav`: from `audio/src/make_audio.py`.
 
@@ -54,6 +57,15 @@ An Iris Xe at 1920 x 1080 and the Balanced picture: 0.8 render scale (FSR), FXAA
 glow on the Moon only. What we learnt, in milliseconds a frame: MSAA costs 5, SSAO 2, glow
 2.5, and a `discard` in the land shader cost 3. The baked shade means the land casts no
 real-time shadows. `tests/probe.gd` measures each part.
+
+## The realistic look (a trial on Cloudpine)
+A theme in `look.gd` with `"real": true` gets `land_real.gdshader` (photographed layers over
+the same baked land), standing grass that follows the camera (`grass.gdshader`), trees made
+of leaf cards (`game/plants.gd`, `tree.gdshader`) and textured rocks. The other themes are
+untouched. The sim doesn't know: heights, lies and what the ball hits are the same.
+What kept it at 60 on the Iris Xe: a tree with a quarter of the leaves past 78 m and for
+every shadow, no lump texture past 52 m, and skipping a layer wherever another covers it.
+First Light in play at 1080p, Balanced: 12.2 ms on the graphics chip, 12.6 before the change.
 
 ## Saves
 `user://records.json`, version 1: `{"version", "aces", "courses": {id: {"best", "card",

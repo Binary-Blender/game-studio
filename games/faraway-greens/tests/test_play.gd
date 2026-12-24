@@ -3,6 +3,7 @@ extends RefCounted
 ## three clicks to swing, pause at awkward moments, and the card at the end of a hole.
 
 const Defs := preload("res://sim/defs.gd")
+const Plants := preload("res://game/plants.gd")
 const Look := preload("res://game/look.gd")
 const Play := preload("res://game/play.gd")
 
@@ -46,6 +47,16 @@ func run(t) -> void:
 	# Only imported fonts reach the exported game (0.1.0 went out without its own).
 	for f: Font in [Look.font(), Look.font(false), Look.title_font()]:
 		t.check(f != null and f.resource_path.begins_with("res://assets/fonts/"), "the game's fonts are loaded the way an exported game can")
+
+	# The realistic ground: five layers of each, and trees and grass to stand on it.
+	for colour: bool in [true, false]:
+		t.check(Look.ground(colour) != null and Look.ground(colour).get_layers() == 5, "the photographed ground has its five layers")
+	for kind: String in ["pine_a", "pine_b", "birch"]:
+		var full: Mesh = Plants.mesh(kind)
+		var far: Mesh = Plants.mesh(kind + "_far")
+		t.check(far.get_faces().size() * 3 < full.get_faces().size() * 2, "a far %s is much simpler" % kind)
+		t.check(absf(far.get_aabb().end.y - full.get_aabb().end.y) < 1.0, "and about as tall")
+	t.check(play.view.get_node_or_null("Grass") != null, "Cloudpine has standing grass")
 
 	# Aiming picks clubs, and a chosen club stays.
 	var ball := play.round_.ball.pos

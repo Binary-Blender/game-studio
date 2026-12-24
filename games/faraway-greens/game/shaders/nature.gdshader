@@ -9,6 +9,7 @@ uniform float tint_spread = 0.25;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform bool petals = false;
 uniform float glow = 0.0;
+uniform float size = 1.0;
 uniform float fade_from = 100000.0;   // small things shrink away with distance
 uniform float upright = 0.0;          // light grass like the ground it stands on
 
@@ -22,7 +23,7 @@ void vertex() {
 	vec3 push = (vec4(1.0, 0.0, 0.55, 0.0) * MODEL_MATRIX).xyz;
 	VERTEX += push * gust * COLOR.a * sway * 0.1;
 	float d = distance(at, CAMERA_POSITION_WORLD);
-	VERTEX *= 1.0 - smoothstep(fade_from * 0.65, fade_from, d);
+	VERTEX *= size * (1.0 - smoothstep(fade_from * 0.65, fade_from, d));
 	up_view = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
 
