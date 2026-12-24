@@ -3,6 +3,21 @@
   "arcade": null,
   "games": [
     {
+      "version": "1.2.1",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/boomtown/v1.2.1/boomtown-1.2.1-win64.zip",
+      "sha256": "3c57a32609542445006c38d8d298cbd666b4c906d02449ca9333e6479b3c6e90",
+      "size": 46028196,
+      "unpacked": 117420634,
+      "id": "boomtown",
+      "title": "Boomtown",
+      "tagline": "Build a city against the clock.",
+      "description": "An arcade city builder. Paint homes, shops and factories, join them to the highway, and keep everyone happy until the town booms. Hit the population target before the clock runs out, chain growth into combos, put out fires, and earn three stars. Played entirely with the mouse.",
+      "developer": "Binary Blender",
+      "exe": "Boomtown.exe",
+      "accent": "#ff8a3d",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/56e442909f0870f586d607f28f0d4fdda7bbf9f9/games/boomtown/cover.png"
+    },
+    {
       "version": "0.2.0",
       "url": "https://github.com/Binary-Blender/game-studio/releases/download/hard-shoulder/v0.2.0/hard-shoulder-0.2.0-win64.zip",
       "sha256": "2d68914b0cd1b8072cc8b16d66036f2aefcfc4f4a343e84aa5d9368a45a3be42",
