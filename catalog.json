@@ -23,11 +23,11 @@
       "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/56e442909f0870f586d607f28f0d4fdda7bbf9f9/games/boomtown/cover.png"
     },
     {
-      "version": "0.2.3",
-      "url": "https://github.com/Binary-Blender/game-studio/releases/download/faraway-greens/v0.2.3/faraway-greens-0.2.3-win64.zip",
-      "sha256": "858f30817014dc188271e3915ff6d37e0a6ac4c67414184a2253e4099e6f8765",
-      "size": 152395914,
-      "unpacked": 279479668,
+      "version": "0.2.4",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/faraway-greens/v0.2.4/faraway-greens-0.2.4-win64.zip",
+      "sha256": "969a4ff55a7e4fb0e05b6daaab3b68c15c9a9e667c78b2b04d256aab0a60111d",
+      "size": 152395927,
+      "unpacked": 279479684,
       "id": "faraway-greens",
       "title": "Faraway Greens",
       "tagline": "Giant mini golf in impossible places.",
@@ -35,7 +35,7 @@
       "developer": "Binary Blender",
       "exe": "FarawayGreens.exe",
       "accent": "#4fb04a",
-      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/579bd5b000fc5ed42642f785f2d169c1676299e9/games/faraway-greens/cover.png"
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/ef19af08bd44a7bc5e26d97e822bad9ce7623acb/games/faraway-greens/cover.png"
     },
     {
       "version": "0.2.0",
