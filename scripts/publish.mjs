@@ -95,7 +95,18 @@ const there = release.assets.find((a) => a.name === basename(pack));
 if (there && there.size !== bytes.length) stop(`${tag} already has a different ${basename(pack)}; release a new version instead`);
 if (!there) {
   console.log(`Uploading ${basename(pack)} (${(bytes.length / 1e6).toFixed(0)} MB)...`);
-  await call(`${release.upload_url.split("{")[0]}?name=${encodeURIComponent(basename(pack))}`, { method: "POST", body: bytes, headers: { "Content-Type": "application/octet-stream" } });
+  const upload = () => call(`${release.upload_url.split("{")[0]}?name=${encodeURIComponent(basename(pack))}`, { method: "POST", body: bytes, headers: { "Content-Type": "application/octet-stream" } });
+  // GitHub often drops the first try at a big file. fetch() throws for that; a refusal stops above.
+  for (let left = 3; ; left--) {
+    try {
+      await upload();
+      break;
+    } catch (error) {
+      if (left <= 1) stop(`the upload kept dropping (${error.cause?.code ?? error.message}); run this again`);
+      console.log(`The upload dropped (${error.cause?.code ?? error.message}); trying again...`);
+      await new Promise((done) => setTimeout(done, 10000));
+    }
+  }
 }
 
 // --- Fetch it back as a player would ------------------------------------------------------------

@@ -3,6 +3,12 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.4
+
+- Drives run on. A full drive bounds about 20 m down an ordinary fairway, then twice more, and
+  rolls out some 30 m in all; it used to stop dead within 10. Rough lets the ball run a little
+  too, irons still settle on the greens, and a plunge off a high ledge still digs in.
+
 ## 0.2.3
 
 - The ball bounces again. 0.2.2 took too much out of it: a drive now hops two or three metres

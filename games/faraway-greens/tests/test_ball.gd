@@ -37,6 +37,7 @@ func _play(b: Ball, most := 60.0) -> Array:
 
 func run(t) -> void:
 	_first_light(t)
+	_runs_on(t)
 	_plain(t)
 	_toys(t)
 
@@ -78,8 +79,8 @@ func _plain(t) -> void:
 			t.check(path[-1].distance_to(target) < 3.0, "%s: a %s aimed at a spot lands on it (%.1f m off)" % [id, Defs.CLUBS[club].name, path[-1].distance_to(target)])
 
 	# A green gives way under a hard landing, but not dead: more than a ball's width up (the owner
-	# found 1.2 m "concrete" and 0.3 m "hardly at all").
-	for drop: Array in [[20.9, 18.8, 0.6, 1.0], [11.5, 17.0, 0.6, 1.0], [6.0, 5.0, 0.15, 0.6]]:
+	# found a 10 m skip "concrete" and a 0.3 m hop "hardly at all").
+	for drop: Array in [[20.9, 18.8, 1.0, 1.9], [11.5, 17.0, 1.0, 1.9], [6.0, 5.0, 0.15, 0.6]]:
 		var b := _ball("cloudpine", 0)
 		var way := Vector3(1, 0, 0)
 		b.place(b.cup - way * 9.0 + Vector3(0, 0, 4.0))
@@ -223,6 +224,28 @@ func _toys(t) -> void:
 	t.check(over == 3, "a ball rolled at the boost strip clears the gap (%d of 3)" % over)
 
 
+## A full drive bounds on down an ordinary fairway: 0.2.3 stopped it dead 10 m from where it
+## landed ("three tiny bounces at the end", said the owner). The last of these lands in rough.
+func _runs_on(t) -> void:
+	for at: Array in [["coral", 1, 14.0, 24.0], ["coral", 2, 14.0, 24.0], ["ember", 1, 14.0, 24.0], ["cloudpine", 1, 6.0, 10.0]]:
+		var course: Course = Course.load_course(at[0])
+		var ball := Ball.new()
+		ball.setup(course, at[1])
+		var way: Vector3 = course.route(at[1])[1] - ball.pos
+		Swing.strike(ball, Defs.DRIVER, Vector3(way.x, 0, way.z).normalized(), 1.0, 0.0)
+		var lands: Array[Vector3] = []
+		while not ball.is_done():
+			ball.step()
+			for e: Array in ball.events:
+				if e[0] == "land":
+					lands.append(e[1])
+			ball.events.clear()
+		var hop := lands[0].distance_to(lands[1]) if lands.size() > 1 else 0.0
+		var run := lands[0].distance_to(ball.pos) if lands else 0.0
+		t.check(hop > at[2] and hop < 30.0, "%s %d: a full drive's first bounce carries %.0f m" % [at[0], at[1] + 1, hop])
+		t.check(run > at[3] and run < 60.0 and ball.state == Ball.RESTING, "%s %d: and it runs on %.0f m" % [at[0], at[1] + 1, run])
+
+
 ## The owner's shot (2026-12-24): off Cloudpine's ledge, aimed 161 m out, it took one 70 m
 ## bounce off the fairway into the lake. A drive onto a fairway stays in play, and still bounces.
 func _first_light(t) -> void:
@@ -243,4 +266,4 @@ func _first_light(t) -> void:
 				top = maxf(top, ball.pos.y - course.height(ball.pos.x, ball.pos.z) - Defs.BALL_R)
 			landed = landed or ball.events.any(func(e: Array) -> bool: return e[0] == "land")
 		t.check(ball.state in [Ball.RESTING, Ball.HOLED], "First Light, 161 m, %+.0f degrees: it stays dry" % turn)
-		t.check(top > 1.8 and top < 3.5, "and hops like a ball on turf (%.1f m)" % top)
+		t.check(top > 1.2 and top < 3.5, "and hops like a ball on turf (%.1f m)" % top)

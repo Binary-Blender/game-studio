@@ -12,18 +12,18 @@ enum { ROUGH, FAIRWAY, GREEN, SAND, STONE }
 ## bounce: how much of the drop comes back up. keep: how much forward speed survives a
 ## landing. lie: how much of a club's reach is left when you hit from it.
 ## soft: turf that gives way: what bounce and keep fall to when the ball comes in hard
-## (HARD_FROM to HARD_AT, m/s straight down), so a high shot hops up and checks instead of
-## skipping away, and the gentler landings after it still bounce.
+## (HARD_FROM to HARD_AT, m/s straight down), so a drive bounds on down an ordinary fairway
+## (it lands at about 21) while a plunge off First Light's ledge (35) digs in. Greens check more.
 const GROUND := {
-	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.34, "keep": 0.44, "lie": 0.85, "soft": [0.14, 0.24]},
-	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.55, "keep": 0.56, "lie": 1.0, "soft": [0.22, 0.28]},
-	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.55, "keep": 0.54, "lie": 1.0, "soft": [0.22, 0.24]},
+	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.38, "keep": 0.62, "lie": 0.85, "soft": [0.14, 0.32]},
+	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.55, "keep": 0.8, "lie": 1.0, "soft": [0.17, 0.32]},
+	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.48, "keep": 0.64, "lie": 1.0, "soft": [0.13, 0.12]},
 	SAND: {"name": "Sand", "roll": 11.0, "bounce": 0.04, "keep": 0.28, "lie": 0.65},
 	STONE: {"name": "Stone", "roll": 2.0, "bounce": 0.55, "keep": 0.85, "lie": 0.9},
 }
 
 const HARD_FROM := 3.0
-const HARD_AT := 17.0
+const HARD_AT := 34.0
 ## Coming down at this speed or faster, a landing takes its full share of the forward speed.
 const BITE := 8.0
 const TURF_BITE := 3.5
