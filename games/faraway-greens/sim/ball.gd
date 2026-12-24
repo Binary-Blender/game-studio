@@ -111,7 +111,7 @@ func step(dt := Defs.TICK) -> void:
 			pos = _cannon.muzzle
 			strike(_cannon.launch, Vector3.ZERO, 0.45)
 			wind = Vector3.ZERO     # the cannon allows for it
-			events.append(["fire", pos, 1.0])
+			events.append(["fire", pos, 1.0, _cannon.kind])
 		return
 	if state != MOVING:
 		return
@@ -186,7 +186,7 @@ func _box_speed(toy: Dictionary, i: int) -> Vector3:
 	if toy.kind == "windmill":
 		var hub: Vector3 = toy.frame * Vector3(-Toys.MILL_FRONT, Toys.MILL_HUB, 0)
 		return (toy.dir as Vector3).cross(pos - hub) * Toys.MILL_SPIN
-	return (Toys.cart_at(toy, clock + 0.02).origin - (toy.moving[i].at as Transform3D).origin) / 0.02
+	return (Toys.sweep(toy, clock + 0.02).origin - (toy.moving[i].at as Transform3D).origin) / 0.02
 
 
 func _box_hit(box: Dictionary, speed: Vector3, sound: String) -> void:
@@ -305,7 +305,16 @@ func _zones(dt: float) -> void:
 					_loaded_for = Toys.CANNON_WAIT
 					vel = Vector3.ZERO
 					pos = toy.pos + Vector3(0, 1.2, 0)
-					events.append(["load", pos, 1.0])
+					events.append(["load", pos, 1.0, "cannon"])
+					return
+			"geyser":                    # it sits in the vent until the next eruption
+				if vel.y < 1.0 and flat < Toys.VENT_R and off.y < (3.0 if Toys.quiet_for(toy, clock) > 0.0 else 9.0) and off.y > -1.5:
+					state = LOADED
+					_cannon = toy
+					_loaded_for = maxf(0.12, Toys.quiet_for(toy, clock))
+					vel = Vector3.ZERO
+					pos = Vector3(toy.pos.x, minf(pos.y, toy.pos.y + 0.6), toy.pos.z)
+					events.append(["load", pos, 1.0, "geyser"])
 					return
 			"boost":
 				var ahead := off.dot(toy.dir)
@@ -333,9 +342,9 @@ func _endings(dt: float) -> void:
 			return
 		if grounded and speed < 4.0 and d < 2.2:   # the lip leans in: near enough is good enough
 			vel += Vector3(-off.x, 0, -off.y) / maxf(d, 0.1) * CUP_PULL * dt
-	if course.has_water and pos.y < course.water and course.is_wet(pos.x, pos.z):
+	if course.is_wet(pos.x, pos.z) and pos.y < course.surface(pos.x, pos.z):
 		state = WET
-		events.append(["splash", Vector3(pos.x, course.water, pos.z), vel.length()])
+		events.append(["splash", Vector3(pos.x, course.surface(pos.x, pos.z), pos.z), vel.length(), course.wet_kind(pos.x, pos.z)])
 		vel = Vector3.ZERO
 		return
 	if not course.inside(pos.x, pos.z) or flight > TOO_LONG:

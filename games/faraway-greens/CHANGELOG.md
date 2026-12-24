@@ -3,6 +3,19 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.3.0
+
+- Nine holes on every course. Each one now crosses three lands and ends at sunset, 27 holes in all.
+- Cloudpine Pass climbs from the meadows to Mirror Lake, with golden larches, first snow and a
+  glacier, then on to crags standing out of a sea of cloud, with a cable car to miss.
+- Coral Chain sails on to the Thousand Pillars, limestone towers in a green bay with a temple to
+  play through, and to Fire Island, a smoking volcano where the last green is in the crater.
+- Ember Canyon goes down to Blue Falls, with turquoise pools and a slot canyon, then out to the Sea
+  of Sand: dunes, balloons, a giant's bones and a ship a long way from any water.
+- New toys: a geyser that throws your ball, an arch of ice, a half-pipe, a temple gate and a ribcage.
+- Start at hole 4 or 7 from the course card. Medals are for all nine: gold is now five under par.
+  Best scores for holes 1 to 3 carry over; best rounds start afresh, now that a round is longer.
+
 ## 0.2.4
 
 - Drives run on. A full drive bounds about 20 m down an ordinary fairway, then twice more, and

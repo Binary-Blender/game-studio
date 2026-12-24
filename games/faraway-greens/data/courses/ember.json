@@ -1,5 +1,5 @@
 {
-  "id": "ember", "name": "Ember Canyon", "blurb": "Red rock, a runaway cart and a wind with its own ideas.",
+  "id": "ember", "name": "Ember Canyon", "blurb": "Red rock, blue water, and a ship lost in a sea of sand.",
   "theme": "desert", "seed": 37, "gravity": 9.8, "carry": 1.0, "water": 0.0, "sun": [0.66, 0.78, 0.42],
   "anchors": [[-20, 220, 18], [-50, 120, 20], [44, -40, 24], [60, -220, 26], [-300, 280, 34], [-160, 60, 32], [290, 200, 32], [300, -60, 34], [-290, 0, 38], [-260, -280, 40], [120, 100, 26], [-60, -30, 28]],
   "carve": [

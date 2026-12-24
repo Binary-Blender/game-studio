@@ -9,7 +9,7 @@ config_version=5
 
 config/name="Faraway Greens"
 config/description="Giant mini golf in impossible places."
-config/version="0.2.4"
+config/version="0.3.0"
 run/main_scene="res://game/main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="BinaryBlender/FarawayGreens"

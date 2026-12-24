@@ -1,6 +1,7 @@
 extends RefCounted
 ## A round of one course: whose lie it is, strokes, penalties, mulligans, rings and the
-## card. The screens and the bot both play through here.
+## card. The screens and the bot both play through here. Holes are counted 0 to 8 here;
+## `spot` is the same hole counted within the land it's in, which is how Course counts.
 
 const Ball := preload("res://sim/ball.gd")
 const Course := preload("res://sim/course.gd")
@@ -9,16 +10,18 @@ const Swing := preload("res://sim/swing.gd")
 
 const RING_R := 6.0
 
-var course: Course
+var course: Course              # the land being played: a new one every three holes
 var hole := 0
+var spot := 0
+var from := 0                   # the hole it started at
 var ball: Ball
 var strokes := 0
-var card: Array = []            # strokes for each finished hole
+var card: Array = []            # strokes for each finished hole, starting at `from`
 var mulligans := 1
 var used_mulligans := 0
 var rings := {}                 # hole -> true once taken (pays once a round)
 var hole_over := false
-## What the last shot cost: "", "wet" or "lost" (one penalty stroke either way).
+## What the last shot cost: "", "water", "cloud", "lava" or "lost" (one penalty stroke, whichever).
 var penalty := ""
 
 var _lie := Vector3.ZERO        # where the last shot was played from
@@ -26,32 +29,41 @@ var _before := 0                # strokes before it
 var _can_undo := false
 
 
-func setup(course_: Course) -> void:
+func setup(course_: Course, from_ := -1) -> void:
 	course = course_
+	from = course.first if from_ < 0 else from_
 	card = []
 	mulligans = 1
 	used_mulligans = 0
 	rings = {}
-	start_hole(0)
+	start_hole(from)
+
+
+## The next land, already loaded (the game keeps the one it's drawing).
+func enter(course_: Course) -> void:
+	course = course_
 
 
 func start_hole(i: int) -> void:
 	hole = i
+	if Course.land_of(course.course_id, i) != course.id:
+		enter(Course.load_course(Course.land_of(course.course_id, i)))
+	spot = i - course.first
 	strokes = 0
 	hole_over = false
 	penalty = ""
 	_can_undo = false
 	ball = Ball.new()
-	ball.setup(course, hole)
+	ball.setup(course, spot)
 	_lie = ball.pos
 
 
 func par() -> int:
-	return int(course.holes[hole].par)
+	return int(course.holes[spot].par)
 
 
 func ring_pos() -> Vector3:
-	var r: Array = course.holes[hole].ring
+	var r: Array = course.holes[spot].ring
 	return Vector3(r[0], r[1], r[2])
 
 
@@ -92,7 +104,7 @@ func _settle() -> void:
 		Ball.HOLED:
 			_finish(strokes)
 		Ball.WET, Ball.LOST:
-			penalty = "wet" if ball.state == Ball.WET else "lost"
+			penalty = course.wet_kind(ball.pos.x, ball.pos.z) if ball.state == Ball.WET else "lost"
 			strokes += 1
 			if strokes >= Defs.MAX_STROKES:
 				_finish(Defs.MAX_STROKES)
@@ -104,7 +116,7 @@ func _settle() -> void:
 func drop_back() -> void:
 	if penalty != "" and not hole_over:
 		var clock := ball.clock
-		ball.setup(course, hole)
+		ball.setup(course, spot)
 		ball.clock = clock
 		ball.place(_lie)
 		ball.pos = _lie
@@ -131,14 +143,19 @@ func mulligan() -> bool:
 	penalty = ""
 	_can_undo = false
 	var clock := ball.clock
-	ball.setup(course, hole)
+	ball.setup(course, spot)
 	ball.clock = clock
 	ball.pos = _lie
 	return true
 
 
 func is_last_hole() -> bool:
-	return hole == course.holes.size() - 1
+	return hole == Course.HOLES - 1
+
+
+## Every hole from the first: only these go in the records as a round.
+func is_whole() -> bool:
+	return from == 0 and card.size() == Course.HOLES
 
 
 func total() -> int:
@@ -148,11 +165,14 @@ func total() -> int:
 ## Over or under par for the holes finished so far.
 func against_par() -> int:
 	var p := 0
+	var all := Course.all_holes(course.course_id)
 	for i in card.size():
-		p += int(course.holes[i].par)
+		p += int(all[from + i].par)
 	return total() - p
 
 
-## gold: three under or better. silver: par or better. bronze: finished.
+## gold: five under or better. silver: par or better. bronze: finished.
+const GOLD := 5
+
 static func medal(over: int) -> String:
-	return "gold" if over <= -3 else "silver" if over <= 0 else "bronze"
+	return "gold" if over <= -GOLD else "silver" if over <= 0 else "bronze"

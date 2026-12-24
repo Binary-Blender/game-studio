@@ -99,7 +99,7 @@ func _spots(round_: Round, lie: int) -> Array:
 	for short: float in [0.0, 4.0, 9.0, 15.0]:
 		for wide: float in [0.0, -5.0, 5.0]:
 			out.append(ball.course.on_ground(cup.x - ahead.x * short + side.x * wide, cup.z - ahead.z * short + side.z * wide))
-	var route := ball.course.route(round_.hole)
+	var route := ball.course.route(round_.spot)
 	for i in range(1, route.size()):
 		out.append(route[i])
 		out.append(route[i].lerp(route[i - 1], 0.5))
@@ -125,7 +125,7 @@ func _cost(round_: Round, end: Ball) -> float:
 
 ## Metres to the cup down the hole's own route, not through the hills.
 func _left(round_: Round, at: Vector3) -> float:
-	var r := round_.course.route(round_.hole)
+	var r := round_.course.route(round_.spot)
 	var cup := r[r.size() - 1]
 	var straight := Vector2(at.x - cup.x, at.z - cup.z).length()
 	if straight < 60.0:

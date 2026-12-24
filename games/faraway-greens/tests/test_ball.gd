@@ -40,10 +40,87 @@ func run(t) -> void:
 	_runs_on(t)
 	_plain(t)
 	_toys(t)
+	_new_toys(t)
+
+
+func _toy(b: Ball, kind: String) -> Dictionary:
+	return b.toys.filter(func(x: Dictionary) -> bool: return x.kind == kind)[0]
+
+
+## Sends the ball at a toy from `at` (along, up, across, from the toy's middle) and says how far
+## past the middle it gets in `ticks`.
+func _past(id: String, hole: int, kind: String, at: Vector3, speed: Vector3, clock := 0.0, ticks := 84) -> float:
+	var b := _ball(id, hole)
+	var toy := _toy(b, kind)
+	var frame: Transform3D = toy.frame
+	b.clock = clock
+	b.pos = frame * at
+	b.strike(frame.basis * speed)
+	for i in ticks:
+		b.step()
+	return (frame.affine_inverse() * b.pos).x
+
+
+## The toys of 0.3.0.
+func _new_toys(t) -> void:
+	# The geyser takes the ball, waits, and throws it on towards the green.
+	var b := _ball("coral_fire", 1)
+	var vent := _toy(b, "geyser")
+	b.place(b.course.on_ground(vent.pos.x - 8.0, vent.pos.z))
+	b.strike(Vector3(vent.pos.x - b.pos.x, 0, vent.pos.z - b.pos.z).normalized() * 9.0)
+	var from := Vector2(b.pos.x - b.cup.x, b.pos.z - b.cup.z).length()
+	var seen := _play(b)
+	t.check("load" in seen and "fire" in seen, "rolling into the geyser and waiting fires it")
+	t.check(b.state == Ball.RESTING and Vector2(b.pos.x - b.cup.x, b.pos.z - b.cup.z).length() < minf(45.0, from * 0.5), "the geyser drops the ball by the green")
+
+	# The gate and the wreck: clear through the middle, solid beside it.
+	t.check(_past("coral_karst", 1, "gate", Vector3(-14, 4, 0), Vector3(40, 2, 0)) > 4.0, "a ball flies through the temple gate")
+	t.check(_past("coral_karst", 1, "gate", Vector3(-14, 4, Toys.GATE_HALF + 2.6), Vector3(40, 2, 0)) < 4.0, "and not through its pier")
+	t.check(_past("ember_dunes", 2, "wreck", Vector3(-14, 4, 0), Vector3(40, 2, 0)) > 4.0, "a ball flies through the break in the wreck")
+	t.check(_past("ember_dunes", 2, "wreck", Vector3(-14, 4, Toys.WRECK_GAP + 12.0), Vector3(40, 2, 0)) < 4.0, "and not through its hull")
+
+	# The ribs: clear down the middle, and one of them stops a ball from the side.
+	t.check(_past("ember_dunes", 1, "ribs", Vector3(-26, 3, 0), Vector3(44, 2, 0), 0.0, 130) > 20.0, "a ball flies down the inside of the ribs")
+	b = _ball("ember_dunes", 1)
+	var bones := _toy(b, "ribs")
+	var rib: Vector3 = bones.frame.affine_inverse() * (bones.frame * Toys.rib_at(2, 0.25))
+	b.pos = bones.frame * (rib + Vector3(0, 0, -10))
+	b.strike(bones.frame.basis * Vector3(0, 0, 40))
+	var hit := false
+	for i in 60:
+		b.step()
+		for e: Array in b.events:
+			hit = hit or e[0] in ["hit", "bounce", "knock"]
+		b.events.clear()
+	t.check(hit, "a rib knocks a ball aside")
+
+	# The cable car crosses back and forth.
+	b = _ball("cloudpine_sky", 2)
+	var car := _toy(b, "gondola")
+	var reach := [0.0, 0.0]
+	for i in 200:
+		var off: float = (car.frame.affine_inverse() * Toys.gondola_at(car, float(car.period) * i / 200.0)).origin.z
+		reach = [minf(reach[0], off), maxf(reach[1], off)]
+	t.check(reach[0] < -10.0 and reach[1] > 10.0, "the cable car crosses the whole fairway")
+
+	# What the ball is lost in has its own name, and pools and lava have heights of their own.
+	for wet: Array in [["cloudpine_lake", "water"], ["cloudpine_sky", "cloud"], ["coral_fire", "water"]]:
+		var c: Course = _ball(wet[0], 0).course
+		var found := ""
+		for x in range(-300, 300, 20):
+			for z in range(-300, 300, 20):
+				if found == "" and c.is_wet(x, z) and is_equal_approx(c.surface(x, z), c.water):
+					found = c.wet_kind(x, z)
+		t.check(found == wet[1], "%s is surrounded by %s (%s)" % [wet[0], wet[1], found])
+	for flow: Array in [["coral_fire", "lava"], ["ember_falls", "water"]]:
+		var c: Course = _ball(flow[0], 0).course
+		var line: Array = c.header.ribbons[0]
+		var p: Array = line[line.size() / 2]
+		t.check(c.is_wet(p[0], p[2]) and c.wet_kind(p[0], p[2]) == flow[1], "%s has %s running through it" % flow)
 
 
 func _plain(t) -> void:
-	for id: String in Course.names():
+	for id: String in Course.land_names():
 		for hole in 3:
 			var b := _ball(id, hole)
 			var from := b.pos
@@ -67,13 +144,13 @@ func _plain(t) -> void:
 	t.check(fast.state != Ball.HOLED, "a ball at 16 m/s skips over the cup")
 
 	# The first landing is where the power bar says, in still air.
-	for id: String in Course.names():
+	for id: String in Course.land_names():
 		for club: int in [Defs.DRIVER, Defs.IRON, Defs.WEDGE]:
 			var b := _ball(id, 0)
 			var way := b.course.route(0)[1] - b.pos
 			var dir := Vector3(way.x, 0, way.z).normalized()
 			var target := b.pos + dir * Swing.reach(b.course, club, Defs.FAIRWAY) * 0.6
-			target.y = maxf(b.course.height(target.x, target.z), b.course.water)
+			target.y = maxf(b.course.height(target.x, target.z), b.course.surface(target.x, target.z))
 			var power := Swing.power_for(b.course, club, Defs.FAIRWAY, b.pos, target)
 			var path := Swing.arc(b.course, [], b.pos, Swing.velocity(b.course, club, Defs.FAIRWAY, dir, power))
 			t.check(path[-1].distance_to(target) < 3.0, "%s: a %s aimed at a spot lands on it (%.1f m off)" % [id, Defs.CLUBS[club].name, path[-1].distance_to(target)])

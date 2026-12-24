@@ -190,7 +190,7 @@ func refresh() -> void:
 		return
 	var r := play.round_
 	var course := play.view.course
-	_hole.text = "%d   %s" % [r.hole + 1, course.holes[r.hole].name]
+	_hole.text = "%d   %s" % [r.hole + 1, course.holes[r.spot].name]
 	var so_far := "" if r.card.is_empty() else "    Round %s" % Defs.to_par(r.against_par())
 	_score.text = "Par %d    Stroke %d%s" % [r.par(), r.strokes + (1 if r.can_swing() else 0), so_far]
 	var aiming := play.phase == Play.AIM
@@ -222,7 +222,7 @@ func _process(delta: float) -> void:
 		b.modulate = Color.WHITE if i == play.club else Color(1, 1, 1, 0.62)
 	overview_button.text = "Back to ball" if play.overview else "Overview"
 	if play.phase == Play.AIM:
-		_hint.text = "Point at a spot, then click to swing" if play.round_.hole == 0 and play.round_.strokes == 0 else ""
+		_hint.text = "Point at a spot, then click to swing" if play.round_.card.is_empty() and play.round_.strokes == 0 else ""
 	_world.queue_redraw()
 	_bar.queue_redraw()
 
@@ -290,7 +290,7 @@ func _draw_world() -> void:
 func _draw_wind() -> void:
 	var s := _wind.size
 	_wind.draw_style_box(Ui.box(), Rect2(Vector2.ZERO, s))
-	var w: Array = play.view.course.holes[play.round_.hole].wind
+	var w: Array = play.view.course.holes[play.round_.spot].wind
 	var force := Vector2(w[0], w[1])
 	if force.length() < 0.05:
 		_text(_wind, Vector2(s.x / 2.0, 40), "No wind", 23, Ui.SOFT)

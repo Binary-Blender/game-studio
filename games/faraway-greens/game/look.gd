@@ -48,12 +48,61 @@ const THEMES := {
 	},
 }
 
+## The later places: what each changes about the theme it grew from (a course file's "look").
+const LOOKS := {
+	"lake": {
+		"sun": Color(1.0, 0.92, 0.78), "sun_energy": 2.6, "fog": Color(0.66, 0.76, 0.86), "fog_density": 0.0003,
+		"grass_low": Color(0.24, 0.27, 0.08), "grass_high": Color(0.48, 0.38, 0.15), "earth": Color(0.84, 0.88, 0.94), "earth_layer": 4.0,
+		"rock_a": Color(0.33, 0.33, 0.335), "rock_b": Color(0.55, 0.54, 0.52), "far_trees": ["larch_a", "pine_a"],
+		"shallow": Color(0.42, 0.74, 0.72), "middle": Color(0.08, 0.5, 0.56), "deep": Color(0.02, 0.27, 0.38), "clear_depth": 5.0, "wave": 0.4, "mirror": 0.5,
+	},
+	"sky": {
+		"sun": Color(1.0, 0.68, 0.42), "sun_energy": 3.0, "ambient": 0.8, "sky_ground": Color(0.75, 0.58, 0.56),
+		"fog": Color(0.93, 0.7, 0.6), "fog_density": 0.00036, "fog_aerial": 0.3, "fog_sun": 0.16,
+		"grass_low": Color(0.19, 0.27, 0.09), "grass_high": Color(0.4, 0.38, 0.16), "earth": Color(0.86, 0.87, 0.92), "earth_layer": 4.0,
+		"rock_a": Color(0.34, 0.32, 0.32), "rock_b": Color(0.55, 0.5, 0.47), "far_trees": ["pine_b", "larch_b"],
+		"cloud_lit": Color(1.0, 0.83, 0.68), "cloud_dim": Color(0.6, 0.5, 0.58),
+	},
+	"karst": {
+		"sun": Color(1.0, 0.95, 0.84), "fog": Color(0.68, 0.84, 0.86), "fog_density": 0.00062, "fog_aerial": 0.4,
+		"rock_a": Color(0.36, 0.34, 0.3), "rock_b": Color(0.7, 0.66, 0.58), "far_trees": ["jungle", "jungle"],
+		"grass_low": Color(0.12, 0.25, 0.06), "grass_high": Color(0.3, 0.4, 0.12),
+		"shallow": Color(0.46, 0.76, 0.6), "middle": Color(0.05, 0.43, 0.36), "deep": Color(0.01, 0.17, 0.17), "clear_depth": 9.0, "wave": 0.6,
+	},
+	"fire": {
+		"sun": Color(1.0, 0.72, 0.53), "sun_energy": 2.5, "ambient": 1.7, "exposure": 1.6, "sky_ground": Color(0.3, 0.24, 0.32),
+		"fog": Color(0.55, 0.38, 0.4), "fog_density": 0.00036, "fog_aerial": 0.3, "fog_sun": 0.2,
+		"grass_low": Color(0.17, 0.33, 0.09), "grass_high": Color(0.34, 0.44, 0.16), "earth": Color(0.23, 0.205, 0.2), "sand_a": Color(0.5, 0.44, 0.4),
+		"rock_a": Color(0.18, 0.16, 0.16), "rock_b": Color(0.34, 0.28, 0.26), "far_trees": ["jungle", "palm_a"], "hot": 1.0,
+		"shallow": Color(0.2, 0.42, 0.45), "middle": Color(0.05, 0.24, 0.3), "deep": Color(0.015, 0.08, 0.14), "clear_depth": 7.0,
+	},
+	"falls": {
+		"sun": Color(1.0, 0.94, 0.82), "sun_energy": 2.8, "fog": Color(0.8, 0.74, 0.7),
+		"grass_low": Color(0.2, 0.36, 0.1), "grass_high": Color(0.52, 0.48, 0.22),
+		"shallow": Color(0.55, 0.86, 0.8), "middle": Color(0.08, 0.62, 0.67), "deep": Color(0.02, 0.36, 0.5), "clear_depth": 3.2, "wave": 0.5, "mirror": 0.4,
+	},
+	"dunes": {
+		"sun": Color(1.0, 0.7, 0.44), "sun_energy": 3.0, "ambient": 0.75, "sky_ground": Color(0.7, 0.48, 0.34),
+		"fog": Color(0.93, 0.71, 0.54), "fog_density": 0.00042, "fog_aerial": 0.35, "fog_sun": 0.2,
+		"earth": Color(0.8, 0.53, 0.31), "sand_a": Color(0.96, 0.84, 0.66), "grass_low": Color(0.28, 0.36, 0.13), "grass_high": Color(0.6, 0.5, 0.26), "ripple": 1.0,
+	},
+}
+
+
+static func theme_of(spec: Dictionary) -> Dictionary:
+	var out: Dictionary = THEMES[spec.theme].duplicate()
+	out.merge(LOOKS.get(spec.get("look", ""), {}), true)
+	return out
+
+
 ## name: [colour, roughness, metal, grime 0..1] for the plain ones.
 const PLAIN := {
 	"Wood": [Color(0.5, 0.32, 0.17), 0.8, 0.0, 0.7], "WoodDark": [Color(0.25, 0.15, 0.09), 0.8, 0.0, 0.6],
 	"Stone": [Color(0.6, 0.57, 0.52), 0.9, 0.0, 0.8], "StoneDark": [Color(0.36, 0.35, 0.34), 0.9, 0.0, 0.7],
 	"Plaster": [Color(0.95, 0.92, 0.85), 0.8, 0.0, 0.3], "Roof": [Color(0.58, 0.17, 0.1), 0.75, 0.0, 0.7],
 	"Thatch": [Color(0.72, 0.56, 0.3), 0.95, 0.0, 0.9], "Snow": [Color(0.95, 0.97, 1.0), 0.6, 0.0, 0.0],
+	"Bone": [Color(0.86, 0.79, 0.66), 0.85, 0.0, 0.6], "Sinter": [Color(0.78, 0.72, 0.62), 0.8, 0.0, 0.7], "Spring": [Color(0.12, 0.5, 0.55), 0.08, 0.0, 0.0],
+	"CanvasBlue": [Color(0.13, 0.36, 0.62), 0.85, 0.0, 0.2], "CanvasGreen": [Color(0.16, 0.47, 0.36), 0.85, 0.0, 0.2],
 	"Canvas": [Color(0.96, 0.93, 0.85), 0.85, 0.0, 0.2], "CanvasRed": [Color(0.86, 0.2, 0.13), 0.85, 0.0, 0.2],
 	"Red": [Color(0.8, 0.12, 0.08), 0.4, 0.0, 0.3], "White": [Color(0.93, 0.94, 0.95), 0.4, 0.0, 0.15],
 	"Brass": [Color(0.95, 0.7, 0.28), 0.28, 0.9, 0.2], "Iron": [Color(0.24, 0.25, 0.28), 0.45, 0.7, 0.4],
@@ -70,7 +119,7 @@ const PLAIN := {
 const SURFACES := {
 	"Wood": ["wood", 0.22], "WoodDark": ["wood", 0.22], "RailWood": ["wood", 0.4], "RailWhite": ["wood", 0.4],
 	"Stone": ["stone", 0.2], "StoneDark": ["stone", 0.2], "Plaster": ["plaster", 0.12], "Adobe": ["plaster", 0.12],
-	"Roof": ["tiles", 0.16], "Thatch": ["thatch", 0.25], "Rust": ["rust", 0.25], "Iron": ["rust", 0.3], "White": ["plaster", 0.1],
+	"Roof": ["tiles", 0.16], "Thatch": ["thatch", 0.25], "Rust": ["rust", 0.25], "Iron": ["rust", 0.3], "White": ["plaster", 0.1], "Bone": ["plaster", 0.3], "Sinter": ["plaster", 0.25],
 }
 const GLOWING := {
 	"Lamp": [Color(1.0, 0.9, 0.6), 2.4], "WindowLit": [Color(1.0, 0.78, 0.4), 1.3], "TailLamp": [Color(1.0, 0.15, 0.08), 2.2],
@@ -182,7 +231,7 @@ static func mat(name: String) -> Material:
 			m.albedo_texture = _grime(p[3])
 			m.uv1_triplanar = true
 			m.uv1_scale = Vector3(0.35, 0.35, 0.35) if not name.begins_with("Wood") else Vector3(0.9, 0.12, 0.9)
-		if name in ["Canvas", "CanvasRed", "WhiteTwoSided"]:
+		if name.begins_with("Canvas") or name in ["WhiteTwoSided", "Paint"]:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.backlight_enabled = name != "WhiteTwoSided"
 			m.backlight = Color(0.35, 0.33, 0.3)

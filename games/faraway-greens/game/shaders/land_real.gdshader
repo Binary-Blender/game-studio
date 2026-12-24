@@ -33,6 +33,7 @@ uniform float earth_layer = 5.0;      // LITTER, or SAND in a desert
 uniform sampler2D beds : source_color, filter_linear, repeat_enable;
 uniform float banded = 0.0;           // 1: cliffs show their layers
 uniform float shade_floor = 0.3;
+uniform float ripple = 0.0;            // 1: the wind has combed the bare sand
 
 varying vec3 world;
 
@@ -111,6 +112,12 @@ void fragment() {
 			float bare = smoothstep(0.3, 0.7, tone.g + (0.5 - lumps) * 0.7 * (1.0 - far));
 			col = mix(col, earth * c * mix(0.7, 1.1, s.z), bare);
 			bump = mix(bump, vec3(s.x - 0.5, 0.0, s.y - 0.5) * 1.3, bare);
+			if (ripple > 0.0) {
+				float comb = (world.x * 0.82 + world.z * 0.57 + (mid.r - 0.5) * 2.0 + (mid.g - 0.5) * 0.8) * 9.0;
+				float seen = smoothstep(46.0, 9.0, dist) * bare * ripple * smoothstep(0.7, 0.9, n.y);
+				bump += vec3(0.82, 0.0, 0.57) * cos(comb) * 0.2 * seen;
+				col *= 1.0 + 0.05 * sin(comb) * seen;
+			}
 		}
 		if (tone.b > 0.02) {
 			vec2 side = pow(abs(n.xz) + 0.001, vec2(4.0));

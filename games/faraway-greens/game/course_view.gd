@@ -22,6 +22,9 @@ const TREES := {
 	"palm_a": ["tropic", 0, 10.2, Vector2(13.424, 13.558), 0.1, Color(1, 1, 1), Color(1.15, 1.08, 0.85), "palm_a", 1.0],
 	"palm_b": ["tropic", 2, 8.57, Vector2(10.687, 11.135), 0.1, Color(1, 1, 1), Color(0.92, 1.0, 0.85), "palm_b", 1.0],
 	"bush": ["tropic", 4, 2.07, Vector2(2.788, 2.788), 0.08, Color(0.85, 0.95, 0.8), Color(1.25, 1.15, 0.8), "", 0.95],
+	"larch_a": ["tree", 0, 8.74, Vector2(9.549, 9.748), 2.8, Color(3.3, 1.38, 0.27), Color(4.5, 2.2, 0.42), "fir_a", 0.98],
+	"larch_b": ["tree", 2, 7.68, Vector2(8.351, 8.378), 2.3, Color(2.8, 1.08, 0.22), Color(4.1, 1.95, 0.38), "fir_b", 0.84],
+	"cottonwood": ["tree", 4, 4.53, Vector2(7.643, 7.643), 2.6, Color(0.75, 1.02, 0.6), Color(1.1, 1.15, 0.6), "", 1.45],
 	"jungle": ["tree", 4, 4.53, Vector2(7.643, 7.643), 2.6, Color(0.5, 0.72, 0.42), Color(0.72, 0.82, 0.5), "", 1.45],
 	"shrub": ["desert", 4, 2.31, Vector2(2.946, 3.033), 0.08, Color(0.9, 1.0, 0.75), Color(1.25, 1.1, 0.8), "", 1.0],
 }
@@ -34,6 +37,7 @@ const LODS := [[64, 0.0, 120.0], [32, 120.0, 260.0], [16, 260.0, 0.0]]   # quads
 const KINDS := {
 	"pine_a": [0.0, true, 0.6, 1.0, 0.2, 0.0], "pine_b": [0.0, true, 0.6, 1.0, 0.25, 0.0], "birch": [0.0, true, 1.2, 1.0, 0.25, 0.0],
 	"palm_a": [0.0, true, 0.0, 0.0, 0.1, 0.0], "palm_b": [0.0, true, 0.0, 0.0, 0.1, 0.0], "bush": [0.0, true, 0.0, 0.0, 0.1, 0.0],
+	"larch_a": [0.0, true, 0.6, 1.0, 0.2, 0.0], "larch_b": [0.0, true, 0.6, 1.0, 0.25, 0.0], "cottonwood": [0.0, true, 1.2, 1.0, 0.25, 0.0], "jungle": [0.0, true, 1.2, 1.0, 0.25, 0.0],
 	"rock_a": [500.0, true, 0.0, 0.0, 0.15, 0.0], "rock_b": [600.0, true, 0.0, 0.0, 0.15, 0.0],
 	"quiver_a": [0.0, true, 0.0, 0.0, 0.1, 0.0], "quiver_b": [0.0, true, 0.0, 0.0, 0.1, 0.0], "shrub": [0.0, true, 0.0, 0.0, 0.1, 0.0],
 	"cactus": [0.0, true, 0.0, 0.0, 0.2, 0.0],
@@ -48,6 +52,7 @@ var toy_views: Array = []          # [{toy, parts}] for the hole being played
 var ring: Node3D
 var flags: Array[Node3D] = []
 
+var _balloons: Array[Node3D] = []
 var _small: Array[GeometryInstance3D] = []   # grass and flowers, for the picture setting
 var _grass: MultiMeshInstance3D
 var _wood: Array = []             # [close-up node, every tree of its kind] for the scanned firs
@@ -57,11 +62,18 @@ var _scenery := PackedByteArray()
 
 func build(course_: Course) -> void:
 	course = course_
-	theme = Look.THEMES[course.spec.theme]
+	theme = Look.theme_of(course.spec)
 	_sky()
 	_land()
-	if course.has_water:
+	if course.sea == "cloud":
+		_clouds()
+	elif course.has_water:
 		_water()
+	_flows()
+	for f: Dictionary in course.spec.get("falls", []):
+		_falls(f)
+	if course.spec.has("plume"):
+		_plume(course.spec.plume)
 	_planting()
 	_props()
 	for i in course.holes.size():
@@ -102,7 +114,7 @@ func _sky() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = theme.ambient
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
-	environment.tonemap_exposure = 1.12
+	environment.tonemap_exposure = theme.get("exposure", 1.12)
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.55
 	environment.glow_bloom = 0.02
@@ -158,12 +170,15 @@ func _land() -> void:
 			shared["banded"] = 1.0
 		if theme.get("bare", false) or theme.get("sandy", false):
 			shared["earth_layer"] = Look.SAND_LAYER
+		if theme.has("earth_layer"):
+			shared["earth_layer"] = theme.earth_layer
+		shared["ripple"] = theme.get("ripple", 0.0)
 		shared["ground_colour"] = Look.ground(true)
 		shared["ground_shape"] = Look.ground(false)
 		near = Look.shader("land_real", shared)
 		near.set_shader_parameter("tone_map", Look.scenery(id, "near"))
 		near.set_shader_parameter("light_map", Look.scenery(id, "near_lie"))
-		far = Look.shader("far_land", {"ground_colour": Look.ground(true), "colour_map": Look.scenery(id, "far"), "lie_map": Look.scenery(id, "far_lie")})
+		far = Look.shader("far_land", {"ground_colour": Look.ground(true), "colour_map": Look.scenery(id, "far"), "lie_map": Look.scenery(id, "far_lie"), "hot": theme.get("hot", 0.0)})
 	else:
 		near = Look.shader("land", shared)
 		near.set_shader_parameter("light_map", _texture("light", course.n, Image.FORMAT_RGBA8, true))
@@ -180,6 +195,7 @@ func _land() -> void:
 	set_meta("height", height)
 	set_meta("far_height", far_height)
 	set_meta("far_n", far_n)
+	set_meta("far_image", far_height.get_image())
 
 	var grids: Array[ArrayMesh] = []
 	for lod: Array in LODS:
@@ -273,19 +289,237 @@ func _grid(size: float, quads: int, skirt: float) -> ArrayMesh:
 
 
 func _water() -> void:
-	var m := Look.shader("water", {
-		"noise_map": Look.noise(), "height_map": get_meta("height"), "far_height_map": get_meta("far_height"),
-		"half_size": float(course.half), "samples": float(course.n), "far_half": float(course.header.far_half), "far_samples": float(get_meta("far_n")),
-		"shallow": theme.shallow, "middle": theme.middle, "deep": theme.deep, "clear_depth": theme.clear_depth, "wave": theme.wave, "mirror": theme.get("mirror", 0.5),
-	})
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(9000, 9000) if course.spec.theme == "tropic" else Vector2(3800, 3800)
 	var node := MeshInstance3D.new()
 	node.name = "Water"
 	node.mesh = plane
-	node.material_override = m
+	node.material_override = _water_look()
 	node.position.y = course.water
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+func _water_look() -> ShaderMaterial:
+	return Look.shader("water", {
+		"noise_map": Look.noise(), "height_map": get_meta("height"), "far_height_map": get_meta("far_height"),
+		"half_size": float(course.half), "samples": float(course.n), "far_half": float(course.header.far_half), "far_samples": float(get_meta("far_n")),
+		"shallow": theme.shallow, "middle": theme.middle, "deep": theme.deep, "clear_depth": theme.clear_depth, "wave": theme.wave, "mirror": theme.get("mirror", 0.5),
+	})
+
+
+## A blanket of cloud out to the horizon: rings of quads, finer near the middle.
+func _clouds() -> void:
+	const RINGS := 96
+	const SIDES := 180
+	var verts := PackedVector3Array()
+	var index := PackedInt32Array()
+	for i in RINGS + 1:
+		var r := 4600.0 * pow(float(i) / RINGS, 2.3)
+		for k in SIDES:
+			var a := k * TAU / SIDES
+			verts.append(Vector3(cos(a) * r, 0, sin(a) * r))
+			if i < RINGS:
+				var p := i * SIDES + k
+				var q := i * SIDES + (k + 1) % SIDES
+				index.append_array([p, q, p + SIDES, q, q + SIDES, p + SIDES])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var s: Array = course.spec.sun
+	var node := _extra(mesh, Look.shader("cloudsea", {
+		"noise_map": Look.noise(), "height_map": get_meta("height"), "far_height_map": get_meta("far_height"),
+		"half_size": float(course.half), "samples": float(course.n), "far_half": float(course.header.far_half), "far_samples": float(get_meta("far_n")),
+		"to_sun": Vector3(s[0], s[1], s[2]).normalized(), "lit": theme.cloud_lit, "dim": theme.cloud_dim, "haze": theme.fog,
+	}))
+	node.name = "Clouds"
+	node.position.y = course.water
+	node.custom_aabb = AABB(Vector3(-4600, -40, -4600), Vector3(9200, 80, 9200))
+
+
+## Something drawn once that casts no shadow.
+func _extra(mesh: Mesh, m: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+## Pools, streams and lava at heights of their own: a ribbon along each (a disc for a pool),
+## wide enough that the banks trim it.
+func _flows() -> void:
+	var hot := course.flow_kind == "lava"
+	for line: Array in course.header.get("ribbons", []):
+		var verts := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var wides := PackedVector2Array()
+		var index := PackedInt32Array()
+		if line.size() == 1:
+			var c := Vector3(line[0][0], line[0][1], line[0][2])
+			verts.append(c)
+			uvs.append(Vector2(0.5, 0))
+			wides.append(Vector2(line[0][3], 0))
+			for k in 40:
+				var a := k * TAU / 40
+				verts.append(c + Vector3(cos(a), 0, sin(a)) * float(line[0][3]) * 0.62)
+				uvs.append(Vector2(0.5 + cos(a) * 0.5, sin(a)))
+				wides.append(Vector2(line[0][3], 0))
+				index.append_array([0, 1 + k, 1 + (k + 1) % 40])
+		var along := 0.0
+		for i in line.size() if line.size() > 1 else 0:
+			var at := Vector3(line[i][0], line[i][1], line[i][2])
+			var to: Array = line[mini(i + 1, line.size() - 1)]
+			var was: Array = line[maxi(i - 1, 0)]
+			var dir := Vector3(to[0] - was[0], 0, to[2] - was[2]).normalized()
+			var side := dir.cross(Vector3.UP)
+			along += at.distance_to(Vector3(was[0], was[1], was[2]))
+			for s: float in [-1.0, 1.0]:
+				verts.append(at + side * s * float(line[i][3]) * 0.5)
+				uvs.append(Vector2(0.5 + s * 0.5, along))
+				wides.append(Vector2(line[i][3], 0))
+			if i > 0:
+				var p := i * 2
+				index.append_array([p - 2, p - 1, p, p - 1, p + 1, p])
+			if hot and i % 16 == 8:
+				_glow(at + Vector3.UP * 3.0, float(line[i][3]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_TEX_UV2] = wides
+		arrays[Mesh.ARRAY_INDEX] = index
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		_extra(mesh, Look.shader("lava", {"noise_map": Look.noise()}) if hot else _water_look())
+
+
+func _glow(at: Vector3, wide: float) -> void:
+	var lamp := OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.36, 0.08)
+	lamp.light_energy = 5.0
+	lamp.omni_range = 16.0 + wide
+	lamp.omni_attenuation = 1.3
+	lamp.shadow_enabled = false
+	lamp.distance_fade_enabled = true
+	lamp.distance_fade_begin = 260.0
+	lamp.distance_fade_length = 60.0
+	lamp.position = at
+	add_child(lamp)
+
+
+## The ground here or in the backdrop.
+func _ground(x: float, z: float) -> float:
+	if course.inside(x, z, 1.0):
+		return course.height(x, z)
+	var img: Image = get_meta("far_image")
+	var step := float(course.header.far_step)
+	var fx := (x + float(course.header.far_half)) / step
+	var fz := (z + float(course.header.far_half)) / step
+	var ix := clampi(int(fx), 0, img.get_width() - 2)
+	var iz := clampi(int(fz), 0, img.get_width() - 2)
+	fx -= ix
+	fz -= iz
+	return lerpf(lerpf(img.get_pixel(ix, iz).r, img.get_pixel(ix + 1, iz).r, fx), lerpf(img.get_pixel(ix, iz + 1).r, img.get_pixel(ix + 1, iz + 1).r, fx), fz)
+
+
+## Water going over an edge: it leaps, then clings to whatever cliff is under it, and ends
+## where it meets water or level ground.
+func _falls(f: Dictionary) -> void:
+	var dir := Defs.heading(float(f.yaw))
+	var side := dir.cross(Vector3.UP)
+	var lip := Vector3(f.at[0], 0, f.at[1])
+	lip.y = float(f.get("top", maxf(_ground(lip.x, lip.z), course.surface(lip.x, lip.z)))) + 0.15
+	var wide := float(f.width)
+	var points := PackedVector3Array([lip])
+	var speed := float(f.get("leap", 3.2))
+	var y := lip.y
+	var fall := 0.0
+	var out := 0.0
+	var step := 0.35 if course.inside(lip.x, lip.z) else 2.0
+	for i in 400:
+		out += step
+		fall += 9.8 * step / speed
+		y -= fall * step / speed
+		var p := lip + dir * out
+		var floor_ := maxf(_ground(p.x, p.z), course.surface(p.x, p.z) if course.inside(p.x, p.z) else course.water)
+		if y < floor_ + 0.3:
+			y = floor_ + 0.3
+			fall = minf(fall, 6.0)
+		points.append(Vector3(p.x, y, p.z))
+		if points.size() > 6 and points[points.size() - 5].y - y < step * 0.9 and y < lip.y - 2.0:
+			break
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var long := 0.0
+	for i in points.size():
+		if i > 0:
+			long += points[i].distance_to(points[i - 1])
+		for k in 5:
+			var s := k / 2.0 - 1.0
+			verts.append(points[i] + side * s * wide * 0.5 * (1.0 + 0.12 * float(i) / points.size()) + dir * (1.0 - s * s) * 0.5)
+			uvs.append(Vector2(k / 4.0, long / 14.0))
+			if i > 0 and k > 0:
+				var p := i * 5 + k
+				index.append_array([p - 6, p - 5, p - 1, p - 5, p, p - 1])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var drop := lip.y - y
+	_extra(mesh, Look.shader("fall", {"noise_map": Look.noise(), "wide": wide / 7.0}))
+	_mist(points[points.size() - 1], wide, clampf(drop / 14.0, 0.5, 4.0))
+
+
+func _mist(at: Vector3, wide: float, size: float) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 14
+	p.lifetime = 3.2
+	p.preprocess = 3.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(wide * 0.3, 0.3, wide * 0.3)
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.gravity = Vector3(0, -0.4, 0)
+	p.initial_velocity_min = 0.8 * size
+	p.initial_velocity_max = 2.0 * size
+	p.scale_amount_min = 2.6 * size
+	p.scale_amount_max = 5.0 * size
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var quad := QuadMesh.new()
+	quad.material = Look.particle_mat(false)
+	p.mesh = quad
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.25, 1.0])
+	g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.2), Color(1, 1, 1, 0)])
+	p.color_ramp = g
+	p.position = at
+	add_child(p)
+
+
+## The smoke over a volcano: [x, z, height of the crater].
+func _plume(at: Array) -> void:
+	var s: Array = course.spec.sun
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = QuadMesh.new()
+	mm.instance_count = 34
+	for i in mm.instance_count:
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(at[0], at[2], at[1])))
+	var node := MultiMeshInstance3D.new()
+	node.name = "Plume"
+	node.multimesh = mm
+	node.material_override = Look.shader("plume", {"noise_map": Look.noise(), "to_sun": Vector3(s[0], s[1], s[2]).normalized()})
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-900, 0, -2200), Vector3(2400, 1700, 2400))
 	add_child(node)
 
 
@@ -452,8 +686,14 @@ func _props() -> void:
 			at.y = course.water
 			node.set_meta("bob", at.x)
 			node.add_to_group("bobbing")
+		if p.has("y"):
+			at.y = float(p.y)
 		node.position = at
 		node.rotation.y = deg_to_rad(float(p.yaw))
+		if p.model.begins_with("balloon"):
+			node.set_meta("home", at)
+			_balloons.append(node)
+		node.scale = Vector3.ONE * float(p.get("size", 1.0))
 		add_child(node)
 
 
@@ -540,7 +780,7 @@ func _cup(hole: int) -> void:
 	sheet.orientation = PlaneMesh.FACE_Z
 	sheet.center_offset = Vector3(1.65, 6.6, 0)
 	cloth.mesh = sheet
-	cloth.material_override = Look.shader("flag", {"colour": Color(0.95, 0.16, 0.1), "number": hole})
+	cloth.material_override = Look.shader("flag", {"colour": Color(0.95, 0.16, 0.1), "number": course.first + hole + 1, "numbers": load("res://assets/textures/flag_numbers.webp")})
 	pole.add_child(cloth)
 	var w: Array = course.holes[hole].wind
 	pole.rotation.y = -atan2(w[1], w[0]) if Vector2(w[0], w[1]).length() > 0.01 else 0.6
@@ -571,7 +811,7 @@ func _toys(hole: int) -> void:
 		var root := Node3D.new()
 		root.transform = toy.frame
 		add_child(root)
-		if toy.kind not in ["cart", "devil"]:
+		if toy.kind not in ["cart", "devil", "gondola"]:
 			var body := Look.model(toy.kind)
 			root.add_child(body)
 			parts.body = body
@@ -588,10 +828,24 @@ func _toys(hole: int) -> void:
 				root.rotation = Vector3(0, -atan2(aim.z, aim.x), 0)
 				parts.barrel.rotation.z = deg_to_rad(Toys.CANNON_LOFT)
 			"arch":
-				var stone := _stone(true)
-				for m: Node in [parts.body] + parts.body.find_children("*", "MeshInstance3D", true, false):
-					if m is MeshInstance3D:
-						m.material_override = stone
+				var stone := _stone_of(toy.get("stone", "banded"))
+				_wear(parts.body, stone)
+			"gate":
+				_wear(parts.body, _stone_of("plain"))
+			"ribs":
+				var head := Look.model("skull")
+				head.position = Vector3(-27.0, -0.6, 13.0)
+				head.rotation.y = 2.5
+				root.add_child(head)
+			"geyser":
+				parts.column = _column()
+				parts.column.position.y = 14.4
+				root.add_child(parts.column)
+				_mist(toy.pos + Vector3.UP * 0.5, 4.0, 0.9)
+			"gondola":
+				parts.body = Look.model("gondola")
+				root.add_child(parts.body)
+				_cable(root, toy)
 			"cart":
 				parts.body = Look.model("cart")
 				root.add_child(parts.body)
@@ -601,8 +855,59 @@ func _toys(hole: int) -> void:
 			"lighthouse":
 				parts.body.rotation.y = 2.2
 		toy_views.append({"toy": toy, "parts": parts, "hole": hole})
-	if course.spec.theme == "alpine" and hole == 2:
+	if course.id == "cloudpine" and hole == 2:
 		_waterfall()
+
+
+## Every part of a model in one material.
+func _wear(body: Node3D, m: Material) -> void:
+	for part: Node in [body] + body.find_children("*", "MeshInstance3D", true, false):
+		if part is MeshInstance3D:
+			part.material_override = m
+
+
+## The stone a toy is cut from: the canyon's own layers, the land's plain rock, or blue ice.
+func _stone_of(kind: String) -> ShaderMaterial:
+	if kind != "ice":
+		return _stone(kind == "banded" and theme.get("bare", false))
+	return Look.shader("ice", {"ground_colour": Look.ground(true), "noise_map": Look.noise()})
+
+
+## A geyser's column, asleep until animate() wakes it.
+func _column() -> MeshInstance3D:
+	var skin := MeshInstance3D.new()
+	var shape := CylinderMesh.new()
+	shape.top_radius = 3.4
+	shape.bottom_radius = 3.4
+	shape.height = 30.0
+	shape.radial_segments = 24
+	shape.rings = 14
+	shape.cap_top = false
+	shape.cap_bottom = false
+	skin.mesh = shape
+	skin.material_override = Look.shader("geyser", {"noise_map": Look.noise(), "tall": 30.0})
+	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	skin.custom_aabb = AABB(Vector3(-8, -15, -8), Vector3(16, 30, 16))
+	return skin
+
+
+## The cable car's pylons and its cable, which carries on down into the cloud.
+func _cable(root: Node3D, toy: Dictionary) -> void:
+	var high := Toys.CABIN_UP + 9.0
+	var line := PackedVector3Array()
+	for s: float in [-1.0, 1.0]:
+		var pylon := Look.model("pylon")
+		pylon.position = Vector3(0, high - 11.0, s * (float(toy.span) * 0.7))
+		root.add_child(pylon)
+	for i in 41:
+		var z := (i / 40.0 - 0.5) * 2.0 * 190.0
+		var past := maxf(0.0, absf(z) - float(toy.span) * 0.7)
+		line.append(Vector3(0.9, high - past * past * 0.0016 - past * 0.12, z))
+	var cable := MeshInstance3D.new()
+	cable.mesh = tube(line, 0.07, 6)
+	cable.material_override = Look.mat("Trim")
+	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(cable)
 
 
 ## Two skins of blown sand, standing on whatever is under the toy.
@@ -697,6 +1002,12 @@ func animate(clock: float, delta: float) -> void:
 	for v: Dictionary in toy_views:
 		match v.toy.kind:
 			"windmill": v.parts.sails.rotation.x = Toys.mill_angle(clock)
+			"gondola": v.parts.body.transform = (v.toy.frame as Transform3D).affine_inverse() * Toys.gondola_at(v.toy, clock)
+			"geyser":
+				var at := fmod(clock, float(v.toy.period))
+				var power := smoothstep(0.0, 0.35, at) * (1.0 - smoothstep(Toys.ERUPT * 0.55, Toys.ERUPT * 1.3, at))
+				v.parts.column.material_override.set_shader_parameter("power", power)
+				v.parts.column.visible = power > 0.01
 			"cart":
 				var at := Toys.cart_at(v.toy, clock)
 				var frame: Transform3D = v.toy.frame
@@ -707,6 +1018,9 @@ func animate(clock: float, delta: float) -> void:
 	if ring.visible:
 		ring.rotation.y += delta * 0.9
 	var t := Time.get_ticks_msec() / 1000.0
+	for b in _balloons:
+		var home: Vector3 = b.get_meta("home")
+		b.position = home + Vector3(sin(t * 0.021 + home.x) * 16.0, sin(t * 0.05 + home.z) * 5.0, cos(t * 0.017 + home.z) * 16.0)
 	for boat: Node3D in get_tree().get_nodes_in_group("bobbing"):
 		var off: float = boat.get_meta("bob")
 		boat.position.y = course.water + sin(t * 0.8 + off) * 0.18

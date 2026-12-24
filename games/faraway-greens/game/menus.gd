@@ -2,7 +2,7 @@ extends Control
 ## The screens around the golf: title and course choice, the scorecard, pause, settings
 ## and how to play. Each show_*() replaces whatever was up; main.gd decides when.
 
-signal course_chosen(id: String)
+signal course_chosen(id: String, first: int)
 signal next_hole
 signal restart
 signal resume
@@ -101,16 +101,14 @@ func show_title() -> void:
 func _course_card(id: String) -> Button:
 	var spec := Course.read_spec(id)
 	var best := Records.of(id)
-	var par := 0
-	for h: Dictionary in spec.holes:
-		par += int(h.par)
+	var par := Course.par_of(id)
 	var b := Button.new()
 	b.name = "Course_" + id
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(420, 372 if Settings.text_scale < 1.1 else 410)
+	b.custom_minimum_size = Vector2(420, 478 if Settings.text_scale < 1.1 else 524)
 	Ui.dress(b)
 	b.pressed.connect(func() -> void: Audio.play("click"))
-	b.pressed.connect(func() -> void: course_chosen.emit(id))
+	b.pressed.connect(func() -> void: course_chosen.emit(id, 0))
 	var v := Ui.column(4)
 	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -127,14 +125,52 @@ func _course_card(id: String) -> Button:
 	v.add_child(Ui.label(spec.name, 34))
 	var blurb := Ui.label(spec.blurb, 21, Ui.SOFT, false)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.custom_minimum_size.y = 58 if Settings.text_scale < 1.1 else 72      # two lines, so the cards line up
 	v.add_child(blurb)
 	var line := Ui.row(8)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(Ui.label("%d holes, par %d" % [spec.holes.size(), par], 22, Ui.PAPER))
+	line.add_child(Ui.label("%d holes, par %d" % [Course.HOLES, par], 22, Ui.PAPER))
 	if best.best > 0:
 		var medal := Round.medal(best.best - par)
 		line.add_child(Ui.label("Best %d, %s" % [best.best, medal], 22, Ui.MEDALS[medal]))
 	v.add_child(line)
+	# Straight to a later place, for the view or for practice.
+	var places := Ui.row(6)
+	places.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in Course.LANDS[id].size():
+		places.add_child(_place(id, i))
+	v.add_child(places)
+	return b
+
+
+func _place(id: String, i: int) -> Button:
+	var land: String = Course.LANDS[id][i]
+	var spec := Course.read_spec(land)
+	var b := Button.new()
+	b.name = "Place_%s" % land
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(128, 96 if Settings.text_scale < 1.1 else 104)
+	b.tooltip_text = "Start at hole %d, %s" % [i * Course.PER_LAND + 1, spec.get("land", spec.name)]
+	Ui.dress(b)
+	b.clip_contents = true
+	var v := Ui.column(0)
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var picture := TextureRect.new()
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.custom_minimum_size = Vector2(120, 62)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var path := "res://assets/cards/%s.png" % land
+	if ResourceLoader.exists(path):
+		picture.texture = load(path)
+	v.add_child(picture)
+	var l := Ui.label("From hole %d" % (i * Course.PER_LAND + 1), 18, Ui.SOFT, false)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	b.add_child(v)
+	b.pressed.connect(func() -> void: Audio.play("click"))
+	b.pressed.connect(func() -> void: course_chosen.emit(id, i * Course.PER_LAND))
 	return b
 
 
@@ -142,7 +178,8 @@ func _course_card(id: String) -> Button:
 
 ## Between holes, and at the end of a round.
 func show_card(r: Round, best_hole: bool, best_round: bool) -> void:
-	var over := r.card.size() == r.course.holes.size()
+	var holes := Course.all_holes(r.course.course_id)
+	var over := r.hole_over and r.is_last_hole()
 	var s := _open(false)
 	var p := Ui.panel(26)
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -152,37 +189,46 @@ func show_card(r: Round, best_hole: bool, best_round: bool) -> void:
 	s.add_child(p)
 	var v := Ui.column(12)
 	p.add_child(v)
-	var head := Ui.title(r.course.spec.name, 40)
+	var head := Ui.title(Course.read_spec(r.course.course_id).name, 40)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
 	var g := GridContainer.new()
-	g.columns = r.course.holes.size() + 2
-	g.add_theme_constant_override("h_separation", 26)
+	g.columns = holes.size() + 2
+	g.add_theme_constant_override("h_separation", 12)
 	g.add_theme_constant_override("v_separation", 4)
 	v.add_child(g)
 	g.add_child(Ui.label("Hole", 23, Ui.SOFT, false))
-	for i in r.course.holes.size():
-		g.add_child(_cell(r.course.holes[i].name, 21, Ui.SOFT))
+	for i in holes.size():
+		var title := _cell("%d\n%s" % [i + 1, holes[i].name], 19, Ui.PAPER if i == r.hole else Ui.SOFT)
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.custom_minimum_size.x = 112 if Settings.text_scale < 1.1 else 128
+		title.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		g.add_child(title)
 	g.add_child(_cell("Total", 23, Ui.SOFT))
 	g.add_child(Ui.label("Par", 23, Ui.SOFT, false))
 	var par := 0
-	for h: Dictionary in r.course.holes:
+	for h: Dictionary in holes:
 		par += int(h.par)
 		g.add_child(_cell(str(int(h.par)), 28, Ui.SOFT))
 	g.add_child(_cell(str(par), 28, Ui.SOFT))
 	g.add_child(Ui.label("You", 26))
-	for i in r.course.holes.size():
+	for i in holes.size():
 		var text := "–"
 		var colour := Ui.SOFT
-		if i < r.card.size():
-			var d := int(r.card[i]) - int(r.course.holes[i].par)
-			text = str(int(r.card[i]))
+		var k := i - r.from
+		if k >= 0 and k < r.card.size():
+			var d := int(r.card[k]) - int(holes[i].par)
+			text = str(int(r.card[k]))
 			colour = Ui.GOLD if d < 0 else Ui.PAPER if d == 0 else Color(1.0, 0.72, 0.6)
-			text += "" if d == 0 else "  (%+d)" % d
+			text += "" if d == 0 else " (%+d)" % d
 		g.add_child(_cell(text, 34, colour))
 	g.add_child(_cell("%d" % r.total(), 34, Ui.PAPER))
 	var notes: Array[String] = []
-	if over:
+	if over and not r.is_whole():
+		var d := r.against_par()
+		notes.append("%s for %d holes" % ["Level par" if d == 0 else "%d under par" % -d if d < 0 else "%d over par" % d, r.card.size()])
+		notes.append("play all nine for a medal")
+	elif over:
 		var d := r.against_par()
 		var medal := Round.medal(d)
 		var m := Ui.title("%s medal" % medal.capitalize(), 46, Ui.MEDALS[medal])
@@ -192,7 +238,7 @@ func show_card(r: Round, best_hole: bool, best_round: bool) -> void:
 		if best_round:
 			notes.append("your best card yet")
 		if medal != "gold":
-			var need := 3 + d if medal == "silver" else d
+			var need := Round.GOLD + d if medal == "silver" else d
 			notes.append("%d stroke%s from %s" % [need, "" if need == 1 else "s", "gold" if medal == "silver" else "silver"])
 	elif best_hole:
 		notes.append("Your best on this hole")
@@ -252,7 +298,7 @@ func show_help(back: Callable) -> void:
 		["Judge it", "The arc allows for hills but not for wind, and the ball rolls on after it lands."],
 		["Look round", "Drag with the right mouse button, or use the arrows. Overview shows the whole hole."],
 		["Gold rings", "Fly through one for a mulligan, which takes back your last shot."],
-		["Trouble", "Water or a lost ball costs a stroke, and you play again from the same spot. Ten strokes is the most a hole can cost."],
+		["Trouble", "Water, cloud, lava or a lost ball costs a stroke, and you play again from the same spot. Ten strokes is the most a hole can cost."],
 	]:
 		var h := Ui.row(18)
 		var a := Ui.label(line[0], 25, Ui.GOLD)

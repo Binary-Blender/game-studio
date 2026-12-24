@@ -241,6 +241,34 @@ def boost():
     return tone(np.geomspace(170, 900, len(tt)), length, "saw") * swell(length, 0.05, 0.22, 0.2) * 0.6 + 0.3 * band(noise(length, 20), 900, 6000) * swell(length, 0.1, 0.2, 0.2)
 
 
+def sizzle():
+    # A ball in lava: a gulp, then a long hiss.
+    length = 1.6
+    tt = t(length)
+    hiss = band(noise(length, 27), np.geomspace(700, 3400, len(tt)), 9000) * swell(length, 0.05, 0.45, 0.5)
+    spit = np.clip(lowpass(noise(length, 28), 40) * 9, 0, 1)
+    return thump(length, 110, 40, 0.1, 29) * 0.8 + hiss * (0.55 + 0.6 * spit)
+
+
+def gurgle():
+    # A ball dropping down a wet pipe, and what's under it stirring.
+    length = 1.3
+    out = 0.35 * band(noise(length, 30), 90, 420) * swell(length, 0.6, 0.4, 0.3)
+    rng = np.random.default_rng(31)
+    for k in range(11):
+        f = rng.uniform(150, 340) * (1 + k * 0.05)
+        out += rng.uniform(0.3, 0.7) * at(0.06 + k * 0.1 + rng.uniform(0, 0.04), tone(np.linspace(f, f * 1.9, int(0.12 * RATE)), 0.12) * decay(0.04, 0.12, 0.01), length)
+    return out
+
+
+def whoosh():
+    # A geyser going up.
+    length = 2.4
+    tt = t(length)
+    jet = band(noise(length, 32), 160, np.geomspace(900, 6500, len(tt))) * swell(length, 0.12, 0.8, 0.8)
+    return jet + 0.9 * thump(length, 90, 34, 0.25, 33) + 0.35 * lowpass(noise(length, 34), 160) * swell(length, 0.05, 0.7, 0.8) * 3
+
+
 def ring():
     length = 1.4
     return sum(at(k * 0.07, bell(note(n), length - k * 0.07, 0.35), length) for k, n in enumerate(["E5", "G#5", "B5", "E6", "G#6"]))
@@ -331,7 +359,43 @@ def desert():
     return seamless(out)
 
 
+def heights():
+    # Thin, steady wind a long way up, with nothing in it but itself.
+    length = 25.0
+    tt = t(length)
+    gust = 0.6 + 0.4 * np.sin(2 * np.pi * tt / 24 + 2) * np.sin(2 * np.pi * tt / 8)
+    out = band(noise(length, 35), 240, 420 + 900 * gust) * gust
+    whistle = band(noise(length, 36), 820, 900) * np.clip(gust - 0.55, 0, 1) * 2.2
+    return seamless(out + 0.5 * whistle)
+
+
+def volcano():
+    # The ground grumbling under a slow sea, and lava ticking as it cools.
+    length = 25.0
+    tt = t(length)
+    growl = lowpass(noise(length, 37), 85) * (0.55 + 0.45 * np.sin(2 * np.pi * tt / 12) * np.sin(2 * np.pi * tt / 4.8)) * 3.2
+    k = (tt % 8.0) / 8.0
+    swell_ = np.where(k < 0.3, (k / 0.3) ** 2, np.exp(-(k - 0.3) * 4.2))
+    surf = band(noise(length, 38), 220, 500 + 1800 * swell_) * (0.1 + 0.6 * swell_)
+    out = growl + surf
+    rng = np.random.default_rng(39)
+    for _ in range(60):
+        n = 0.03
+        out += rng.uniform(0.03, 0.12) * at(rng.uniform(1, length - 1), highpass(noise(n, int(rng.integers(1 << 30))), 1800) * decay(0.006, n), length)
+    return seamless(out)
+
+
+def water():
+    # Falls somewhere round the bend.
+    length = 25.0
+    tt = t(length)
+    pour = band(noise(length, 40), 260, 2400) * (0.85 + 0.15 * np.sin(2 * np.pi * tt / 6))
+    return seamless(pour + 0.6 * lowpass(noise(length, 41), 380) + 0.12 * highpass(noise(length, 42), 4200))
+
+
 SOUNDS = {
+    "sizzle": (sizzle, -7), "gurgle": (gurgle, -8), "whoosh": (whoosh, -4),
+    "heights": (heights, -18), "volcano": (volcano, -15), "water": (water, -20),
     "click": (click, -14), "tick": (tick, -13), "hit": (hit, -5), "putt": (putt, -9), "perfect": (perfect, -13),
     "land": (land, -10), "stone": (stone, -10), "sand": (sand, -9), "knock": (knock, -8), "leaves": (leaves, -13),
     "splash": (splash, -6), "oops": (oops, -10), "rewind": (rewind, -13), "drum": (drum, -5), "load": (load, -9),

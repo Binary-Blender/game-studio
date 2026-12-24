@@ -24,7 +24,7 @@ func run(t) -> void:
 	r.swing(Defs.IRON, sea, 0.9, 0.0)
 	t.check(not r.can_swing(), "no second swing while the ball is moving")
 	_finish(r)
-	t.check(r.penalty == "wet" and r.strokes == 2, "water costs the swing and a penalty")
+	t.check(r.penalty == "water" and r.strokes == 2, "water costs the swing and a penalty")
 	r.drop_back()
 	t.check(r.ball.pos.distance_to(tee) < 0.1 and r.can_swing(), "and you play again from the same spot")
 
@@ -50,8 +50,18 @@ func run(t) -> void:
 	t.check(r.ball.state == Ball.HOLED and r.card == [10, 1], "holing out goes on the card")
 	t.check(r.total() == 11 and r.against_par() == 11 - 7, "the total and the score against par add up")
 	t.check(not r.is_last_hole(), "the second hole isn't the last")
-	r.start_hole(2)
-	t.check(r.is_last_hole(), "the third is")
+	r.start_hole(3)
+	t.check(r.course.id == "coral_karst" and r.spot == 0 and r.course.first == 3, "the fourth hole is in the next land")
+	r.start_hole(8)
+	t.check(r.is_last_hole() and r.spot == 2 and r.course.id == "coral_fire", "the ninth is the last, in the third")
+	t.check(not r.is_whole(), "a card with holes missing isn't a whole round")
+
+	# Starting further along counts only the holes played.
+	r = Round.new()
+	r.setup(Course.load_course("coral_fire"), 6)
+	t.check(r.hole == 6 and r.spot == 0 and r.par() == 3, "a round can start at the seventh hole")
+	r.card = [3, 5, 5]
+	t.check(r.against_par() == 1 and not r.is_whole(), "and is judged on those three")
 
 	# A ring pays once a round.
 	r = Round.new()
@@ -64,5 +74,5 @@ func run(t) -> void:
 		r.ball.setup(course, 0)
 	t.check(r.mulligans == 2 and r.rings.size() == 1, "a gold ring gives one mulligan, once")
 
-	t.check(Round.medal(-3) == "gold" and Round.medal(-2) == "silver" and Round.medal(0) == "silver" and Round.medal(1) == "bronze", "medals at three under, level par, and finishing")
+	t.check(Round.medal(-5) == "gold" and Round.medal(-4) == "silver" and Round.medal(0) == "silver" and Round.medal(1) == "bronze", "medals at five under, level par, and finishing")
 	t.check(Defs.score_name(1, 3) == "Hole in one!" and Defs.score_name(3, 4) == "Birdie!" and Defs.score_name(4, 4) == "Par" and Defs.score_name(9, 4) == "Holed in 9", "scores have their proper names")

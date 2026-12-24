@@ -9,7 +9,7 @@ const Round := preload("res://sim/round.gd")
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	for id: String in Course.names():
+	for id: String in Course.land_names():
 		if not args.is_empty() and id != args[0]:
 			continue
 		var course := Course.load_course(id)
@@ -32,7 +32,7 @@ func _from(course: Course, hole: int, start: Vector3) -> void:
 			for turn: float in [-3.0, 0.0, 3.0]:
 				var r := Round.new()
 				r.setup(course)
-				r.start_hole(hole)
+				r.start_hole(course.first + hole)
 				if start != Vector3.INF:
 					r.ball.place(start)
 				var to := r.ring_pos() - r.ball.pos
@@ -43,8 +43,8 @@ func _from(course: Course, hole: int, start: Vector3) -> void:
 					if d < near:
 						near = d
 						best = "%d@%d%% %+.0f high" % [club, p * 5, r.ball.pos.y - r.ring_pos().y]
-					if over or r.rings.has(hole) or (i > 60 and r.ball.grounded):
+					if over or r.rings.has(course.first + hole) or (i > 60 and r.ball.grounded):
 						break
-				if r.rings.has(hole):
+				if r.rings.has(course.first + hole):
 					good.append("%d@%d%%" % [club, p * 5])
 	print("%s %d from %s: %d good, nearest %.0f (%s)" % [course.id, hole + 1, "tee" if start == Vector3.INF else str(start.round()), good.size(), near, best])

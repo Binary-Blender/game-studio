@@ -46,7 +46,7 @@ func _ready() -> void:
 
 	menus.course_chosen.connect(start_course)
 	menus.next_hole.connect(_next_hole)
-	menus.restart.connect(func() -> void: start_course(course.id))
+	menus.restart.connect(func() -> void: start_course(course.course_id, round_.from))
 	menus.resume.connect(_resume)
 	menus.to_title.connect(show_title)
 	menus.quit.connect(Audio.quit_game)
@@ -93,11 +93,11 @@ func show_title() -> void:
 	play.visible = false
 	hud.visible = false
 	if course == null:
-		_load(Course.names()[int(Time.get_unix_time_from_system() / 86400.0) % 3])     # a new view each day
+		_load(Course.land_names()[int(Time.get_unix_time_from_system() / 86400.0) % 9])     # a new view each day
 	menus.show_title()
 	_tour()
 	Audio.play_music("title")
-	Audio.ambience(course.spec.theme)
+	_ambience()
 	await _fade_to(0.0)
 	_busy = false
 
@@ -114,9 +114,9 @@ func start_course(id: String, first := 0) -> void:
 	_busy = true
 	await _fade_to(1.0)
 	menus.close()
-	_load(id)
+	_load(Course.land_of(id, first))
 	round_ = Round.new()
-	round_.setup(course)
+	round_.setup(course, first)
 	play.paused = false
 	play.start(view, round_)
 	if hud.play == null:
@@ -125,9 +125,19 @@ func start_course(id: String, first := 0) -> void:
 	playing = true
 	play.start_hole(first)
 	Audio.play_music(id)
-	Audio.ambience(course.spec.theme)
+	_ambience()
 	await _fade_to(0.0)
 	_busy = false
+	_welcome()
+
+
+func _ambience() -> void:
+	Audio.ambience(course.spec.get("ambience", course.spec.theme))
+
+
+## Where you are, as each land opens.
+func _welcome() -> void:
+	play.said.emit(course.spec.get("land", course.spec.name), "Holes %d to %d" % [course.first + 1, course.first + Course.PER_LAND], Play.WHITE)
 
 
 func _load(id: String) -> void:
@@ -166,7 +176,8 @@ func _hole_finished(_score: int, best: bool) -> void:
 	_best_hole = best
 	_best_round = false
 	if round_.is_last_hole():
-		_best_round = Records.round_done(course.id, round_.card)
+		if round_.is_whole():
+			_best_round = Records.round_done(course.course_id, round_.card)
 	# Let the moment land before the card comes up.
 	await get_tree().create_timer(2.3, false).timeout
 	while play.paused:                  # paused meanwhile: the card waits its turn
@@ -183,9 +194,19 @@ func _next_hole() -> void:
 	_busy = true
 	await _fade_to(1.0)
 	menus.close()
+	var next := Course.land_of(course.course_id, round_.hole + 1)
+	var moved := next != course.id
+	if moved:                           # on to the next land
+		await get_tree().process_frame
+		_load(next)
+		round_.enter(course)
+		play.start(view, round_)
+		_ambience()
 	play.start_hole(round_.hole + 1)
 	await _fade_to(0.0)
 	_busy = false
+	if moved:
+		_welcome()
 
 
 func pause() -> void:

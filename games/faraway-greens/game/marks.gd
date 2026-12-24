@@ -90,7 +90,7 @@ func _put_spot(at: Vector3, c: Color, size: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null and size > 1.0:
 		size = clampf(cam.global_position.distance_to(at) * 0.028, 1.4, 7.0)
-	var up := course.normal(at.x, at.z) if at.y > course.water + 0.1 else Vector3.UP
+	var up := course.normal(at.x, at.z) if at.y > course.surface(at.x, at.z) + 0.1 else Vector3.UP
 	_spot.basis = Basis(Quaternion(Vector3.UP, up)).scaled(Vector3.ONE * size * 2.0)
 	_spot.position = at + up * (0.12 + size * 0.03)
 	_ring_mat.set_shader_parameter("colour", c)

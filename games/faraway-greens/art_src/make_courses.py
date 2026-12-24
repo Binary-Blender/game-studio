@@ -162,10 +162,18 @@ class Course:
         self.water = spec.get("water")
         self.rng = np.random.default_rng(self.seed)
         self.rails = []
+        self.ribbons = []
+        self.flow = None
+        self.form = None
+        if "form" in spec:              # one of the later places, which has its own ways
+            import lands
+            self.form = lands.FORMS[spec["form"]](self)
 
     # The wild land, before any golf: works at any scale, so the backdrop and the
     # playing square agree where they meet.
     def wild(self, X, Z):
+        if self.form:
+            return self.form.wild(X, Z)
         R = np.hypot(X, Z)
         seed = self.seed
         if self.theme == "alpine":
@@ -232,31 +240,34 @@ class Course:
         edge = smooth(300, 250, np.maximum(np.abs(X), np.abs(Z)))   # golf shapes fade out by the seam
         for c in s.get("carve", []):
             d, h = path_field(X, Z, curve(c["path"]))
-            d = d + (1.4 if self.theme == "tropic" else 3.0) * fbm(X / 14, Z / 14, self.seed + 21, 3)
+            d = d + s.get("ragged", 1.4 if self.theme == "tropic" else 3.0) * fbm(X / 14, Z / 14, self.seed + 21, 3)
             w = 1 - smooth(0, c["blend"], d)
             y = np.where(d < c["blend"], y + (np.minimum(h, y) - y) * w, y)
-            if self.theme != "tropic":   # the same river in the backdrop, where it leaves the square
+            if self.theme != "tropic" and (not self.form or self.form.far_carve):   # the same river in the backdrop, where it leaves the square
                 fd, fh = path_field(self.FX, self.FZ, curve(c["path"]))
                 fw = 1 - smooth(0, c["blend"] + 8, fd)
                 far = far + (np.minimum(fh, far) - far) * fw
+        y = self.pour(y)
         roll = fbm(X / 22, Z / 22, self.seed + 40, 3)
+        shore = self.form.shore if hasattr(self.form, "shore") else self.isle
+        islands = self.theme == "tropic" and s.get("form") != "fire" or s.get("form") == "sky"
         for i, hole in enumerate(s["holes"]):
             g = hole["green"]
             tx, tz, ty = hole["tee"]
             shapes = [(p["path"], p.get("blend", 20), p.get("dish", 0.7)) for p in hole["pads"]]
             gd, gy = green_field(X, Z, g, self.seed + i)
             td = np.maximum(np.abs(X - tx), np.abs(Z - tz)) - 5.0
-            if self.theme == "tropic":
+            if islands:
                 # An island is whatever ground the golf needs, plus a wobbly beach.
                 wob = 11 * fbm(X / 30, Z / 30, self.seed + 50 + i, 4)
                 for bar in hole.get("bars", []):
                     bd, by = path_field(X, Z, curve(bar))
                     y = np.maximum(y, np.where(bd < 30, by + 0.3 * wob * 0.3 - np.clip(bd + wob * 0.5, 0, 60) * 0.16, -99))
-                y = np.maximum(y, self.isle(np.hypot(X - tx, Z - tz) - 11 + wob, ty))
-                for path, _, _ in shapes:
-                    d, h = path_field(X, Z, curve(path))
-                    y = np.maximum(y, self.isle(d - 5 + wob, h))
-                y = np.maximum(y, self.isle(gd - 6 + wob, g["at"][2]))
+                y = np.maximum(y, shore(np.hypot(X - tx, Z - tz) - 11 + wob, ty))
+                for p in hole["pads"]:
+                    d, h = path_field(X, Z, curve(p["path"]))
+                    y = np.maximum(y, self.form.tower(d - 7 + wob * 0.6, h, X, Z, -2.5) if p.get("tower") else shore(d - 5 + wob, h))
+                y = np.maximum(y, shore(gd - 6 + wob, g["at"][2]))
             for path, blend, lip in shapes:
                 d, h = path_field(X, Z, curve(path))
                 dish = lip * smooth(-7, 1, d)   # edges turn up a little: the ball stays in play
@@ -282,6 +293,31 @@ class Course:
             self.rails.append(self.make_rails(hole, i))
         self.shade()
         self.scatter()
+
+    def pour(self, y):
+        """Pools, streams and lava at heights of their own: a bed cut for each, banks that hold
+        it in, and a map of how high it stands for the ball to ask about."""
+        X, Z, s = self.X, self.Z, self.s
+        self.from_flow = np.full(X.shape, 999.0, np.float32)
+        if not s.get("flows"):
+            return y
+        level = np.full(X.shape, -999.0)
+        for f in s["flows"]:
+            line = curve(f["path"])
+            d, top = path_field(X, Z, line)
+            d = d + f.get("wobble", 1.6) * fbm(X / 11, Z / 11, self.seed + 27, 3)
+            deep = f.get("deep", 1.8)
+            bank = f.get("bank", 0.5)
+            inside = top - 0.25 - deep * smooth(0.5, -5.0, d)
+            low = top + bank - np.clip(d - 3, 0, 60) * 0.9
+            high = top + bank + np.clip(d - 1, 0, 60) * f.get("rise", 1.3)
+            y = np.where(d < 0, np.minimum(y, inside), np.where(d < 30, np.clip(y, low, high), y))
+            nearer = d < np.minimum(self.from_flow, 3.0)
+            level = np.where(nearer, top, level)
+            self.from_flow = np.minimum(self.from_flow, d)
+            self.ribbons.append([[round(float(v), 2) for v in (x, h, z, w + 7)] for x, z, h, w in line])
+        self.flow = np.where(level > -900, np.round(level / 0.02), -32768).astype("<i4")
+        return y
 
     # --- rails: low bumpers round the greens and the narrow bits ---
 
@@ -370,7 +406,12 @@ class Course:
         near_turf = np.minimum(turf, self.sand)
         above = self.y - (self.water if self.water is not None else -999)
         wood = fbm(self.X / 45, self.Z / 45, self.seed + 90, 3)
-        if self.theme == "alpine":
+        self.near_turf, self.above = near_turf, above
+        if self.form:
+            dry = self.from_flow > 3.5
+            self.form.plants(lambda kind, tries, density, min_up, room, over, scale, **more:
+                             self.place(kind, tries, density, min_up, near_turf > room, (above > over) & dry, scale, **more))
+        elif self.theme == "alpine":
             line = smooth(120, 80, self.y)
             self.place("pine_a", 1500, (wood * 1.6 + 0.35) * line, 0.74, near_turf > 7, above > 1.2, (0.8, 1.5), solid=(0.45, 1.7, 6.2))
             self.place("pine_b", 900, (wood * 1.6 + 0.3) * line, 0.74, near_turf > 6, above > 1.0, (0.7, 1.3), solid=(0.4, 1.5, 5.0))
@@ -454,7 +495,10 @@ class Course:
         s = np.clip(((X - a[0]) * d[0] + (Z - a[1]) * d[1]) / (d @ d), -0.12, 1)
         ok = np.hypot(X - a[0] - s * d[0], Z - a[1] - s * d[1]) > room
         for f in hole["features"]:
-            reach = {"bridge": f.get("length", 0) / 2 + 6, "devil": 0}.get(f["kind"], 13)
+            reach = {"bridge": f.get("length", 0) / 2 + 6, "devil": 0, "ribs": 24, "wreck": 34, "gondola": f.get("span", 0) + 12}.get(f["kind"], 13)
+            if f["kind"] in ("ribs", "wreck", "gondola"):
+                ok &= np.hypot(X - f["at"][0], Z - f["at"][1]) > reach
+                continue
             ok &= np.hypot(X - f["at"][0], Z - f["at"][1]) > min(room + 4, reach) if f["kind"] != "bridge" else (np.abs(Z - f["at"][1]) > 9) | (np.abs(X - f["at"][0]) > reach)
         return ok
 
@@ -472,8 +516,12 @@ class Course:
             "far_light": np.round(self.maps["far"] * 255).astype(np.uint8),
             "solids": np.array(self.solids, dtype="<f4").reshape(-1, 6),
         }
+        if self.flow is not None:
+            arrays["flow"] = self.flow
         header = {"half": HALF, "far_half": FAR_HALF, "far_step": FAR_STEP, "sdf_range": SDF_RANGE, "chunk": CHUNK,
                   "rails": self.rails, "scatter": {}, "sections": {}}
+        if self.ribbons:
+            header["ribbons"] = self.ribbons
         for kind, k in self.kinds.items():
             arrays["scatter_" + kind] = k["data"]
             header["scatter"][kind] = k["groups"]
@@ -497,7 +545,10 @@ class Course:
         nx, nz = lit[..., 0] * 2 - 1, lit[..., 1] * 2 - 1
         dot = np.clip(nx * sun[0] + self.normal_y * sun[1] + nz * sun[2], 0, 1) * lit[..., 3]
         base = {"alpine": (0.30, 0.42, 0.18), "tropic": (0.35, 0.5, 0.2), "desert": (0.62, 0.36, 0.22)}[self.theme]
+        base = {"fire": (0.25, 0.23, 0.24), "dunes": (0.8, 0.6, 0.4)}.get(self.s.get("form"), base)
         rgb = np.ones(self.y.shape + (3,)) * base
+        if self.flow is not None:
+            rgb = np.where((self.y < self.flow * 0.02)[..., None], (0.95, 0.35, 0.1) if self.s.get("flow_kind") == "lava" else (0.2, 0.75, 0.8), rgb)
         if self.water is not None:
             depth = np.clip((self.water - self.y) / 10, 0, 1)[..., None]
             rgb = np.where(self.y[..., None] < self.water, (0.2, 0.75, 0.75) * (1 - depth) + np.array((0.02, 0.2, 0.4)) * depth, rgb)

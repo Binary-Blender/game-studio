@@ -174,7 +174,7 @@ func start(view_: CourseView, round_of: Round) -> void:
 func start_hole(i: int, with_intro := true) -> void:
 	round_.start_hole(i)
 	_before = round_.ball.pos
-	view.show_ring(i, not round_.rings.has(i))
+	view.show_ring(round_.spot, not round_.rings.has(i))
 	fx.clear_trail()
 	_ball.visible = true
 	hurry = false
@@ -182,7 +182,7 @@ func start_hole(i: int, with_intro := true) -> void:
 	rig.face(round_.ball.pos, _look_target())
 	if with_intro:
 		_set_phase(INTRO)
-		rig.start_intro(view.course.route(i))
+		rig.start_intro(view.course.route(round_.spot))
 	else:
 		begin_aim()
 
@@ -191,7 +191,7 @@ func start_hole(i: int, with_intro := true) -> void:
 ## else the next bit of fairway.
 func _look_target() -> Vector3:
 	var ball := round_.ball.pos
-	var route := view.course.route(round_.hole)
+	var route := view.course.route(round_.spot)
 	var cup := route[route.size() - 1]
 	if ball.distance_to(cup) < 95.0:
 		return cup
@@ -223,7 +223,8 @@ func spots_to_see(from: Vector3, ahead: Vector3) -> PackedVector3Array:
 		var far := minf(flat.length(), most)
 		for i in range(4, 11):
 			var p := from + flat.normalized() * far * i / 10.0
-			if not course.is_wet(p.x, p.z) and course.distance_to_play(p.x, p.z, round_.hole) < 12.0:
+			# A cliff face isn't somewhere to aim, so it needn't be in sight.
+			if not course.is_wet(p.x, p.z) and course.distance_to_play(p.x, p.z, round_.spot) < 12.0 and course.normal(p.x, p.z).y > 0.8:
 				out.append(course.on_ground(p.x, p.z))
 	return out
 
@@ -328,7 +329,7 @@ func _aim_changed() -> void:
 
 ## The first thing a ball coming down from `y` meets: a deck, the ground or the water.
 func _top(x: float, z: float, y: float) -> float:
-	return maxf(maxf(view.course.height(x, z), view.course.water), Toys.deck(round_.ball.toys, x, z, y))
+	return maxf(maxf(view.course.height(x, z), view.course.surface(x, z)), Toys.deck(round_.ball.toys, x, z, y))
 
 
 ## The ground under a point on the screen, or INF for the sky.
@@ -482,7 +483,16 @@ func _hear() -> void:
 				Audio.play("drum")
 				fx.burst("splash", at - Vector3(0, 1.5, 0), Vector3.UP, 0.7)
 				rig.shake(0.12)
-			"load": Audio.play("load")
+			"load":
+				Audio.play("load" if e[3] == "cannon" else "gurgle")
+				if e[3] == "geyser":
+					said.emit("Wait for it...", "", BLUE)
+			"fire" when e[3] == "geyser":
+				Audio.play("whoosh")
+				fx.burst("splash", at, Vector3.UP, 1.6)
+				rig.shake(0.3)
+				said.emit("WHOOSH!", "", GOLD)
+				rig.start_watch(Vector3(round_.ball.vel.x, 0, round_.ball.vel.z).normalized())
 			"fire":
 				Audio.play("cannon")
 				fx.burst("smoke", at, round_.ball.vel.normalized(), 1.3)
@@ -496,11 +506,19 @@ func _hear() -> void:
 			"ring":
 				Audio.play("ring")
 				fx.burst("ring", at)
-				view.show_ring(round_.hole, false)
+				view.show_ring(round_.spot, false)
 				said.emit("Gold ring!", "You've earned a mulligan", GOLD)
 			"splash":
-				Audio.play("splash")
-				fx.burst("splash", at, Vector3.UP, 1.2)
+				match e[3]:
+					"cloud":
+						fx.burst("puff", at, Vector3.UP, 1.0)
+					"lava":
+						Audio.play("sizzle")
+						fx.burst("spark", at, Vector3.UP, 1.6)
+						fx.burst("smoke", at, Vector3.UP, 0.8)
+					_:
+						Audio.play("splash")
+						fx.burst("splash", at, Vector3.UP, 1.2)
 			"cup":
 				Audio.play("cup")
 	events.clear()
@@ -512,9 +530,9 @@ func _shot_ended() -> void:
 		_hole_over()
 		return
 	match round_.penalty:
-		"wet", "lost":
-			said.emit("Splash!" if round_.penalty == "wet" else "Lost ball", "One penalty stroke. Play it again.", BLUE)
-			if round_.penalty == "lost":
+		"water", "cloud", "lava", "lost":
+			said.emit({"water": "Splash!", "cloud": "Into the clouds", "lava": "Up in smoke!", "lost": "Lost ball"}[round_.penalty], "One penalty stroke. Play it again.", BLUE)
+			if round_.penalty in ["lost", "cloud"]:
 				Audio.play("oops")
 			_wait = 2.0
 			_set_phase(SHOW_PENALTY)
@@ -526,7 +544,7 @@ func _hole_over() -> void:
 	var score: int = round_.card[round_.card.size() - 1]
 	var par := round_.par()
 	var cup := round_.ball.cup
-	var better := Records.hole_done(view.course.id, round_.hole, score)
+	var better := Records.hole_done(view.course.course_id, round_.hole, score)
 	if round_.ball.state == Ball.HOLED:
 		_ball.visible = false
 		var over := score - par

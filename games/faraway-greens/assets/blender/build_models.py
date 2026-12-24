@@ -695,8 +695,240 @@ def windpump():
     cyl(2.2, 0.1, (4.6, 0, 1.38), "Glass", verts=28)
 
 
+def gate():
+    """A temple gateway the jungle has half forgotten. The doorway is sim/toys.gd's GATE_HALF."""
+    rng = random.Random(8)
+    for s in (-1, 1):
+        y = s * 7.2
+        box((6.6, 6.6, 1.6), (0, y, 0.2), "Stone", 0.12)
+        box((5.8, 5.8, 7.0), (0, y, -3.6), "Stone", 0.12)      # down to the slope beside the fairway
+        for k in range(5):
+            wide = 5.2 - 0.12 * k
+            box((wide, wide, 1.86), (rng.uniform(-0.05, 0.05), y + rng.uniform(-0.05, 0.05), 1.9 + k * 1.86), "Stone", 0.1, (0, 0, rng.uniform(-0.015, 0.015)))
+        for x in (-1, 1):                                     # half-columns front and back
+            for dy in (-1.55, 1.55):
+                cyl(0.42, 9.0, (x * 2.62, y + dy, 5.4), "Stone", verts=14, bevel=0.03)
+        box((6.0, 6.0, 0.7), (0, y, 11.2), "Stone", 0.1)
+        for k in range(4):                                    # a stepped tower on each pier
+            w = 4.9 - k * 1.05
+            box((w, w, 1.25), (0, y, 12.1 + 0.9 + k * 1.25), "Stone", 0.12, (0, 0, rng.uniform(-0.02, 0.02)))
+        ball(0.75, (0, y, 18.4), "Stone", (1, 1, 1.25), 2)
+    box((5.4, 13.0, 1.7), (0, 0, 10.9), "Stone", 0.12)
+    box((6.0, 9.4, 0.6), (0, 0, 12.0), "Stone", 0.1)
+    for k in range(3):
+        box((4.6 - k * 0.9, 7.8 - k * 2.2, 1.2), (0, 0, 12.9 + k * 1.2), "Stone", 0.12)
+    for x in (-1, 1):                                         # a worn face over each side of the door
+        ball(1.7, (x * 2.3, 0, 13.6), "Stone", (0.55, 1.0, 1.15), 3)
+        ball(0.32, (x * 3.15, 0, 13.4), "Stone", (1, 0.7, 1.3), 2)
+        for dy in (-0.6, 0.6):
+            ball(0.24, (x * 3.05, dy, 13.95), "StoneDark", (0.6, 1.4, 0.6), 2)
+        box((0.4, 1.3, 0.26), (x * 3.0, 0, 12.75), "StoneDark", 0.05)
+    for _ in range(9):                                        # what has fallen off it
+        s = rng.choice((-1, 1))
+        box((rng.uniform(0.8, 1.9), rng.uniform(0.8, 1.7), rng.uniform(0.6, 1.1)), (rng.uniform(-6, 6), s * rng.uniform(10.5, 13.5), 0.2), "Stone", 0.12, (rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0, 3)))
+
+
+RIBS, RIB_GAP, RIB_WIDE, RIB_TALL = 6, 6.2, 7.6, 11.0        # as in sim/toys.gd
+
+
+def ribs():
+    """The ribs of something that walked here before there was sand."""
+    rng = random.Random(3)
+    def at(k, t):
+        grow = 1 - 0.09 * abs(k - 2)
+        return Vector(((k - (RIBS - 1) / 2) * RIB_GAP, -math.cos(t * math.pi) * RIB_WIDE * grow, max(0.0, math.sin(t * math.pi)) ** 0.75 * RIB_TALL * grow - 0.4))
+    for k in range(RIBS):
+        for side in (0, 1):
+            pts = []
+            for i in range(19):
+                t = 0.5 * i / 18
+                p = at(k, t if side == 0 else 1 - t)
+                p.x += 0.9 * math.sin(t * math.pi) - 0.45
+                pts.append(p)
+            pts[0].z -= 1.2
+            end = 17 if (k, side) != (4, 1) else 9            # one of them has snapped
+            tube(pts[:end + 2], 0.34, "Bone", 10, 0.62 if end > 10 else 0.5)
+    for k in range(-1, RIBS * 2 + 3):                         # the backbone along the top
+        x = (k / 2 - (RIBS - 1) / 2) * RIB_GAP
+        drop = 0.09 * RIB_TALL * abs(k / 2 - 2) + (0.35 * max(0, k - RIBS * 2 + 1) ** 1.5)
+        z = RIB_TALL - 0.4 - drop
+        cyl(0.8, 2.1, (x, 0, z), "Bone", "X", 12, 0.72, 0.18)
+        box((0.5, 0.3, 1.9), (x - 0.3, 0, z + 1.1), "Bone", 0.12, (0, -0.4, 0), 0.6)
+        for s in (-1, 1):
+            box((0.55, 1.5, 0.35), (x, s * 1.0, z + 0.25), "Bone", 0.1, (s * 0.35, 0, 0))
+
+
+def skull():
+    """The rest of it, half buried."""
+    ball(3.6, (0, 0, 2.2), "Bone", (1.25, 0.85, 0.8), 4)
+    ball(2.5, (4.6, 0, 1.2), "Bone", (1.7, 0.72, 0.62), 4)
+    for s in (-1, 1):
+        ball(1.05, (1.9, s * 2.35, 3.1), "Trim", (1.1, 0.75, 1.0), 3)
+        ball(0.36, (8.0, s * 0.65, 2.0), "Trim", (1.2, 0.8, 0.8), 2)
+        tube([(0.4, s * 2.4, 4.6), (-1.8, s * 3.6, 6.6), (-4.6, s * 3.9, 7.4), (-7.2, s * 3.2, 7.0)], 0.75, "Bone", 12, 0.12)
+        for k in range(7):
+            tube([(3.0 + k * 0.8, s * (1.75 - k * 0.08), 0.9), (3.1 + k * 0.8, s * (1.8 - k * 0.08), -0.5)], 0.24, "Bone", 7, 0.06)
+    tube([(5.2, 0, 2.4), (5.7, 0, 4.2), (5.2, 0, 5.8)], 0.7, "Bone", 12, 0.08)
+
+
+def hull(stations, material):
+    """Lofts a ship's side through [(y, half beam, keel z, deck z)]."""
+    bm = bmesh.new()
+    rings = []
+    for y, w, keel, deck in stations:
+        ring = []
+        for i in range(13):
+            a = -1 + 2 * i / 12
+            side = math.copysign(abs(a) ** 0.55, a)
+            z = keel + (deck - keel) * abs(a) ** 2.6
+            ring.append(bm.verts.new((side * w, y, z)))
+        rings.append(ring)
+    for q, r in zip(rings[:-1], rings[1:]):
+        for i in range(12):
+            bm.faces.new((q[i], q[i + 1], r[i + 1], r[i]))
+        bm.faces.new((q[12], q[0], r[0], r[12]))              # the deck
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return add("hull", bm, material, angle=35)
+
+
+def wreck():
+    """A coaster that ran out of sea, broken in two. The break is sim/toys.gd's WRECK_GAP."""
+    rng = random.Random(11)
+    # The bow, to the left (+Y), nose up; the stern, to the right, sunk and leaning.
+    bow = [(7.0, 5.3, -1.4, 8.6), (12, 5.3, -1.3, 8.7), (18, 5.1, -1.0, 9.1), (24, 4.3, -0.5, 9.9), (29, 2.8, 0.4, 10.9), (33, 0.7, 2.2, 12.0), (34.6, 0.12, 5.0, 12.4)]
+    hull(bow, "Rust")
+    stern = [(-7.0, 5.3, -1.4, 8.2), (-13, 5.3, -1.4, 8.1), (-20, 5.2, -1.3, 8.1), (-27, 4.7, -0.6, 8.5), (-32, 3.7, 1.6, 9.0), (-34, 2.6, 4.2, 9.3)]
+    hull(stern, "Rust")
+    for s, y0, z in ((1, 7.0, 8.6), (-1, 7.0, 8.2)):          # the torn edge: frames, decks and plating
+        for x in (-4.4, -2.2, 0, 2.2, 4.4):
+            tube([(x, s * (y0 + 0.5), 0.2), (x * 1.04, s * (y0 - rng.uniform(0.1, 0.9)), 4), (x, s * (y0 + 0.3), z)], 0.13, "Iron", 6)
+        for h in (2.6, 5.4):
+            box((9.4, rng.uniform(0.8, 1.6), 0.16), (0, s * (y0 - 0.1), h), "Iron", 0.03, (rng.uniform(-0.12, 0.12), 0.04, 0))
+        for _ in range(8):
+            box((rng.uniform(0.7, 1.7), 0.14, rng.uniform(0.8, 2.0)), (rng.uniform(-4.6, 4.6), s * (y0 - 0.15), rng.uniform(1, 8)), "Rust", 0.02, (rng.uniform(-0.5, 0.5), rng.uniform(-0.4, 0.4), rng.uniform(-0.3, 0.3)))
+        box((9.2, 0.2, 9.0), (0, s * (y0 + 1.4), 3.6), "Trim", 0.02)
+    for s in (-1, 1):                                          # rails and a rubbing strake
+        for z, r in ((9.7, 0.05), (9.2, 0.04)):
+            tube([(s * w * 0.97, y, d + z - 8.6) for y, w, _, d in bow[:-1]], r, "Iron", 5)
+        tube([(s * (w + 0.06), y, d - 1.5) for y, w, _, d in bow[:-1]], 0.16, "Iron", 6)
+        tube([(s * (w + 0.06), y, d - 1.5) for y, w, _, d in stern], 0.16, "Iron", 6)
+    box((7.6, 8.4, 3.0), (0, -21, 9.6), "White", 0.12)       # the bridge house and its funnel
+    box((6.4, 6.0, 2.7), (0, -21.5, 12.3), "White", 0.12)
+    box((7.4, 3.2, 0.3), (0, -19.6, 13.8), "Rust", 0.05)
+    for x in (-2.3, -0.8, 0.8, 2.3):
+        box((1.0, 0.2, 1.1), (x, -18.45, 12.5), "Trim", 0.03)
+        ball(0.36, (x, -16.75, 9.8), "Trim", (1, 0.3, 1), 2)
+    cyl(1.35, 5.0, (0, -26, 12.0), "Red", verts=20, r2=1.2, bevel=0.08, rot=(0.08, 0.1, 0))
+    cyl(1.38, 0.9, (0.18, -26.1, 13.6), "White", verts=20, rot=(0.08, 0.1, 0))
+    tube([(0, 21, 9), (0.5, 21.4, 16), (1.4, 22, 21)], 0.26, "Iron", 8, 0.12)
+    tube([(0.3, 21.2, 13), (-3.0, 15, 17.5)], 0.14, "Iron", 6, 0.08)
+    tube([(1.4, 22, 21), (0, 33, 12)], 0.03, "Iron", 4)
+    box((3.6, 5.0, 0.9), (0, 14, 9.0), "Iron", 0.08)
+    for s in (-1, 1):
+        ball(0.5, (s * 2.45, 29.5, 8.6), "Trim", (0.4, 1, 1), 2)
+        tube([(s * 2.6, 29.6, 8.4), (s * 3.0, 29.7, 6.6)], 0.16, "Iron", 6)
+
+
+def gondola():
+    """A cable car's cabin. The origin is the middle of the cabin; the cable is 9 m above it."""
+    box((3.6, 5.2, 1.7), (0, 0, -1.15), "Red", 0.22)
+    box((3.4, 5.0, 1.7), (0, 0, 0.45), "Glass", 0.12)
+    box((3.8, 5.4, 0.5), (0, 0, 1.55), "Red", 0.18)
+    for x in (-1.7, 1.7):
+        for y in (-2.5, -0.85, 0.85, 2.5):
+            box((0.16, 0.16, 1.8), (x, y, 0.45), "White", 0.03)
+    box((3.7, 5.3, 0.22), (0, 0, -0.35), "White", 0.05)
+    tube([(0, 0, 1.6), (0, 0, 4.0), (0.9, 0, 6.6), (0.9, 0, 8.7)], 0.15, "Iron", 8)
+    box((0.5, 3.2, 0.4), (0.4, 0, 8.8), "Iron", 0.06)
+    for y in (-1.2, -0.4, 0.4, 1.2):
+        cyl(0.3, 0.2, (0, y, 9.0), "Iron", "X", 14)
+
+
+def pylon():
+    """What holds the cable up: it passes over the origin, 11.7 m up."""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            tube([(4.6 + sx * 1.5, sy * 1.5, -7.0), (4.0 + sx * 0.35, sy * 0.35, 13.2)], 0.17, "Iron", 6)
+    for k in range(7):
+        z0, z1 = -6 + k * 2.7, -6 + (k + 1) * 2.7
+        a, b = 1.5 - 1.15 * (z0 + 7) / 20, 1.5 - 1.15 * (z1 + 7) / 20
+        for s in (-1, 1):
+            tube([(4.4 + a, s * a, z0), (4.4 - b, s * b, z1)], 0.07, "Iron", 5)
+            tube([(4.4 + s * a, a, z0), (4.4 + s * b, -b, z1)], 0.07, "Iron", 5)
+    box((5.4, 0.7, 0.6), (1.9, 0, 13.0), "Iron", 0.08)
+    for y in (-0.8, 0, 0.8):
+        cyl(0.36, 0.25, (0, y, 11.4), "Iron", "X", 14)
+    box((0.3, 2.4, 0.4), (0, 0, 12.1), "Iron", 0.05)
+    ball(0.28, (4.0, 0, 13.6), "TailLamp", subdiv=2)
+
+
+def geyser():
+    """A vent in a skirt of pale mineral crust, built up a rim at a time."""
+    from mathutils import noise
+    bm = bmesh.new()
+    rings = []
+    for r, z in ((8.5, -0.5), (7.4, 0.02), (6.2, 0.1), (5.2, 0.12), (4.6, 0.24), (4.2, 0.26), (3.7, 0.05), (3.0, -0.35), (2.0, -0.9), (0.9, -1.5)):
+        ring = []
+        for k in range(40):
+            a = k * TAU / 40
+            w = 1 + 0.09 * noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, r * 0.35))) * (1 if r > 3.8 else 0.4)
+            ring.append(bm.verts.new((math.cos(a) * r * w, math.sin(a) * r * w, z + 0.05 * noise.noise(Vector((math.cos(a) * r, math.sin(a) * r, 0))))))
+        rings.append(ring)
+    for q, w in zip(rings[:-1], rings[1:]):
+        for k in range(40):
+            bm.faces.new((q[k], q[(k + 1) % 40], w[(k + 1) % 40], w[k]))
+    bm.faces.new(rings[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    add("geyser", bm, "Sinter", angle=60)
+    cyl(2.1, 0.05, (0, 0, -0.75), "Spring", verts=30)
+
+
+def balloon(colours=("CanvasRed", "Canvas")):
+    """A hot-air balloon, twenty metres tall. The origin is the basket's floor."""
+    gores, rows = 24, 16
+    profile = []
+    for i in range(rows + 1):
+        t = i / rows
+        a = t * math.pi * 0.93
+        r = 8.6 * math.sin(a) ** 0.86 * (1.0 if t < 0.55 else 1 - 0.42 * ((t - 0.55) / 0.45) ** 1.5) if 0 < t else 0.05
+        profile.append((max(0.05, r), 13.4 + 8.4 * math.cos(a) - (1.6 * max(0, t - 0.6) ** 1.2 * 4)))
+    for c, name in enumerate(colours):
+        bm = bmesh.new()
+        for g in range(gores):
+            if (g // 2) % len(colours) != c:
+                continue
+            strips = []
+            for k in range(4):
+                a = (g + k / 3) * TAU / gores
+                swell = 1 + 0.03 * math.sin(k / 3 * math.pi)
+                strips.append([bm.verts.new((math.cos(a) * r * swell, math.sin(a) * r * swell, z)) for r, z in profile])
+            for p, q in zip(strips[:-1], strips[1:]):
+                for i in range(rows):
+                    bm.faces.new((p[i], q[i], q[i + 1], p[i + 1]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        add("gore", bm, name, angle=60)
+    low_r, low_z = profile[-1]
+    for k in range(8):
+        a = k * TAU / 8
+        tube([(math.cos(a) * low_r, math.sin(a) * low_r, low_z), (math.cos(a) * 0.95, math.sin(a) * 0.95, 1.5)], 0.03, "Iron", 4)
+    box((1.9, 1.9, 1.4), (0, 0, 0.7), "Thatch", 0.18)
+    box((2.05, 2.05, 0.2), (0, 0, 1.45), "WoodDark", 0.08)
+    cyl(0.25, 0.7, (0, 0, 2.7), "Brass", verts=10)
+
+
+def balloon_b():
+    balloon(("Paint", "CanvasBlue"))
+
+
+def balloon_c():
+    balloon(("Canvas", "CanvasGreen", "Paint"))
+
+
 BUILT = {f.__name__: f for f in (windmill, mill_sails, bridge, cannon, cannon_barrel, drum, lighthouse, cart, track, arch, ramp, boost,
-                                 chalet, hut, sailboat, adobe, windpump, flag)}
+                                 chalet, hut, sailboat, adobe, windpump, flag,
+                                 gate, ribs, skull, wreck, gondola, pylon, geyser, balloon, balloon_b, balloon_c)}
 
 
 def export(name):

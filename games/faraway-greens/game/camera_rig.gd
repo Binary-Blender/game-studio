@@ -10,7 +10,7 @@ enum { STILL, INTRO, AIM, OVERVIEW, WATCH, ORBIT, TOUR }
 const INTRO_SPEED := 52.0
 ## [pitch, distance] to try when aiming, lowest first.
 const VIEWS := [Vector2(0.36, 11), Vector2(0.45, 12), Vector2(0.55, 13), Vector2(0.65, 15),
-	Vector2(0.75, 17), Vector2(0.85, 19), Vector2(0.95, 22), Vector2(1.05, 26)]
+	Vector2(0.75, 17), Vector2(0.85, 19), Vector2(0.95, 22), Vector2(1.05, 26), Vector2(1.12, 31), Vector2(1.18, 37)]
 
 var course: Course
 var camera: Camera3D
@@ -81,7 +81,8 @@ func _rise_to_see(spots: PackedVector3Array) -> void:
 			fewest = hidden
 			pitch = view.x
 			away = view.y
-		if hidden == 0:
+		# The last two views are nearly straight down: only for a tee that needs them.
+		if fewest == 0 or view.x > 1.0 and fewest * 8 <= spots.size():
 			return
 
 
@@ -192,7 +193,7 @@ func _aim_pos(ball: Vector3) -> Vector3:
 
 func _aim_pos_at(ball: Vector3, tilt: float, back: float) -> Vector3:
 	var pos := ball + (Vector3(cos(yaw), 0, sin(yaw)) * -cos(tilt) + Vector3.UP * sin(tilt)) * back + Vector3(0, 1.0, 0)
-	pos.y = maxf(pos.y, maxf(course.height(pos.x, pos.z), course.water) + 2.0)
+	pos.y = maxf(pos.y, maxf(course.height(pos.x, pos.z), course.surface(pos.x, pos.z)) + 2.0)
 	return pos
 
 
@@ -240,7 +241,7 @@ func _pose(delta: float, now: bool) -> void:
 			follow_rate = 6.0
 			look_rate = 3.5
 	if course != null:
-		pos.y = maxf(pos.y, maxf(course.height(pos.x, pos.z), course.water) + 2.0)
+		pos.y = maxf(pos.y, maxf(course.height(pos.x, pos.z), course.surface(pos.x, pos.z)) + 2.0)
 	_pos = pos if now else _pos.lerp(pos, 1.0 - exp(-follow_rate * delta))
 	_look = look if now else _look.lerp(look, 1.0 - exp(-look_rate * delta))
 	if course != null:

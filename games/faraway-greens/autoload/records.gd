@@ -5,7 +5,10 @@ extends Node
 ## temporary file first with the old copy kept as .bak, so a crash mid-save never loses it
 ## (stack/11-player-trust.md). Tests and demo runs point `path` elsewhere.
 
-const VERSION := 1
+## Version 2: a course is nine holes. The three-hole cards of version 1 can't be compared with
+## those, so they're put by in "short", and the best score on each hole carries on.
+const VERSION := 2
+const HOLES := 9
 
 var path := "user://records.json"
 ## course id -> {"best": total strokes or 0, "card": [strokes], "holes": [best strokes], "rounds": n}
@@ -39,6 +42,13 @@ func _read(data: Dictionary) -> bool:
 		var c: Variant = data.courses[id]
 		if c is Dictionary:
 			courses[id] = {"best": maxi(0, _whole(c.get("best"))), "card": _scores(c.get("card")), "holes": _scores(c.get("holes")), "rounds": maxi(0, _whole(c.get("rounds")))}
+			if c.get("short") is Dictionary:
+				courses[id].short = {"best": maxi(0, _whole(c.short.get("best"))), "card": _scores(c.short.get("card"))}
+			if _whole(data.get("version")) < 2 and courses[id].card.size() < HOLES:
+				if courses[id].best > 0:
+					courses[id].short = {"best": courses[id].best, "card": courses[id].card}
+				courses[id].best = 0
+				courses[id].card = []
 	aces = maxi(0, _whole(data.get("aces")))
 	return true
 

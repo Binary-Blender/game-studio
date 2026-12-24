@@ -1,6 +1,6 @@
 """Photographed skies, from Poly Haven HDRIs (CC0, named in docs/credits.md).
 
-  python3 art_src/make_skies.py <folder of .hdr files>
+  python3 art_src/make_skies.py <folder of .hdr files> [land...]
 
 Writes assets/scenery/<course>_sky.webp: the upper half of the sky, 4096 x 1024, brightness kept
 as (light / 4) ^ (1 / 2.2). The photographed sun is toned down and the picture turned so it was
@@ -20,6 +20,12 @@ SKIES = {
     "cloudpine": ("kloofendal_38d_partly_cloudy_puresky", 0.33, 1.15, (0.97, 1.0, 1.04)),
     "coral": ("kloofendal_48d_partly_cloudy_puresky", 0.5, 1.05, (0.84, 1.06, 1.02)),
     "ember": ("kloofendal_43d_clear_puresky", 0.35, 1.1, (1.0, 1.0, 0.98)),
+    "cloudpine_lake": ("table_mountain_1_puresky", 0.34, 1.1, (0.96, 1.0, 1.03)),
+    "cloudpine_sky": ("kloppenheim_06_puresky", 0.36, 1.2, (1.08, 0.96, 0.94)),
+    "coral_karst": ("sunflowers_puresky", 0.42, 1.1, (0.98, 1.03, 1.02)),
+    "coral_fire": ("belfast_sunset_puresky", 0.2, 1.35, (1.06, 0.93, 1.0)),
+    "ember_falls": ("rustig_koppie_puresky", 0.36, 1.05, (0.98, 1.0, 1.0)),
+    "ember_dunes": ("qwantani_sunset_puresky", 0.34, 1.25, (1.12, 0.98, 0.86)),
 }
 
 
@@ -53,6 +59,8 @@ def read_hdr(path):
 
 def main():
     for course, (name, middle, colour, tint) in SKIES.items():
+        if len(sys.argv) > 2 and course not in sys.argv[2:]:
+            continue
         img = read_hdr(os.path.join(sys.argv[1], name + ".hdr"))
         h, w, _ = img.shape
         light = img.mean(2)

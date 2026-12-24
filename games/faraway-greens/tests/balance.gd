@@ -11,7 +11,7 @@ const Round := preload("res://sim/round.gd")
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var ids: Array = [args[0]] if args.size() > 0 else Course.names()
+	var ids: Array = [args[0]] if args.size() > 0 else Course.land_names()
 	var tries := int(args[1]) if args.size() > 1 else 3
 	for id: String in ids:
 		var t0 := Time.get_ticks_msec()
@@ -21,7 +21,7 @@ func _initialize() -> void:
 			for seed_ in tries:
 				var r := Round.new()
 				r.setup(course)
-				r.start_hole(hole)
+				r.start_hole(course.first + hole)
 				var bot := Bot.new()
 				bot.rng.seed = seed_ * 77 + 5
 				var t1 := Time.get_ticks_msec()
@@ -29,5 +29,5 @@ func _initialize() -> void:
 					if not bot.play_shot(r):
 						bot.log.append("stuck at %s" % r.ball.pos)
 						break
-				print("  %d %-20s par %d: %d  ring %s  (%s)  %d ms" % [hole + 1, course.holes[hole].name, r.par(), r.strokes, r.rings.has(hole), ", ".join(bot.log), Time.get_ticks_msec() - t1])
+				print("  %d %-20s par %d: %d  ring %s  (%s)  %d ms" % [course.first + hole + 1, course.holes[hole].name, r.par(), r.strokes, r.rings.has(course.first + hole), ", ".join(bot.log), Time.get_ticks_msec() - t1])
 	quit()

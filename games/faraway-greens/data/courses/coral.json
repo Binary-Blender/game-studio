@@ -1,5 +1,5 @@
 {
-  "id": "coral", "name": "Coral Chain", "blurb": "Warm sand, clear water, one very loud shortcut.",
+  "id": "coral", "name": "Coral Chain", "blurb": "Warm sand, stone towers, and a last green inside a volcano.",
   "theme": "tropic", "seed": 23, "gravity": 9.8, "carry": 1.0, "water": 0.0, "sun": [0.45, 0.72, 0.5],
   "anchors": [], "carve": [],
   "isles": [[-170, 208, 1.0, 10], [150, 160, 7, 14], [-20, 210, 9, 20], [-200, 20, 12, 24], [70, -40, 8, 14], [-60, -60, 6, 12], [10, -270, 14, 22], [270, -220, 16, 26], [-280, -80, 10, 18]],

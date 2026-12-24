@@ -12,6 +12,7 @@ uniform sampler2DArray ground_colour : source_color, filter_linear_mipmap, repea
 uniform float half_size = 1920.0;
 uniform float samples = 385.0;
 uniform float shade_floor = 0.12;
+uniform float hot = 0.0;               // 1: the painting's pure orange is lava, and gives its own light
 
 varying vec3 world;
 
@@ -35,6 +36,12 @@ void fragment() {
 	vec3 grain = texture(ground_colour, vec3(p, steep > 0.5 ? STONE : MEADOW)).rgb / MIDDLE;
 	col *= mix(vec3(1.0), grain, mix(0.55, 0.8, steep) * smoothstep(900.0, 250.0, length(VERTEX)));
 	ALBEDO = col;
+	if (hot > 0.0) {
+		vec3 paint = texture(colour_map, uv).rgb;
+		float fire = smoothstep(0.1, 0.4, paint.r - 2.2 * max(paint.g * 0.6, paint.b * 3.0));
+		EMISSION = mix(vec3(0.5, 0.02, 0.0), vec3(1.5, 0.3, 0.01), smoothstep(0.2, 0.95, paint.r)) * fire * hot;
+		ALBEDO = mix(col, vec3(0.03, 0.015, 0.012), fire);
+	}
 	ROUGHNESS = 1.0;
 	AO = lie.z;
 	AO_LIGHT_AFFECT = 0.35;

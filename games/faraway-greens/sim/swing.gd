@@ -83,7 +83,7 @@ static func arc(course: Course, toys: Array, from: Vector3, v: Vector3, gap := 1
 			v += Toys.devil_pull(w, p, course.gravity) * dt
 		p += v * dt
 		since += dt
-		var ground := maxf(maxf(course.height(p.x, p.z), course.water), Toys.deck(toys, p.x, p.z, p.y))
+		var ground := maxf(maxf(course.height(p.x, p.z), course.surface(p.x, p.z)), Toys.deck(toys, p.x, p.z, p.y))
 		if p.y <= ground + Defs.BALL_R and v.y < 0.0:
 			out.append(Vector3(p.x, ground, p.z))
 			return out

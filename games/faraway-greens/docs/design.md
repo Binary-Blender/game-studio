@@ -23,8 +23,8 @@ play through a stone arch in a red-rock canyon.
 
 ## Core loop
 Fly over the hole, pick a spot, read the wind and the slope, swing, watch it go. Hole out,
-see your score against par, next hole. Three holes make a course (about ten minutes); a
-better card, a birdie or an ace is the reason to go again.
+see your score against par, next hole. Nine holes make a course (about half an hour), in three
+lands of three, ending at sunset; a better card, a birdie or an ace is the reason to go again.
 
 ## Player verbs and controls
 Mouse only ([stack/03](../../../stack/03-gdscript.md), "Input: mouse first").
@@ -56,7 +56,7 @@ slower. A putt only climbs.
   first lands in still air. Wind and the roll after landing are yours to judge.
 - **The lie matters**: rough takes 15% off, stone and planks 10%, sand 35% (the wedge
   loses less).
-- **Water, or a ball lost far from the hole**: one penalty stroke, play again from where you were.
+- **Water, cloud, lava, or a ball lost far from the hole**: one penalty stroke, play again from where you were.
 - **Gold rings** hang on the brave line of each hole. Fly through one for a **mulligan**: take
   back your last shot, stroke and all. A round starts with one. A ring pays once a round.
 - **Ten strokes is the most a hole can cost**, so one bad hole never ruins an evening. A finished
@@ -64,19 +64,32 @@ slower. A putt only climbs.
 
 ## Progression and structure
 All courses are open from the start. Each keeps its best card and best score per hole.
-Medals per course: bronze for finishing, silver for par, gold for three under.
+Medals per course: bronze for finishing, silver for par, gold for five under. A round can also
+start at hole 4 or 7, straight into a later land; that plays for hole records, not a medal.
 
-## Content scope (0.2)
-| Course | Holes | The toys |
-|---|---|---|
-| Cloudpine Pass (mountains, morning) | First Light (3), The Miller's Gate (4), Gorge Hop (5) | The ledge drive, the windmill, the plank bridge |
-| Coral Chain (islands, noon) | Sandbar Stroll (3), Old Thunder (4), Drumline (5) | The sandbar, the cannon, the three floating drums |
-| Ember Canyon (red-rock desert) | The Window (3), Runaway Cart (4), Devil's Dance (5) | The stone arch, the mine cart and the ramp, the dust devil |
+Up to 0.2 a course was its first three holes. Those cards can't be compared with nine, so 0.3.0
+puts them by in the save and starts the best cards afresh; the best score on each hole stays.
+
+## Content scope (0.3)
+The owner asked for nine holes a course on 2026-12-24, with "some amazing scenery that shows off"
+the realistic terrain. Every land is a par 3, a par 4 and a par 5: par 36 a course.
+
+| Course | Land | Holes | The toys |
+|---|---|---|---|
+| Cloudpine Pass | The pass, morning | 1 First Light, 2 The Miller's Gate, 3 Gorge Hop | The ledge drive, the windmill, the plank bridge |
+| | Mirror Lake: golden larches, first snow, a glacier | 4 Mirror Lake, 5 Icefall, 6 The Luge | The island green, the ice arch, the half-pipe and the long bridge |
+| | Above the Clouds: crags in a sea of cloud, sunset | 7 Stepping Out, 8 Avalanche Gun, 9 Cloud Nine | The leap, the cannon, the cable car |
+| Coral Chain | The islands, noon | 1 Sandbar Stroll, 2 Old Thunder, 3 Drumline | The sandbar, the cannon, the three floating drums |
+| | The Thousand Pillars: limestone towers in a green bay | 4 The Keyhole, 5 Temple Gate, 6 The High Road | The arch, the temple gate, the bridge between tower tops |
+| | Fire Island: a volcano at dusk | 7 Black Sand, 8 Old Faithful Enough, 9 Into the Crater | The lava, the geyser, the crater that gathers the ball |
+| Ember Canyon | The red rock, noon | 1 The Window, 2 Runaway Cart, 3 Devil's Dance | The stone arch, the mine cart and the ramp, the dust devil |
+| | Blue Falls: turquoise pools in a canyon | 4 The Plunge, 5 Travertine, 6 The Narrows | The waterfall, the terraces, the slot and its cart |
+| | Sea of Sand: dunes at sunset, balloons overhead | 7 Crescent, 8 The Old Bones, 9 The Last Voyage | The dune, the ribcage, the broken ship |
 
 Ember Canyon replaced Silver Sea, the Moon course of 0.1, on 2026-12-24: the owner wanted
 another beautiful natural place instead.
 
-About 20 sound effects, one ambience per course. Music: the owner's Suno tracks, when they
+About 25 sound effects, six ambiences. Music: the owner's Suno tracks, when they
 make them ([music-brief.md](music-brief.md)).
 
 ## Art direction
@@ -95,7 +108,8 @@ under each course.
 - Save and settings: `%APPDATA%\BinaryBlender\FarawayGreens\`.
 
 ## Out of scope for 0.1
-A golfer character, multiplayer, unlockable gear, a course editor, more than nine holes.
+A golfer character (added in 0.2.0), multiplayer, unlockable gear, a course editor, more than nine
+holes (27 since 0.3.0).
 
 ## Risks and open questions
 - Is the three-click swing the feel the owner had in mind, or would they rather pull back and

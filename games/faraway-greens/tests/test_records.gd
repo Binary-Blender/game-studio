@@ -41,11 +41,21 @@ func run(t) -> void:
 	records.load_records()
 	t.check(records.of("coral").best == 0, "two broken files start afresh, without a crash")
 
-	_put(PATH, '{"courses": {"coral": {"best": -4, "card": [99, "x", null], "holes": 7, "rounds": "many"}, "silver": 3}, "aces": -1}')
+	_put(PATH, '{"version": 2, "courses": {"coral": {"best": -4, "card": [99, "x", null], "holes": 7, "rounds": "many"}, "silver": 3}, "aces": -1}')
 	records.load_records()
 	c = records.of("coral")
 	t.check(c.best == 0 and c.card == [10, 0, 0] and c.holes == [] and c.rounds == 0 and records.aces == 0, "silly values are dropped, not trusted")
 	t.check(not records.courses.has("silver"), "and so is a course that isn't one")
+
+	# Three-hole cards from before 0.3.0 are put by; the best score on each hole carries on.
+	_put(PATH, '{"version": 1, "courses": {"ember": {"best": 11, "card": [2, 4, 5], "holes": [2, 3, 5], "rounds": 4}}, "aces": 1}')
+	records.load_records()
+	c = records.of("ember")
+	t.check(c.best == 0 and c.card == [] and c.holes == [2, 3, 5] and c.rounds == 4 and c.short.best == 11, "an old three-hole card doesn't beat a nine-hole one")
+	t.check(records.round_done("ember", [3, 4, 5, 3, 4, 5, 3, 4, 5]), "so the first nine-hole round is a best")
+	records.load_records()
+	c = records.of("ember")
+	t.check(c.best == 36 and c.card.size() == 9 and c.short.card == [2, 4, 5], "and both are kept")
 
 	_wipe()
 	records.path = real
