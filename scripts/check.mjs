@@ -49,11 +49,12 @@ ok(read(".npmrc").includes("save-exact=true"), ".npmrc must keep save-exact=true
 for (const line of read("requirements.txt").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))) {
   ok(/^[A-Za-z0-9_.-]+==\d+(\.\d+)*$/.test(line), `requirements.txt: "${line}" must be name==exact.version`);
 }
-for (const [tool, hashKey, len] of [["godot", "win64_sha512", 128], ["godot", "linux_sha512", 128], ["godot", "templates_sha512", 128], ["blender", "sha256", 64]]) {
+for (const [tool, hashKey, len] of [["godot", "win64_sha512", 128], ["godot", "linux_sha512", 128], ["godot", "templates_sha512", 128], ["blender", "sha256", 64], ["innosetup", "sha256", 64]]) {
   ok(new RegExp(`^[0-9a-f]{${len}}$`).test(pins[tool]?.[hashKey] ?? ""), `tools/versions.json: ${tool}.${hashKey} must be a ${len}-character checksum`);
 }
 ok(pins.godot.url.endsWith(`/${pins.godot.version}`), "tools/versions.json: godot url must name its version");
 ok(exact.test(pins.blender.version) && pins.blender.url.includes(pins.blender.version), "tools/versions.json: blender url must name its version");
+ok(exact.test(pins.innosetup.version) && pins.innosetup.url.includes(pins.innosetup.version), "tools/versions.json: innosetup url must name its version");
 for (const wf of list(".github/workflows")) {
   const text = read(`.github/workflows/${wf}`);
   for (const [, action] of text.matchAll(/uses:\s*([^\s#]+)/g)) {
@@ -93,7 +94,7 @@ const permissionsOf = (p) => {
 };
 for (const f of tracked.filter((f) => /^(games|templates|launcher)\/.*\.(gd|tscn)$/.test(f))) {
   const project = f.startsWith("launcher/") ? "launcher" : f.split("/").slice(0, 2).join("/");
-  const granted = f.startsWith("launcher/") ? { processes: "the launcher starts games" } : permissionsOf(project);
+  const granted = f.startsWith("launcher/") ? { processes: "the launcher starts games", network: "the store: games and updates from this repo's releases; asked for by the owner 2026-12-24" } : permissionsOf(project);
   const text = read(f);
   const net = text.match(NETWORK);
   ok(!net || granted.network, `${f}: uses ${net?.[0]}; games are offline unless the owner approves "permissions.network" in game.json (stack/11-player-trust.md)`);
@@ -124,7 +125,13 @@ for (const p of projects) {
   ok(/name="Windows Desktop"/.test(presets) && /binary_format\/embed_pck=true/.test(presets), `${p}/export_presets.cfg: needs the "Windows Desktop" preset with embed_pck=true (one .exe per game)`);
   ok(/exclude_filter="[^"]*tests\/\*/.test(presets), `${p}/export_presets.cfg: must exclude tests/* from the release`);
   ok(setting("config/custom_user_dir_name")?.startsWith("BinaryBlender/") && project.includes("config/use_custom_user_dir=true"), `${p}/project.godot: saves must live under %APPDATA%\\BinaryBlender\\ (config/custom_user_dir_name="BinaryBlender/<Name>")`);
-  if (p === "launcher") continue;
+  if (p === "launcher") {
+    const version = setting("config/version") ?? "";
+    ok(SEMVER.test(version), "launcher/project.godot: config/version must be MAJOR.MINOR.PATCH");
+    for (const key of ["file_version", "product_version"]) ok(presets.includes(`application/${key}="${version}"`), `launcher/export_presets.cfg: application/${key} must be "${version}" (project.godot)`);
+    ok(has("CHANGELOG.md") && read("launcher/CHANGELOG.md").includes(`\n## ${version}\n`), `launcher/CHANGELOG.md: needs a "## ${version}" entry`);
+    continue;
+  }
 
   // Games and templates: the manifest, versions that agree, docs and a changelog.
   const isTemplate = p.startsWith("templates/");
@@ -155,6 +162,20 @@ for (const p of projects) {
   for (const f of tracked.filter((f) => f.startsWith(`${p}/art/`) && f.endsWith(".png.import"))) {
     ok(read(f).includes("compress/mode=1"), `${f}: art imports as lossy WebP (compress/mode=1) unless stack/04 says otherwise`);
   }
+}
+
+// --- 1f. The store's catalog: every installed Arcade reads this file (stack/02) ---------------
+
+const RELEASES = "https://github.com/Binary-Blender/game-studio/releases/download/";
+let catalog = {};
+try { catalog = JSON.parse(read("catalog.json")); } catch (e) { ok(false, `catalog.json: not valid JSON (${e.message})`); }
+ok(catalog.format === 1 && Array.isArray(catalog.games), 'catalog.json: needs "format": 1 and a "games" list');
+const entries = [...(catalog.arcade ? [{ id: "arcade", ...catalog.arcade }] : []), ...(catalog.games ?? [])];
+ok(new Set(entries.map((e) => e.id)).size === entries.length, "catalog.json: an id is listed twice");
+for (const e of entries) {
+  ok(SEMVER.test(e.version ?? ""), `catalog.json: ${e.id} needs a MAJOR.MINOR.PATCH version`);
+  ok(e.url?.startsWith(`${RELEASES}${e.id}/v${e.version}/`), `catalog.json: ${e.id} must download from this repo's ${e.id}/v${e.version} release`);
+  ok(/^[0-9a-f]{64}$/.test(e.sha256 ?? "") && Number.isInteger(e.size) && e.size > 0, `catalog.json: ${e.id} needs its size and sha256`);
 }
 
 if (problems.length) {

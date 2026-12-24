@@ -3,6 +3,7 @@
 # Pinned tools; tools\setup.ps1 (Windows) and scripts/setup-linux.mjs (CI) install them
 tools/.engine
 tools/.blender
+tools/.innosetup
 # Exports, releases, recorded frames
 builds/
 # Never commit these

@@ -61,21 +61,31 @@ the tag: `git push origin <id>/v<version>`.
 
 ## Getting it to players
 
-Today, a release is a zip that installs into Arcade on the owner's PCs: copy it to
-another PC and unzip it into `%LOCALAPPDATA%\BinaryBlender\Library\` (the zip's top
-folder is the id). To roll back, unzip the previous release over it.
+A release stays on this PC until it's put in Arcade's store. That makes it public, so
+it's the owner's decision each time (they may say yes to a game's updates in general):
 
-Anything beyond that is the owner's decision, made before work starts:
+```sh
+git push origin <id>/v<version>
+npm run store -- games/<id>          # add --dry-run to see what it would do
+```
 
-- selling or publishing (Steam, itch.io, a website)
-- code signing certificates
-- installers
-- store pages
+`scripts/publish.mjs` uploads the package to the tag's GitHub release, downloads it back
+the way a player would to prove it arrived whole, and only then points `catalog.json` at
+it and pushes `main`. Every Arcade picks it up within the hour. It refuses a package that
+wasn't built from the tag.
 
-Those decisions involve money, accounts and outward-facing actions.
+To take a bad version back, publish a fixed one with a higher number: Arcade never goes
+down a version.
+
+Still the owner's decision, made before work starts, because they involve money and
+accounts: selling, other stores (Steam, itch.io), and a code signing certificate
+(without one, Windows warns people about our installer).
 
 ## Arcade's releases
 
-Arcade's version is `config/version` in `launcher/project.godot`; note changes in
-the commit message. Install it on this PC with `tools\export.ps1 launcher -Install`.
+Arcade's version is `config/version` in `launcher/project.godot`, with an entry in
+`launcher/CHANGELOG.md`. `npm run release -- launcher` builds
+`builds/releases/ArcadeSetup-<version>.exe` with Inno Setup (`launcher/installer/`,
+`tools\installer.ps1`) and tags `arcade/v<version>`; `npm run store -- launcher`
+publishes it. For a quick local build, `tools\export.ps1 launcher -Install` still works.
 It must keep reading every installed game's `game.json` ([02](02-launcher-contract.md)).

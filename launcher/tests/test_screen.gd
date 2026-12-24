@@ -17,6 +17,7 @@ func run(t) -> void:
 	var main: Control = load("res://main.tscn").instantiate()
 	main.settings_path = ROOT + "/settings.cfg"
 	main.stats_path = ROOT + "/stats.cfg"
+	main.store_dir = ROOT + "/store"
 	t.add_child(main)
 	await t.get_tree().process_frame
 	t.check(main.get_child_count() > 0, "the launcher screen builds")
@@ -36,6 +37,11 @@ func run(t) -> void:
 	t.check(main._detail.visible and main._d_title.text == "Alpha", "the details panel shows the selected game")
 	t.check(main._play.text == "PLAY", "an installed game offers PLAY")
 	t.check(main._d_stats.text == "Not played yet", "a new game has no play time")
+
+	main._arcade_update.visible = true
+	main._status.text = "A long message that must not push the buttons off the window ".repeat(4)
+	await t.get_tree().process_frame
+	t.check(main.get_combined_minimum_size().x <= 1280.0 and main.get_child(1).get_combined_minimum_size().x <= 1280.0, "everything fits a 1280-wide window (%d)" % main.get_child(1).get_combined_minimum_size().x)
 
 	# A Kettle Creek shelf game appears under the Kettle Creek tab, not the Studio tab.
 	var kc_dir := library.path_join("emberfall")

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes a versioned release of one game (stack/10-release.md), from WSL:
+// Makes a versioned release of one game, or of Arcade (stack/10-release.md), from WSL:
 //
 //   npm run release -- games/<id>              build, package, tag (locally)
 //   npm run release -- games/<id> --install    ...and install it into Arcade on this PC
@@ -15,6 +15,12 @@
 // allowed), writes build-info.json beside the exe, zips the build into
 // builds/releases/<id>-<version>-win64.zip with a .sha256, and tags <id>/v<version>.
 // Pushing the tag is a separate, deliberate step: git push origin <id>/v<version>.
+//
+//   npm run release -- launcher
+//       the same for Arcade, packaged as builds/releases/ArcadeSetup-<version>.exe
+//
+// Nothing here leaves this PC. Putting a release in Arcade's store, for everyone, is
+// scripts/publish.mjs.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -34,11 +40,15 @@ const stop = (why) => {
 const git = (...a) => execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim();
 const winPath = (p) => execFileSync("wslpath", ["-w", p], { encoding: "utf8" }).trim();
 
-if (!project || !/^games\/[a-z0-9-]+$/.test(project)) stop("say which game: npm run release -- games/<id> [--install]");
+const isArcade = project === "launcher";
+if (!isArcade && !/^games\/[a-z0-9-]+$/.test(project ?? "")) stop("say what: npm run release -- games/<id> [--install], or npm run release -- launcher");
+if (isArcade && (install || installOnly)) stop("Arcade installs with its own installer: release it, then run builds/releases/ArcadeSetup-<version>.exe");
 if (process.platform === "win32") stop("run it from WSL (it uses git, python3 and wslpath)");
 const dir = join(ROOT, project);
-if (!existsSync(join(dir, "game.json"))) stop(`${project}/game.json doesn't exist`);
-const game = JSON.parse(readFileSync(join(dir, "game.json"), "utf8"));
+if (!isArcade && !existsSync(join(dir, "game.json"))) stop(`${project}/game.json doesn't exist`);
+const game = isArcade
+  ? { id: "arcade", title: "Arcade", exe: "Arcade.exe", version: readFileSync(join(dir, "project.godot"), "utf8").match(/^config\/version="([^"]+)"/m)[1] }
+  : JSON.parse(readFileSync(join(dir, "game.json"), "utf8"));
 const { id, version, title } = game;
 const tag = `${id}/v${version}`;
 
@@ -89,16 +99,20 @@ writeFileSync(join(out, "build-info.json"), JSON.stringify(info, null, 2) + "\n"
 // --- Package -----------------------------------------------------------------------------------
 const releases = join(ROOT, "builds", "releases");
 mkdirSync(releases, { recursive: true });
-const zip = join(releases, `${id}-${version}-win64.zip`);
+const pack = isArcade ? `ArcadeSetup-${version}.exe` : `${id}-${version}-win64.zip`;
+const zip = join(releases, pack);
 rmSync(zip, { force: true });
 const zipper = `import os, sys, zipfile
 src, dst, top = sys.argv[1], sys.argv[2], sys.argv[3]
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(os.listdir(src)):
         z.write(os.path.join(src, name), f"{top}/{name}")`;
-execFileSync("python3", ["-I", "-c", zipper, out, zip, id], { stdio: "inherit" });
+if (isArcade) {
+  const built = spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", winPath(join(ROOT, "tools", "installer.ps1"))], { stdio: "inherit" });
+  if (built.status !== 0 || !existsSync(zip)) stop("building the installer failed (tools\\installer.ps1)");
+} else execFileSync("python3", ["-I", "-c", zipper, out, zip, id], { stdio: "inherit" });
 const sha = createHash("sha256").update(readFileSync(zip)).digest("hex");
-writeFileSync(`${zip}.sha256`, `${sha}  ${id}-${version}-win64.zip\n`);
+writeFileSync(`${zip}.sha256`, `${sha}  ${pack}\n`);
 
 // --- Tag (locally) and install -----------------------------------------------------------------
 git("tag", "-a", tag, "-m", `${title} ${version}`);

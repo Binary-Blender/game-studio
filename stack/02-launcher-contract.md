@@ -13,6 +13,7 @@ that are already installed working.
 | Installed games | `%LOCALAPPDATA%\BinaryBlender\Library\<id>\` : `<Exe>.exe`, `game.json`, the cover, `build-info.json` |
 | A game's saves, settings and logs | `%APPDATA%\BinaryBlender\<Exe>\` (Godot's `user://`) |
 | Arcade's settings and play times | `%APPDATA%\BinaryBlender\Arcade\` (`settings.cfg`, `stats.cfg`) |
+| Arcade's downloads, covers and last catalog | `%APPDATA%\BinaryBlender\Arcade\store\` |
 
 Installing replaces the Library folder; uninstalling (`tools\uninstall.ps1 -Id <id>`)
 deletes it. Neither touches `%APPDATA%`: **saves outlive installs**.
@@ -60,10 +61,35 @@ source copy of the same id share one card, with "Play" and "Play from source".
 
 ## Arcade's own rules
 
-- Arcade may start and stop programs (that's its job); it never uses the network.
+- Arcade may start and stop programs (that's its job).
+- Arcade is the one thing we ship that goes online, and only for the store below. It
+  sends plain requests to GitHub with nothing about the player in them. Everything
+  already installed works with no internet.
 - It reads only `game.json`, the cover and the process exit. Games never write
   anything for Arcade, and Arcade never reads a game's saves.
 - Its tests (`launcher/tests/`) use their own settings and library folders, never
   the PC's real ones.
 - Version: `config/version` in `launcher/project.godot`. Install with
   `tools\export.ps1 launcher -Install`.
+
+## The store
+
+The owner asked for this on 2026-12-24: Arcade installs games and keeps them, and
+itself, up to date from this repo.
+
+- **`catalog.json`**, at the root of `main`, is the list of what's on offer. Every
+  Arcade out there reads it, at start and once an hour. `scripts/publish.mjs` writes
+  it ([10](10-release.md)); nobody edits it by hand. A change that an older Arcade
+  can't read needs a new `format` number, and a plan for the Arcades already installed.
+- **Downloads** are the repo's GitHub releases, one per tag. Arcade refuses any address
+  outside this repo, and any file whose size or SHA-256 isn't the catalog's.
+- **Installing** unpacks beside the old copy and swaps the folders at the end, so a
+  crash, a full disk or a bad download never costs a game that worked. It never
+  replaces a newer version with an older one, and never touches saves.
+- **Updates** install by themselves unless the player turns that off. A game that's
+  being played updates after it closes.
+- **Arcade's own update** is its installer, run silently, after the player presses
+  "Restart to update Arcade".
+- **Trying it safely**: `Arcade.exe -- --profile=<folder>` keeps everything in that
+  folder, and `--store=http://127.0.0.1:<port>/catalog.json` reads a catalog from
+  this PC.

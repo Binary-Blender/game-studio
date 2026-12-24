@@ -6,14 +6,15 @@
 #   tools\setup.ps1 -Templates   also Godot's Windows export templates
 #                                (1.3 GB download, ~200 MB kept), for tools\export.ps1
 #   tools\setup.ps1 -Blender     also portable Blender, for the art scripts (~400 MB)
+#   tools\setup.ps1 -Installer   also portable Inno Setup, which builds ArcadeSetup.exe (~15 MB)
 #   tools\setup.ps1 -All         everything
 #
 # Safe to re-run: anything already present is skipped.
-param([switch]$Templates, [switch]$Blender, [switch]$All)
+param([switch]$Templates, [switch]$Blender, [switch]$Installer, [switch]$All)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times faster without the progress bar
-if ($All) { $Templates = $Blender = $true }
+if ($All) { $Templates = $Blender = $Installer = $true }
 
 $pins = Get-Content (Join-Path $PSScriptRoot 'versions.json') -Raw | ConvertFrom-Json
 
@@ -89,6 +90,20 @@ if ($Blender) {
         Remove-Item $bzip, $tmp -Recurse -Force
     }
     Write-Host "Blender ready: $bexe"
+}
+
+if ($Installer) {
+    $idir = Join-Path $PSScriptRoot ".innosetup\$($pins.innosetup.version)"
+    if (Test-Path (Join-Path $idir 'ISCC.exe')) {
+        Write-Host "Inno Setup $($pins.innosetup.version) already installed."
+    } else {
+        Write-Host "Downloading Inno Setup $($pins.innosetup.version)..."
+        $isetup = Get-Pinned $pins.innosetup.url SHA256 $pins.innosetup.sha256
+        # Portable mode: files in this folder only, no registry entries or shortcuts.
+        $run = Start-Process $isetup -ArgumentList @('/PORTABLE=1', '/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$idir`"") -Wait -PassThru
+        Remove-Item $isetup
+        if (-not (Test-Path (Join-Path $idir 'ISCC.exe'))) { throw "Inno Setup didn't unpack (exit code $($run.ExitCode))." }
+    }
 }
 
 Write-Host "Ready: $exe"

@@ -18,6 +18,9 @@ Binary Blender game keeps.
 
   The game must still work fully offline, the feature is off until the player turns
   it on, and the design doc explains exactly what's sent.
+- **Arcade is the exception**, approved by the owner on 2026-12-24: it fetches the
+  catalog, covers and downloads from this repo on GitHub, and sends nothing about the
+  player ([02](02-launcher-contract.md), "The store"). Games stay offline.
 - Logs stay on the player's PC (`%APPDATA%\BinaryBlender\<Exe>\logs`) and hold no
   personal information.
 

@@ -10,6 +10,7 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "check:rules": "node scripts/check.mjs --rules",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "store": "node scripts/publish.mjs"
   }
 }

@@ -15,6 +15,13 @@ graphics).
 
 **New to making games with AI? [Start here](START-HERE.md).** AI agents: read [AGENTS.md](AGENTS.md) first.
 
+## Just want to play?
+
+Download **ArcadeSetup** from the [latest release](https://github.com/Binary-Blender/game-studio/releases/latest)
+and run it. Arcade installs the games, and keeps them and itself up to date. Windows may
+say it doesn't recognise the app, because the installer isn't signed: choose
+**More info**, then **Run anyway**.
+
 ## Getting set up (Windows + WSL)
 
 ```sh
@@ -35,7 +42,9 @@ nvm install && npm ci && node scripts/setup-linux.mjs
 | Start a new game | `tools\new-game.ps1 -Id <id> -Title "<Title>"` |
 | Build and install a game into Arcade | `tools\export.ps1 games\<id> -Install` |
 | Make a versioned release | `npm run release -- games/<id> --install` (WSL) |
+| Put that release in Arcade's store, for everyone | `npm run store -- games/<id>` (WSL; ask the owner first) |
 | Rebuild and install Arcade | `tools\export.ps1 launcher -Install` |
+| Make Arcade's installer | `npm run release -- launcher` (WSL) |
 | Remove a game from Arcade | `tools\uninstall.ps1 -Id <id>` (saves are kept) |
 
 ## History
