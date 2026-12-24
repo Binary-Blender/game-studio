@@ -33,6 +33,21 @@
       "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/da02d346dbbd9051a9ba6ad2694ea124fd8ba34a/games/hard-shoulder/cover.png"
     },
     {
+      "version": "1.1.0",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/iron-east/v1.1.0/iron-east-1.1.0-win64.zip",
+      "sha256": "afab500159d9d48a92ca4e4dd016ef8e5a14e23758c2da834dd9b5c10fc9dba2",
+      "size": 45011028,
+      "unpacked": 116312710,
+      "id": "iron-east",
+      "title": "Iron East",
+      "tagline": "Build a railroad empire. Don't go broke.",
+      "description": "An arcade railroad tycoon on a toy tabletop map of the East Coast. Drag track from city to city, put little trains on the lines, and keep the money flowing: a quarterly report every 45 seconds, bonds and shares to raise cash, and a share price that follows your profits. Do well and investors open the next region; run out of cash and credit and you're bankrupt. Played entirely with the mouse.",
+      "developer": "Binary Blender",
+      "exe": "IronEast.exe",
+      "accent": "#e0812f",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/e9231b59b26a335be565c911cb2985938a6d774b/games/iron-east/cover.png"
+    },
+    {
       "version": "0.1.1",
       "url": "https://github.com/Binary-Blender/game-studio/releases/download/scrapwing/v0.1.1/scrapwing-0.1.1-win64.zip",
       "sha256": "4eac95ebe8b38bb1fa72cc5e34ce995a6c057e233b7787015ae7f4a86aec66eb",
