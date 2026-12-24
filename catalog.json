@@ -1,6 +1,11 @@
 {
   "format": 1,
-  "arcade": null,
+  "arcade": {
+    "version": "1.2.0",
+    "url": "https://github.com/Binary-Blender/game-studio/releases/download/arcade/v1.2.0/ArcadeSetup-1.2.0.exe",
+    "sha256": "b30a21ac2d8032bbfdb19e254aeed07a82425eee750e014d54c6a8cf4d30d235",
+    "size": 28145825
+  },
   "games": [
     {
       "version": "1.2.1",
