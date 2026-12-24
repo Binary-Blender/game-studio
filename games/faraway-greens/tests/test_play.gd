@@ -215,6 +215,21 @@ func run(t) -> void:
 	main.pause()
 	main.show_title()
 	t.check(await _until(t, func() -> bool: return not main._busy and not main.playing and main.menus.is_open()), "leaving goes back to the title")
+	# Over the pass: the fourth hole is in the next land, and the card comes along.
+	await main.start_course("cloudpine")
+	play = main.play
+	play.round_.card = [3, 4, 5]
+	play.round_.hole = 2
+	play.phase = Play.OVER
+	var left := Time.get_ticks_msec()
+	await main._next_hole()
+	print("NOTE on to the next land in %d ms, fades and all" % (Time.get_ticks_msec() - left))
+	t.check(main.course.id == "cloudpine_lake" and play.round_.hole == 3 and play.round_.spot == 0, "after the third hole comes the next land")
+	t.check(play.round_.card == [3, 4, 5] and play.view.course == main.course and play.phase == Play.INTRO, "with the card so far, and its own fly-over")
+	# Straight to the seventh, and Play it again goes back there, not to the first.
+	await main.start_course("ember", 6)
+	t.check(main.course.id == "ember_dunes" and main.round_.hole == 6 and main.round_.from == 6, "a round can start at the seventh")
+
 	for id: String in ["coral", "ember"]:
 		await main.start_course(id)
 		t.check(main.course.id == id and play.phase == Play.INTRO, "%s opens too" % id)

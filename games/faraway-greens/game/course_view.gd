@@ -354,7 +354,16 @@ func _extra(mesh: Mesh, m: Material) -> MeshInstance3D:
 ## wide enough that the banks trim it.
 func _flows() -> void:
 	var hot := course.flow_kind == "lava"
-	for line: Array in course.header.get("ribbons", []):
+	for run: Array in course.header.get("ribbons", []):
+		var line: Array = run.duplicate(true)
+		if line.size() > 1:                 # it ends in a round pool or lip, not a straight edge
+			var last: Array = line[-1]
+			var before: Array = line[-2]
+			var on := Vector3(last[0] - before[0], 0, last[2] - before[2]).normalized()
+			var bulge := 0.62 if hot else 0.4
+			for k in range(1, 9):
+				var turn := k * PI / 16.0
+				line.append([last[0] + on.x * sin(turn) * last[3] * bulge, last[1], last[2] + on.z * sin(turn) * last[3] * bulge, maxf(last[3] * cos(turn) * 1.12, 0.1)])
 		var verts := PackedVector3Array()
 		var uvs := PackedVector2Array()
 		var wides := PackedVector2Array()
@@ -379,13 +388,21 @@ func _flows() -> void:
 			var side := dir.cross(Vector3.UP)
 			along += at.distance_to(Vector3(was[0], was[1], was[2]))
 			for s: float in [-1.0, 1.0]:
-				verts.append(at + side * s * float(line[i][3]) * 0.5)
+				var half := float(line[i][3]) * 0.5
+				var bank := half                # tucked into the bank, never out through the back of it
+				while bank > half * 0.55 and _ground(at.x + side.x * s * bank, at.z + side.z * s * bank) < at.y:
+					bank -= 0.5
+				if bank > half * 0.55 and not hot:
+					half = bank
+				while not hot and half > 0.5 and _ground(at.x + side.x * s * half, at.z + side.z * s * half) < at.y - 3.5:
+					half -= 0.5             # no water hanging out past the cliff
+				verts.append(at + side * s * half)
 				uvs.append(Vector2(0.5 + s * 0.5, along))
 				wides.append(Vector2(line[i][3], 0))
 			if i > 0:
 				var p := i * 2
 				index.append_array([p - 2, p - 1, p, p - 1, p + 1, p])
-			if hot and i % 16 == 8:
+			if hot and i % 28 == 14:
 				_glow(at + Vector3.UP * 3.0, float(line[i][3]))
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
@@ -401,8 +418,8 @@ func _flows() -> void:
 func _glow(at: Vector3, wide: float) -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = Color(1.0, 0.36, 0.08)
-	lamp.light_energy = 5.0
-	lamp.omni_range = 16.0 + wide
+	lamp.light_energy = 6.0
+	lamp.omni_range = 14.0 + wide
 	lamp.omni_attenuation = 1.3
 	lamp.shadow_enabled = false
 	lamp.distance_fade_enabled = true
@@ -813,6 +830,8 @@ func _toys(hole: int) -> void:
 		add_child(root)
 		if toy.kind not in ["cart", "devil", "gondola"]:
 			var body := Look.model(toy.kind)
+			if toy.kind == "bridge":            # the model is 62 m long: stretched to what the ball rolls on
+				body.scale.x = float(toy.length) / 62.0
 			root.add_child(body)
 			parts.body = body
 		match toy.kind:

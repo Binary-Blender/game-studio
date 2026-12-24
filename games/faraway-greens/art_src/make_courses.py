@@ -311,7 +311,13 @@ class Course:
             inside = top - 0.25 - deep * smooth(0.5, -5.0, d)
             low = top + bank - np.clip(d - 3, 0, 60) * 0.9
             high = top + bank + np.clip(d - 1, 0, 60) * f.get("rise", 1.3)
-            y = np.where(d < 0, np.minimum(y, inside), np.where(d < 30, np.clip(y, low, high), y))
+            free = self.from_flow > 6                         # a pool never cuts away the river above it
+            y = np.where(d < 0, np.minimum(y, inside), np.where((d < 30) & free, np.clip(y, low, high), y))
+            if f.get("spill"):                               # no bank across the end: it goes over the edge
+                (x0, z0), (x1, z1), half = line[-2][:2], line[-1][:2], line[-1][3] * 0.42
+                ux, uz = np.array([x1 - x0, z1 - z0]) / np.hypot(x1 - x0, z1 - z0)
+                on, across = (X - x1) * ux + (Z - z1) * uz, np.abs((X - x1) * uz - (Z - z1) * ux)
+                y = np.where((on > 0) & (across < half) & (d < 9), np.minimum(y, top - 1.0), y)
             nearer = d < np.minimum(self.from_flow, 3.0)
             level = np.where(nearer, top, level)
             self.from_flow = np.minimum(self.from_flow, d)

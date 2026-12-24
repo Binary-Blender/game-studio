@@ -64,7 +64,7 @@ func show_title() -> void:
 	var top := Ui.column(0)
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 74
+	top.offset_top = 74 if Settings.text_scale < 1.1 else 10
 	var name_ := Ui.title("FARAWAY GREENS", 118)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(name_)
@@ -105,7 +105,7 @@ func _course_card(id: String) -> Button:
 	var b := Button.new()
 	b.name = "Course_" + id
 	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(420, 478 if Settings.text_scale < 1.1 else 524)
+	b.custom_minimum_size = Vector2(420, 478 if Settings.text_scale < 1.1 else 486)
 	Ui.dress(b)
 	b.pressed.connect(func() -> void: Audio.play("click"))
 	b.pressed.connect(func() -> void: course_chosen.emit(id, 0))
@@ -115,7 +115,7 @@ func _course_card(id: String) -> Button:
 	b.add_child(v)
 	var picture := TextureRect.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	picture.custom_minimum_size = Vector2(396, 223)
+	picture.custom_minimum_size = Vector2(396, 223 if Settings.text_scale < 1.1 else 185)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var path := "res://assets/cards/%s.png" % id
