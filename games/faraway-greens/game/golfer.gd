@@ -20,7 +20,7 @@ const CLOTHES := {
 	"belt": {"tint": Color(0.84, 0.84, 0.82), "rough": 0.45, "shine": 0.5},
 	"shoes": {"albedo_map": "golfer_shoes", "tint": Color(1.0, 1.0, 1.0), "rough": 0.5},
 	"cap": {"tint": Color(0.86, 0.87, 0.88), "creases": 0.15, "crease_scale": 6.0, "rough": 0.85, "sheen": 0.1},
-	"hair": {"albedo_map": "golfer_hair", "tint": Color(1.5, 1.05, 0.75), "rough": 0.6, "shine": 0.6, "cut": 0.45},
+	"hair": {"albedo_map": "golfer_hair", "tint": Color(1.5, 1.05, 0.75), "rough": 0.8, "shine": 0.2, "cut": 0.45},
 	"brows": {"albedo_map": "golfer_brows", "tint": Color(1.2, 0.9, 0.7), "rough": 0.8, "cut": 0.3},
 	"eyes": {"albedo_map": "golfer_eyes", "rough": 0.1, "shine": 0.7},
 	"glove": {"tint": Color(0.88, 0.88, 0.87), "creases": 0.3, "crease_scale": 3.0, "rough": 0.6},
