@@ -18,6 +18,21 @@
       "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/56e442909f0870f586d607f28f0d4fdda7bbf9f9/games/boomtown/cover.png"
     },
     {
+      "version": "0.2.1",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/faraway-greens/v0.2.1/faraway-greens-0.2.1-win64.zip",
+      "sha256": "fb8e676911f3c0ce2488d7f38dfea39de1781ecf61983f24997ffd18cf6eeb86",
+      "size": 152339559,
+      "unpacked": 279420932,
+      "id": "faraway-greens",
+      "title": "Faraway Greens",
+      "tagline": "Giant mini golf in impossible places.",
+      "description": "Mini golf blown up to the size of a landscape. Drive off a mountain ledge, roll through a windmill the size of a house, get fired between islands by an old cannon, and play through a giant stone arch in a red-rock canyon. Point at a spot, then click for power and click for accuracy. Three courses, nine holes, all with the mouse.",
+      "developer": "Binary Blender",
+      "exe": "FarawayGreens.exe",
+      "accent": "#4fb04a",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/64c726edd869702e57925d149ef1380d6e47d7be/games/faraway-greens/cover.png"
+    },
+    {
       "version": "0.2.0",
       "url": "https://github.com/Binary-Blender/game-studio/releases/download/hard-shoulder/v0.2.0/hard-shoulder-0.2.0-win64.zip",
       "sha256": "2d68914b0cd1b8072cc8b16d66036f2aefcfc4f4a343e84aa5d9368a45a3be42",
