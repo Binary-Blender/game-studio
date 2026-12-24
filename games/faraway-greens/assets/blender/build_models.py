@@ -653,11 +653,13 @@ def flag():
 
 
 def club():
-    """The club that swings itself: shaft up, head at the origin, facing +X."""
+    """The club that swings itself: shaft up, heel at the origin, facing +X. Hands are towards
+    +Y once play.gd leans it, so the toe points to -Y, and the head turns to sit flat."""
     tube([(0, 0, 0.25), (-0.1, 0, 5.4)], 0.07, "Iron", 8)
     tube([(-0.1, 0, 4.2), (-0.115, 0, 5.5)], 0.12, "Red", 10)
-    box((0.45, 1.25, 0.5), (0.05, 0.35, 0.3), "Wood", 0.14)
-    box((0.08, 1.05, 0.38), (0.3, 0.35, 0.3), "Brass", 0.03)
+    head = [box((0.45, 1.25, 0.5), (0.05, -0.35, 0.3), "Wood", 0.14),
+            box((0.08, 1.05, 0.38), (0.3, -0.35, 0.3), "Brass", 0.03)]
+    spin(head, Matrix.Rotation(0.5, 4, "X"))                    # play.gd's LEAN
 
 
 BUILT = {f.__name__: f for f in (windmill, mill_sails, bridge, cannon, cannon_barrel, drum, lighthouse, rover, ramp, boost, well,

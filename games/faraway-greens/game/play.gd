@@ -30,6 +30,7 @@ const UNDER := 0.2               # how far below the line the bar goes on, as a 
 const SPAN := 0.5                # this far from the line is the worst miss there is
 const DOWN_TIME := 0.11
 const CLUB_LONG := 5.4
+const LEAN := 0.5               # the shaft towards the golfer; build_models.py sets the head flat to it
 const WHITE := Color(1, 1, 1)
 const GOLD := Color(1.0, 0.84, 0.35)
 const BLUE := Color(0.6, 0.88, 1.0)
@@ -567,6 +568,6 @@ func _pose_club(delta: float) -> void:
 				_club.visible = false
 	if phase != WATCH:
 		# Held to one side and leaning in, as a golfer would.
-		_club.position = round_.ball.pos + Vector3(0, CLUB_LONG * cos(0.5) - Defs.BALL_R, 0) - dir.cross(Vector3.UP) * CLUB_LONG * sin(0.5)
-	_club.basis = Basis(Vector3.UP, -atan2(dir.z, dir.x)) * Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, angle)
+		_club.position = round_.ball.pos + Vector3(0, CLUB_LONG * cos(LEAN) - Defs.BALL_R, 0) - dir.cross(Vector3.UP) * (CLUB_LONG * sin(LEAN) + 0.35)
+	_club.basis = Basis(Vector3.UP, -atan2(dir.z, dir.x)) * Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, angle)
 	_swung = angle
