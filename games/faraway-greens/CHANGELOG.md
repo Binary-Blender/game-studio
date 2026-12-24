@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.2.0
+
+- A golfer now swings the club. Their arms rise with the bar and the club meets the ball as
+  the bar meets the line. They turn see-through when you point at something behind them.
+- A new course, Ember Canyon, in place of Silver Sea: red-rock desert with a stone arch to play
+  through, a mine cart to time, a ramp over a side canyon and a dust devil that bends your ball.
+  Best scores for Silver Sea are cleared; the others stay.
+- Every place looks far more real: photographed ground and skies, standing grass, mountains
+  worn by water, trees and plants from 3D scans, new palms, and real wood and stone.
+- The club was the wrong way round. It isn't now.
+- The game is a bigger download than before: about 280 MB unpacked.
+
 ## 0.1.2
 
 - The swing is now one upright bar beside the ball. It climbs: click at the white marker

@@ -66,7 +66,7 @@ slower. A putt only climbs.
 All courses are open from the start. Each keeps its best card and best score per hole.
 Medals per course: bronze for finishing, silver for par, gold for three under.
 
-## Content scope (0.1)
+## Content scope (0.2)
 | Course | Holes | The toys |
 |---|---|---|
 | Cloudpine Pass (mountains, morning) | First Light (3), The Miller's Gate (4), Gorge Hop (5) | The ledge drive, the windmill, the plank bridge |
