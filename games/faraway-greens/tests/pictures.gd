@@ -69,11 +69,16 @@ func _cover(main: Node) -> void:
 	var arch: Vector3 = main.play.round_.ball.toys[0].pos
 	var back := Vector3(cup.x - arch.x, 0, cup.z - arch.z).normalized()     # from behind the green
 	var side := back.cross(Vector3.UP)
-	var ball: Vector3 = cup + back * 7.0 - side * 1.7
+	var ball: Vector3 = cup + back * 4.6 - side * 3.0
 	main.play._ball.position = course.on_ground(ball.x, ball.z) + Vector3(0, 0.42, 0)
-	main.play._ball.visible = true
-	main.play._club.visible = false
-	var from: Vector3 = cup + back * 12.5 - side * 0.4
+	main.play._ball.visible = false          # on its way
+	var golfer: Node3D = main.play.golfer
+	golfer.visible = true
+	golfer.take(1)
+	golfer.stand(main.play._ball.position, -back, Vector3.UP)
+	golfer.to(2.75)
+	golfer.thin(1.0, 9.0)
+	var from: Vector3 = cup + back * 14.4 - side * 0.9
 	from.y = course.height(from.x, from.z) + 1.9
 	var cam: Camera3D = main.play.rig.camera
 	cam.fov = 62.0

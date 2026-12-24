@@ -2,7 +2,7 @@
 one row for each tree and camera height, eight sides across. Colours are evened out so the
 theme decides the green.
 
-  python3 art_src/pack_trees.py <work folder> <downloads> [tree] [desert]
+  python3 art_src/pack_trees.py <work folder> <downloads> [tree] [desert] [tropic]
 """
 import json
 import os
@@ -14,8 +14,8 @@ from PIL import Image
 from make_textures import broad, to_linear, to_srgb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "textures")
-SHEETS = {"tree": ["fir_a", "fir_b", "leafy"], "desert": ["quiver_a", "quiver_b", "shrub"]}
-MIDDLE = {"fir_a": (0.05, 0.088, 0.03), "fir_b": (0.058, 0.1, 0.03), "leafy": (0.15, 0.16, 0.05)}   # linear
+SHEETS = {"tree": ["fir_a", "fir_b", "leafy"], "desert": ["quiver_a", "quiver_b", "shrub"], "tropic": ["palm_a", "palm_b", "bush"]}
+MIDDLE = {"fir_a": (0.05, 0.088, 0.03), "fir_b": (0.058, 0.1, 0.03), "leafy": (0.15, 0.16, 0.05), "bush": (0.075, 0.125, 0.03)}   # linear
 
 
 def bleed(rgb, alpha):

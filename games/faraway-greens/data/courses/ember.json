@@ -46,7 +46,7 @@
     }
   ],
   "props": [
-    {"model": "adobe", "at": [142, 250], "yaw": 200}, {"model": "windpump", "at": [166, 246], "yaw": 40}, {"model": "adobe", "at": [-150, 236], "yaw": 120},
+    {"model": "adobe", "at": [142, 250], "yaw": 200}, {"model": "windpump", "at": [116, 256], "yaw": 40}, {"model": "adobe", "at": [-150, 236], "yaw": 120},
     {"model": "windpump", "at": [-60, -200], "yaw": 80}, {"model": "adobe", "at": [150, -90], "yaw": 260}
   ]
 }

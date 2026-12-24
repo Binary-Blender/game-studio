@@ -15,6 +15,7 @@ uniform vec3 middle : source_color;
 uniform vec3 deep : source_color;
 uniform float clear_depth = 9.0;
 uniform float wave = 1.0;
+uniform float mirror = 0.5;         // how much sky it shows
 
 varying vec3 world;
 
@@ -44,22 +45,28 @@ void fragment() {
 	float t = clamp(depth / clear_depth, 0.0, 1.0);
 	vec3 col = mix(shallow, middle, smoothstep(0.0, 0.45, t));
 	col = mix(col, deep, smoothstep(0.35, 1.0, t));
-	// Light dancing on the shallow bed.
-	float dance = pow(1.0 - abs(texture(noise_map, world.xz * 0.09 + slope * 0.5 + TIME * 0.02).r * 2.0 - 1.0), 9.0);
-	col += shallow * dance * 0.3 * (1.0 - t) * smoothstep(0.2, 1.2, depth) * smoothstep(140.0, 20.0, dist);
+	float foam = 0.0;
+	if (depth < 3.5 && dist < 600.0) {         // most of the sea is neither
+		// Light dancing on the shallow bed.
+		float dance = pow(1.0 - abs(texture(noise_map, world.xz * 0.09 + slope * 0.5 + TIME * 0.02).r * 2.0 - 1.0), 9.0);
+		col += shallow * dance * 0.16 * (1.0 - t) * smoothstep(0.2, 1.2, depth) * smoothstep(3.5, 2.0, depth) * smoothstep(140.0, 20.0, dist);
 
-	// Foam: a line at the shore that breathes, and a second one following it out.
-	float lap = sin(TIME * 0.7 + texture(noise_map, world.xz * 0.02).r * 9.0) * 0.16;
-	float ragged = texture(noise_map, world.xz * 0.16 + TIME * 0.01).r;
-	float foam = smoothstep(0.62, 0.1, depth + lap + (ragged - 0.5) * 0.7);
-	float ring = 1.0 - smoothstep(0.0, 0.22, abs(depth + lap * 2.0 - 1.15 + (ragged - 0.5) * 0.9));
-	foam = clamp(foam + ring * 0.4 * step(0.45, ragged), 0.0, 1.0);
-	col = mix(col, vec3(0.96, 0.99, 1.0), foam * 0.9);
+		// Foam: thin lace where each wave runs out on the sand, and torn scraps of the last one.
+		float lap = sin(TIME * 0.7 + texture(noise_map, world.xz * 0.02).r * 9.0) * 0.16;
+		float lace = texture(noise_map, world.xz * 0.16 + TIME * 0.01).r;
+		float fine = texture(noise_map, world.xz * 0.61 - TIME * 0.013).g;
+		float torn = lace * 0.6 + fine * 0.4;
+		float d = depth + lap;
+		float edge = smoothstep(0.34, 0.02, d) * smoothstep(0.25, 0.55, torn + 0.18);
+		float scraps = (1.0 - smoothstep(0.0, 0.3, abs(d + lap - 0.95))) * smoothstep(0.52, 0.66, torn);
+		foam = clamp(edge * 0.85 + scraps * 0.5, 0.0, 1.0) * smoothstep(600.0, 60.0, dist);
+		col = mix(col, vec3(0.82, 0.86, 0.87), foam);
+	}
 
 	float fresnel = pow(1.0 - clamp(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz)), 0.0, 1.0), 4.0);
 	ALBEDO = col;
 	METALLIC = 0.0;
-	SPECULAR = 0.5;
+	SPECULAR = mirror;
 	ROUGHNESS = mix(0.09, 0.6, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALPHA = clamp(max(smoothstep(0.0, clear_depth * 0.55, depth) * 0.9 + 0.22 + fresnel * 0.6, foam), 0.0, 1.0) * smoothstep(-0.3, 0.05, depth);

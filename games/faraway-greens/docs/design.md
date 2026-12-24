@@ -80,9 +80,10 @@ About 20 sound effects, one ambience per course. Music: the owner's Suno tracks,
 make them ([music-brief.md](music-brief.md)).
 
 ## Art direction
-Clean, sunlit, toy-like shapes in a big believable landscape: mown stripes, soft clouds,
-clear water. Greens are always the brightest thing in view, so the eye finds the target.
-Mood references only: postcard alps, a tropical brochure, 1960s space optimism.
+Realistic, sunlit places with giant toys in them, aiming at the look of a 2016 console golf game:
+deep natural greens, photographed skies and ground, scanned plants, and a golfer who swings with
+the bar. Greens are always the brightest thing in view, so the eye finds the target.
+Mood references only: postcard alps, a tropical brochure, red-rock desert at noon.
 
 ## Audio direction
 Wooden knocks, soft turf, a bright little fanfare for a good hole. Wind, surf or a low hum

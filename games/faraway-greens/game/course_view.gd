@@ -19,17 +19,21 @@ const TREES := {
 	"birch": ["tree", 4, 4.53, Vector2(7.643, 7.643), 2.6, Color(0.92, 1.0, 0.8), Color(1.3, 1.02, 0.62), "", 1.45],
 	"quiver_a": ["desert", 0, 2.67, Vector2(2.875, 2.760), 0.08, Color(1, 1, 1), Color(1.1, 1.05, 0.9), "quiver_a", 2.6],
 	"quiver_b": ["desert", 2, 1.42, Vector2(1.561, 1.631), 0.08, Color(1, 1, 1), Color(1.1, 1.05, 0.9), "quiver_b", 2.9],
+	"palm_a": ["tropic", 0, 10.2, Vector2(13.424, 13.558), 0.1, Color(1, 1, 1), Color(1.15, 1.08, 0.85), "palm_a", 1.0],
+	"palm_b": ["tropic", 2, 8.57, Vector2(10.687, 11.135), 0.1, Color(1, 1, 1), Color(0.92, 1.0, 0.85), "palm_b", 1.0],
+	"bush": ["tropic", 4, 2.07, Vector2(2.788, 2.788), 0.08, Color(0.85, 0.95, 0.8), Color(1.25, 1.15, 0.8), "", 0.95],
+	"jungle": ["tree", 4, 4.53, Vector2(7.643, 7.643), 2.6, Color(0.5, 0.72, 0.42), Color(0.72, 0.82, 0.5), "", 1.45],
 	"shrub": ["desert", 4, 2.31, Vector2(2.946, 3.033), 0.08, Color(0.9, 1.0, 0.75), Color(1.25, 1.1, 0.8), "", 1.0],
 }
 const TREE_NEAR := 36.0         # nearer than this, a fir is a mesh; further, a picture of one
 ## Whose photographs a close-up mesh wears: [leaves, bark].
-const WEAR := {"fir_a": ["fir_twigs", "fir_bark"], "fir_b": ["fir_twigs", "fir_bark"], "quiver_a": ["quiver_a_leaf", "quiver_a_bark"], "quiver_b": ["quiver_b_leaf", "quiver_b_leaf"]}
+const WEAR := {"fir_a": ["fir_twigs", "fir_bark"], "fir_b": ["fir_twigs", "fir_bark"], "quiver_a": ["quiver_a_leaf", "quiver_a_bark"], "quiver_b": ["quiver_b_leaf", "quiver_b_leaf"], "palm_a": ["palm_leaf", "palm_bark"], "palm_b": ["palm_leaf", "palm_bark"]}
 const TREE_MOST := 60           # of each kind, close up
 const LODS := [[64, 0.0, 120.0], [32, 120.0, 260.0], [16, 260.0, 0.0]]   # quads, from, to
 ## kind: [seen from (m), casts a shadow, sway, leafiness, tint spread, glow]
 const KINDS := {
 	"pine_a": [0.0, true, 0.6, 1.0, 0.2, 0.0], "pine_b": [0.0, true, 0.6, 1.0, 0.25, 0.0], "birch": [0.0, true, 1.2, 1.0, 0.25, 0.0],
-	"palm_a": [0.0, true, 2.4, 1.0, 0.15, 0.0], "palm_b": [0.0, true, 2.2, 1.0, 0.15, 0.0], "bush": [420.0, true, 0.5, 1.0, 0.3, 0.0],
+	"palm_a": [0.0, true, 0.0, 0.0, 0.1, 0.0], "palm_b": [0.0, true, 0.0, 0.0, 0.1, 0.0], "bush": [0.0, true, 0.0, 0.0, 0.1, 0.0],
 	"rock_a": [500.0, true, 0.0, 0.0, 0.15, 0.0], "rock_b": [600.0, true, 0.0, 0.0, 0.15, 0.0],
 	"quiver_a": [0.0, true, 0.0, 0.0, 0.1, 0.0], "quiver_b": [0.0, true, 0.0, 0.0, 0.1, 0.0], "shrub": [0.0, true, 0.0, 0.0, 0.1, 0.0],
 	"cactus": [0.0, true, 0.0, 0.0, 0.2, 0.0],
@@ -44,7 +48,6 @@ var toy_views: Array = []          # [{toy, parts}] for the hole being played
 var ring: Node3D
 var flags: Array[Node3D] = []
 
-var _clouds: Array[MeshInstance3D] = []
 var _small: Array[GeometryInstance3D] = []   # grass and flowers, for the picture setting
 var _grass: MultiMeshInstance3D
 var _wood: Array = []             # [close-up node, every tree of its kind] for the scanned firs
@@ -67,7 +70,6 @@ func build(course_: Course) -> void:
 		_tee(i)
 		_toys(i)
 	_ring()
-	_make_clouds()
 	course.done_reading()
 
 
@@ -93,18 +95,14 @@ func _sky() -> void:
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	sky.sky_material = Look.shader("sky", {
-		"top": theme.sky_top, "middle": theme.sky_middle, "horizon": theme.sky_horizon, "ground": theme.sky_ground,
-		"sun_tint": theme.sun, "wisps": theme.wisps, "noise_map": Look.noise(),
-	})
+	sky.sky_material = Look.shader("sky", {"photo": Look.scenery(course.id, "sky"), "haze": theme.fog, "ground": theme.sky_ground, "sun_tint": theme.sun})
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	environment.ambient_light_energy = theme.ambient
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_white = 5.0
-	environment.tonemap_exposure = 1.0
+	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
+	environment.tonemap_exposure = 1.12
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.55
 	environment.glow_bloom = 0.02
@@ -114,8 +112,8 @@ func _sky() -> void:
 	environment.ssao_radius = 1.6
 	environment.ssao_intensity = 1.6
 	environment.adjustment_enabled = true
-	environment.adjustment_saturation = theme.get("saturation", 1.12)
-	environment.adjustment_contrast = 1.04
+	environment.adjustment_saturation = theme.get("saturation", 1.06) * 1.12
+	environment.adjustment_contrast = 1.08
 	if theme.fog_density > 0.0:
 		environment.fog_enabled = true
 		environment.fog_light_color = theme.fog
@@ -126,26 +124,6 @@ func _sky() -> void:
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
-
-
-func _make_clouds() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = int(course.spec.seed)
-	var s: Array = course.spec.sun
-	var m := Look.shader("cloud", {"sun": Vector3(s[0], s[1], s[2]), "bright": Color(1.0, 0.99, 0.96), "dim": (theme.sky_middle as Color).lerp(Color.WHITE, 0.45)})
-	for i in int(theme.clouds):
-		var c := MeshInstance3D.new()
-		c.mesh = Look.mesh("cloud_a" if i % 2 == 0 else "cloud_b")
-		c.material_override = m
-		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(380.0, 1500.0)
-		var size := rng.randf_range(38.0, 95.0) * (0.6 + r / 1500.0)
-		c.position = Vector3(cos(a) * r, rng.randf_range(150.0, 330.0), sin(a) * r)
-		c.rotation.y = rng.randf() * TAU
-		c.scale = Vector3(size, size * rng.randf_range(0.45, 0.7), size)
-		add_child(c)
-		_clouds.append(c)
 
 
 # --- land and water ------------------------------------------------------------------------------
@@ -176,9 +154,10 @@ func _land() -> void:
 			shared.erase(key)
 		shared["earth"] = theme.earth
 		if theme.get("bare", false):
-			shared["earth_layer"] = Look.SAND_LAYER
 			shared["beds"] = Look.scenery(id, "beds")
 			shared["banded"] = 1.0
+		if theme.get("bare", false) or theme.get("sandy", false):
+			shared["earth_layer"] = Look.SAND_LAYER
 		shared["ground_colour"] = Look.ground(true)
 		shared["ground_shape"] = Look.ground(false)
 		near = Look.shader("land_real", shared)
@@ -297,7 +276,7 @@ func _water() -> void:
 	var m := Look.shader("water", {
 		"noise_map": Look.noise(), "height_map": get_meta("height"), "far_height_map": get_meta("far_height"),
 		"half_size": float(course.half), "samples": float(course.n), "far_half": float(course.header.far_half), "far_samples": float(get_meta("far_n")),
-		"shallow": theme.shallow, "middle": theme.middle, "deep": theme.deep, "clear_depth": theme.clear_depth, "wave": theme.wave,
+		"shallow": theme.shallow, "middle": theme.middle, "deep": theme.deep, "clear_depth": theme.clear_depth, "wave": theme.wave, "mirror": theme.get("mirror", 0.5),
 	})
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(9000, 9000) if course.spec.theme == "tropic" else Vector2(3800, 3800)
@@ -383,7 +362,7 @@ func _scanned_trees(kind: String) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.custom_aabb = AABB(Vector3(-course.half, -100, -course.half), Vector3(course.half * 2, 600, course.half * 2))
 	node.material_override = Look.shader("tree", {"leaves": Look.texture(WEAR[TREES[kind][7]][0]), "bark_map": Look.texture(WEAR[TREES[kind][7]][1]), "tint_a": TREES[kind][5], "tint_b": TREES[kind][6], "far": TREE_NEAR,
-		"bark_light": 1.5 if TREES[kind][0] == "desert" else 0.8, "shaded": 0.0 if TREES[kind][0] == "desert" else 1.0, "sway": 0.1 if TREES[kind][0] == "desert" else 0.6})
+		"bark_light": 0.8 if TREES[kind][0] == "tree" else 1.5, "shaded": 1.0 if TREES[kind][0] == "tree" else 0.0, "sway": {"tree": 0.6, "desert": 0.1, "tropic": 1.6}[TREES[kind][0]]})
 	add_child(node)
 	_wood.append([node, all])
 
@@ -391,7 +370,7 @@ func _scanned_trees(kind: String) -> void:
 func _tree_picture(kind: String) -> ShaderMaterial:
 	var t: Array = TREES[kind]
 	return Look.shader("far_tree", {"colour_sheet": Look.texture(t[0] + "_colour"), "facing_sheet": Look.texture(t[0] + "_facing"),
-		"row": float(t[1]), "height": t[2], "frame": t[3], "reach": t[4], "tint_a": t[5], "tint_b": t[6], "shaded": 0.0 if t[0] == "desert" else 1.0})
+		"row": float(t[1]), "height": t[2], "frame": t[3], "reach": t[4], "tint_a": t[5], "tint_b": t[6], "shaded": 1.0 if t[0] == "tree" else 0.0})
 
 
 func _tree_group(rows: PackedFloat32Array, size: float, m: Material, shadow: GeometryInstance3D.ShadowCastingSetting) -> void:
@@ -576,11 +555,11 @@ func _tee(hole: int) -> void:
 	for s: float in [-1.0, 1.0]:
 		var marker := MeshInstance3D.new()
 		var ball := SphereMesh.new()
-		ball.radius = 0.38
-		ball.height = 0.76
+		ball.radius = 0.26
+		ball.height = 0.52
 		marker.mesh = ball
 		marker.material_override = Look.mat("Red")
-		marker.position = course.on_ground(at.x + side.x * s * 3.2, at.z + side.z * s * 3.2, 0.25)
+		marker.position = course.on_ground(at.x + side.x * s * 3.4 + dir.x * 3.6, at.z + side.z * s * 3.4 + dir.z * 3.6, 0.16)
 		add_child(marker)
 
 
@@ -727,10 +706,6 @@ func animate(clock: float, delta: float) -> void:
 		_choose_trees()
 	if ring.visible:
 		ring.rotation.y += delta * 0.9
-	for c in _clouds:
-		c.position.x += delta * 1.6
-		if c.position.x > 1550.0:
-			c.position.x -= 3100.0
 	var t := Time.get_ticks_msec() / 1000.0
 	for boat: Node3D in get_tree().get_nodes_in_group("bobbing"):
 		var off: float = boat.get_meta("bob")

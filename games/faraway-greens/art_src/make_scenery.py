@@ -3,7 +3,7 @@ a mountain range raised and worn down by water, and painted maps of the land. It
 course that make_courses.py bakes and never changes it: heights the ball rolls on, lies and
 trees it can hit are the same.
 
-  python3 art_src/make_scenery.py cloudpine|ember [--preview=<folder>]
+  python3 art_src/make_scenery.py cloudpine|coral|ember [--preview=<folder>]
 
   data/courses/<id>.scenery        backdrop heights (10 m), and where its trees stand
   assets/scenery/<id>_far.webp     the backdrop's colour, 2.5 m a pixel
@@ -59,6 +59,14 @@ def raise_range(course):
     """The backdrop at 5 m: the ground lifts in a ring round the valley while streams cut
     it, first coarsely, then finer and finer."""
     half, seed = mc.FAR_HALF, course.seed
+    if course.theme == "tropic":                           # islands: only rain on them
+        X, Z = grid(half, 5)
+        away = np.maximum(np.abs(X), np.abs(Z))
+        h = finer(course.far.astype(np.float32), 2)
+        land = rim(smooth(322, 360, away) * smooth(0.5, 9, h)).astype(np.float32)
+        h = h + land * (9 * fbm(X / 60, Z / 60, seed + 2, 5) + 3 * fbm(X / 18, Z / 18, seed + 4, 3))
+        cut, area, scree = erode(h, 5, land, 110, 0.05, talus=1.3, wander=0.8, spill=30)
+        return cut.astype(np.float32), area, scree
     X, Z = grid(half, 20)
     old = course.far[::2, ::2].astype(np.float32)
     away = np.maximum(np.abs(X), np.abs(Z))
@@ -167,6 +175,8 @@ def paint_far(course, h5, area, scree):
     mixin = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
     meadow = mixin(lin(0.085, 0.13, 0.03), lin(0.17, 0.19, 0.06), 0.5 + v2 + 0.5 * v3)
     tundra = mixin(lin(0.15, 0.125, 0.06), lin(0.1, 0.105, 0.05), 0.5 + v2 * 1.4)
+    if course.theme == "tropic":
+        return paint_island(h, water, n, hollow, lit, slope, crag, (v1, v2, v3))
     if course.theme == "desert":
         return paint_canyon(course, h, water, n, hollow, lit, slope, crag, (v1, v2, v3))
     col = mixin(meadow, tundra, smooth(110, 230, y + 50 * v1 + 20 * v2))
@@ -191,6 +201,25 @@ def paint_far(course, h5, area, scree):
     hollow = np.clip(1 - hollow * 0.7, 0.3, 1)
     lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, hollow, lit], -1)
     return to_srgb(np.clip(col, 0, 1)), lie, wood * (1 - snow) * (1 - bare), h
+
+
+def paint_island(h, water, n, hollow, lit, slope, crag, v):
+    """Jungle down to the beach, with bare rock only on the headlands."""
+    v1, v2, v3 = v
+    lin = lambda *c: np.array(c, np.float32)
+    mixin = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
+    jungle = mixin(lin(0.022, 0.045, 0.014), lin(0.06, 0.095, 0.026), 0.5 + 0.9 * v2 + 0.9 * v3)
+    ridge = mixin(lin(0.09, 0.125, 0.035), lin(0.15, 0.16, 0.06), 0.5 + v3)
+    open_ = np.clip(smooth(0.1, -0.35, hollow) * 0.7 + smooth(0.12, 0.4, v1 + 0.5 * v2), 0, 1) * smooth(5.5, 3, water)
+    col = mixin(jungle, ridge, open_ * 0.8)
+    stone = mixin(lin(0.06, 0.05, 0.042), lin(0.21, 0.175, 0.135), 0.45 + 0.8 * v2 + 0.12 * crag)
+    bare = smooth(52, 60, slope + 6 * v3 + 6 * v2)
+    col = mixin(col, stone, bare)
+    beach = smooth(3.6, 1.8, h + 1.6 * v2 + 0.5 * v3) * smooth(26, 15, slope)
+    col = mixin(col, mixin(lin(0.5, 0.41, 0.27), lin(0.64, 0.55, 0.39), 0.5 + v2), beach)
+    col = col * (0.55 + 0.45 * smooth(-0.3, 0.8, h))[..., None]
+    lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, np.clip(1 - hollow * 0.7, 0.3, 1), lit], -1)
+    return to_srgb(np.clip(col, 0, 1)), lie, (1 - bare) * (1 - beach) * (1 - 0.7 * open_) * (h > 2.5), h
 
 
 def paint_canyon(course, h, water, n, hollow, lit, slope, crag, v):
@@ -251,6 +280,10 @@ def paint_near(course):
     if course.theme == "desert":
         green = smooth(9, 3, y) + smooth(11, 2, golf + 5 * v2) + 0.8 * smooth(0.2, 0.5, v1 + 0.4 * v2)
         earth = np.clip(1.05 - green + 0.3 * v3, 0, 1)
+    if course.theme == "tropic":
+        lush = np.clip(lush * 0.7 + 0.3 * smooth(2, 9, y), 0, 1)
+        beach = smooth(3.1, 1.7, y + 1.1 * v2 + 0.4 * v3)
+        earth = np.maximum(beach, 0.5 * earth * smooth(30, 4, y))
     earth = np.clip(earth, 0, 1) * (wild if course.theme == "alpine" else smooth(0.4, 5, golf))  * (1 - rock)
     tone = np.stack([lush, earth, rock * np.clip(wild + 0.2, 0, 1), 1 - 0.5 * shade], -1)
     lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, np.clip(1 - hollow * 0.45, 0.4, 1), lit], -1)
@@ -259,11 +292,11 @@ def paint_near(course):
 
 def far_trees(course, wood, h):
     """More trees beyond the square, thick in the woods and thinning out: x, y, z, size."""
-    want, low, high = (7000, 0.8, 1.7) if course.theme == "alpine" else (6000, 1.2, 2.6)
+    want, low, high = {"alpine": (7000, 0.8, 1.7), "tropic": (7000, 1.0, 1.9), "desert": (6000, 1.2, 2.6)}[course.theme]
     rng = np.random.default_rng(course.seed + 5)
     X, Z = grid(mc.FAR_HALF, 2.5)
     away = np.maximum(np.abs(X), np.abs(Z))
-    chance = (np.clip(wood, 0, 1) + 0.03 * (h < 230)) * (away > 322) * smooth(1050, 420, away) * (h > (course.water or -99) + 2)
+    chance = (np.clip(wood, 0, 1) + 0.03 * (h < 230)) * (away > 322) * smooth(1050 if course.theme != "tropic" else 1900, 420, away) * (h > (-99 if course.water is None else course.water) + 2)
     pick = rng.choice(chance.size, want, replace=False, p=(chance / chance.sum()).ravel())
     x = X.ravel()[pick] + rng.uniform(-1.2, 1.2, want)
     z = Z.ravel()[pick] + rng.uniform(-1.2, 1.2, want)

@@ -9,41 +9,42 @@ const SHADERS := "res://game/shaders/"
 const THEMES := {
 	"alpine": {
 		"index": 0, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 2.5, "ambient": 0.85,
-		"sky_top": Color(0.09, 0.27, 0.6), "sky_middle": Color(0.3, 0.55, 0.82), "sky_horizon": Color(0.8, 0.86, 0.88), "sky_ground": Color(0.5, 0.58, 0.62), "wisps": 0.6,
-		"fog": Color(0.66, 0.78, 0.89), "fog_density": 0.00034, "fog_aerial": 0.45, "fog_sun": 0.08,
+		"sky_ground": Color(0.5, 0.58, 0.62),
+		"fog": Color(0.6, 0.71, 0.82), "fog_density": 0.00034, "fog_aerial": 0.45, "fog_sun": 0.08,
 		"real": true, "saturation": 1.06,
-		"grass_low": Color(0.2, 0.33, 0.1), "grass_high": Color(0.4, 0.49, 0.18),
-		"fairway_a": Color(0.24, 0.38, 0.11), "fairway_b": Color(0.33, 0.47, 0.15),
-		"green_a": Color(0.31, 0.51, 0.17), "green_b": Color(0.37, 0.57, 0.2),
+		"grass_low": Color(0.14, 0.25, 0.08), "grass_high": Color(0.28, 0.36, 0.13),
+		"fairway_a": Color(0.18, 0.31, 0.09), "fairway_b": Color(0.25, 0.38, 0.12),
+		"green_a": Color(0.24, 0.42, 0.14), "green_b": Color(0.29, 0.47, 0.17),
 		"earth": Color(0.36, 0.3, 0.2), "rock_a": Color(0.36, 0.35, 0.335), "rock_b": Color(0.54, 0.515, 0.48), "sand_a": Color(0.85, 0.77, 0.6), "top_a": Color(0.93, 0.95, 0.99),
 		"trim": Color(0.95, 0.98, 0.9), "trim_glow": 0.0, "snow_line": 105.0,
-		"shallow": Color(0.36, 0.66, 0.62), "middle": Color(0.08, 0.4, 0.47), "deep": Color(0.02, 0.16, 0.27), "clear_depth": 6.0, "wave": 0.6,
-		"tuft": Color(1.0, 1.0, 0.85), "rail": "RailWood", "clouds": 26,
+		"shallow": Color(0.36, 0.66, 0.62), "middle": Color(0.08, 0.4, 0.47), "deep": Color(0.02, 0.16, 0.27), "clear_depth": 6.0, "wave": 0.9, "mirror": 0.16,
+		"tuft": Color(1.0, 1.0, 0.85), "rail": "RailWood",
 	},
 	"tropic": {
 		"index": 1, "sun": Color(1.0, 0.96, 0.87), "sun_energy": 2.7, "ambient": 0.95,
-		"sky_top": Color(0.04, 0.28, 0.68), "sky_middle": Color(0.22, 0.58, 0.88), "sky_horizon": Color(0.74, 0.9, 0.95), "sky_ground": Color(0.35, 0.62, 0.72), "wisps": 0.45,
+		"sky_ground": Color(0.35, 0.62, 0.72),
 		"fog": Color(0.6, 0.82, 0.92), "fog_density": 0.00042, "fog_aerial": 0.5, "fog_sun": 0.05,
-		"grass_low": Color(0.13, 0.33, 0.07), "grass_high": Color(0.36, 0.55, 0.13),
-		"fairway_a": Color(0.23, 0.52, 0.11), "fairway_b": Color(0.33, 0.64, 0.16),
-		"green_a": Color(0.36, 0.76, 0.24), "green_b": Color(0.46, 0.85, 0.32),
-		"rock_a": Color(0.3, 0.24, 0.19), "rock_b": Color(0.62, 0.53, 0.42), "sand_a": Color(0.96, 0.87, 0.67), "top_a": Color(1, 1, 1),
+		"real": true, "saturation": 1.06, "sandy": true, "far_trees": ["palm_a", "jungle"],
+		"grass_low": Color(0.15, 0.27, 0.07), "grass_high": Color(0.36, 0.43, 0.14),
+		"fairway_a": Color(0.17, 0.32, 0.08), "fairway_b": Color(0.24, 0.4, 0.11),
+		"green_a": Color(0.24, 0.43, 0.13), "green_b": Color(0.29, 0.49, 0.16),
+		"earth": Color(0.86, 0.77, 0.6), "rock_a": Color(0.3, 0.24, 0.19), "rock_b": Color(0.62, 0.53, 0.42), "sand_a": Color(0.96, 0.87, 0.67), "top_a": Color(1, 1, 1),
 		"trim": Color(1.0, 1.0, 0.95), "trim_glow": 0.0, "snow_line": 900.0,
-		"shallow": Color(0.48, 0.93, 0.83), "middle": Color(0.05, 0.62, 0.7), "deep": Color(0.01, 0.2, 0.43), "clear_depth": 11.0, "wave": 1.0,
-		"tuft": Color(0.85, 1.05, 0.75), "rail": "RailWhite", "clouds": 30,
+		"shallow": Color(0.4, 0.74, 0.68), "middle": Color(0.05, 0.43, 0.5), "deep": Color(0.01, 0.13, 0.25), "clear_depth": 11.0, "wave": 1.0,
+		"tuft": Color(0.85, 1.05, 0.75), "rail": "RailWhite",
 	},
 	"desert": {
 		"index": 2, "sun": Color(1.0, 0.9, 0.76), "sun_energy": 2.7, "ambient": 0.8,
-		"sky_top": Color(0.05, 0.24, 0.6), "sky_middle": Color(0.27, 0.54, 0.82), "sky_horizon": Color(0.9, 0.85, 0.76), "sky_ground": Color(0.6, 0.42, 0.3), "wisps": 0.7,
+		"sky_ground": Color(0.6, 0.42, 0.3),
 		"fog": Color(0.84, 0.74, 0.66), "fog_density": 0.0003, "fog_aerial": 0.35, "fog_sun": 0.1,
 		"real": true, "saturation": 1.05, "bare": true, "far_trees": ["shrub", "shrub"],
 		"grass_low": Color(0.33, 0.4, 0.15), "grass_high": Color(0.62, 0.53, 0.26),
-		"fairway_a": Color(0.25, 0.39, 0.12), "fairway_b": Color(0.34, 0.47, 0.16),
-		"green_a": Color(0.32, 0.51, 0.18), "green_b": Color(0.38, 0.57, 0.21),
+		"fairway_a": Color(0.19, 0.31, 0.1), "fairway_b": Color(0.26, 0.38, 0.13),
+		"green_a": Color(0.25, 0.42, 0.15), "green_b": Color(0.3, 0.47, 0.17),
 		"earth": Color(0.69, 0.42, 0.28), "rock_a": Color(0.56, 0.31, 0.2), "rock_b": Color(0.72, 0.47, 0.32), "sand_a": Color(0.9, 0.78, 0.58), "top_a": Color(1, 1, 1),
 		"trim": Color(0.98, 0.95, 0.86), "trim_glow": 0.0, "snow_line": 900.0,
 		"shallow": Color(0.5, 0.62, 0.42), "middle": Color(0.16, 0.42, 0.36), "deep": Color(0.03, 0.2, 0.2), "clear_depth": 5.0, "wave": 0.6,
-		"tuft": Color(1, 1, 1), "rail": "RailWood", "clouds": 12,
+		"tuft": Color(1, 1, 1), "rail": "RailWood",
 	},
 }
 
@@ -63,6 +64,13 @@ const PLAIN := {
 	"FlowerBox": [Color(0.85, 0.2, 0.3), 0.9, 0.0, 0.8],
 	"RailWood": [Color(0.66, 0.43, 0.22), 0.7, 0.0, 0.5], "RailWhite": [Color(0.98, 0.97, 0.93), 0.5, 0.0, 0.1],
 	"Paint": [Color(0.96, 0.72, 0.15), 0.6, 0.0, 0.3], "Adobe": [Color(0.77, 0.55, 0.38), 0.95, 0.0, 0.6], "Rust": [Color(0.42, 0.22, 0.13), 0.8, 0.4, 0.8],
+}
+## Which photographed surface a material wears (art_src/make_props.py), and how many repeats a
+## metre. The buildings are oversized, so the planks and blocks are too.
+const SURFACES := {
+	"Wood": ["wood", 0.22], "WoodDark": ["wood", 0.22], "RailWood": ["wood", 0.4], "RailWhite": ["wood", 0.4],
+	"Stone": ["stone", 0.2], "StoneDark": ["stone", 0.2], "Plaster": ["plaster", 0.12], "Adobe": ["plaster", 0.12],
+	"Roof": ["tiles", 0.16], "Thatch": ["thatch", 0.25], "Rust": ["rust", 0.25], "Iron": ["rust", 0.3], "White": ["plaster", 0.1],
 }
 const GLOWING := {
 	"Lamp": [Color(1.0, 0.9, 0.6), 2.4], "WindowLit": [Color(1.0, 0.78, 0.4), 1.3], "TailLamp": [Color(1.0, 0.15, 0.08), 2.2],
@@ -160,7 +168,17 @@ static func mat(name: String) -> Material:
 		m.albedo_color = p[0]
 		m.roughness = p[1]
 		m.metallic = p[2]
-		if p[3] > 0.0:
+		if SURFACES.has(name):
+			var kind: String = SURFACES[name][0]
+			m.albedo_color = Color(p[0].r * 1.6, p[0].g * 1.6, p[0].b * 1.6)     # the photographs average 0.6
+			m.albedo_texture = texture("prop_" + kind)
+			m.normal_enabled = true
+			m.normal_texture = texture("prop_%s_facing" % kind)
+			m.normal_scale = 1.2
+			m.uv1_triplanar = true
+			m.uv1_scale = Vector3.ONE * float(SURFACES[name][1])
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		elif p[3] > 0.0:
 			m.albedo_texture = _grime(p[3])
 			m.uv1_triplanar = true
 			m.uv1_scale = Vector3(0.35, 0.35, 0.35) if not name.begins_with("Wood") else Vector3(0.9, 0.12, 0.9)

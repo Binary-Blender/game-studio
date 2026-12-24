@@ -55,7 +55,14 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
   scanned plants, by the same two scripts.
 - `assets/scenery/<id>_*.webp`, `data/courses/<id>.scenery`: from `art_src/make_scenery.py <id>`
   (a minute and a half), for a realistic course. Bake it after the course itself.
-- `assets/models/*.glb`: from `assets/blender/build_models.py` (add names to build only those).
+- `assets/textures/tropic_*.webp`, `assets/models/palm_*.glb`: the islands' plants, the same way;
+  `art_src/palms.py` grows the palms.
+- `assets/scenery/<id>_sky.webp`: from `art_src/make_skies.py <folder of .hdr files>`.
+- `assets/textures/prop_*.webp`: wood, stone, plaster, tiles, thatch and rust for buildings and
+  toys, from `art_src/make_props.py`. `SURFACES` in `look.gd` says which material wears which.
+- `assets/models/golfer.glb`: from `art_src/make_golfer.py` (Blender with the MPFB add-on), and its
+  textures from `art_src/pack_golfer.py`.
+- The other `assets/models/*.glb`: from `assets/blender/build_models.py` (add names to build only those).
 - `audio/sfx/*.wav`: from `audio/src/make_audio.py`.
 
 ## Frame budget
@@ -64,9 +71,16 @@ no glow. What we learnt, in milliseconds a frame: MSAA costs 5, SSAO 2, glow
 2.5, and a `discard` in the land shader cost 3. The baked shade means the land casts no
 real-time shadows. `tests/probe.gd` measures each part.
 
-## The realistic look (Cloudpine Pass and Ember Canyon)
-A theme in `look.gd` with `"real": true` gets all of this. The other themes are untouched, and
-the sim doesn't know: heights, lies and what the ball hits are the same.
+## The golfer
+`golfer.gd` holds three swings (drive, iron, putt) as 61 poses each: 0 is the address, 20 the top,
+40 the ball, 60 the finish. `play.gd` says how far along the swing is, so the arms rise with the
+bar and the club meets the ball as the bar meets the line. The poses are worked out by
+`make_golfer.py`, not motion capture. The golfer is only a picture of the swing: the sim never
+asks where the club is. They turn see-through when the mouse aims behind them.
+
+## The realistic look
+A theme in `look.gd` with `"real": true` gets all of this; all three have it. The sim doesn't
+know: heights, lies and what the ball hits are the same.
 - **Range:** `make_scenery.py` raises the backdrop while streams wear it down (`erode.py`), then
   paints it by height, slope and water: woods, meadow, scree, crags, snow. `far_land.gdshader`
   only shows the painting.
@@ -75,6 +89,8 @@ the sim doesn't know: heights, lies and what the ball hits are the same.
 - **Trees:** past 36 m a tree is a picture of the full scan that turns to face you, from eight
   sides and two heights (`far_tree.gdshader`); closer, a fir is a light mesh (`tree.gdshader`).
   Every shadow is the picture's. 7000 more stand on the slopes beyond the square.
+- **Sky:** a photograph (`sky.gdshader`), turned so its sun is behind the game's own. It lights
+  the shadows and shows in the water.
 - **Grass:** clumps that follow the camera (`grass.gdshader`, `plants.gd`).
 
 ## Saves

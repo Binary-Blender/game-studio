@@ -15,6 +15,9 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+import palms
+
 SRC, WORK = sys.argv[sys.argv.index("--") + 1:][:2]
 ONLY = [a for a in sys.argv[sys.argv.index("--") + 3:] if a != "--mesh"]
 MODELS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "models")
@@ -28,7 +31,9 @@ TREES = {
     "quiver_a": ["quiver_tree_01", "quiver_tree_01_LOD0", "quiver_tree_01_LOD3", 6500, 2.6],
     "quiver_b": ["quiver_tree_02", "quiver_tree_02_LOD0", "quiver_tree_02_LOD3", 4500, 2.9],
     "shrub": ["searsia_lucida", "searsia_lucida_a_LOD0", None, 0, 1.0],
+    "bush": ["didelta_spinosa", "didelta_spinosa_large_LOD0", None, 0, 0.8],
 }
+PALMS = {"palm_a": [11, 7.6, 1.7, 26], "palm_b": [29, 6.4, 0.7, 23]}      # seed, height, lean, fronds
 
 
 def glow_material(old, mode):
@@ -194,6 +199,15 @@ def texture_map(obj):
     data.uv_layers.new(name="UVMap").data.foreach_set("uv", uv)
 
 
+for name, how in PALMS.items():
+    if not ONLY or name in ONLY:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        palm = palms.grow(name, *how)
+        if "--mesh" not in sys.argv:
+            pictures(name, palm)
+        light_mesh(name, palm, 99999, 1.0)
+
+
 for name, (file, full, light, keep, scale) in TREES.items():
     if ONLY and name not in ONLY:
         continue
@@ -201,6 +215,13 @@ for name, (file, full, light, keep, scale) in TREES.items():
     for o in (full, light):
         if o:
             texture_map(bpy.data.objects[o])
+    if name == "bush":                                   # stands off to one side of its own origin
+        data = bpy.data.objects[full].data
+        box = [Vector(c) for c in bpy.data.objects[full].bound_box]
+        middle = sum(box, Vector()) / 8
+        data.transform(Matrix.Translation((-middle.x, -middle.y, -min(c.z for c in box))))
+        data.update()
+        bpy.context.view_layer.update()
     if light and name.startswith("fir"):
         for o in (full, light):
             fuller(bpy.data.objects[o], 1.9, 0.9)

@@ -16,6 +16,13 @@ func _until(t, what: Callable, most := 20.0) -> bool:
 	return false
 
 
+func _middle(points: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for p in points:
+		sum += p
+	return sum / maxi(1, points.size())
+
+
 func _click(t, at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -65,26 +72,28 @@ func run(t) -> void:
 			worst = maxf(worst, absf(there - play.view.course.height(p.x * 9.99, p.y * 9.99)))
 	t.check(worst < 1.5, "the backdrop meets the course (worst %.2f m apart)" % worst)
 
-	# The club comes out the right way round: its face behind the ball, its toe away from the hands.
-	play._club.visible = true
-	play._pose_club(0.0)
-	var away := play.aim_dir().cross(Vector3.UP)
-	var parts := {}
-	for m: MeshInstance3D in play._club.find_children("*", "MeshInstance3D", true, false):
-		for i in m.mesh.get_surface_count():
-			var sum := Vector3.ZERO
-			var points: PackedVector3Array = m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-			for v in points:
-				sum += m.global_transform * v
-			parts[m.mesh.surface_get_material(i).resource_name] = sum / points.size() - play.round_.ball.pos
-	play._club.visible = false
-	t.check(parts.Red.dot(away) < -1.0, "the hands are to the golfer's side")
-	t.check(absf(parts.Brass.dot(away)) < 0.2, "the middle of the face meets the ball")
-	t.check(parts.Brass.dot(play.aim_dir()) < 0.0 and parts.Wood.dot(play.aim_dir()) < parts.Brass.dot(play.aim_dir()), "the face is in front of the head, behind the ball")
+	# The golfer stands beside the ball with the right club, and swings it through the ball.
+	var golfer: Node3D = play.golfer
+	var ahead := play.aim_dir()
+	var away := ahead.cross(Vector3.UP)
+	for kind: int in [Defs.DRIVER, Defs.IRON, Defs.WEDGE, Defs.PUTTER]:
+		golfer.take(kind)
+		golfer.stand(play.round_.ball.pos, ahead, Vector3.UP)
+		for moment: float in [0.0, 1.0, 2.0]:
+			golfer.to(moment)
+			var points: Dictionary = golfer.club_points()
+			var head := _middle(points.head) - play.round_.ball.pos
+			var hands := _middle(points.grip) - play.round_.ball.pos
+			var which := "%s at %d" % [Defs.CLUBS[kind].name, int(moment)]
+			t.check(hands.dot(away) < -0.8, "%s: the hands are on the golfer's side (%.2f)" % [which, hands.dot(away)])
+			if moment == 1.0:
+				t.check(head.length() > 1.5, "%s: the club is drawn back (%.2f)" % [which, head.length()])
+			else:
+				t.check(absf(head.dot(away)) < 0.45 and head.dot(ahead) < (0.25 if moment == 2.0 else 0.0) and head.dot(ahead) > -1.0 and absf(head.y) < 0.6, "%s: the head is at the ball (%.2f along, %.2f across, %.2f up)" % [which, head.dot(ahead), head.dot(away), head.y])
+	golfer.take(play.club)
 
 	# Aiming picks clubs, and a chosen club stays.
 	var ball := play.round_.ball.pos
-	var ahead := play.aim_dir()
 	play.aim_at(ball + ahead * 30.0)
 	t.check(play.club == Defs.WEDGE, "a near spot gets the wedge")
 	play.aim_at(ball + ahead * 118.0)

@@ -62,9 +62,9 @@ func _run() -> void:
 		if n is MeshInstance3D and n.mesh is PlaneMesh:
 			n.visible = false
 	await _measure("- water")
-	for c: Node3D in view._clouds:
-		c.visible = false
-	await _measure("- clouds")
+	main.play.golfer.visible = false
+	main.play.paused = true
+	await _measure("- golfer")
 	for n: Node in view.get_children():
 		if n is MeshInstance3D and n.custom_aabb.size.x > 10.0:
 			n.visible = false

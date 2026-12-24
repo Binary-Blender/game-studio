@@ -344,19 +344,6 @@ def cactus(seed):
     return p.done(75)
 
 
-def cloud(seed, puffs):
-    p = Plant(seed)
-    for _ in range(puffs):
-        a = p.rng.random() * TAU
-        d = p.rng.random() ** 0.7
-        r = p.rng.uniform(0.32, 0.62) * (1.15 - d * 0.6)
-        clump(p, (math.cos(a) * d * 1.5, math.sin(a) * d * 0.7, r * 0.55), r, ((0.75, 0.75, 0.75), (1, 1, 1)), 0.8, 3)
-    for i, v in enumerate(p.v):
-        if v[2] < 0:
-            p.v[i] = (v[0], v[1], v[2] * 0.25)
-    return p.done(180)
-
-
 NATURE = {
     "pine_a": lambda: pine(1, 8.6, 2.1, 6, (0.035, 0.11, 0.05), (0.2, 0.36, 0.13)),
     "pine_b": lambda: pine(5, 6.6, 1.9, 5, (0.045, 0.13, 0.045), (0.27, 0.42, 0.14)),
@@ -369,8 +356,6 @@ NATURE = {
     "cactus": lambda: cactus(6),
     "tuft": lambda: tuft(3, 7, 0.62, (0.1, 0.2, 0.05), (0.5, 0.66, 0.24)),
     "flowers": lambda: flowers(4),
-    "cloud_a": lambda: cloud(3, 13),
-    "cloud_b": lambda: cloud(11, 9),
 }
 
 
@@ -601,16 +586,6 @@ def flag():
     ball(0.16, (0, 0, 7.65), "Brass", subdiv=2)
 
 
-def club():
-    """The club that swings itself: shaft up, heel at the origin, facing +X. Hands are towards
-    +Y once play.gd leans it, so the toe points to -Y, and the head turns to sit flat."""
-    tube([(0, 0, 0.25), (-0.1, 0, 5.4)], 0.07, "Iron", 8)
-    tube([(-0.1, 0, 4.2), (-0.115, 0, 5.5)], 0.12, "Red", 10)
-    head = [box((0.45, 1.25, 0.5), (0.05, -0.35, 0.3), "Wood", 0.14),
-            box((0.08, 1.05, 0.38), (0.3, -0.35, 0.3), "Brass", 0.03)]
-    spin(head, Matrix.Rotation(0.5, 4, "X"))                    # play.gd's LEAN
-
-
 def arch():
     """A natural arch. The middle line and thickness are sim/toys.gd's arch_at and arch_thick."""
     from mathutils import noise
@@ -721,7 +696,7 @@ def windpump():
 
 
 BUILT = {f.__name__: f for f in (windmill, mill_sails, bridge, cannon, cannon_barrel, drum, lighthouse, cart, track, arch, ramp, boost,
-                                 chalet, hut, sailboat, adobe, windpump, flag, club)}
+                                 chalet, hut, sailboat, adobe, windpump, flag)}
 
 
 def export(name):

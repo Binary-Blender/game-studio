@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ykwd4nvro6ei"
-path="res://.godot/imported/cloud_a.glb-a18d1878d2c51cbb81b6b628aabb0656.scn"
+uid="uid://mv2x8krvieb5"
+path="res://.godot/imported/golfer.glb-c95635e927c2d783b13916b8b611ee77.scn"
 
 [deps]
 
-source_file="res://assets/models/cloud_a.glb"
-dest_files=["res://.godot/imported/cloud_a.glb-a18d1878d2c51cbb81b6b628aabb0656.scn"]
+source_file="res://assets/models/golfer.glb"
+dest_files=["res://.godot/imported/golfer.glb-c95635e927c2d783b13916b8b611ee77.scn"]
 
 [params]
 

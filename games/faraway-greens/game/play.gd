@@ -15,6 +15,7 @@ const Course := preload("res://sim/course.gd")
 const CourseView := preload("res://game/course_view.gd")
 const Defs := preload("res://sim/defs.gd")
 const Fx := preload("res://game/fx.gd")
+const Golfer := preload("res://game/golfer.gd")
 const Look := preload("res://game/look.gd")
 const Marks := preload("res://game/marks.gd")
 const Round := preload("res://sim/round.gd")
@@ -29,8 +30,10 @@ const FALL_LEAST := 0.6          # a short shot falls slower, so there's always 
 const UNDER := 0.2               # how far below the line the bar goes on, as a share of full power
 const SPAN := 0.5                # this far from the line is the worst miss there is
 const DOWN_TIME := 0.11
-const CLUB_LONG := 5.4
-const LEAN := 0.5               # the shaft towards the golfer; build_models.py sets the head flat to it
+const PUTT_TIME := 0.34          # a putt has no falling bar: the stroke itself takes this long
+const SWING_TIME := 0.42         # the club starts down this long before the bar meets the line
+const FINISH_TIME := 0.85
+const BALL_SIZE := 0.72          # drawn smaller than it plays, beside a person
 const WHITE := Color(1, 1, 1)
 const GOLD := Color(1.0, 0.84, 0.35)
 const BLUE := Color(0.6, 0.88, 1.0)
@@ -59,11 +62,12 @@ var hurry := false               # the mouse is held down while the ball is away
 var _meter_time := 0.0
 var _wait := 0.0
 var _ball: MeshInstance3D
-var _club: Node3D
+var golfer: Golfer
 var _before := Vector3.ZERO      # where the ball was a tick ago, for smooth drawing
 var _last_mouse := Vector2(-1, -1)
 var _last_view := Transform3D()
-var _swung := 0.0                # how far round the club is
+var _share := 0.0                # how far down the club is, 0..1
+var _share_from := 0.0
 var _roll_axis := Vector3.RIGHT
 
 
@@ -93,11 +97,8 @@ func _ready() -> void:
 	m.uv1_scale = Vector3.ONE * 2.4
 	_ball.material_override = m
 	add_child(_ball)
-	_club = Node3D.new()
-	var stick := Look.model("club")
-	stick.position = Vector3(-0.62, -CLUB_LONG, 0)
-	_club.add_child(stick)
-	add_child(_club)
+	golfer = Golfer.new()
+	add_child(golfer)
 	visible = false
 
 
@@ -136,7 +137,7 @@ func _process(delta: float) -> void:
 			if mark <= -UNDER:
 				_set_accuracy(1.0)
 		DOWNSWING:
-			_meter_time += delta / DOWN_TIME
+			_meter_time += delta / _strike_time()
 			if _meter_time >= 1.0:
 				_hit()
 		SHOW_PENALTY:
@@ -144,7 +145,7 @@ func _process(delta: float) -> void:
 			if _wait <= 0.0:
 				round_.drop_back()
 				begin_aim()
-	_pose_club(delta)
+	_pose_golfer(delta)
 	rig.follow(at, ball.vel, delta)
 
 
@@ -176,7 +177,6 @@ func start_hole(i: int, with_intro := true) -> void:
 	view.show_ring(i, not round_.rings.has(i))
 	fx.clear_trail()
 	_ball.visible = true
-	_club.visible = false
 	hurry = false
 	overview = false
 	rig.face(round_.ball.pos, _look_target())
@@ -223,8 +223,10 @@ func begin_aim() -> void:
 	rig.start_aim(ball.pos, ahead, lie == Defs.GREEN)
 	target = ahead
 	_last_mouse = Vector2(-1, -1)
-	_club.visible = false       # it comes out when the swing starts, so it never hides the view
 	_choose_club()
+	golfer.take(club)
+	golfer.to(0.0)
+	golfer.visible = true
 	marks.show_slope(ball.cup, lie == Defs.GREEN)
 	_set_phase(AIM)
 
@@ -354,7 +356,6 @@ func press() -> void:
 				overview = false
 				rig.end_overview()
 				rig.turn_to(aim_dir())
-				_club.visible = true
 				Audio.play("tick")
 				_set_phase(POWER)
 		POWER:
@@ -374,6 +375,9 @@ func set_power(p: float) -> void:
 	meter = power
 	_meter_time = 0.0
 	Audio.play("tick", 1.2)
+	golfer.start_down(power)
+	_share = 0.0
+	_share_from = 0.0
 	if club == Defs.PUTTER:
 		miss = 0.0
 		_set_phase(DOWNSWING)
@@ -387,9 +391,15 @@ func _set_mark(m: float) -> void:
 	needle = clampf(-mark / SPAN, -1.0, 1.0)
 
 
+## From the last click to the ball: a moment, or longer if the club is still high.
+func _strike_time() -> float:
+	return PUTT_TIME if club == Defs.PUTTER else lerpf(DOWN_TIME * 2.4, DOWN_TIME, _share_from)
+
+
 func _set_accuracy(m: float) -> void:
 	miss = clampf(m, -1.0, 1.0)
 	_meter_time = 0.0
+	_share_from = _share
 	_set_phase(DOWNSWING)
 
 
@@ -397,7 +407,6 @@ func _set_accuracy(m: float) -> void:
 func cancel_swing() -> void:
 	if phase == POWER:
 		meter = 0.0
-		_club.visible = false
 		_set_phase(AIM)
 
 
@@ -513,7 +522,6 @@ func _hole_over() -> void:
 	else:
 		said.emit("Ten's the limit", "On to the next one", WHITE)
 	rig.start_orbit(cup)
-	_club.visible = false
 	_set_phase(OVER)
 	hole_finished.emit(score, better)
 
@@ -549,25 +557,36 @@ func _draw_ball(at: Vector3, delta: float) -> void:
 	fx.trail(at, rig.camera, colour, phase == WATCH and not ball.grounded)
 	# From a long way off, a ball is a speck: let it grow a little so the eye can keep it.
 	var away := rig.camera.global_position.distance_to(at)
-	_ball.scale = Vector3.ONE * clampf(away / 32.0, 1.0, 3.0)
+	_ball.scale = Vector3.ONE * BALL_SIZE * clampf(away / 32.0, 1.0, 3.0)
+	if away < 32.0:                     # sits on the ground, not at the height it plays
+		_ball.position.y -= Defs.BALL_R * (1.0 - BALL_SIZE)
 
 
-func _pose_club(delta: float) -> void:
-	if not _club.visible or phase == OVER:
+func _pose_golfer(delta: float) -> void:
+	golfer.visible = not overview and phase not in [IDLE, OVER]
+	if not golfer.visible:
 		return
-	var dir := aim_dir()
-	var full := deg_to_rad(38.0 if club == Defs.PUTTER else 125.0)
-	var angle := 0.0
+	var clear := 1.0
 	match phase:
-		POWER: angle = -full * meter
-		ACCURACY: angle = -full * maxf(mark, 0.0)      # it meets the ball as the bar meets the line
-		DOWNSWING: angle = lerpf(-full * (power if club == Defs.PUTTER else maxf(mark, 0.0)), 0.1, _meter_time * _meter_time)
-		WATCH:
-			angle = lerpf(_swung, full * power * 0.8, minf(1.0, delta * 9.0))
-			if angle > full * power * 0.72:
-				_club.visible = false
-	if phase != WATCH:
-		# Held to one side and leaning in, as a golfer would.
-		_club.position = round_.ball.pos + Vector3(0, CLUB_LONG * cos(LEAN) - Defs.BALL_R, 0) - dir.cross(Vector3.UP) * (CLUB_LONG * sin(LEAN) + 0.35)
-	_club.basis = Basis(Vector3.UP, -atan2(dir.z, dir.x)) * Basis(Vector3.RIGHT, -LEAN) * Basis(Vector3.BACK, angle)
-	_swung = angle
+		INTRO, AIM:
+			golfer.take(club)
+			var ball := round_.ball.pos
+			golfer.stand(ball, aim_dir(), view.course.normal(ball.x, ball.z))
+			golfer.idle(delta)
+			if phase == AIM and golfer.covers(rig.camera, get_viewport().get_mouse_position()):
+				clear = 0.3
+		POWER:
+			golfer.stand(round_.ball.pos, aim_dir(), view.course.normal(round_.ball.pos.x, round_.ball.pos.z))
+			golfer.to(move_toward(golfer.at, meter, delta * 6.0))
+		ACCURACY:
+			# A held breath at the top, then down so the club meets the ball as the bar meets the line.
+			var left := maxf(mark, 0.0) / power * maxf(FALL_LEAST, FALL_TIME * power)
+			_share = minf(0.94, pow(clampf(1.0 - left / SWING_TIME, 0.0, 1.0), 1.7))
+			golfer.down(_share)
+		DOWNSWING:
+			var t := clampf(_meter_time, 0.0, 1.0)
+			golfer.down(lerpf(_share_from, 1.0, t * t if club == Defs.PUTTER else t))
+		WATCH, SHOW_PENALTY:
+			var end := 2.0 + lerpf(0.4, 1.0, power)
+			golfer.to(minf(end, golfer.at + (end - golfer.at + 0.06) * minf(1.0, delta * 3.2 / FINISH_TIME)))
+	golfer.thin(clear, delta)

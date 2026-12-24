@@ -381,7 +381,7 @@ class Course:
         elif self.theme == "tropic":
             self.place("palm_a", 330, np.full(self.X.shape, 0.8), 0.8, near_turf > 5, above > 1.0, (0.8, 1.35), solid=(0.4, 0, 7.5))
             self.place("palm_b", 260, np.full(self.X.shape, 0.8), 0.8, near_turf > 5, above > 1.0, (0.8, 1.25), solid=(0.4, 0, 7.5))
-            self.place("bush", 900, np.full(self.X.shape, 0.7), 0.75, near_turf > 3, above > 1.7, (0.7, 1.6))
+            self.place("bush", 2200, 0.35 + 1.4 * wood + 0.4 * smooth(12, 3, near_turf), 0.72, near_turf > 3, above > 1.7, (0.7, 1.6))
             self.place("rock_b", 260, np.full(self.X.shape, 0.6), 0.0, near_turf > 5, above > -4.0, (0.6, 2.6), solid=(1.0, 0, 0), tilt=0.3)
             self.place("flowers", 2600, smooth(18, 1, near_turf), 0.86, near_turf > 0.8, above > 1.9, (0.8, 1.4))
             self.place("tuft", 17000, smooth(30, 0, near_turf), 0.8, near_turf > 0.3, above > 1.7, (0.45, 1.0))
