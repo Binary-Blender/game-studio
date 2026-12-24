@@ -12,7 +12,7 @@
 // On Linux (WSL or CI) the Godot step uses the pinned Linux engine
 // (node scripts/setup-linux.mjs); on Windows, the pinned Windows one (tools\setup.ps1).
 
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -196,21 +196,34 @@ if (!existsSync(godot)) {
 }
 const BAD = /SCRIPT ERROR|Parse Error|Failed to load script/;
 const failed = [];
-for (const p of projects) {
-  console.log(`== ${p}`);
+const run = (args, timeout = 0) => new Promise((done) => {
+  execFile(godot, ["--headless", ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout }, (error, stdout, stderr) => done({ ok: !error, why: error?.code ?? error?.signal, out: stdout + stderr }));
+});
+async function checkProject(p) {
   const dir = join(ROOT, p);
-  const imp = spawnSync(godot, ["--headless", "--path", dir, "--import"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-  if (BAD.test(imp.stdout + imp.stderr)) {
-    console.log((imp.stdout + imp.stderr).split("\n").filter((l) => BAD.test(l) || /at: /.test(l)).slice(0, 30).join("\n"));
+  const imp = await run(["--path", dir, "--import"]);
+  if (BAD.test(imp.out)) {
     failed.push(`${p} (import)`);
-    continue;
+    return imp.out.split("\n").filter((l) => BAD.test(l) || /at: /.test(l)).slice(0, 30);
   }
   // The runner has its own 15-minute watchdog; this one is a backstop.
-  const run = spawnSync(godot, ["--headless", "--path", dir, "res://tests/run_tests.tscn"], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: 30 * 60 * 1000 });
-  const out = run.stdout + run.stderr;
-  console.log(out.split("\n").filter((l) => /\.gd: |checks, |FAIL|SCRIPT ERROR|NOTE/.test(l)).join("\n"));
-  if (run.status !== 0 || BAD.test(out)) failed.push(`${p} (tests)`);
+  const tests = await run(["--path", dir, "res://tests/run_tests.tscn"], 30 * 60 * 1000);
+  // No result line means the tests never finished: Godot crashed, was killed or is missing.
+  if (!/^\d+ checks, /m.test(tests.out)) {
+    failed.push(`${p} (tests didn't finish: ${tests.why ?? "no result"})`);
+  } else if (!tests.ok || BAD.test(tests.out)) failed.push(`${p} (tests)`);
+  return tests.out.split("\n").filter((l) => /\.gd: |checks, |FAIL|SCRIPT ERROR|NOTE/.test(l));
 }
+// Three at a time: projects share nothing (each has its own folder and user data), and
+// this leaves a laptop, or CI's four cores, some room.
+const waiting = [...projects];
+await Promise.all([1, 2, 3].map(async () => {
+  while (waiting.length) {
+    const p = waiting.shift();
+    const lines = await checkProject(p);
+    console.log([`== ${p}`, ...lines].join("\n"));
+  }
+}));
 if (failed.length) {
   console.error(`\nFAILED: ${failed.join(", ")}`);
   process.exit(1);
