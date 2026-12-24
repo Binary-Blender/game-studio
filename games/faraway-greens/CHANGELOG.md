@@ -5,6 +5,9 @@ that has no entry here ([stack/10](../../stack/10-release.md)).
 
 ## 0.2.3
 
+- The ball bounces again. 0.2.2 took too much out of it: a drive now hops two or three metres
+  off a fairway and a high shot about a metre off a green, with smaller hops after, but it
+  still slows down on landing and stays out of the water.
 - The golfer looks at the ball. The head used to fold right down onto the chest, hiding the face
   and the peak of the cap.
 - Both hands close round the club, with the thumbs along the grip, and the hair is less shiny.

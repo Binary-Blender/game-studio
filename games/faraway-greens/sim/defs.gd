@@ -12,11 +12,12 @@ enum { ROUGH, FAIRWAY, GREEN, SAND, STONE }
 ## bounce: how much of the drop comes back up. keep: how much forward speed survives a
 ## landing. lie: how much of a club's reach is left when you hit from it.
 ## soft: turf that gives way: what bounce and keep fall to when the ball comes in hard
-## (HARD_FROM to HARD_AT, m/s straight down), so a high shot thuds and checks instead of skipping.
+## (HARD_FROM to HARD_AT, m/s straight down), so a high shot hops up and checks instead of
+## skipping away, and the gentler landings after it still bounce.
 const GROUND := {
-	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.2, "keep": 0.48, "lie": 0.85, "soft": [0.09, 0.28]},
-	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.32, "keep": 0.6, "lie": 1.0, "soft": [0.13, 0.38]},
-	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.32, "keep": 0.6, "lie": 1.0, "soft": [0.13, 0.36]},
+	ROUGH: {"name": "Rough", "roll": 5.0, "bounce": 0.34, "keep": 0.44, "lie": 0.85, "soft": [0.14, 0.24]},
+	FAIRWAY: {"name": "Fairway", "roll": 2.3, "bounce": 0.55, "keep": 0.56, "lie": 1.0, "soft": [0.22, 0.28]},
+	GREEN: {"name": "Green", "roll": 1.15, "bounce": 0.55, "keep": 0.54, "lie": 1.0, "soft": [0.22, 0.24]},
 	SAND: {"name": "Sand", "roll": 11.0, "bounce": 0.04, "keep": 0.28, "lie": 0.65},
 	STONE: {"name": "Stone", "roll": 2.0, "bounce": 0.55, "keep": 0.85, "lie": 0.9},
 }
