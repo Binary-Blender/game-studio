@@ -3,7 +3,6 @@ extends RefCounted
 ## three clicks to swing, pause at awkward moments, and the card at the end of a hole.
 
 const Defs := preload("res://sim/defs.gd")
-const Plants := preload("res://game/plants.gd")
 const Look := preload("res://game/look.gd")
 const Play := preload("res://game/play.gd")
 
@@ -48,15 +47,40 @@ func run(t) -> void:
 	for f: Font in [Look.font(), Look.font(false), Look.title_font()]:
 		t.check(f != null and f.resource_path.begins_with("res://assets/fonts/"), "the game's fonts are loaded the way an exported game can")
 
-	# The realistic ground: five layers of each, and trees and grass to stand on it.
+	# The realistic ground: six layers of each, and trees and grass to stand on it.
 	for colour: bool in [true, false]:
-		t.check(Look.ground(colour) != null and Look.ground(colour).get_layers() == 5, "the photographed ground has its five layers")
-	for kind: String in ["pine_a", "pine_b", "birch"]:
-		var full: Mesh = Plants.mesh(kind)
-		var far: Mesh = Plants.mesh(kind + "_far")
-		t.check(far.get_faces().size() * 3 < full.get_faces().size() * 2, "a far %s is much simpler" % kind)
-		t.check(absf(far.get_aabb().end.y - full.get_aabb().end.y) < 1.0, "and about as tall")
+		t.check(Look.ground(colour) != null and Look.ground(colour).get_layers() == 6, "the photographed ground has its six layers")
+	for kind: String in ["fir_a", "fir_b"]:
+		var fir := Look.mesh(kind)
+		for i in fir.get_surface_count():
+			t.check(fir.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV] != null, "%s part %d can wear its needles" % [kind, i])
 	t.check(play.view.get_node_or_null("Grass") != null, "Cloudpine has standing grass")
+	# The painted backdrop meets the land the ball rolls on, all the way round.
+	var backdrop: Image = (play.view.get_meta("far_height") as Texture2D).get_image()
+	var n := backdrop.get_width()
+	var worst := 0.0
+	for k in range(-31, 32):
+		for p: Vector2 in [Vector2(k, -32), Vector2(k, 32), Vector2(-32, k), Vector2(32, k)]:
+			var there := backdrop.get_pixel(int(p.x) + (n - 1) / 2, int(p.y) + (n - 1) / 2).r
+			worst = maxf(worst, absf(there - play.view.course.height(p.x * 9.99, p.y * 9.99)))
+	t.check(worst < 1.5, "the backdrop meets the course (worst %.2f m apart)" % worst)
+
+	# The club comes out the right way round: its face behind the ball, its toe away from the hands.
+	play._club.visible = true
+	play._pose_club(0.0)
+	var away := play.aim_dir().cross(Vector3.UP)
+	var parts := {}
+	for m: MeshInstance3D in play._club.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var sum := Vector3.ZERO
+			var points: PackedVector3Array = m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for v in points:
+				sum += m.global_transform * v
+			parts[m.mesh.surface_get_material(i).resource_name] = sum / points.size() - play.round_.ball.pos
+	play._club.visible = false
+	t.check(parts.Red.dot(away) < -1.0, "the hands are to the golfer's side")
+	t.check(absf(parts.Brass.dot(away)) < 0.2, "the middle of the face meets the ball")
+	t.check(parts.Brass.dot(play.aim_dir()) < 0.0 and parts.Wood.dot(play.aim_dir()) < parts.Brass.dot(play.aim_dir()), "the face is in front of the head, behind the ball")
 
 	# Aiming picks clubs, and a chosen club stays.
 	var ball := play.round_.ball.pos

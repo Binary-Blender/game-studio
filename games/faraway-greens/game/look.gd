@@ -10,12 +10,12 @@ const THEMES := {
 	"alpine": {
 		"index": 0, "sun": Color(1.0, 0.9, 0.74), "sun_energy": 2.5, "ambient": 0.85,
 		"sky_top": Color(0.09, 0.27, 0.6), "sky_middle": Color(0.3, 0.55, 0.82), "sky_horizon": Color(0.8, 0.86, 0.88), "sky_ground": Color(0.5, 0.58, 0.62), "wisps": 0.6,
-		"fog": Color(0.66, 0.78, 0.89), "fog_density": 0.00052, "fog_aerial": 0.55, "fog_sun": 0.12,
+		"fog": Color(0.66, 0.78, 0.89), "fog_density": 0.00034, "fog_aerial": 0.45, "fog_sun": 0.08,
 		"real": true, "saturation": 1.06,
 		"grass_low": Color(0.2, 0.33, 0.1), "grass_high": Color(0.4, 0.49, 0.18),
 		"fairway_a": Color(0.24, 0.38, 0.11), "fairway_b": Color(0.33, 0.47, 0.15),
 		"green_a": Color(0.31, 0.51, 0.17), "green_b": Color(0.37, 0.57, 0.2),
-		"rock_a": Color(0.37, 0.36, 0.35), "rock_b": Color(0.54, 0.51, 0.47), "sand_a": Color(0.85, 0.77, 0.6), "top_a": Color(0.93, 0.95, 0.99),
+		"earth": Color(0.36, 0.3, 0.2), "rock_a": Color(0.36, 0.35, 0.335), "rock_b": Color(0.54, 0.515, 0.48), "sand_a": Color(0.85, 0.77, 0.6), "top_a": Color(0.93, 0.95, 0.99),
 		"trim": Color(0.95, 0.98, 0.9), "trim_glow": 0.0, "snow_line": 105.0,
 		"shallow": Color(0.36, 0.66, 0.62), "middle": Color(0.08, 0.4, 0.47), "deep": Color(0.02, 0.16, 0.27), "clear_depth": 6.0, "wave": 0.6,
 		"tuft": Color(1.0, 1.0, 0.85), "rail": "RailWood", "clouds": 26,
@@ -103,8 +103,13 @@ static func ground(colour: bool) -> TextureLayered:
 	return load("res://assets/textures/%s.webp" % ("land_colour" if colour else "land_shape"))
 
 
-static func leaves() -> Texture2D:
-	return load("res://assets/textures/leaves.webp")
+static func texture(name: String) -> Texture2D:
+	return load("res://assets/textures/%s.webp" % name)
+
+
+## The painted maps of one course (art_src/make_scenery.py).
+static func scenery(id: String, part: String) -> Texture2D:
+	return load("res://assets/scenery/%s_%s.webp" % [id, part])
 
 
 static func shader(name: String, params := {}) -> ShaderMaterial:

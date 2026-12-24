@@ -9,15 +9,16 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2DArray ground_colour : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray ground_shape : filter_linear_mipmap, repeat_enable;   // normal x, y; height
 uniform sampler2D height_map : filter_linear, repeat_disable;
-uniform sampler2D light_map : filter_linear_mipmap, repeat_disable;   // normal x, z; occlusion; sun
+uniform sampler2D tone_map : filter_linear_mipmap, repeat_disable;    // lush; bare earth; rock; shade under trees
+uniform sampler2D light_map : filter_linear_mipmap, repeat_disable;   // slope x, z; hollows; sun
 uniform sampler2D edge_map : filter_linear, repeat_disable;           // outlines: fairway, green, sand; wear
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform float half_size = 320.0;
 uniform float samples = 641.0;
 uniform float sdf_range = 12.0;
-uniform bool far_land = false;
 uniform float water_level = -1000.0;
 
+uniform vec3 earth : source_color;
 uniform vec3 grass_low : source_color;
 uniform vec3 grass_high : source_color;
 uniform vec3 fairway_a : source_color;
@@ -27,8 +28,6 @@ uniform vec3 green_b : source_color;
 uniform vec3 rock_a : source_color;
 uniform vec3 rock_b : source_color;
 uniform vec3 sand_a : source_color;
-uniform vec3 top_a : source_color;
-uniform float snow_line = 90.0;
 uniform vec3 trim : source_color;
 uniform float shade_floor = 0.3;
 
@@ -71,30 +70,22 @@ void layer(float i, vec2 p, vec2 dx, vec2 dy, vec2 scale, float far, out vec3 c,
 }
 
 void fragment() {
-	vec4 light = texture(light_map, to_map(world.xz, half_size, samples));
+	vec2 fine = to_map(world.xz, half_size, 1281.0);
+	vec4 light = texture(light_map, fine);
+	vec4 tone = texture(tone_map, fine);
 	vec2 nxz = light.xy * 2.0 - 1.0;
 	vec3 n = vec3(nxz.x, sqrt(max(0.02, 1.0 - dot(nxz, nxz))), nxz.y);
 	float dist = length(VERTEX);
 	vec3 dx = dFdx(world);
 	vec3 dy = dFdy(world);
 	vec4 mid = texture(noise_map, world.xz * 0.031 + 0.37);
-	vec4 wide = texture(noise_map, world.xz * 0.0043 + 0.11);
-	float far = far_land ? 1.0 : smoothstep(20.0, 52.0, dist);
+	float far = smoothstep(20.0, 52.0, dist);
 
-	float fair = 0.0;
-	float green = 0.0;
-	float sand = 0.0;
-	vec4 e = vec4(0.0);
-	if (!far_land) {
-		e = texture(edge_map, to_map(world.xz, half_size, samples));
-		fair = inside(e.r);
-		green = inside(e.g);
-		sand = inside(e.b);
-	}
+	vec4 e = texture(edge_map, to_map(world.xz, half_size, samples));
+	float fair = inside(e.r);
+	float green = inside(e.g);
+	float sand = inside(e.b);
 	float played = max(max(fair, green), sand);
-	float up = n.y + (mid.r - 0.5) * 0.2;
-	float bare = 1.0 - smoothstep(0.66, 0.79, up);
-	float snow = smoothstep(snow_line - 14.0, snow_line + 22.0, world.y + (mid.r - 0.5) * 60.0) * smoothstep(0.5, 0.72, up);
 
 	vec3 col = vec3(0.0);
 	vec3 bump = vec3(0.0);           // added to the normal, in the world's axes
@@ -102,55 +93,51 @@ void fragment() {
 	vec3 c;
 	vec3 s;
 
-	// Wild ground: grass, then stone where it's steep, then snow where it's high.
+	// Wild ground: grass, litter and earth where it's bare, stone where it's steep.
 	if (played < 0.995) {
-		layer(MEADOW, world.xz, dx.xz, dy.xz, vec2(0.27, 0.05), far, c, s);
-		vec3 wild = wild_tone(grass_low, grass_high, rock_b, mid, wide, world.y, snow_line);
-		// Shade between the blades: it's what the standing grass is rooted in.
-		col = wild * mix(vec3(1.0), c, 0.85) * mix(0.72, 1.12, s.z);
-		bump = vec3(s.x - 0.5, 0.0, s.y - 0.5) * 1.1;
-		if (far_land) {
-			float woods = smoothstep(0.42, 0.62, wide.g + mid.g * 0.25) * smoothstep(snow_line * 1.1, snow_line * 0.55, world.y);
-			col = mix(col, vec3(0.018, 0.036, 0.018), woods * 0.85 * smoothstep(0.55, 0.8, n.y));
+		float lumps = 0.5;
+		if (tone.b < 0.98) {
+			layer(MEADOW, world.xz, dx.xz, dy.xz, vec2(0.27, 0.05), far, c, s);
+			col = wild_tone(grass_low, grass_high, tone.r, mid.r) * mix(vec3(1.0), c, 0.9) * mix(0.7, 1.12, s.z);
+			bump = vec3(s.x - 0.5, 0.0, s.y - 0.5) * 1.1;
+			lumps = s.z;
 		}
-		if (bare > 0.01) {
+		if (tone.g > 0.02) {
+			layer(LITTER, world.xz, dx.xz, dy.xz, vec2(0.2, 0.06), far, c, s);
+			// Grass keeps to the high spots: the edge is ragged, not a fade.
+			float bare = smoothstep(0.3, 0.7, tone.g + (0.5 - lumps) * 0.7 * (1.0 - far));
+			col = mix(col, earth * c * mix(0.7, 1.1, s.z), bare);
+			bump = mix(bump, vec3(s.x - 0.5, 0.0, s.y - 0.5) * 1.3, bare);
+		}
+		if (tone.b > 0.02) {
 			vec2 side = pow(abs(n.xz) + 0.001, vec2(4.0));
 			side /= side.x + side.y;
 			side = clamp((side - 0.2) / 0.6, 0.0, 1.0);
-			vec2 scale = far_land ? vec2(0.05, 0.011) : vec2(0.11, 0.028);
-			float away = far_land ? smoothstep(300.0, 900.0, dist) * 0.7 + 0.3 : clamp(far * 0.7 + 0.3, 0.0, 1.0);
+			float away = clamp(far * 0.6 + 0.4, 0.0, 1.0);
 			vec3 rc = vec3(0.0);
 			vec3 rs = vec3(0.0);
 			if (side.x > 0.0) {
-				layer(STONE, world.zy, dx.zy, dy.zy, scale, away, c, s);
+				layer(STONE, world.zy, dx.zy, dy.zy, vec2(0.1, 0.03), away, c, s);
 				rc += c * side.x;
 				rs += vec3(0.0, s.y - 0.5, s.x - 0.5) * side.x;
 			}
 			if (side.y > 0.0) {
-				layer(STONE, world.xy, dx.xy, dy.xy, scale, away, c, s);
+				layer(STONE, world.xy, dx.xy, dy.xy, vec2(0.1, 0.03), away, c, s);
 				rc += c * side.y;
 				rs += vec3(s.x - 0.5, s.y - 0.5, 0.0) * side.y;
 			}
-			vec3 stone = mix(rock_a, rock_b, clamp(wide.r * 0.7 + mid.g * 0.7 - 0.2, 0.0, 1.0)) * rc;
-			// Lichen and damp, so a cliff isn't one colour.
-			stone = mix(stone, stone * vec3(0.92, 1.0, 0.74), smoothstep(0.45, 0.7, mid.b) * 0.6);
-			// The rock's own lumps decide where grass takes hold.
-			float edge = clamp(bare * 1.6 - 0.3 + (dot(rc, vec3(0.333)) - 1.0) * 0.5 * (1.0 - abs(bare * 2.0 - 1.0)), 0.0, 1.0);
+			vec3 stone = mix(rock_a, rock_b, clamp(mid.g * 1.2 - 0.1, 0.0, 1.0)) * rc;
+			stone = mix(stone, stone * vec3(0.9, 1.0, 0.72), smoothstep(0.45, 0.7, mid.b) * 0.6);
+			float edge = smoothstep(0.25, 0.75, tone.b + (dot(rc, vec3(0.333)) - 1.0) * 0.35);
 			col = mix(col, stone, edge);
 			bump = mix(bump, rs * 2.2, edge);
 			rough = mix(rough, 0.82, edge);
 		}
-		if (snow > 0.01) {
-			layer(SNOW, world.xz, dx.xz, dy.xz, vec2(0.12, 0.02), far, c, s);
-			col = mix(col, top_a * c, snow);
-			bump = mix(bump, vec3(s.x - 0.5, 0.0, s.y - 0.5) * 0.9, snow);
-			rough = mix(rough, 0.6, snow);
-		}
-		// Wet, dark earth just above the water.
 		col *= mix(0.45, 1.0, smoothstep(-0.2, 0.9, world.y - water_level + (mid.g - 0.5) * 0.6));
+		col *= mix(tone.a, 1.0, played);
 	}
 
-	if (!far_land) {
+	{
 		// The trodden, shaded edge where long grass meets short.
 		float collar = smoothstep(-0.9, 0.1, max(metres(e.r), metres(e.g))) * (1.0 - max(fair, green));
 		col *= 1.0 - 0.4 * collar;
@@ -162,7 +149,7 @@ void fragment() {
 			float w = fwidth(line) * 0.25;
 			float stripe = smoothstep(-0.3 - w, 0.3 + w, sin(line * 0.52));
 			stripe = mix(stripe, 0.5, clamp(w * 0.6, 0.0, 1.0));
-			vec3 turf = mix(fairway_a, fairway_b, stripe) * (0.86 + 0.28 * wide.r) * (0.9 + 0.2 * e.a) * (0.9 + 0.2 * mid.g);
+			vec3 turf = mix(fairway_a, fairway_b, stripe) * (0.86 + 0.28 * tone.r) * (0.9 + 0.2 * e.a) * (0.9 + 0.2 * mid.g);
 			col = mix(col, turf * blades * mix(0.86, 1.06, s.z), fair);
 			bump = mix(bump, vec3(s.x - 0.5, 0.0, s.y - 0.5) * 0.7, fair);
 			rough = mix(rough, 0.86, fair);
@@ -196,13 +183,13 @@ void fragment() {
 	}
 
 	bump += vec3(mid.b - 0.5, 0.0, mid.a - 0.5) * smoothstep(500.0, 60.0, dist) * 0.3 * (1.0 - played * 0.8);
-	n = normalize(n + bump * smoothstep(1400.0, 200.0, dist * (far_land ? 0.5 : 2.0)));
+	n = normalize(n + bump * smoothstep(700.0, 100.0, dist));
 
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.2;
 	AO = light.z;
-	AO_LIGHT_AFFECT = 0.25;
+	AO_LIGHT_AFFECT = 0.35;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	BACKLIGHT = vec3(light.w);
 }

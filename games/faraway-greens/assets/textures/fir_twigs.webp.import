@@ -2,8 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dq2bf8kgs8pat"
-path.bptc="res://.godot/imported/leaves.webp-196a6c80757a7c1dcdbfc1ea34016236.bptc.ctex"
+uid="uid://dtrr7cylcp2sq"
+path.bptc="res://.godot/imported/fir_twigs.webp-19e5655666d03e586f472f606046f056.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -11,8 +11,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/textures/leaves.webp"
-dest_files=["res://.godot/imported/leaves.webp-196a6c80757a7c1dcdbfc1ea34016236.bptc.ctex"]
+source_file="res://assets/textures/fir_twigs.webp"
+dest_files=["res://.godot/imported/fir_twigs.webp-19e5655666d03e586f472f606046f056.bptc.ctex"]
 
 [params]
 

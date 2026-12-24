@@ -1,0 +1,261 @@
+"""What a realistic course looks like, worked out ahead of time so it costs nothing to play:
+a mountain range raised and worn down by water, and painted maps of the land. It reads the
+course that make_courses.py bakes and never changes it: heights the ball rolls on, lies and
+trees it can hit are the same.
+
+  python3 art_src/make_scenery.py cloudpine [--preview=<folder>]
+
+  data/courses/<id>.scenery        backdrop heights (10 m), and where its trees stand
+  assets/scenery/<id>_far.webp     the backdrop's colour, 2.5 m a pixel
+  assets/scenery/<id>_far_lie.webp ...its slope (x, z), hollows, and sun
+  assets/scenery/<id>_near.webp    the playing square, half a metre a pixel: lushness, bare
+                                   earth, rock, and shade under trees
+  assets/scenery/<id>_near_lie.webp  ...its slope with small gullies, hollows, and sun
+"""
+import gzip
+import json
+import os
+import struct
+import sys
+
+import numpy as np
+from PIL import Image
+
+import make_courses as mc
+from erode import erode, finer
+from make_textures import to_srgb
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(HERE, "..", "data", "courses")
+OUT = os.path.join(HERE, "..", "assets", "scenery")
+smooth, fbm = mc.smooth, mc.fbm
+
+
+def grid(half, step):
+    a = np.arange(-half, half + 0.01, step, dtype=np.float32)
+    return np.meshgrid(a, a)
+
+
+def blur(a, cells):
+    for _ in range(2):
+        a = mc.box_blur(a, max(1, int(cells)))
+    return a
+
+
+def normals(h, step):
+    gz, gx = np.gradient(h, step)
+    n = np.stack([-gx, np.ones_like(h), -gz], -1)
+    return n / np.linalg.norm(n, axis=-1, keepdims=True)
+
+
+def rim(a):
+    a[0] = a[-1] = 0
+    a[:, 0] = a[:, -1] = 0
+    return a
+
+
+def raise_range(course):
+    """The backdrop at 5 m: the ground lifts in a ring round the valley while streams cut
+    it, first coarsely, then finer and finer."""
+    half, seed = mc.FAR_HALF, course.seed
+    X, Z = grid(half, 20)
+    old = course.far[::2, ::2].astype(np.float32)
+    away = np.maximum(np.abs(X), np.abs(Z))
+    mask = rim((away > 322).astype(np.float32))
+    lift = (smooth(300, 1000, np.hypot(X, Z)) * np.clip(0.75 + 1.1 * fbm(X / 700 + 3, Z / 700, seed - 6, 3), 0.15, 2) + 0.08).astype(np.float32)
+    h = np.where(away <= 322, old, 20 + 20 * np.random.default_rng(1).random(X.shape)).astype(np.float32)
+    h[0] = h[-1] = 120
+    h[:, 0] = h[:, -1] = 120
+    h, area, _ = erode(h, 20, mask, 700, 0.03, talus=1.2, lift=lift * 1.5, wander=2.0, spill=10)
+    for step, rounds, jostle in ((10, 160, 0.5), (5, 70, 0.25)):
+        h, area = finer(h, 2), np.maximum(finer(area, 2), step * step)
+        X, Z = grid(half, step)
+        mask = rim((np.maximum(np.abs(X), np.abs(Z)) > 322).astype(np.float32))
+        h = h + mask * fbm(X / (step * 7), Z / (step * 7), 40 + step, 3) * step * 0.5
+        h, area, scree = erode(h, step, mask, rounds, 0.03, talus=1.2, area=area, lift=finer(lift, 20 // step) * 1.5 * (step / 20) ** 0.55, wander=jostle, spill=30)
+    # Down to size, and handed over gently to the land the golf is on.
+    base = np.median(old[np.maximum(np.abs(grid(half, 20)[0]), np.abs(grid(half, 20)[1])) <= 322])
+    h = base + (h - base) * 0.56
+    away = np.maximum(np.abs(X), np.abs(Z))
+    w = smooth(324, 540, away)
+    h = finer(course.far.astype(np.float32), 2) * (1 - w) + h * w
+    return h.astype(np.float32), area * w + 25 * (1 - w), scree
+
+
+def shine(course, h, step, half, reach, blend=None):
+    """Hollows and sun, for any grid: the same sums as make_courses.shade."""
+    sun = np.array(course.s["sun"], dtype=float)
+    sun /= np.linalg.norm(sun)
+    hollow = np.zeros(h.shape, np.float32)
+    for r in (1, 3, 8, 20):
+        hollow += np.clip((blur(h, r) - h) / (r * step * 1.1), -0.25, 1.0).astype(np.float32)
+    lit = np.ones(h.shape, np.float32)
+    flat = np.hypot(sun[0], sun[2])
+    X, Z = grid(half, step)
+    dist = stride = step * 1.5
+    f = course.scenery
+    n = f.shape[0]
+    while dist < reach:
+        x = np.clip((X + sun[0] / flat * dist + mc.FAR_HALF) / 5, 0, n - 1.001)
+        z = np.clip((Z + sun[2] / flat * dist + mc.FAR_HALF) / 5, 0, n - 1.001)
+        ix, iz = x.astype(int), z.astype(int)
+        fx, fz = x - ix, z - iz
+        there = (f[iz, ix] * (1 - fx) + f[iz, ix + 1] * fx) * (1 - fz) + (f[iz + 1, ix] * (1 - fx) + f[iz + 1, ix + 1] * fx) * fz
+        if blend is not None:
+            px, pz = X + sun[0] / flat * dist, Z + sun[2] / flat * dist
+            there = np.where((np.abs(px) < half - 1) & (np.abs(pz) < half - 1), course.height(px, pz), there)
+        lit = np.minimum(lit, np.clip(0.5 + (h + 0.2 + dist * sun[1] / flat - there) / (0.05 * dist + 0.3), 0, 1))
+        stride *= 1.08
+        dist += stride
+    return hollow, lit
+
+
+def paint_far(course, h5, area, scree):
+    """The backdrop at 2.5 m a pixel, coloured the way height, slope and water would."""
+    h, seed = finer(h5, 2), course.seed
+    X, Z = grid(mc.FAR_HALF, 2.5)
+    water = np.log(np.maximum(finer(area, 2), 6.0) / 25)
+    n0 = normals(h, 2.5)
+    steep = 1 - n0[..., 1]
+    # Crags: rock splits along beds and cracks, which only shows where it's steep.
+    beds = h * 0.16 + 3.2 * fbm(X / 90, Z / 90, seed + 3, 3)
+    crag = (np.abs((beds % 1) - 0.5) * 2 - 0.5) * 1.5 + 3.4 * fbm(X / 26, Z / 26, seed + 4, 5) + 1.5 * fbm(X / 8, Z / 8, seed + 6, 3)
+    rough = smooth(0.16, 0.36, steep)
+    h = h + crag * rough + 0.7 * fbm(X / 14, Z / 14, seed + 7, 4) * (1 - rough)
+    n = normals(h, 2.5)
+    hollow, lit = shine(course, h, 2.5, mc.FAR_HALF, 1400)
+    base = 40.0
+    y = h - base
+    slope = np.degrees(np.arccos(np.clip(blur(n[..., 1], 1), 0, 1)))
+    v1, v2, v3 = fbm(X / 260, Z / 260, seed + 11, 4), fbm(X / 50, Z / 50, seed + 12, 4), fbm(X / 11, Z / 11, seed + 13, 3)
+    lin = lambda *c: np.array(c, np.float32)
+    mixin = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
+    meadow = mixin(lin(0.085, 0.13, 0.03), lin(0.17, 0.19, 0.06), 0.5 + v2 + 0.5 * v3)
+    tundra = mixin(lin(0.15, 0.125, 0.06), lin(0.1, 0.105, 0.05), 0.5 + v2 * 1.4)
+    col = mixin(meadow, tundra, smooth(110, 230, y + 50 * v1 + 20 * v2))
+    # Woods stop at a ragged line, and avalanche chutes run down through them.
+    wood = smooth(-0.12, 0.1, v1 + 0.6 * v2 + 0.25 * v3 + 0.12) * smooth(190, 110, y + 45 * v2 + 25 * v3) * smooth(44, 34, slope) * smooth(5.2, 3.6, water)
+    trees = mixin(lin(0.018, 0.032, 0.013), lin(0.035, 0.055, 0.02), 0.5 + 1.6 * v3)
+    col = mixin(col, trees, wood * 0.93)
+    # Stone where nothing holds: pale on the ribs, dark in the cracks, rusty in bands.
+    stone = mixin(lin(0.105, 0.1, 0.098), lin(0.27, 0.255, 0.235), 0.45 + 0.9 * v2 + 0.3 * crag / 3)
+    stone = mixin(stone, lin(0.22, 0.165, 0.115), smooth(0.15, 0.5, fbm(X / 170, h / 22, seed + 21, 3)) * 0.55)
+    stone = stone * (1 - 0.5 * np.clip(hollow * 1.3, 0, 1))[..., None]
+    bare = smooth(35, 45, slope + 7 * v3 + 5 * v2 + 0.012 * y)
+    # Scree fans out grey below the cliffs.
+    fan = blur(np.clip(slope - 38, 0, 12) / 12, 14) * smooth(37, 27, slope) * smooth(60, 160, y)
+    col = mixin(col, mixin(lin(0.2, 0.19, 0.175), lin(0.3, 0.285, 0.26), 0.5 + v3), smooth(0.1, 0.4, fan + 0.12 * v3))
+    col = mixin(col, stone, bare)
+    # Snow lies where it can: high, not too steep, and long after spring in the gullies.
+    line = 205 + 60 * v1 + 45 * v2 + 15 * v3 - 55 * n[..., 2] * -1 - 16 * np.clip(water - 1.5, 0, 3) * (slope < 48)
+    snow = smooth(-12, 26, y - line) * smooth(57, 45, blur(slope, 2) + 5 * v3 - 9 * np.clip(hollow, -0.3, 0.8) - 0.02 * np.clip(y - 260, 0, 300))
+    col = mixin(col, lin(0.78, 0.82, 0.88) * (1 + 0.06 * v2[..., None]), snow)
+    col = col * (1 - 0.4 * smooth(3.5, 7, water) * (1 - snow) * (1 - wood))[..., None]      # a stream's dark bed
+    hollow = np.clip(1 - hollow * 0.7, 0.3, 1)
+    lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, hollow, lit], -1)
+    return to_srgb(np.clip(col, 0, 1)), lie, wood * (1 - snow) * (1 - bare), h
+
+
+def paint_near(course):
+    """The playing square at half a metre: what grows where, and small gullies to look at."""
+    seed = course.seed
+    y = finer(course.y.astype(np.float32), 2)
+    X, Z = grid(mc.HALF, 0.5)
+    golf = finer(np.minimum(np.minimum(course.fair, course.green), course.sand).astype(np.float32), 2)
+    wild = smooth(1.5, 14, golf).astype(np.float32)
+    worn = y + wild * fbm(X / 7, Z / 7, seed + 31, 4) * 0.55
+    n0 = normals(y, 0.5)[..., 1]
+    cliff = smooth(0.84, 0.68, blur(n0, 2))
+    beds = y * 0.45 + 2.2 * fbm(X / 30, Z / 30, seed + 32, 3)
+    worn = worn + wild * cliff * ((np.abs((beds % 1) - 0.5) * 2 - 0.5) * 0.5 + 1.3 * fbm(X / 9, Z / 9, seed + 33, 5))
+    cut, area, _ = erode(worn, 0.5, rim(wild.copy()) * 0.9, 70, 0.012, talus=1.6, wander=0.25, spill=35)
+    # Rills on the steep ground; meadows only hint at them, or the hills look combed.
+    much = 0.12 + 0.5 * smooth(0.93, 0.8, blur(n0, 4))
+    worn = worn + (blur(cut, 1) - worn) * much
+    n = normals(worn, 0.5)
+    hollow, lit = shine(course, worn, 0.5, mc.HALF, 500, blend=True)
+    water = np.log(np.maximum(area, 0.25) / 0.25)
+    v1, v2, v3 = fbm(X / 70, Z / 70, seed + 41, 4), fbm(X / 17, Z / 17, seed + 42, 4), fbm(X / 4, Z / 4, seed + 43, 3)
+    shade = np.zeros(y.shape, np.float32)
+    for x, _, z, trunk, crown, top in course.solids:          # what falls from a tree, and its shade
+        if crown > 0:
+            r = crown * 2.0
+            i0, i1 = max(0, int((x - r + mc.HALF) * 2)), int((x + r + mc.HALF) * 2) + 2
+            j0, j1 = max(0, int((z - r + mc.HALF) * 2)), int((z + r + mc.HALF) * 2) + 2
+            d = np.hypot(X[j0:j1, i0:i1] - x, Z[j0:j1, i0:i1] - z) / r
+            shade[j0:j1, i0:i1] = np.maximum(shade[j0:j1, i0:i1], np.clip(1.15 - d, 0, 1))
+    shade = shade * wild
+    lush = np.clip(0.5 + 0.7 * v1 + 0.55 * v2 + 0.06 * (water - 3) + 0.35 * np.clip(hollow, -0.4, 0.6) - 0.004 * (y - 30), 0, 1)
+    rock = smooth(0.80, 0.70, blur(n0, 1) + 0.13 * v2 + 0.09 * v3)
+    earth = smooth(0.42, 0.75, 0.75 * shade + 0.35 * v3 + 0.25 * v2) + smooth(5.5, 7.5, water + v3) * 0.7 + smooth(0.86, 0.78, blur(n0, 2) + 0.12 * v2) * 0.7
+    earth = np.clip(earth, 0, 1) * wild * (1 - rock)
+    tone = np.stack([lush, earth, rock * np.clip(wild + 0.2, 0, 1), 1 - 0.5 * shade], -1)
+    lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, np.clip(1 - hollow * 0.45, 0.4, 1), lit], -1)
+    return tone, lie
+
+
+def far_trees(course, wood, h, want=7000):
+    """More trees beyond the square, thick in the woods and thinning out: x, y, z, size."""
+    rng = np.random.default_rng(course.seed + 5)
+    X, Z = grid(mc.FAR_HALF, 2.5)
+    away = np.maximum(np.abs(X), np.abs(Z))
+    chance = (np.clip(wood, 0, 1) + 0.03 * (h < 230)) * (away > 322) * smooth(1050, 420, away) * (h > (course.water or -99) + 2)
+    pick = rng.choice(chance.size, want, replace=False, p=(chance / chance.sum()).ravel())
+    x = X.ravel()[pick] + rng.uniform(-1.2, 1.2, want)
+    z = Z.ravel()[pick] + rng.uniform(-1.2, 1.2, want)
+    return x, z, rng.uniform(0.8, 1.7, want)
+
+
+def save(a, name):
+    Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, name + ".webp"), quality=91, method=5, exact=True)
+
+
+def main(name, preview):
+    with open(os.path.join(DATA, name + ".json"), encoding="utf-8") as f:
+        course = mc.Course(json.load(f))
+    course.bake()
+    h5, area, scree = raise_range(course)
+    for c in course.s.get("carve", []):                       # the river leaves through the range
+        X, Z = grid(mc.FAR_HALF, 5)
+        d, y = mc.path_field(X, Z, mc.curve(c["path"]))
+        away = np.maximum(np.abs(X), np.abs(Z))
+        wide = c["blend"] + 30 * smooth(320, 420, away)       # the gorge opens out as it goes
+        h5 = np.where(away > 320, h5 + (np.minimum(y, h5) - h5) * (1 - smooth(0, 1, d / wide)), h5).astype(np.float32)
+    middle, reach = h5.shape[0] // 2, mc.HALF // 5
+    h5[middle - reach:middle + reach + 1, middle - reach:middle + reach + 1] = course.y[::5, ::5]     # no gap at the seam
+    course.scenery = h5
+    colour, lie, wood, h = paint_far(course, h5, area, scree)
+    tone, near_lie = paint_near(course)
+    os.makedirs(OUT, exist_ok=True)
+    save(colour, name + "_far")
+    save(lie, name + "_far_lie")
+    save(tone, name + "_near")
+    save(near_lie, name + "_near_lie")
+    far = h5[::2, ::2]
+    x, z, size = far_trees(course, wood, h)
+    y = course_height(far, x, z)
+    trees = np.stack([x, y, z, size], -1).astype("<f4")
+    order = np.lexsort((np.floor(x / 320), np.floor(z / 320)))
+    raw = struct.pack("<II", far.shape[0], len(trees)) + far.astype("<f4").tobytes() + trees[order].tobytes()
+    with open(os.path.join(DATA, name + ".scenery"), "wb") as f:
+        f.write(gzip.compress(raw, 9, mtime=0))
+    print(name, "peaks at %d m;" % h5.max(), len(trees), "far trees")
+    if preview:
+        sun = np.array(course.s["sun"]) / np.linalg.norm(course.s["sun"])
+        for key, c, l in (("far", colour, lie), ("near", tone[..., :3], near_lie)):
+            nx, nz = l[..., 0] * 2 - 1, l[..., 1] * 2 - 1
+            dot = np.clip(nx * sun[0] + np.sqrt(np.clip(1 - nx * nx - nz * nz, 0, 1)) * sun[1] + nz * sun[2], 0, 1) * l[..., 3]
+            Image.fromarray((np.clip(c * (0.35 + 0.9 * dot)[..., None], 0, 1) * 255).astype(np.uint8)).save(os.path.join(preview, f"{name}_{key}.png"))
+
+
+def course_height(field, x, z):
+    """Where the backdrop's own triangles (10 m) put the ground."""
+    n = field.shape[0]
+    x, z = np.clip((x + mc.FAR_HALF) / 10, 0, n - 1.001), np.clip((z + mc.FAR_HALF) / 10, 0, n - 1.001)
+    ix, iz = x.astype(int), z.astype(int)
+    fx, fz = x - ix, z - iz
+    return (field[iz, ix] * (1 - fx) + field[iz, ix + 1] * fx) * (1 - fz) + (field[iz + 1, ix] * (1 - fx) + field[iz + 1, ix + 1] * fx) * fz
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], next((a.split("=", 1)[1] for a in sys.argv if a.startswith("--preview=")), None))

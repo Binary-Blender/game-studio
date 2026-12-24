@@ -6,14 +6,14 @@ const float MEADOW = 1.0;
 const float STONE = 2.0;
 const float SAND = 3.0;
 const float SNOW = 4.0;
+const float LITTER = 5.0;             // needles, moss and twigs under trees
 
 vec2 to_map(vec2 p, float half_size, float samples) {
 	return ((p + half_size) / (half_size * 2.0) * (samples - 1.0) + 0.5) / samples;
 }
 
-// Wild grass from two sizes of noise: sweeps of green and straw, thinning with height.
-vec3 wild_tone(vec3 low, vec3 high, vec3 earth, vec4 mid, vec4 wide, float y, float snow_line) {
-	vec3 c = mix(low, high, clamp(mid.r * 0.9 + wide.r * 1.1 - 0.5, 0.0, 1.0));
-	c = mix(c, c * vec3(1.2, 0.98, 0.7), smoothstep(0.52, 0.8, wide.b));
-	return mix(c, earth * 0.8, smoothstep(snow_line * 0.45, snow_line, y + mid.r * 30.0) * 0.6);
+// Wild grass, from dry (0) to lush (1), as painted by art_src/make_scenery.py.
+vec3 wild_tone(vec3 low, vec3 high, float lush, float grain) {
+	vec3 c = mix(high, low, smoothstep(0.1, 0.9, lush + (grain - 0.5) * 0.5));
+	return mix(c * vec3(1.16, 1.0, 0.74), c, smoothstep(0.0, 0.4, lush));
 }

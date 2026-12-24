@@ -1,42 +1,41 @@
 shader_type spatial;
-// Trees made of leaf cards (game/plants.gd). Vertex colour: r shade, g 1 for bark, a sway.
+// A scanned tree close up (art_src/make_trees.py). Vertex colour: r shade, g 1 for bark, a sway.
 render_mode cull_disabled, diffuse_burley, specular_disabled;
 
 uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint_a : source_color = vec3(1.0);
 uniform vec3 tint_b : source_color = vec3(1.0);
-uniform vec3 bark : source_color = vec3(0.3, 0.22, 0.16);
-uniform bool banded = false;           // a birch's dark bars
+uniform sampler2D bark_map : source_color, filter_linear_mipmap, repeat_enable;
 uniform float sway = 0.6;
+uniform float far = 100000.0;          // past this, the picture stands in
 
 varying float luck;
-varying vec3 spot;
 
 void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	luck = fract(sin(dot(at.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	float gust = sin(TIME * 1.3 + at.x * 0.06 + at.z * 0.045) * 0.6 + sin(TIME * 2.9 + at.x * 0.31 + luck * 6.0 + VERTEX.y) * 0.4;
 	vec3 push = (vec4(1.0, 0.0, 0.55, 0.0) * MODEL_MATRIX).xyz;
+	VERTEX *= 1.0 - step(far, distance(at, CAMERA_POSITION_WORLD));
 	VERTEX += push * gust * COLOR.a * sway * 0.1;
-	spot = VERTEX;
 }
 
 void fragment() {
 	float dist = length(VERTEX);
+	// A tree right in front of the camera thins out, so it never hides the ball.
+	if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) > smoothstep(4.0, 11.0, dist)) {
+		discard;
+	}
 	vec3 c;
 	if (COLOR.g > 0.5) {
-		float grain = sin(spot.y * 23.0 + sin(atan(spot.z, spot.x) * 5.0) * 2.0) * 0.5 + 0.5;
-		c = bark * (0.7 + 0.45 * grain);
-		if (banded) {
-			c = mix(bark, bark * 0.16, smoothstep(0.8, 0.95, sin(spot.y * 7.0 + sin(atan(spot.z, spot.x) * 2.0) * 1.7)));
-		}
+		c = texture(bark_map, UV).rgb * 0.8;
 	} else {
 		vec4 leaf = texture(leaves, UV);
 		// Leaves thin out in the smaller copies; keep a far tree as full as a near one.
 		if (leaf.a < mix(0.5, 0.2, smoothstep(12.0, 110.0, dist))) {
 			discard;
 		}
-		c = leaf.rgb * mix(tint_a, tint_b, luck) * (0.88 + 0.24 * fract(luck * 13.0));
+		c = leaf.rgb * vec3(0.92, 0.78, 0.8) * mix(tint_a, tint_b, luck) * (0.88 + 0.24 * fract(luck * 13.0));
 	}
 	ALBEDO = c * mix(0.4, 1.0, COLOR.r);
 	ROUGHNESS = 1.0;

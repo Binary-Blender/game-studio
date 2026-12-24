@@ -46,9 +46,13 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
   15 s a course. Heights, normals, baked shade, turf outlines, rails, plants and what's
   solid. After editing a course's json, bake it and commit both.
 - `data/noise.bin`: from `art_src/make_noise.py`; the one noise texture every shader shares.
-- `assets/textures/*.webp`: from `art_src/make_textures.py <folder>`: the photographed ground
-  as two stacks of five layers (colour, and shape), and the painted leaves. The folder holds
-  the ambientCG downloads named in [credits.md](credits.md), each unpacked in its own folder.
+- `assets/textures/land_*.webp`: from `art_src/make_textures.py <folder>`: the photographed
+  ground as two stacks of six layers (colour, and shape). The folder holds the downloads named
+  in [credits.md](credits.md), each unpacked in its own folder.
+- `assets/textures/tree_*.webp`, `fir_*.webp`, `assets/models/fir_*.glb`: scanned trees, from
+  `art_src/make_trees.py` (Blender) and then `art_src/pack_trees.py`.
+- `assets/scenery/<id>_*.webp`, `data/courses/<id>.scenery`: from `art_src/make_scenery.py <id>`
+  (a minute and a half), for a realistic course. Bake it after the course itself.
 - `assets/models/*.glb`: from `assets/blender/build_models.py` (add names to build only those).
 - `audio/sfx/*.wav`: from `audio/src/make_audio.py`.
 
@@ -59,13 +63,17 @@ glow on the Moon only. What we learnt, in milliseconds a frame: MSAA costs 5, SS
 real-time shadows. `tests/probe.gd` measures each part.
 
 ## The realistic look (a trial on Cloudpine)
-A theme in `look.gd` with `"real": true` gets `land_real.gdshader` (photographed layers over
-the same baked land), standing grass that follows the camera (`grass.gdshader`), trees made
-of leaf cards (`game/plants.gd`, `tree.gdshader`) and textured rocks. The other themes are
-untouched. The sim doesn't know: heights, lies and what the ball hits are the same.
-What kept it at 60 on the Iris Xe: a tree with a quarter of the leaves past 78 m and for
-every shadow, no lump texture past 52 m, and skipping a layer wherever another covers it.
-First Light in play at 1080p, Balanced: 12.2 ms on the graphics chip, 12.6 before the change.
+A theme in `look.gd` with `"real": true` gets all of this. The other themes are untouched, and
+the sim doesn't know: heights, lies and what the ball hits are the same.
+- **Range:** `make_scenery.py` raises the backdrop while streams wear it down (`erode.py`), then
+  paints it by height, slope and water: woods, meadow, scree, crags, snow. `far_land.gdshader`
+  only shows the painting.
+- **Ground:** `land_real.gdshader` lays photographed layers where the near maps say: lushness,
+  bare earth and litter, rock, and shade under trees. Small gullies are in the lighting only.
+- **Trees:** past 36 m a tree is a picture of the full scan that turns to face you, from eight
+  sides and two heights (`far_tree.gdshader`); closer, a fir is a light mesh (`tree.gdshader`).
+  Every shadow is the picture's. 7000 more stand on the slopes beyond the square.
+- **Grass:** clumps that follow the camera (`grass.gdshader`, `plants.gd`).
 
 ## Saves
 `user://records.json`, version 1: `{"version", "aces", "courses": {id: {"best", "card",

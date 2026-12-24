@@ -11,13 +11,15 @@ const Toys := preload("res://sim/toys.gd")
 const TILE := 64.0
 const FIELD := 54.0              # the standing grass covers a square this wide, ahead of the camera
 const CLUMPS := 11500
-## How the realistic trees are coloured: [one tree, another, bark, bars on the bark, sway].
+## The scanned trees: [row in the sheets, height, picture heights low and from above, reach,
+## one tint, another, close-up mesh, its size]. Sizes make each as tall as what the ball hits.
 const TREES := {
-	"pine_a": [Color(1.05, 1.1, 0.9), Color(1.4, 1.36, 1.05), Color(0.31, 0.24, 0.19), false, 0.6],
-	"pine_b": [Color(1.1, 1.2, 0.92), Color(1.5, 1.44, 1.0), Color(0.33, 0.26, 0.2), false, 0.6],
-	"birch": [Color(0.72, 0.78, 0.4), Color(1.0, 0.8, 0.3), Color(0.8, 0.78, 0.73), true, 1.2],
+	"pine_a": [0, 8.74, Vector2(9.549, 9.748), 2.8, Color(0.86, 1.0, 0.74), Color(1.06, 1.06, 0.74), "fir_a", 0.98],
+	"pine_b": [2, 7.68, Vector2(8.351, 8.378), 2.3, Color(0.9, 1.02, 0.74), Color(1.12, 1.1, 0.74), "fir_b", 0.84],
+	"birch": [4, 4.53, Vector2(7.643, 7.643), 2.6, Color(0.92, 1.0, 0.8), Color(1.3, 1.02, 0.62), "", 1.45],
 }
-const TREE_NEAR := 78.0         # past this, and for every shadow, the simpler tree
+const TREE_NEAR := 36.0         # nearer than this, a fir is a mesh; further, a picture of one
+const TREE_MOST := 60           # of each kind, close up
 const LODS := [[64, 0.0, 120.0], [32, 120.0, 260.0], [16, 260.0, 0.0]]   # quads, from, to
 ## kind: [seen from (m), casts a shadow, sway, leafiness, tint spread, glow]
 const KINDS := {
@@ -41,6 +43,9 @@ var _clouds: Array[MeshInstance3D] = []
 var _small: Array[GeometryInstance3D] = []   # grass and flowers, for the picture setting
 var _well_spin := 0.0
 var _grass: MultiMeshInstance3D
+var _wood: Array = []             # [close-up node, every tree of its kind] for the scanned firs
+var _wood_at := Vector3.INF       # where the camera was when the close-up trees were last chosen
+var _scenery := PackedByteArray()
 
 
 func build(course_: Course) -> void:
@@ -161,24 +166,34 @@ func _land() -> void:
 	var shared := {"noise_map": Look.noise(), "theme": theme.index, "water_level": course.water, "sdf_range": course.sdf_range, "snow_line": theme.snow_line, "trim": theme.trim, "trim_glow": theme.trim_glow}
 	for key: String in ["grass_low", "grass_high", "fairway_a", "fairway_b", "green_a", "green_b", "rock_a", "rock_b", "sand_a", "top_a"]:
 		shared[key] = theme[key]
-	var real: bool = theme.get("real", false)
-	if real:
-		shared.erase("theme")
-		shared.erase("trim_glow")
+	var near: ShaderMaterial
+	var far: ShaderMaterial
+	if theme.get("real", false):
+		var id: String = course.spec.id
+		_scenery = FileAccess.get_file_as_bytes("res://data/courses/%s.scenery" % id).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+		var img := Image.create_from_data(far_n, far_n, false, Image.FORMAT_RF, _scenery.slice(8, 8 + far_n * far_n * 4))
+		far_height = ImageTexture.create_from_image(img)
+		for key: String in ["theme", "trim_glow", "snow_line", "top_a"]:
+			shared.erase(key)
+		shared["earth"] = theme.earth
 		shared["ground_colour"] = Look.ground(true)
 		shared["ground_shape"] = Look.ground(false)
-	var kind := "land_real" if real else "land"
-	var near := Look.shader(kind, shared)
+		near = Look.shader("land_real", shared)
+		near.set_shader_parameter("tone_map", Look.scenery(id, "near"))
+		near.set_shader_parameter("light_map", Look.scenery(id, "near_lie"))
+		far = Look.shader("far_land", {"ground_colour": Look.ground(true), "colour_map": Look.scenery(id, "far"), "lie_map": Look.scenery(id, "far_lie")})
+	else:
+		near = Look.shader("land", shared)
+		near.set_shader_parameter("light_map", _texture("light", course.n, Image.FORMAT_RGBA8, true))
+		far = Look.shader("land", shared)
+		far.set_shader_parameter("light_map", _texture("far_light", far_n, Image.FORMAT_RGBA8, true))
+		far.set_shader_parameter("far_land", true)
 	near.set_shader_parameter("height_map", height)
-	near.set_shader_parameter("light_map", _texture("light", course.n, Image.FORMAT_RGBA8, true))
 	near.set_shader_parameter("edge_map", _texture("edges", course.n, Image.FORMAT_RGBA8, false))
-	var far := Look.shader(kind, shared)
 	far.set_shader_parameter("height_map", far_height)
-	far.set_shader_parameter("light_map", _texture("far_light", far_n, Image.FORMAT_RGBA8, true))
-	far.set_shader_parameter("far_land", true)
 	far.set_shader_parameter("half_size", far_half)
 	far.set_shader_parameter("samples", float(far_n))
-	if real:
+	if theme.get("real", false):
 		_standing_grass(near)
 	set_meta("height", height)
 	set_meta("far_height", far_height)
@@ -231,7 +246,7 @@ func _standing_grass(land: ShaderMaterial) -> void:
 	_grass.name = "Grass"
 	_grass.multimesh = mm
 	var m := Look.shader("grass", {"field": FIELD})
-	for key: String in ["height_map", "light_map", "edge_map", "noise_map", "sdf_range", "water_level", "snow_line", "grass_low", "grass_high", "rock_b"]:
+	for key: String in ["height_map", "tone_map", "light_map", "edge_map", "noise_map", "sdf_range", "water_level", "grass_low", "grass_high"]:
 		m.set_shader_parameter(key, land.get_shader_parameter(key))
 	_grass.material_override = m
 	_grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -295,11 +310,16 @@ func _water() -> void:
 # --- everything standing on it ------------------------------------------------------------------------
 
 func _planting() -> void:
+	if not _scenery.is_empty():
+		_far_woods()
 	for kind: String in course.header.scatter:
 		var k: Array = KINDS[kind]
 		var real: bool = theme.get("real", false)
 		if real and kind == "tuft":
 			continue                   # the standing grass does this better
+		if real and TREES.has(kind):
+			_scanned_trees(kind)
+			continue
 		var data := course.section("scatter_" + kind).to_float32_array()
 		var m := Look.shader("nature", {"sway": k[2], "leaf": k[3], "tint_spread": k[4], "glow": k[5], "petals": kind == "flowers"})
 		if kind == "tuft":
@@ -310,11 +330,7 @@ func _planting() -> void:
 		if k[0] > 0.0:
 			m.set_shader_parameter("fade_from", k[0])
 		var shape: Mesh = Look.mesh(kind)
-		if real and TREES.has(kind):
-			var t: Array = TREES[kind]
-			shape = Plants.mesh(kind)
-			m = Look.shader("tree", {"leaves": Look.leaves(), "tint_a": t[0], "tint_b": t[1], "bark": t[2], "banded": t[3], "sway": t[4]})
-		elif real and kind.begins_with("rock"):
+		if real and kind.begins_with("rock"):
 			m = Look.shader("stone", {"ground_colour": Look.ground(true), "rock_a": theme.rock_a, "rock_b": theme.rock_b, "moss": theme.grass_low})
 		elif real and kind == "flowers":
 			m.set_shader_parameter("size", 0.6)
@@ -331,25 +347,109 @@ func _planting() -> void:
 			if k[0] > 0.0:
 				node.visibility_range_end = k[0] + 46.0      # measured to the tile's middle
 			add_child(node)
-			if real and TREES.has(kind):
-				_simpler_tree(node, Plants.mesh(kind + "_far"))
 			if kind in ["tuft", "flowers"]:
 				_small.append(node)
 
 
-## The same trees again with a quarter of the leaves: what you see far off, and what casts
-## the shadow close up.
-func _simpler_tree(near: MultiMeshInstance3D, shape: Mesh) -> void:
-	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	near.visibility_range_end = TREE_NEAR
-	for shadow: bool in [false, true]:
-		var node := near.duplicate() as MultiMeshInstance3D
-		node.multimesh = near.multimesh.duplicate()
-		node.multimesh.mesh = shape
-		node.visibility_range_begin = 0.0 if shadow else TREE_NEAR
-		node.visibility_range_end = 0.0
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+## A kind of tree from the scans: pictures that face you, the same pictures for shadows, and
+## for firs a real mesh that _choose_trees hands to the nearest few.
+func _scanned_trees(kind: String) -> void:
+	var data := course.section("scatter_" + kind).to_float32_array()
+	var groups: Array = course.header.scatter[kind]
+	var up_close: bool = TREES[kind][6] != ""
+	var m := _tree_picture(kind)
+	m.set_shader_parameter("near", TREE_NEAR if up_close else 0.0)
+	var shade := _tree_picture(kind)
+	shade.set_shader_parameter("shadow_only", true)
+	for group: Array in groups:
+		var rows := data.slice(int(group[1]) * 12, (int(group[1]) + int(group[2])) * 12)
+		_tree_group(rows, float(TREES[kind][7]), m, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		_tree_group(rows, float(TREES[kind][7]), shade, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if not up_close:
+		return
+	var all: Array[Transform3D] = []
+	for i in range(0, data.size(), 12):
+		all.append(Transform3D(Basis(Vector3(data[i], data[i + 4], data[i + 8]), Vector3(data[i + 1], data[i + 5], data[i + 9]), Vector3(data[i + 2], data[i + 6], data[i + 10])), Vector3(data[i + 3], data[i + 7], data[i + 11])))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Look.mesh(TREES[kind][6])
+	mm.instance_count = TREE_MOST
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-course.half, -100, -course.half), Vector3(course.half * 2, 600, course.half * 2))
+	node.material_override = Look.shader("tree", {"leaves": Look.texture("fir_twigs"), "bark_map": Look.texture("fir_bark"), "tint_a": TREES[kind][4], "tint_b": TREES[kind][5], "far": TREE_NEAR})
+	add_child(node)
+	_wood.append([node, all])
+
+
+func _tree_picture(kind: String) -> ShaderMaterial:
+	var t: Array = TREES[kind]
+	return Look.shader("far_tree", {"colour_sheet": Look.texture("tree_colour"), "facing_sheet": Look.texture("tree_facing"),
+		"row": float(t[0]), "height": t[1], "frame": t[2], "reach": t[3], "tint_a": t[4], "tint_b": t[5]})
+
+
+func _tree_group(rows: PackedFloat32Array, size: float, m: Material, shadow: GeometryInstance3D.ShadowCastingSetting) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var card := QuadMesh.new()
+	mm.mesh = card
+	mm.instance_count = rows.size() / 12
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	for i in range(0, rows.size(), 12):
+		for k in [0, 1, 2, 4, 5, 6, 8, 9, 10]:
+			rows[i + k] *= size
+		var at := Vector3(rows[i + 3], rows[i + 7], rows[i + 11])
+		low = low.min(at)
+		high = high.max(at)
+	mm.buffer = rows
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = m
+	node.cast_shadow = shadow
+	node.custom_aabb = AABB(low - Vector3(9, 3, 9), high - low + Vector3(18, 20, 18))
+	add_child(node)
+
+
+## Woods on the slopes beyond the playing square (art_src/make_scenery.py).
+func _far_woods() -> void:
+	var n := _scenery.decode_u32(0)
+	var count := _scenery.decode_u32(4)
+	var data := _scenery.slice(8 + n * n * 4).to_float32_array()
+	_scenery = PackedByteArray()
+	var kinds := ["pine_a", "pine_b"]
+	var looks := [_tree_picture("pine_a"), _tree_picture("pine_b")]
+	var groups := {}
+	for i in count:
+		var at := Vector3(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])
+		var pick := i % 3 % 2
+		var key := Vector3i(floori(at.x / 320.0), floori(at.z / 320.0), pick)
+		if not groups.has(key):
+			groups[key] = PackedFloat32Array()
+		var size := data[i * 4 + 3] * float(TREES[kinds[pick]][7])
+		var c := cos(i * 2.4) * size
+		var s := sin(i * 2.4) * size
+		groups[key].append_array(PackedFloat32Array([c, 0, s, at.x, 0, size, 0, at.y - 0.4, -s, 0, c, at.z]))
+	for key: Vector3i in groups:
+		_tree_group(groups[key], 1.0, looks[key.z], GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+
+
+## Hands the close-up meshes to whichever firs the camera is near.
+func _choose_trees() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or camera.global_position.distance_to(_wood_at) < 3.0:
+		return
+	_wood_at = camera.global_position
+	for w: Array in _wood:
+		var mm: MultiMesh = w[0].multimesh
+		var n := 0
+		for t: Transform3D in w[1]:
+			if n < TREE_MOST and t.origin.distance_squared_to(_wood_at) < (TREE_NEAR + 4.0) * (TREE_NEAR + 4.0):
+				mm.set_instance_transform(n, t)
+				n += 1
+		mm.visible_instance_count = n
 
 
 func _props() -> void:
@@ -588,6 +688,8 @@ func animate(clock: float, delta: float) -> void:
 				v.parts.body.transform = frame.affine_inverse() * Transform3D(at.basis, Vector3(at.origin.x, ground, at.origin.z))
 			"well":
 				v.parts.body.rotation.y += delta * 0.5
+	if not _wood.is_empty():
+		_choose_trees()
 	if ring.visible:
 		ring.rotation.y += delta * 0.9
 	for c in _clouds:
