@@ -3,6 +3,21 @@
   "arcade": null,
   "games": [
     {
+      "version": "0.2.0",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/hard-shoulder/v0.2.0/hard-shoulder-0.2.0-win64.zip",
+      "sha256": "2d68914b0cd1b8072cc8b16d66036f2aefcfc4f4a343e84aa5d9368a45a3be42",
+      "size": 40765210,
+      "unpacked": 111897224,
+      "id": "hard-shoulder",
+      "title": "Hard Shoulder",
+      "tagline": "Guard the convoy. Your guns aim themselves; you drive.",
+      "description": "An arcade convoy escort on a ruined desert highway. Build an armored car in the garage, then ride shotgun for the cargo rigs while raiders swarm in from every side. The guns pick their own targets: your job is driving, turning fresh armor and loaded guns toward the threat, dodging bomb bikes and hunting the rocket truck before it hits the rigs. Played entirely with the mouse.",
+      "developer": "Binary Blender",
+      "exe": "HardShoulder.exe",
+      "accent": "#e8a03a",
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/da02d346dbbd9051a9ba6ad2694ea124fd8ba34a/games/hard-shoulder/cover.png"
+    },
+    {
       "version": "0.1.1",
       "url": "https://github.com/Binary-Blender/game-studio/releases/download/scrapwing/v0.1.1/scrapwing-0.1.1-win64.zip",
       "sha256": "4eac95ebe8b38bb1fa72cc5e34ce995a6c057e233b7787015ae7f4a86aec66eb",
