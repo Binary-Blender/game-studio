@@ -1,0 +1,177 @@
+extends RefCounted
+## The ball's own physics and each toy on the courses, with no graphics.
+
+const Ball := preload("res://sim/ball.gd")
+const Course := preload("res://sim/course.gd")
+const Defs := preload("res://sim/defs.gd")
+const Swing := preload("res://sim/swing.gd")
+const Toys := preload("res://sim/toys.gd")
+
+var courses := {}
+
+
+func _ball(id: String, hole: int, at := Vector2.INF) -> Ball:
+	if not courses.has(id):
+		courses[id] = Course.load_course(id)
+	var b := Ball.new()
+	b.setup(courses[id], hole)
+	if at != Vector2.INF:
+		b.place(b.course.on_ground(at.x, at.y))
+	return b
+
+
+## Runs a shot to its end; returns the names of everything that happened.
+func _play(b: Ball, most := 60.0) -> Array:
+	var seen := []
+	var t := 0.0
+	while t < most:
+		b.step()
+		t += Defs.TICK
+		for e: Array in b.events:
+			seen.append(e[0])
+		b.events.clear()
+		if b.is_done():
+			break
+	return seen
+
+
+func run(t) -> void:
+	_plain(t)
+	_toys(t)
+
+
+func _plain(t) -> void:
+	for id: String in Course.names():
+		for hole in 3:
+			var b := _ball(id, hole)
+			var from := b.pos
+			_play(b, 1.0)
+			t.check(b.pos.is_equal_approx(from) and b.state == Ball.RESTING, "%s %d: a ball on the tee stays put" % [id, hole + 1])
+
+			# A short putt at the middle of the cup drops, from four sides.
+			for deg in [0.0, 90.0, 180.0, 270.0]:
+				var at := b.cup + Defs.heading(deg) * 3.0
+				b = _ball(id, hole, Vector2(at.x, at.z))
+				Swing.strike(b, Defs.PUTTER, -Defs.heading(deg), 0.14, 0.0)
+				t.check("cup" in _play(b) and b.state == Ball.HOLED, "%s %d: a three-metre putt from %d degrees drops" % [id, hole + 1, deg])
+
+	# Too fast skips over.
+	var fast := _ball("cloudpine", 0)
+	var start := fast.cup + Vector3(4, 0, 0)
+	fast.place(start)
+	fast.strike(Vector3(-16, 0, 0))
+	for i in 60:
+		fast.step()
+	t.check(fast.state != Ball.HOLED, "a ball at 16 m/s skips over the cup")
+
+	# The first landing is where the power bar says, in still air.
+	for id: String in Course.names():
+		for club: int in [Defs.DRIVER, Defs.IRON, Defs.WEDGE]:
+			var b := _ball(id, 0)
+			var way := b.course.route(0)[1] - b.pos
+			var dir := Vector3(way.x, 0, way.z).normalized()
+			var target := b.pos + dir * Swing.reach(b.course, club, Defs.FAIRWAY) * 0.6
+			target.y = maxf(b.course.height(target.x, target.z), b.course.water)
+			var power := Swing.power_for(b.course, club, Defs.FAIRWAY, b.pos, target)
+			var path := Swing.arc(b.course, [], b.pos, Swing.velocity(b.course, club, Defs.FAIRWAY, dir, power))
+			t.check(path[-1].distance_to(target) < 3.0, "%s: a %s aimed at a spot lands on it (%.1f m off)" % [id, Defs.CLUBS[club].name, path[-1].distance_to(target)])
+
+	# A late click goes right, an early one left, a gold one dead straight.
+	var ends := []
+	for miss: float in [-1.0, Defs.PERFECT * 0.9, 0.0, 1.0]:
+		var b := _ball("silver", 0)
+		var dir := Vector3(b.cup.x - b.pos.x, 0, b.cup.z - b.pos.z).normalized()
+		var from := b.pos
+		Swing.strike(b, Defs.IRON, dir, 0.6, miss)
+		for i in 240:
+			b.step()
+		ends.append((b.pos - from).dot(dir.cross(Vector3.UP)))
+	t.check(ends[0] < -1.0 and ends[3] > 1.0, "a missed click goes left when early and right when late")
+	t.check(is_equal_approx(ends[1], ends[2]), "anywhere in the gold is dead straight")
+
+	var wet := _ball("coral", 0)
+	wet.strike(Vector3(-8, 8, 30))
+	t.check("splash" in _play(wet) and wet.state == Ball.WET, "a ball in the sea is wet")
+
+
+func _toys(t) -> void:
+	# The cannon loads, fires, and drops the ball by the green; the wind comes back after.
+	var b := _ball("coral", 1)
+	var gun: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "cannon")[0]
+	b.place(b.course.on_ground(gun.pos.x - 8.0, gun.pos.z + 1.0))
+	var aim: Vector3 = gun.pos - b.pos
+	b.strike(Vector3(aim.x, 0, aim.z).normalized() * 9.0)
+	var seen := _play(b)
+	t.check("load" in seen and "fire" in seen, "rolling into the cannon loads and fires it")
+	t.check(b.state == Ball.RESTING and Vector2(b.pos.x - b.cup.x, b.pos.z - b.cup.z).length() < 45.0, "the cannon's shot comes down near the green")
+	Swing.strike(b, Defs.PUTTER, Vector3.RIGHT, 0.1, 0.0)
+	t.check(b.wind.length() > 0.1, "the wind blows again on the swing after a cannon shot")
+
+	# A drum throws a dropped ball back up.
+	b = _ball("coral", 2)
+	var drum: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "drum")[0]
+	b.pos = drum.pos + Vector3(0, 14, 0)
+	b.strike(Vector3(0, -1, 0))
+	var highest := -100.0
+	var hit := false
+	for i in 480:
+		b.step()
+		for e: Array in b.events:
+			hit = hit or e[0] == "drum"
+		b.events.clear()
+		if hit:
+			highest = maxf(highest, b.pos.y)
+	t.check(hit and highest > drum.pos.y + 6.0, "a drum throws the ball back up")
+
+	# The bridge carries a rolling ball over the gorge.
+	b = _ball("cloudpine", 2)
+	var bridge: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "bridge")[0]
+	b.place(b.course.on_ground(bridge.pos.x + float(bridge.length) / 2.0 + 8.0, bridge.pos.z))
+	b.strike(Vector3(-24, 0, 0))
+	_play(b)
+	t.check(b.state == Ball.RESTING and b.pos.x < bridge.pos.x, "a firm roll crosses the bridge")
+
+	# And the marker knows the deck is there: aimed at from the fairway, the arc ends on it.
+	b = _ball("cloudpine", 2)
+	b.place(b.course.on_ground(bridge.pos.x + 60.0, bridge.pos.z + 2.0))
+	var deck := Vector3(bridge.pos.x + 8.0, 0, bridge.pos.z)
+	deck.y = Toys.deck(b.toys, deck.x, deck.z, 100.0)
+	t.check(deck.y > b.course.height(deck.x, deck.z) + 10.0, "the bridge stands well above the gorge")
+	var way := Vector3(deck.x - b.pos.x, 0, deck.z - b.pos.z).normalized()
+	var p := Swing.power_for(b.course, Defs.IRON, Defs.FAIRWAY, b.pos, deck)
+	var path := Swing.arc(b.course, b.toys, b.pos, Swing.velocity(b.course, Defs.IRON, Defs.FAIRWAY, way, p))
+	t.check(path[-1].distance_to(deck) < 2.0, "an arc aimed at the bridge ends on the bridge")
+	b.pos = deck + Vector3(0, Defs.BALL_R, 0)
+	t.check(b.lie() == Defs.STONE, "a ball on the bridge lies on planks, not on the gorge below")
+
+	# The mill lets some balls through and stops others, depending on the sails.
+	var through := 0
+	var stopped := 0
+	for i in 12:
+		b = _ball("cloudpine", 1)
+		var mill: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "windmill")[0]
+		b.clock = i * 0.7
+		var from: Vector3 = mill.pos - (mill.dir as Vector3) * 20.0
+		b.place(b.course.on_ground(from.x, from.z))
+		b.strike((mill.dir as Vector3) * 17.0)
+		_play(b)
+		if (b.pos - (mill.pos as Vector3)).dot(mill.dir) > 0.0:
+			through += 1
+		else:
+			stopped += 1
+	t.check(through >= 2 and stopped >= 2, "the mill's gate is a matter of timing (%d through, %d stopped)" % [through, stopped])
+
+	# The well bends a passing flight, and never holds one up.
+	b = _ball("silver", 2)
+	var well: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "well")[0]
+	b.pos = well.pos + Vector3(-float(well.radius), 4.0, float(well.radius) * 0.5)
+	var line := b.pos.z
+	b.strike(Vector3(20, 6, 0))
+	for i in 240:
+		b.step()
+	t.check(b.pos.z < line - 1.0, "the gravity well bends a flight towards it")
+	b = _ball("silver", 2)
+	b.pos = b.course.on_ground(well.pos.x + 3.0, well.pos.z, 3.0)
+	b.strike(Vector3(1, 2, 0))
+	_play(b)
+	t.check(b.is_done(), "a ball under the well comes to rest")

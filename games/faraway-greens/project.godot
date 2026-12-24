@@ -1,0 +1,50 @@
+; Engine configuration file.
+; Faraway Greens: giant mini golf in impossible places (Godot 4.7).
+; Forward+, the studio's renderer for 3D games (game.json "graphics": "3d",
+; stack/13-3d-games.md, docs/design.md "Targets").
+
+config_version=5
+
+[application]
+
+config/name="Faraway Greens"
+config/description="Giant mini golf in impossible places."
+config/version="0.1.0"
+run/main_scene="res://game/main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="BinaryBlender/FarawayGreens"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0.35, 0.62, 0.78, 1)
+
+[autoload]
+
+Settings="*res://autoload/settings.gd"
+Controls="*res://autoload/controls.gd"
+Records="*res://autoload/records.gd"
+Audio="*res://autoload/audio.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/screen_space_aa=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/ssao/quality=1
+environment/ssao/half_size=true
+environment/glow/upscale_mode=0
+environment/defaults/default_clear_color=Color(0.35, 0.62, 0.78, 1)

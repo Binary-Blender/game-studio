@@ -1,0 +1,203 @@
+extends Node
+## Demo arguments: jump to a state, take pictures, or measure the frame rate, without
+## touching the player's records or settings.
+##   --demo-course=<id> --demo-hole=<1..3>   start there, no fly-over
+##   --demo-shots=<folder>                   take a set of pictures into it, then quit
+##   --demo-screens=<folder>                 a picture of every menu, then quit
+##   --demo-bot                              the bot plays, through the real swing
+##   --bench=<seconds>                       with --demo-course: the bot plays; print frame times
+
+const Bot := preload("res://sim/bot.gd")
+const Course := preload("res://sim/course.gd")
+const Defs := preload("res://sim/defs.gd")
+const Play := preload("res://game/play.gd")
+
+var args := {}
+var main: Node
+var _thought := false            # the bot worked out a shot this frame: no player waits for that
+
+
+func wanted(list: PackedStringArray) -> bool:
+	for a in list:
+		var parts := a.trim_prefix("--").split("=", true, 1)
+		args[parts[0]] = parts[1] if parts.size() > 1 else "1"
+	return args.has("demo-course") or args.has("demo-shots") or args.has("demo-screens") or args.has("bench")
+
+
+func run(main_: Node) -> void:
+	main = main_
+	Records.path = "user://demo/records.json"
+	Records.reset()
+	if args.has("picture"):
+		Settings.path = "user://demo/settings.cfg"
+		Settings.picture = int(args.picture)
+		Settings.apply()
+	if args.has("demo-shots"):
+		await _pictures(args["demo-shots"])
+		return
+	if args.has("demo-screens"):
+		await _screens(args["demo-screens"])
+		return
+	var id: String = args.get("demo-course", "cloudpine")
+	await main.start_course(id, int(args.get("demo-hole", "1")) - 1)
+	main.play.rig.skip_intro()
+	if args.has("bench"):
+		_bench(float(args.bench))
+	if args.has("demo-bot") or args.has("bench"):
+		_bot_plays()
+
+
+func _wait(seconds: float) -> void:
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+
+
+## Swings the way a player does: aims, clicks for power, clicks for accuracy.
+func swing(bot: Bot) -> void:
+	var play: Play = main.play
+	var shot := bot.choose(play.round_)
+	_thought = true
+	var ball := play.round_.ball.pos
+	var d := _reach(play, shot)
+	var at := ball + (shot.dir as Vector3) * d
+	play.aim_at(play.view.course.on_ground(at.x, at.z))
+	play.take_club(shot.club)
+	await _wait(0.5)
+	play.press()
+	while play.phase == Play.POWER and play.meter < shot.power:
+		await get_tree().process_frame
+	play.set_power(shot.power)
+	while play.phase == Play.ACCURACY and play.needle < 0.0:
+		await get_tree().process_frame
+	if play.phase == Play.ACCURACY:
+		play.press()
+
+
+func _reach(play: Play, shot: Dictionary) -> float:
+	return play.Swing.reach(play.view.course, shot.club, play.lie) * float(shot.power)
+
+
+func _bot_plays() -> void:
+	var bot := Bot.new()
+	bot.rng.seed = 7
+	var play: Play = main.play
+	while is_inside_tree():
+		await get_tree().process_frame
+		if play.phase == Play.AIM:
+			await _wait(0.4)
+			if play.phase == Play.AIM:
+				await swing(bot)
+		elif play.phase == Play.OVER and main.menus.is_open():
+			await _wait(1.0)
+			if main.round_.is_last_hole():
+				await main.start_course(main.course.id)
+			else:
+				await main._next_hole()
+
+
+func _bench(seconds: float) -> void:
+	await _wait(3.0)
+	if args.has("shots"):
+		_film(args.shots, seconds)
+	var times := PackedFloat32Array()
+	var last := Time.get_ticks_usec()
+	var end := last + int(seconds * 1e6)
+	while last < end:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		if not _thought:
+			times.append((now - last) / 1000.0)
+		_thought = false
+		last = now
+	times.sort()
+	var total := 0.0
+	for t in times:
+		total += t
+	var over := 0
+	for t in times:
+		over += 1 if t > 20.0 else 0
+	print("BENCH %s picture %d %s: %d frames, average %.2f ms (%.1f fps), 95%% under %.2f ms, worst %.1f ms, over 20 ms: %d (%.1f%%)" % [
+		main.course.id, Settings.picture, get_window().size, times.size(), total / times.size(), 1000.0 * times.size() / total,
+		times[int(times.size() * 0.95)], times[times.size() - 1], over, 100.0 * over / times.size()])
+	print("BENCH draw calls %d, primitives %d, video memory %.0f MB" % [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
+	Audio.quit_game()
+
+
+## A picture every few seconds while the bot plays. (Saving one costs a slow frame, so
+## don't quote the frame times of a run that did this.)
+func _film(folder: String, seconds: float) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	for i in int(seconds / 1.5):
+		await _wait(1.4)
+		await _snap(folder, "%s_play_%02d" % [main.course.id, i])
+
+
+# --- pictures -----------------------------------------------------------------------------------------------
+
+func _snap(folder: String, name_: String) -> void:
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(folder.path_join(name_ + ".png"))
+	print("shot %s, %d fps" % [name_, Engine.get_frames_per_second()])
+
+
+func _pictures(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var ids: Array = [args["demo-course"]] if args.has("demo-course") else Course.names()
+	var play: Play = main.play
+	for id: String in ids:
+		for hole in 3:
+			if args.has("demo-hole") and int(args["demo-hole"]) != hole + 1:
+				continue
+			await main.start_course(id, hole)
+			await _wait(1.0)
+			await _snap(folder, "%s_%d_fly" % [id, hole + 1])
+			play.rig.skip_intro()
+			await _wait(1.6)
+			await _snap(folder, "%s_%d_tee" % [id, hole + 1])
+			play.toggle_overview()
+			await _wait(1.6)
+			await _snap(folder, "%s_%d_over" % [id, hole + 1])
+	Audio.quit_game()
+
+
+func _screens(folder: String) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	Settings.path = "user://demo/settings.cfg"
+	Records.round_done("cloudpine", [2, 3, 4])
+	Records.round_done("coral", [3, 5, 6])
+	if args.has("large-text"):
+		Settings.text_scale = 1.25
+	await main.show_title()
+	await _wait(1.0)
+	await _snap(folder, "title")
+	main.menus.show_help(main.menus.show_title)
+	await _wait(0.3)
+	await _snap(folder, "help")
+	main.menus.show_settings(main.menus.show_title)
+	await _wait(0.3)
+	await _snap(folder, "settings")
+	await main.start_course("coral")
+	main.play.rig.skip_intro()
+	await _wait(1.6)
+	main.pause()
+	await _wait(0.3)
+	await _snap(folder, "pause")
+	main._resume()
+	main.play.press()
+	await _wait(0.5)
+	await _snap(folder, "power")
+	main.play.set_power(0.7)
+	await _wait(0.4)
+	await _snap(folder, "accuracy")
+	main.round_.card = [2]
+	main.menus.show_card(main.round_, true, false)
+	main.hud.visible = false
+	await _wait(0.3)
+	await _snap(folder, "card")
+	main.round_.card = [2, 4, 5]
+	main.menus.show_card(main.round_, false, true)
+	await _wait(0.3)
+	await _snap(folder, "card_end")
+	Audio.quit_game()

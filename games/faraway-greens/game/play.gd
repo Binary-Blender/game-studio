@@ -1,0 +1,563 @@
+extends Node3D
+## One round as the player sees it: aiming, the three-click swing, the camera and the
+## ball. The rules are in sim/round.gd; this turns pointing and clicking into calls to it
+## and turns what happens into pictures and sound.
+##
+## main.gd forwards clicks to press(); tests and demos call the same functions.
+
+signal said(text: String, small: String, colour: Color)
+signal hole_finished(score: int, new_best: bool)
+signal phase_changed
+
+const Ball := preload("res://sim/ball.gd")
+const CameraRig := preload("res://game/camera_rig.gd")
+const Course := preload("res://sim/course.gd")
+const CourseView := preload("res://game/course_view.gd")
+const Defs := preload("res://sim/defs.gd")
+const Fx := preload("res://game/fx.gd")
+const Look := preload("res://game/look.gd")
+const Marks := preload("res://game/marks.gd")
+const Round := preload("res://sim/round.gd")
+const Swing := preload("res://sim/swing.gd")
+const Toys := preload("res://sim/toys.gd")
+
+enum { IDLE, INTRO, AIM, POWER, ACCURACY, DOWNSWING, WATCH, SHOW_PENALTY, OVER }
+
+const POWER_TIME := 1.25         # seconds from nothing to full
+const ACCURACY_TIME := 1.15      # seconds from early to late
+const DOWN_TIME := 0.11
+const CLUB_LONG := 5.4
+const WHITE := Color(1, 1, 1)
+const GOLD := Color(1.0, 0.84, 0.35)
+const BLUE := Color(0.6, 0.88, 1.0)
+
+var round_: Round
+var view: CourseView
+var rig: CameraRig
+var fx: Fx
+var marks: Marks
+var phase := IDLE
+var overview := false
+var paused := false
+
+var target := Vector3.ZERO       # where the marker is
+var club := 0
+var picked_club := false         # the player chose it, so leave it alone this shot
+var lie := 0
+var needed := 0.0                # the power that lands on the marker
+var meter := 0.0                 # the power needle, 0..1
+var power := 0.0
+var needle := -1.0               # the accuracy needle, -1..1
+var miss := 0.0
+var hurry := false               # the mouse is held down while the ball is away
+
+var _meter_time := 0.0
+var _wait := 0.0
+var _ball: MeshInstance3D
+var _club: Node3D
+var _before := Vector3.ZERO      # where the ball was a tick ago, for smooth drawing
+var _last_mouse := Vector2(-1, -1)
+var _last_view := Transform3D()
+var _swung := 0.0                # how far round the club is
+var _roll_axis := Vector3.RIGHT
+
+
+func _ready() -> void:
+	rig = CameraRig.new()
+	add_child(rig)
+	fx = Fx.new()
+	add_child(fx)
+	marks = Marks.new()
+	add_child(marks)
+	_ball = MeshInstance3D.new()
+	var shape := SphereMesh.new()
+	shape.radius = Defs.BALL_R
+	shape.height = Defs.BALL_R * 2.0
+	shape.radial_segments = 32
+	shape.rings = 16
+	_ball.mesh = shape
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.9, 0.9, 0.9)
+	m.roughness = 0.35
+	m.emission_enabled = true          # a little of its own light, so it's never lost in shade
+	m.emission = Color(0.12, 0.12, 0.12)
+	m.normal_enabled = true
+	m.normal_texture = _dimples()
+	m.normal_scale = 0.7
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 2.4
+	_ball.material_override = m
+	add_child(_ball)
+	_club = Node3D.new()
+	var stick := Look.model("club")
+	stick.position = Vector3(-0.62, -CLUB_LONG, 0)
+	_club.add_child(stick)
+	add_child(_club)
+	visible = false
+
+
+func _dimples() -> Texture2D:
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var p := Vector2(fmod(x + (16.0 if (y / 32) % 2 == 1 else 0.0), 32.0) - 16.0, fmod(float(y), 32.0) - 16.0) / 13.0
+			var n := Vector3(p.x, p.y, 1.4).normalized() if p.length() < 1.0 else Vector3(0, 0, 1)
+			img.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _process(delta: float) -> void:
+	if round_ == null or paused:
+		return
+	var ball := round_.ball
+	var blend := Engine.get_physics_interpolation_fraction()
+	var at := _before.lerp(ball.pos, blend) if not ball.is_done() else ball.pos
+	view.animate(ball.clock, delta)
+	_draw_ball(at, delta)
+	match phase:
+		INTRO:
+			if rig.intro_done():
+				begin_aim()
+		AIM:
+			_follow_mouse()
+		POWER:
+			_meter_time += delta / POWER_TIME
+			meter = _meter_time if _meter_time <= 1.0 else 2.0 - _meter_time
+			if _meter_time >= 2.0:
+				cancel_swing()
+		ACCURACY:
+			_meter_time += delta / ACCURACY_TIME
+			needle = -1.0 + _meter_time * 2.0
+			if needle >= 1.0:
+				_set_accuracy(1.0)
+		DOWNSWING:
+			_meter_time += delta / DOWN_TIME
+			if _meter_time >= 1.0:
+				_hit()
+		SHOW_PENALTY:
+			_wait -= delta
+			if _wait <= 0.0:
+				round_.drop_back()
+				begin_aim()
+	_pose_club(delta)
+	rig.follow(at, ball.vel, delta)
+
+
+func _physics_process(_delta: float) -> void:
+	if round_ == null or paused or phase == IDLE:
+		return
+	for i in 4 if hurry and phase == WATCH else 1:
+		_before = round_.ball.pos
+		var ended := round_.step()
+		_hear()
+		if ended:
+			_shot_ended()
+			return
+
+
+# --- starting -----------------------------------------------------------------------------------
+
+func start(view_: CourseView, round_of: Round) -> void:
+	view = view_
+	round_ = round_of
+	rig.course = view.course
+	marks.course = view.course
+	visible = true
+
+
+func start_hole(i: int, with_intro := true) -> void:
+	round_.start_hole(i)
+	_before = round_.ball.pos
+	view.show_ring(i, not round_.rings.has(i))
+	fx.clear_trail()
+	_ball.visible = true
+	_club.visible = false
+	hurry = false
+	overview = false
+	rig.face(round_.ball.pos, _look_target())
+	if with_intro:
+		_set_phase(INTRO)
+		rig.start_intro(view.course.route(i))
+	else:
+		begin_aim()
+
+
+## Where the player probably wants to look: the cup if it's close or in plain sight,
+## else the next bit of fairway.
+func _look_target() -> Vector3:
+	var ball := round_.ball.pos
+	var route := view.course.route(round_.hole)
+	var cup := route[route.size() - 1]
+	if ball.distance_to(cup) < 95.0:
+		return cup
+	var best := cup
+	var close := 1e9
+	for i in route.size() - 1:
+		var q := Geometry3D.get_closest_point_to_segment(ball, route[i], route[i + 1])
+		if q.distance_to(ball) < close:
+			close = q.distance_to(ball)
+			best = route[i + 1]
+			for k in range(i + 1, route.size()):    # the furthest one in comfortable reach
+				if route[k].distance_to(ball) < 125.0 * view.course.carry:
+					best = route[k]
+				else:
+					break
+	return best
+
+
+func begin_aim() -> void:
+	var ball := round_.ball
+	_before = ball.pos
+	lie = ball.lie()
+	picked_club = false
+	overview = false
+	hurry = false
+	meter = 0.0
+	needle = -1.0
+	var ahead := _look_target()
+	rig.start_aim(ball.pos, ahead, lie == Defs.GREEN)
+	target = ahead
+	_last_mouse = Vector2(-1, -1)
+	_club.visible = false       # it comes out when the swing starts, so it never hides the view
+	_choose_club()
+	marks.show_slope(ball.cup, lie == Defs.GREEN)
+	_set_phase(AIM)
+
+
+func _set_phase(p: int) -> void:
+	phase = p
+	marks.visible = p in [AIM, POWER, ACCURACY]
+	phase_changed.emit()
+
+
+# --- aiming ---------------------------------------------------------------------------------------
+
+func _follow_mouse() -> void:
+	var mouse := get_viewport().get_mouse_position()
+	var cam := rig.camera.global_transform
+	if mouse == _last_mouse and cam.is_equal_approx(_last_view):
+		return
+	_last_view = cam
+	if _last_mouse == Vector2(-1, -1):
+		# A fresh shot starts aimed down the hole, until the player moves the mouse.
+		_last_mouse = mouse
+		_aim_changed()
+		return
+	if mouse != _last_mouse or overview:
+		_last_mouse = mouse
+		if get_viewport().gui_get_hovered_control() == null:
+			point_at(mouse)
+
+
+## Aims at whatever ground is under a spot on the screen.
+func point_at(screen: Vector2) -> void:
+	var hit := ground_at(screen)
+	if hit != Vector3.INF:
+		aim_at(hit)
+
+
+func aim_at(spot: Vector3) -> void:
+	if phase != AIM:
+		return
+	var flat := Vector2(spot.x - round_.ball.pos.x, spot.z - round_.ball.pos.z)
+	if flat.length() < 1.0:
+		return
+	target = Vector3(spot.x, _top(spot.x, spot.z, spot.y), spot.z)
+	_choose_club()
+
+
+func _choose_club() -> void:
+	if not picked_club:
+		club = Swing.pick(view.course, lie, round_.ball.pos, target)
+	_aim_changed()
+
+
+func take_club(i: int) -> void:
+	if phase == AIM:
+		club = i
+		picked_club = true
+		_aim_changed()
+
+
+func aim_dir() -> Vector3:
+	var ball := round_.ball.pos
+	return Vector3(target.x - ball.x, 0, target.z - ball.z).normalized()
+
+
+func too_far() -> bool:
+	return needed > 1.0
+
+
+func _aim_changed() -> void:
+	needed = Swing.power_for(view.course, club, lie, round_.ball.pos, target)
+	var p := minf(needed, 1.0)
+	if club == Defs.PUTTER:
+		var from := round_.ball.pos
+		var end := from + aim_dir() * minf(from.distance_to(target), Swing.reach(view.course, club, lie))
+		marks.show_putt(from, view.course.on_ground(end.x, end.z), too_far())
+	else:
+		var v := Swing.velocity(view.course, club, lie, aim_dir(), p)
+		marks.show_arc(Swing.arc(view.course, round_.ball.toys, round_.ball.pos, v), too_far())
+
+
+## The first thing a ball coming down from `y` meets: a deck, the ground or the water.
+func _top(x: float, z: float, y: float) -> float:
+	return maxf(maxf(view.course.height(x, z), view.course.water), Toys.deck(round_.ball.toys, x, z, y))
+
+
+## The ground under a point on the screen, or INF for the sky.
+func ground_at(screen: Vector2) -> Vector3:
+	var cam := rig.camera
+	var from := cam.project_ray_origin(screen)
+	var dir := cam.project_ray_normal(screen)
+	var course := view.course
+	var t := 0.5
+	var last := 0.0
+	while t < 700.0:
+		var p := from + dir * t
+		if not course.inside(p.x, p.z, 2.0):
+			return Vector3.INF
+		var ground := _top(p.x, p.z, p.y)
+		if p.y <= ground:
+			for i in 12:
+				var mid := (last + t) / 2.0
+				p = from + dir * mid
+				if p.y <= _top(p.x, p.z, p.y):
+					t = mid
+				else:
+					last = mid
+			return from + dir * t
+		last = t
+		t += maxf(0.4, (p.y - ground) * 0.45)
+	return Vector3.INF
+
+
+# --- the swing ---------------------------------------------------------------------------------------
+
+## The one button: starts the swing, sets the power, sets the accuracy.
+func press() -> void:
+	if paused:
+		return
+	match phase:
+		INTRO:
+			rig.skip_intro()
+		AIM:
+			if round_.can_swing():
+				_meter_time = 0.0
+				meter = 0.0
+				overview = false
+				rig.end_overview()
+				rig.turn_to(aim_dir())
+				_club.visible = true
+				Audio.play("tick")
+				_set_phase(POWER)
+		POWER:
+			set_power(meter)
+		ACCURACY:
+			_set_accuracy(needle)
+		WATCH:
+			hurry = true
+
+
+func release() -> void:
+	hurry = false
+
+
+func set_power(p: float) -> void:
+	power = clampf(p, 0.02, 1.0)
+	meter = power
+	_meter_time = 0.0
+	Audio.play("tick", 1.2)
+	if club == Defs.PUTTER:
+		miss = 0.0
+		_set_phase(DOWNSWING)
+	else:
+		needle = -1.0
+		_set_phase(ACCURACY)
+
+
+func _set_accuracy(m: float) -> void:
+	miss = clampf(m, -1.0, 1.0)
+	needle = miss
+	_meter_time = 0.0
+	_set_phase(DOWNSWING)
+
+
+## Back out before the power is set. Free: nothing has been hit.
+func cancel_swing() -> void:
+	if phase == POWER:
+		meter = 0.0
+		_club.visible = false
+		_set_phase(AIM)
+
+
+func _hit() -> void:
+	var dir := aim_dir()
+	var ground := lie
+	round_.swing(club, dir, power, miss)
+	_before = round_.ball.pos
+	marks.show_slope(Vector3.ZERO, false)
+	if club == Defs.PUTTER:
+		Audio.play("putt")
+	else:
+		Audio.play("hit" if ground != Defs.SAND else "sand", 0.94 + power * 0.12)
+		if club != Defs.DRIVER or ground == Defs.SAND:
+			fx.burst(_dirt(ground), round_.ball.pos - Vector3(0, 0.3, 0), (dir + Vector3.UP).normalized(), 0.6 + power * 0.5)
+		if absf(miss) <= Defs.PERFECT:
+			Audio.play("perfect")
+			said.emit("Perfect!", "", GOLD)
+			fx.burst("spark", round_.ball.pos)
+	rig.start_watch(dir)
+	_set_phase(WATCH)
+
+
+func _dirt(ground: int) -> String:
+	if view.course.spec.theme == "lunar" and ground != Defs.GREEN and ground != Defs.FAIRWAY:
+		return "dust"
+	return "sand" if ground == Defs.SAND else "turf"
+
+
+# --- what happened -------------------------------------------------------------------------------------
+
+func _hear() -> void:
+	var events := round_.ball.events
+	if events.is_empty():
+		return
+	for e: Array in events:
+		var at: Vector3 = e[1]
+		var hard: float = e[2]
+		match e[0]:
+			"land":
+				var ground: int = e[3]
+				if hard > 1.5:
+					Audio.play("sand" if ground == Defs.SAND else "stone" if ground == Defs.STONE else "land", randf_range(0.93, 1.07))
+				if hard > 4.0:
+					fx.burst(_dirt(ground), at - Vector3(0, 0.3, 0), Vector3.UP, hard / 14.0)
+					rig.shake(hard * 0.006)
+			"rail", "knock": Audio.play("knock", clampf(1.2 - hard * 0.015, 0.8, 1.2))
+			"swat":
+				Audio.play("knock", 0.7)
+				fx.burst("spark", at)
+			"leaves":
+				Audio.play("leaves")
+				fx.burst("leaves", at)
+			"drum":
+				Audio.play("drum")
+				fx.burst("splash", at - Vector3(0, 1.5, 0), Vector3.UP, 0.7)
+				rig.shake(0.12)
+			"load": Audio.play("load")
+			"fire":
+				Audio.play("cannon")
+				fx.burst("smoke", at, round_.ball.vel.normalized(), 1.3)
+				fx.burst("spark", at, round_.ball.vel.normalized(), 1.6)
+				rig.shake(0.5)
+				said.emit("BOOM!", "", GOLD)
+				rig.start_watch(Vector3(round_.ball.vel.x, 0, round_.ball.vel.z).normalized())
+			"boost":
+				Audio.play("boost")
+				fx.burst("spark", at)
+			"ring":
+				Audio.play("ring")
+				fx.burst("ring", at)
+				view.show_ring(round_.hole, false)
+				said.emit("Gold ring!", "You've earned a mulligan", GOLD)
+			"splash":
+				Audio.play("splash")
+				fx.burst("splash", at, Vector3.UP, 1.2)
+			"cup":
+				Audio.play("cup")
+	events.clear()
+
+
+func _shot_ended() -> void:
+	hurry = false
+	if round_.hole_over:
+		_hole_over()
+		return
+	match round_.penalty:
+		"wet", "lost":
+			said.emit("Splash!" if round_.penalty == "wet" else "Lost ball", "One penalty stroke. Play it again.", BLUE)
+			if round_.penalty == "lost":
+				Audio.play("oops")
+			_wait = 2.0
+			_set_phase(SHOW_PENALTY)
+		_:
+			begin_aim()
+
+
+func _hole_over() -> void:
+	var score: int = round_.card[round_.card.size() - 1]
+	var par := round_.par()
+	var cup := round_.ball.cup
+	var better := Records.hole_done(view.course.id, round_.hole, score)
+	if round_.ball.state == Ball.HOLED:
+		_ball.visible = false
+		var over := score - par
+		said.emit(Defs.score_name(score, par), "%d stroke%s" % [score, "" if score == 1 else "s"], GOLD if over < 0 or score == 1 else WHITE)
+		Audio.play("ace" if score == 1 else "birdie" if over < 0 else "par" if over == 0 else "cup_done")
+		if over <= 0 or score == 1:
+			for i in 3 if over < 0 else 1:
+				var a := i * TAU / 3.0
+				if not Settings.calm:
+					fx.burst("confetti", cup + Vector3(cos(a), 0.3, sin(a)) * 2.0, Vector3.UP, 1.0 + 0.15 * i)
+	else:
+		said.emit("Ten's the limit", "On to the next one", WHITE)
+	rig.start_orbit(cup)
+	_club.visible = false
+	_set_phase(OVER)
+	hole_finished.emit(score, better)
+
+
+func use_mulligan() -> void:
+	if phase in [AIM, SHOW_PENALTY] and round_.mulligan():
+		Audio.play("rewind")
+		fx.clear_trail()
+		said.emit("Mulligan", "That one never happened", BLUE)
+		begin_aim()
+
+
+func toggle_overview() -> void:
+	if phase != AIM:
+		return
+	overview = not overview
+	if overview:
+		rig.start_overview(round_.ball.pos, _look_target() if round_.ball.pos.distance_to(round_.ball.cup) > 210.0 else round_.ball.cup)
+	else:
+		rig.end_overview()
+
+
+# --- drawing ----------------------------------------------------------------------------------------------
+
+func _draw_ball(at: Vector3, delta: float) -> void:
+	_ball.position = at
+	var ball := round_.ball
+	var speed := ball.vel.length()
+	if speed > 0.1 and not ball.is_done():
+		_roll_axis = Vector3.UP.cross(ball.vel).normalized() if absf(ball.vel.normalized().y) < 0.99 else _roll_axis
+		_ball.rotate(_roll_axis, minf(speed / Defs.BALL_R, 25.0) * delta)
+	var colour := GOLD if absf(miss) <= Defs.PERFECT and club != Defs.PUTTER else WHITE
+	fx.trail(at, rig.camera, colour, phase == WATCH and not ball.grounded)
+	# From a long way off, a ball is a speck: let it grow a little so the eye can keep it.
+	var away := rig.camera.global_position.distance_to(at)
+	_ball.scale = Vector3.ONE * clampf(away / 32.0, 1.0, 3.0)
+
+
+func _pose_club(delta: float) -> void:
+	if not _club.visible or phase == OVER:
+		return
+	var dir := aim_dir()
+	var full := deg_to_rad(38.0 if club == Defs.PUTTER else 125.0)
+	var angle := 0.0
+	match phase:
+		POWER, ACCURACY: angle = -full * meter
+		DOWNSWING: angle = lerpf(-full * power, 0.1, _meter_time * _meter_time)
+		WATCH:
+			angle = lerpf(_swung, full * power * 0.8, minf(1.0, delta * 9.0))
+			if angle > full * power * 0.72:
+				_club.visible = false
+	if phase != WATCH:
+		# Held to one side and leaning in, as a golfer would.
+		_club.position = round_.ball.pos + Vector3(0, CLUB_LONG * cos(0.5) - Defs.BALL_R, 0) - dir.cross(Vector3.UP) * CLUB_LONG * sin(0.5)
+	_club.basis = Basis(Vector3.UP, -atan2(dir.z, dir.x)) * Basis(Vector3.RIGHT, -0.5) * Basis(Vector3.BACK, angle)
+	_swung = angle

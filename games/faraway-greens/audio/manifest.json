@@ -1,0 +1,141 @@
+{
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound without remaking it; min_gap_ms stops one stacking up. alpine, tropic and lunar are each place's ambience (Audio.ambience(id)). music: the owner's Suno tracks go here (title, cloudpine, coral, silver), see docs/music-brief.md.",
+  "sounds": {
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "tick": {
+      "file": "sfx/tick.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "hit": {
+      "file": "sfx/hit.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "putt": {
+      "file": "sfx/putt.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "perfect": {
+      "file": "sfx/perfect.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "land": {
+      "file": "sfx/land.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "stone": {
+      "file": "sfx/stone.wav",
+      "volume_db": 0,
+      "min_gap_ms": 60
+    },
+    "sand": {
+      "file": "sfx/sand.wav",
+      "volume_db": 0,
+      "min_gap_ms": 90
+    },
+    "knock": {
+      "file": "sfx/knock.wav",
+      "volume_db": 0,
+      "min_gap_ms": 70
+    },
+    "leaves": {
+      "file": "sfx/leaves.wav",
+      "volume_db": 0,
+      "min_gap_ms": 250
+    },
+    "splash": {
+      "file": "sfx/splash.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "oops": {
+      "file": "sfx/oops.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "rewind": {
+      "file": "sfx/rewind.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "drum": {
+      "file": "sfx/drum.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "load": {
+      "file": "sfx/load.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "cannon": {
+      "file": "sfx/cannon.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "boost": {
+      "file": "sfx/boost.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "ring": {
+      "file": "sfx/ring.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "cup": {
+      "file": "sfx/cup.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "cup_done": {
+      "file": "sfx/cup_done.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "par": {
+      "file": "sfx/par.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "birdie": {
+      "file": "sfx/birdie.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "ace": {
+      "file": "sfx/ace.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "fanfare": {
+      "file": "sfx/fanfare.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "alpine": {
+      "file": "sfx/alpine.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "tropic": {
+      "file": "sfx/tropic.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    },
+    "lunar": {
+      "file": "sfx/lunar.wav",
+      "volume_db": 0,
+      "min_gap_ms": 30
+    }
+  },
+  "music": {}
+}

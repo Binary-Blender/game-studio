@@ -1,0 +1,143 @@
+extends RefCounted
+## The big toys (a hole's "features"): what each is made of as far as a ball can tell.
+## A toy is a Dictionary with its kind, place and settings, plus
+##   boxes: [{at: Transform3D, half: Vector3, ground: int}]  solid blocks
+##   moving: like boxes, but worked out again each tick by pose()
+## Zones (the drum, the cannon's mouth, the boost strip, the well) act on the ball in
+## ball.gd. The models in assets/models are built to these same sizes.
+
+const Defs := preload("res://sim/defs.gd")
+
+const MILL_SPIN := 0.62          # radians a second
+const MILL_ARM := 9.6
+const MILL_HUB := 9.9            # above the ground: low enough that a sail stops a rolling ball
+const MILL_FRONT := 6.4          # how far the sails stand in front of the tower's middle
+const MILL_GATE := 2.7           # half the tunnel's width
+const DRUM_R := 6.2
+const DRUM_TOP := 2.2            # above the water
+const DRUM_KICK := 15.0
+const CANNON_R := 2.7
+const CANNON_WAIT := 1.4
+const CANNON_LOFT := 44.0
+const BOOST_HALF := Vector2(4.5, 2.6)
+const RAMP_LENGTH := 13.0
+const RAMP_RISE := 3.6
+
+
+static func build(course: RefCounted, features: Array) -> Array:
+	var out := []
+	for f: Dictionary in features:
+		var x := float(f.at[0])
+		var z := float(f.at[1])
+		var toy := f.duplicate(true)
+		var y := float(f.get("y", course.height(x, z)))
+		if f.kind == "drum":
+			y = course.water
+		toy.pos = Vector3(x, y, z)
+		toy.dir = Defs.heading(float(f.get("yaw", 0.0)))
+		# Model space: +x forward, +y up, +z to the right.
+		toy.frame = Transform3D(Basis(toy.dir, Vector3.UP, toy.dir.cross(Vector3.UP)), toy.pos)
+		toy.boxes = []
+		toy.moving = []
+		match f.kind:
+			"windmill": _windmill(toy)
+			"bridge": _bridge(toy)
+			"cannon": _cannon(toy, course)
+			"ramp": _ramp(toy)
+			"lighthouse": _box(toy, Vector3(0, 9, 0), Vector3(2.6, 9, 2.6))
+			"rover": toy.moving = [{"at": Transform3D(), "half": Vector3(3.4, 1.9, 2.2), "ground": Defs.STONE}]
+		pose(toy, 0.0)
+		out.append(toy)
+	return out
+
+
+static func _box(toy: Dictionary, at: Vector3, half: Vector3, turn := Basis(), ground := Defs.STONE) -> void:
+	toy.boxes.append({"at": toy.frame * Transform3D(turn, at), "half": half, "ground": ground})
+
+
+## A tower astride the fairway: two legs, the rooms above, and four sails sweeping
+## across the front of the tunnel.
+static func _windmill(toy: Dictionary) -> void:
+	var leg := (5.6 - MILL_GATE) / 2.0
+	for side: float in [-1.0, 1.0]:
+		_box(toy, Vector3(0, 2.6, side * (MILL_GATE + leg)), Vector3(4.6, 2.6, leg))
+	_box(toy, Vector3(0, 10.0, 0), Vector3(4.2, 4.8, 4.6))
+	for i in 4:
+		toy.moving.append({"at": Transform3D(), "half": Vector3(0.25, MILL_ARM / 2.0 - 0.6, 1.15), "ground": Defs.STONE})
+
+
+static func _bridge(toy: Dictionary) -> void:
+	var reach := float(toy.length) / 2.0
+	_box(toy, Vector3(0, -0.35, 0), Vector3(reach, 0.4, 4.2), Basis(), Defs.STONE)
+	for side: float in [-1.0, 1.0]:
+		_box(toy, Vector3(0, 0.6, side * 4.3), Vector3(reach, 0.6, 0.22))
+
+
+## The cannon swallows the ball, turns to its target and fires it there.
+static func _cannon(toy: Dictionary, course: RefCounted) -> void:
+	var to: Vector3 = course.on_ground(float(toy.to[0]), float(toy.to[1]))
+	var from: Vector3 = toy.pos + Vector3(0, 4.0, 0)
+	var flat := Vector3(to.x - from.x, 0, to.z - from.z)
+	var loft := deg_to_rad(CANNON_LOFT)
+	var d := flat.length()
+	var speed := sqrt(course.gravity * d * d / (2.0 * cos(loft) ** 2 * (d * tan(loft) - (to.y - from.y))))
+	toy.aim = flat.normalized()
+	toy.muzzle = from + (toy.aim * cos(loft) + Vector3.UP * sin(loft)) * 3.0
+	toy.launch = (toy.aim * cos(loft) + Vector3.UP * sin(loft)) * speed
+
+
+static func _ramp(toy: Dictionary) -> void:
+	var tilt := atan2(RAMP_RISE, RAMP_LENGTH)
+	var long := sqrt(RAMP_LENGTH ** 2 + RAMP_RISE ** 2) / 2.0
+	_box(toy, Vector3(0, RAMP_RISE / 2.0 - 0.4, 0), Vector3(long, 0.4, 4.4), Basis(Vector3(0, 0, 1), tilt), Defs.STONE)
+
+
+## The top of a bridge or ramp at x, z, for something at height `from_y` (you can't land on
+## a deck you're under). -INF where there isn't one.
+static func deck(toys: Array, x: float, z: float, from_y: float) -> float:
+	for toy: Dictionary in toys:
+		if toy.kind != "bridge" and toy.kind != "ramp":
+			continue
+		var box: Dictionary = toy.boxes[0]
+		var at: Transform3D = box.at
+		var half: Vector3 = box.half
+		var top := at * Vector3(0, half.y, 0)
+		var up := at.basis.y
+		var y := top.y - ((x - top.x) * up.x + (z - top.z) * up.z) / up.y
+		var local := at.affine_inverse() * Vector3(x, y, z)
+		if absf(local.x) <= half.x and absf(local.z) <= half.z and from_y > y - 0.6:
+			return y
+	return -INF
+
+
+## The gravity well's tug on a ball at `at`. It bends a flight; it never holds a ball up.
+static func well_pull(toy: Dictionary, at: Vector3, gravity: float) -> Vector3:
+	var to: Vector3 = toy.pos - at
+	var d := to.length()
+	if d >= float(toy.radius):
+		return Vector3.ZERO
+	var pull := to / maxf(d, 1.0) * float(toy.pull) * (1.0 - d / float(toy.radius)) * 2.0
+	pull.y = minf(pull.y, gravity * 0.45)
+	return pull
+
+
+## Puts the moving parts where they are at time t.
+static func pose(toy: Dictionary, t: float) -> void:
+	match toy.kind:
+		"windmill":
+			for i in 4:
+				var turn := Basis(Vector3(1, 0, 0), mill_angle(t) + i * PI / 2.0)
+				var hub := Vector3(-MILL_FRONT, MILL_HUB, 0)
+				toy.moving[i].at = toy.frame * Transform3D(turn, hub + turn * Vector3(0, MILL_ARM / 2.0 + 0.6, 0))
+		"rover":
+			toy.moving[0].at = rover_at(toy, t)
+
+
+static func mill_angle(t: float) -> float:
+	return t * MILL_SPIN
+
+
+## The rover drives across the fairway and back, slowing as it turns round.
+static func rover_at(toy: Dictionary, t: float) -> Transform3D:
+	var swing := sin(t * TAU / float(toy.period))
+	return toy.frame * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 1.9, swing * float(toy.span)))

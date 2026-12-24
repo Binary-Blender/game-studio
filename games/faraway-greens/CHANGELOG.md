@@ -1,0 +1,20 @@
+# Faraway Greens: changelog
+
+What players get in each release, newest first. `npm run release` refuses a version
+that has no entry here ([stack/10](../../stack/10-release.md)).
+
+## 0.1.0
+
+The first playable version, for the owner to try the swing and see the places.
+- Three courses of three holes, all open from the start: Cloudpine Pass in the mountains,
+  Coral Chain across the islands, and Silver Sea on the Moon.
+- Point at a spot, click for power, click for accuracy. The game picks the club; you judge
+  the wind and the roll. Everything works with the mouse alone.
+- A windmill to time, a bridge over a gorge, a cannon that fires you to the green, drums
+  that bounce you between islands, a rover in the way, a ramp and a gravity well.
+- Gold rings that earn mulligans, a ten-stroke limit, best cards, and medals.
+- Settings: three volumes, picture quality, text size, calm effects, fullscreen.
+- No music yet; each place has its own ambience.
+- Measured on the owner's Iris Xe laptop at 1920 x 1080, Balanced: 60 fps on holes 1 and 3
+  of every course (95% of frames under 17.8 ms with vsync), about 370,000 triangles at
+  most, 170 MB of video memory.
