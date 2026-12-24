@@ -13,7 +13,7 @@ uniform float half_size = 320.0;
 uniform float samples = 641.0;
 uniform float sdf_range = 12.0;
 uniform bool far_land = false;
-uniform int theme = 0;                // 0 alpine, 1 tropic, 2 lunar
+uniform int theme = 0;                // 0 alpine, 1 tropic
 uniform float water_level = -1000.0;
 
 uniform vec3 grass_low : source_color;
@@ -70,38 +70,29 @@ void fragment() {
 	float rough = 0.92;
 	float detail = 1.0;
 
-	if (theme == 2) {
-		col = mix(rock_a, rock_b, clamp(wide.r * 0.9 + mid.r * 0.5 - 0.2, 0.0, 1.0));
-		col = mix(col, top_a, smoothstep(0.62, 0.8, wide.g) * 0.55);
-		// A dusting of pits at walking distance.
-		float pits = smoothstep(0.63, 0.72, texture(noise_map, world.xz * 0.075 + 0.6).g);
-		col *= 1.0 - 0.22 * pits * smoothstep(160.0, 20.0, dist);
-		detail = 1.4;
+	col = mix(grass_low, grass_high, clamp(mid.r * 0.8 + wide.r * 0.9 - 0.35, 0.0, 1.0));
+	col *= 0.86 + 0.28 * fine.r;
+	if (theme == 0) {
+		// Meadows brown and thin out with height; trees read as dark speckle far off.
+		col = mix(col, rock_b * 0.75, smoothstep(snow_line * 0.45, snow_line, world.y + mid.r * 30.0) * 0.6);
+		float woods = smoothstep(0.42, 0.62, wide.g + mid.g * 0.25) * smoothstep(snow_line * 1.1, snow_line * 0.55, world.y);
+		if (far_land) {
+			col = mix(col, vec3(0.035, 0.085, 0.045), woods * 0.85 * smoothstep(0.55, 0.8, n.y));
+		}
+	}
+	vec3 stone = mix(rock_a, rock_b, clamp(strata * 1.3 - 0.15, 0.0, 1.0)) * (0.8 + 0.4 * fine.g);
+	float bare = 1.0 - smoothstep(0.66, 0.8, up);
+	col = mix(col, stone, bare);
+	if (theme == 0) {
+		float snow = smoothstep(snow_line - 14.0, snow_line + 22.0, world.y + (mid.r - 0.5) * 60.0) * smoothstep(0.5, 0.72, up);
+		col = mix(col, top_a, snow);
+		rough = mix(rough, 0.6, snow);
 	} else {
-		col = mix(grass_low, grass_high, clamp(mid.r * 0.8 + wide.r * 0.9 - 0.35, 0.0, 1.0));
-		col *= 0.86 + 0.28 * fine.r;
-		if (theme == 0) {
-			// Meadows brown and thin out with height; trees read as dark speckle far off.
-			col = mix(col, rock_b * 0.75, smoothstep(snow_line * 0.45, snow_line, world.y + mid.r * 30.0) * 0.6);
-			float woods = smoothstep(0.42, 0.62, wide.g + mid.g * 0.25) * smoothstep(snow_line * 1.1, snow_line * 0.55, world.y);
-			if (far_land) {
-				col = mix(col, vec3(0.035, 0.085, 0.045), woods * 0.85 * smoothstep(0.55, 0.8, n.y));
-			}
-		}
-		vec3 stone = mix(rock_a, rock_b, clamp(strata * 1.3 - 0.15, 0.0, 1.0)) * (0.8 + 0.4 * fine.g);
-		float bare = 1.0 - smoothstep(0.66, 0.8, up);
-		col = mix(col, stone, bare);
-		if (theme == 0) {
-			float snow = smoothstep(snow_line - 14.0, snow_line + 22.0, world.y + (mid.r - 0.5) * 60.0) * smoothstep(0.5, 0.72, up);
-			col = mix(col, top_a, snow);
-			rough = mix(rough, 0.6, snow);
-		} else {
-			float beach = 1.0 - smoothstep(1.3, 2.3, world.y - water_level + (mid.r - 0.5) * 1.4);
-			vec3 shore = sand_a * (0.9 + 0.2 * fine.r);
-			shore *= mix(0.62, 1.0, smoothstep(-0.1, 0.7, world.y - water_level + (mid.g - 0.5) * 0.5));
-			col = mix(col, shore, beach);
-			detail = mix(1.0, 0.4, beach);
-		}
+		float beach = 1.0 - smoothstep(1.3, 2.3, world.y - water_level + (mid.r - 0.5) * 1.4);
+		vec3 shore = sand_a * (0.9 + 0.2 * fine.r);
+		shore *= mix(0.62, 1.0, smoothstep(-0.1, 0.7, world.y - water_level + (mid.g - 0.5) * 0.5));
+		col = mix(col, shore, beach);
+		detail = mix(1.0, 0.4, beach);
 	}
 
 	vec3 glow = vec3(0.0);
@@ -136,12 +127,6 @@ void fragment() {
 		float line = (1.0 - smoothstep(0.10, 0.26 + gw, abs(gd))) * min(1.0, 0.35 / max(gw, 0.001));
 		col = mix(col, trim, line * 0.85);
 		glow = trim * line * trim_glow;
-		if (theme == 2) {
-			float fd = (e.r - 0.49804) * 2.0 * sdf_range + 0.2;
-			float fw = fwidth(fd);
-			float rim = (1.0 - smoothstep(0.08, 0.22 + fw, abs(fd))) * min(1.0, 0.3 / max(fw, 0.001));
-			glow += vec3(0.1, 0.65, 0.8) * rim * trim_glow * 0.6 * (1.0 - green);
-		}
 	}
 
 	// Grain in the surface, only where it can be seen.

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cagr64w5b5xyg"
-path="res://.godot/imported/lunar.wav-26c91894f203bfc249b32b82966d48e8.sample"
+uid="uid://w5ltshdd3xcb"
+path="res://.godot/imported/desert.wav-828a2f6dd6006eb322af1f261e76845b.sample"
 
 [deps]
 
-source_file="res://audio/sfx/lunar.wav"
-dest_files=["res://.godot/imported/lunar.wav-26c91894f203bfc249b32b82966d48e8.sample"]
+source_file="res://audio/sfx/desert.wav"
+dest_files=["res://.godot/imported/desert.wav-828a2f6dd6006eb322af1f261e76845b.sample"]
 
 [params]
 

@@ -21,12 +21,16 @@ func _run() -> void:
 	for i in 40:
 		await process_frame
 	var folder: String = OS.get_cmdline_user_args()[0]
+	root.mode = Window.MODE_WINDOWED
+	root.size = Vector2i(600, 900) if folder == "cover" else Vector2i(960, 540)
+	for i in 10:
+		await process_frame
 	if folder == "cover":
 		await _cover(main)
 		quit()
 		return
 	DirAccess.make_dir_recursive_absolute(folder)
-	for id: String in ["cloudpine", "coral", "silver"]:
+	for id: String in ["cloudpine", "coral", "ember"]:
 		await main.start_course(id)
 		for hole in 3:
 			main.play.start_hole(hole, false)
@@ -53,27 +57,27 @@ func _run() -> void:
 
 func _cover(main: Node) -> void:
 	const Look := preload("res://game/look.gd")
-	await main.start_course("silver")
-	main.play.start_hole(1, false)
+	await main.start_course("ember")
+	main.play.start_hole(0, false)
 	main.hud.visible = false
 	main.play.marks.visible = false
 	main.set_process(false)
 	main.play.set_process(false)
 	main.play.rig.set_process(false)
 	var course: RefCounted = main.course
-	var route: Array = course.route(1)
 	var cup: Vector3 = main.play.round_.ball.cup
-	var back := Vector3(route[-2].x - cup.x, 0, route[-2].z - cup.z).normalized().rotated(Vector3.UP, PI / 2.0 + 0.4)
+	var arch: Vector3 = main.play.round_.ball.toys[0].pos
+	var back := Vector3(cup.x - arch.x, 0, cup.z - arch.z).normalized()     # from behind the green
 	var side := back.cross(Vector3.UP)
-	var ball: Vector3 = cup + back * 8.6 - side * 3.1
+	var ball: Vector3 = cup + back * 7.0 - side * 1.7
 	main.play._ball.position = course.on_ground(ball.x, ball.z) + Vector3(0, 0.42, 0)
 	main.play._ball.visible = true
 	main.play._club.visible = false
-	var from: Vector3 = cup + back * 17.0
-	from.y = course.height(from.x, from.z) + 2.6
+	var from: Vector3 = cup + back * 12.5 - side * 0.4
+	from.y = course.height(from.x, from.z) + 1.9
 	var cam: Camera3D = main.play.rig.camera
 	cam.fov = 62.0
-	cam.global_transform = Transform3D(Basis(), from).looking_at(cup + Vector3(0, 6.6, 0) - side * 5.0)
+	cam.global_transform = Transform3D(Basis(), from).looking_at(from - back * 10.0 + Vector3(0, 2.3, 0))
 	# The UI stretches from a 1600-wide design, so lay the lettering out in that space.
 	var view: Vector2 = root.get_visible_rect().size
 	var k := view.x / 600.0

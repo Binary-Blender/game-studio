@@ -25,6 +25,9 @@ TREES = {
     "fir_a": ["fir_sapling_medium", "fir_sapling_medium_a_LOD0", "fir_sapling_medium_a_LOD2", 5200, 0.98],
     "fir_b": ["fir_sapling_medium", "fir_sapling_medium_b_LOD0", "fir_sapling_medium_b_LOD2", 3800, 0.84],
     "leafy": ["tree_small_02", "tree_small_02_LOD0", None, 0, 1.45],
+    "quiver_a": ["quiver_tree_01", "quiver_tree_01_LOD0", "quiver_tree_01_LOD3", 6500, 2.6],
+    "quiver_b": ["quiver_tree_02", "quiver_tree_02_LOD0", "quiver_tree_02_LOD3", 4500, 2.9],
+    "shrub": ["searsia_lucida", "searsia_lucida_a_LOD0", None, 0, 1.0],
 }
 
 
@@ -122,6 +125,8 @@ def pictures(name, obj):
 
 
 def light_mesh(name, obj, keep, scale):
+    if obj.name not in bpy.context.view_layer.objects:     # some come in a switched-off collection
+        bpy.context.scene.collection.objects.link(obj)
     bpy.ops.object.select_all(action="DESELECT")
     obj.hide_viewport = False
     obj.hide_set(False)
@@ -145,12 +150,13 @@ def light_mesh(name, obj, keep, scale):
     top = max(v.co.z for v in obj.data.vertices)
     wide = max(math.hypot(v.co.x, v.co.y) for v in obj.data.vertices)
     for poly in obj.data.polygons:
-        bark = "twig" not in obj.data.materials[poly.material_index].name
+        bark = not any(k in obj.data.materials[poly.material_index].name for k in ("twig", "leaf"))
         for li in poly.loop_indices:
             v = obj.data.vertices[obj.data.loops[li].vertex_index].co
             t = v.z / top
             out = math.hypot(v.x, v.y) / max(0.25, wide * (1.05 - t))
-            shade = min(1.0, 0.3 + 0.75 * min(1.0, out) ** 1.2) * (0.75 + 0.25 * t)
+            low = 0.3 if name.startswith("fir") else 0.8        # needles shade a trunk; a bare one is lit
+            shade = min(1.0, low + 0.75 * min(1.0, out) ** 1.2) * (0.75 + 0.25 * t)
             col.data[li].color = (shade, 1.0 if bark else 0.0, 0.0, min(0.98, out * 0.5 + t * 0.4))
     obj.data.color_attributes.active_color = col
     print("LIGHT", name, len(obj.data.polygons), "triangles from", have, "height", round(top, 2), "reach", round(wide, 2))
@@ -195,7 +201,7 @@ for name, (file, full, light, keep, scale) in TREES.items():
     for o in (full, light):
         if o:
             texture_map(bpy.data.objects[o])
-    if light:
+    if light and name.startswith("fir"):
         for o in (full, light):
             fuller(bpy.data.objects[o], 1.9, 0.9)
     if "--mesh" not in sys.argv:

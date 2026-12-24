@@ -11,8 +11,8 @@ owner has played 0.1.
 
 ## Pitch
 Mini golf blown up to the size of a landscape. Drive off a mountain ledge, roll through a
-windmill the size of a house, get fired between islands by an old cannon, and hang in the
-air for ten seconds on the Moon.
+windmill the size of a house, get fired between islands by an old cannon, and
+play through a stone arch in a red-rock canyon.
 
 ## Pillars
 1. **Three clicks, one more try.** Point at a spot, then click for power and click for
@@ -54,7 +54,7 @@ slower. A putt only climbs.
   point at; picking one yourself sticks until the next shot.
 - **The arc is honest about height, but not about wind.** The marker shows where the ball
   first lands in still air. Wind and the roll after landing are yours to judge.
-- **The lie matters**: rough and moondust take 15% off, stone and planks 10%, sand 35% (the wedge
+- **The lie matters**: rough takes 15% off, stone and planks 10%, sand 35% (the wedge
   loses less).
 - **Water, or a ball lost far from the hole**: one penalty stroke, play again from where you were.
 - **Gold rings** hang on the brave line of each hole. Fly through one for a **mulligan**: take
@@ -71,7 +71,10 @@ Medals per course: bronze for finishing, silver for par, gold for three under.
 |---|---|---|
 | Cloudpine Pass (mountains, morning) | First Light (3), The Miller's Gate (4), Gorge Hop (5) | The ledge drive, the windmill, the plank bridge |
 | Coral Chain (islands, noon) | Sandbar Stroll (3), Old Thunder (4), Drumline (5) | The sandbar, the cannon, the three floating drums |
-| Silver Sea (the Moon) | Small Step (3), Rover Crossing (4), The Long Fall (5) | The crater, the rover and the ramp, the gravity well |
+| Ember Canyon (red-rock desert) | The Window (3), Runaway Cart (4), Devil's Dance (5) | The stone arch, the mine cart and the ramp, the dust devil |
+
+Ember Canyon replaced Silver Sea, the Moon course of 0.1, on 2026-12-24: the owner wanted
+another beautiful natural place instead.
 
 About 20 sound effects, one ambience per course. Music: the owner's Suno tracks, when they
 make them ([music-brief.md](music-brief.md)).

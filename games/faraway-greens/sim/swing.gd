@@ -76,11 +76,11 @@ static func arc(course: Course, toys: Array, from: Vector3, v: Vector3, gap := 1
 	var p := from
 	var dt := 1.0 / 60.0
 	var since := 0.0
-	var wells := toys.filter(func(t: Dictionary) -> bool: return t.kind == "well")
+	var wells := toys.filter(func(t: Dictionary) -> bool: return t.kind == "devil")
 	for i in 60 * 30:
 		v.y -= course.gravity * dt
 		for w: Dictionary in wells:
-			v += Toys.well_pull(w, p, course.gravity) * dt
+			v += Toys.devil_pull(w, p, course.gravity) * dt
 		p += v * dt
 		since += dt
 		var ground := maxf(maxf(course.height(p.x, p.z), course.water), Toys.deck(toys, p.x, p.z, p.y))

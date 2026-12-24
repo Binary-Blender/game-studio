@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ox8tviat2q44"
-path="res://.godot/imported/moonrock_b.glb-5c86059e87b33cbbc98b3e02898be5e5.scn"
+uid="uid://exgimwem50fr"
+path="res://.godot/imported/track.glb-d6c0f4145e158ef49bc26df5e4ee7b2b.scn"
 
 [deps]
 
-source_file="res://assets/models/moonrock_b.glb"
-dest_files=["res://.godot/imported/moonrock_b.glb-5c86059e87b33cbbc98b3e02898be5e5.scn"]
+source_file="res://assets/models/track.glb"
+dest_files=["res://.godot/imported/track.glb-d6c0f4145e158ef49bc26df5e4ee7b2b.scn"]
 
 [params]
 

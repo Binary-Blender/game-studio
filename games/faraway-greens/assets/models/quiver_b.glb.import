@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://vrttyy41b38l"
-path="res://.godot/imported/dome.glb-1d99672c6d7a5300fdf6ddc6ff20b15c.scn"
+uid="uid://8fsqmu10b60"
+path="res://.godot/imported/quiver_b.glb-725e03155e34c98c15c249a076a0ad8d.scn"
 
 [deps]
 
-source_file="res://assets/models/dome.glb"
-dest_files=["res://.godot/imported/dome.glb-1d99672c6d7a5300fdf6ddc6ff20b15c.scn"]
+source_file="res://assets/models/quiver_b.glb"
+dest_files=["res://.godot/imported/quiver_b.glb-725e03155e34c98c15c249a076a0ad8d.scn"]
 
 [params]
 

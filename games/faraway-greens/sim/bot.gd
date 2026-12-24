@@ -104,7 +104,7 @@ func _spots(round_: Round, lie: int) -> Array:
 		out.append(route[i])
 		out.append(route[i].lerp(route[i - 1], 0.5))
 	for toy: Dictionary in ball.toys:
-		if toy.kind != "well" and toy.kind != "lighthouse":
+		if toy.kind != "devil" and toy.kind != "lighthouse":
 			out.append(toy.pos)
 	return out
 

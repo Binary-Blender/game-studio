@@ -29,6 +29,9 @@ uniform vec3 rock_a : source_color;
 uniform vec3 rock_b : source_color;
 uniform vec3 sand_a : source_color;
 uniform vec3 trim : source_color;
+uniform float earth_layer = 5.0;      // LITTER, or SAND in a desert
+uniform sampler2D beds : source_color, filter_linear, repeat_enable;
+uniform float banded = 0.0;           // 1: cliffs show their layers
 uniform float shade_floor = 0.3;
 
 varying vec3 world;
@@ -103,7 +106,7 @@ void fragment() {
 			lumps = s.z;
 		}
 		if (tone.g > 0.02) {
-			layer(LITTER, world.xz, dx.xz, dy.xz, vec2(0.2, 0.06), far, c, s);
+			layer(earth_layer, world.xz, dx.xz, dy.xz, vec2(0.2, 0.06), far, c, s);
 			// Grass keeps to the high spots: the edge is ragged, not a fade.
 			float bare = smoothstep(0.3, 0.7, tone.g + (0.5 - lumps) * 0.7 * (1.0 - far));
 			col = mix(col, earth * c * mix(0.7, 1.1, s.z), bare);
@@ -128,6 +131,9 @@ void fragment() {
 			}
 			vec3 stone = mix(rock_a, rock_b, clamp(mid.g * 1.2 - 0.1, 0.0, 1.0)) * rc;
 			stone = mix(stone, stone * vec3(0.9, 1.0, 0.72), smoothstep(0.45, 0.7, mid.b) * 0.6);
+			if (banded > 0.5) {
+				stone = bed_colour(beds, world.y, mid.r) * rc * (0.8 + 0.4 * mid.g);
+			}
 			float edge = smoothstep(0.25, 0.75, tone.b + (dot(rc, vec3(0.333)) - 1.0) * 0.35);
 			col = mix(col, stone, edge);
 			bump = mix(bump, rs * 2.2, edge);

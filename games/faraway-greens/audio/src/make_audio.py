@@ -315,16 +315,19 @@ def tropic():
     return seamless(surf + 0.25 * lowpass(noise(length, 25), 400))
 
 
-def lunar():
-    # Nothing carries sound up here, so: a slow, far-off chord.
+def desert():
+    # Dry wind over rock, a thread of crickets, and a hawk a long way up.
     length = 25.0
     tt = t(length)
-    out = np.zeros(len(tt))
-    for f, rate, shift in ((55, 24, 0), (82.5, 12, 1), (110.2, 8, 2), (164.8, 24, 3), (220.3, 6, 4), (329.8, 12, 5)):
-        # Whole cycles in the loop's 24 s, so nothing jumps.
-        f = round(f * 24) / 24
-        out += np.sin(2 * np.pi * f * tt) * (0.55 + 0.45 * np.sin(2 * np.pi * tt / rate + shift)) * (55 / f) ** 0.7
-    return seamless(out + 0.05 * lowpass(noise(length, 26), 300))
+    gust = 0.55 + 0.45 * np.sin(2 * np.pi * tt / 12 + 0.6) * np.sin(2 * np.pi * tt / 8)
+    out = band(noise(length, 26), 160, 420 + 700 * gust) * gust * 0.8
+    chirr = np.sin(2 * np.pi * 4100 * tt) * np.clip(np.sin(2 * np.pi * 17 * tt), 0, 1) ** 2
+    out += 0.018 * chirr * np.clip(np.sin(2 * np.pi * tt / 6 + 1), 0, 1)
+    for when, f in ((5.2, 2500), (16.4, 2300)):
+        n = int(1.1 * RATE)
+        cry = tone(np.concatenate([np.linspace(f * 0.85, f, n // 8), np.linspace(f, f * 0.68, n - n // 8)]) + 35 * np.sin(np.linspace(0, 150, n)), 1.1) * swell(1.1, 0.08, 0.4, 0.6)
+        out += 0.05 * at(when, cry, length)
+    return seamless(out)
 
 
 SOUNDS = {
@@ -333,7 +336,7 @@ SOUNDS = {
     "splash": (splash, -6), "oops": (oops, -10), "rewind": (rewind, -13), "drum": (drum, -5), "load": (load, -9),
     "cannon": (cannon, -2), "boost": (boost, -10), "ring": (ring, -9), "cup": (cup, -6), "cup_done": (cup_done, -10),
     "par": (par, -9), "birdie": (birdie, -8), "ace": (ace, -6), "fanfare": (fanfare, -6),
-    "alpine": (alpine, -18), "tropic": (tropic, -16), "lunar": (lunar, -19),
+    "alpine": (alpine, -18), "tropic": (tropic, -16), "desert": (desert, -18),
 }
 
 

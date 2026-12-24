@@ -26,7 +26,7 @@ var pos := Vector3.ZERO
 var vel := Vector3.ZERO
 var state := RESTING
 var grounded := true
-## Hole time: the sails and the rover follow it, so it runs while the player aims too.
+## Hole time: the sails and the cart follow it, so it runs while the player aims too.
 var clock := 0.0
 var flight := 0.0               # seconds since the shot
 var events: Array = []
@@ -173,7 +173,7 @@ func _box_speed(toy: Dictionary, i: int) -> Vector3:
 	if toy.kind == "windmill":
 		var hub: Vector3 = toy.frame * Vector3(-Toys.MILL_FRONT, Toys.MILL_HUB, 0)
 		return (toy.dir as Vector3).cross(pos - hub) * Toys.MILL_SPIN
-	return (Toys.rover_at(toy, clock + 0.02).origin - (toy.moving[i].at as Transform3D).origin) / 0.02
+	return (Toys.cart_at(toy, clock + 0.02).origin - (toy.moving[i].at as Transform3D).origin) / 0.02
 
 
 func _box_hit(box: Dictionary, speed: Vector3, sound: String) -> void:
@@ -201,6 +201,8 @@ func _box_hit(box: Dictionary, speed: Vector3, sound: String) -> void:
 	var into := rel.dot(out)
 	if out.y > 0.7:
 		vel = rel
+		if box.get("smooth", false) and into < 0.0 and into > -0.45 * rel.length():
+			vel = (rel - out * into).normalized() * rel.length()     # it rides up a ramp's foot
 		_touch(out, int(box.ground), Defs.TICK)
 		vel += speed
 	elif into < 0.0:
@@ -301,9 +303,9 @@ func _zones(dt: float) -> void:
 						if vel.dot(toy.dir) < want * 0.7:
 							events.append(["boost", pos, want])
 						vel = vel.move_toward((toy.dir as Vector3) * want + Vector3(0, vel.y, 0), 90.0 * dt)
-			"well":
+			"devil":
 				if not grounded:
-					vel += Toys.well_pull(toy, pos, course.gravity) * dt
+					vel += Toys.devil_pull(toy, pos, course.gravity) * dt
 
 
 func _endings(dt: float) -> void:

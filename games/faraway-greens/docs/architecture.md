@@ -24,7 +24,7 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 | `defs.gd` | Every number worth tuning: clubs, kinds of ground, ball and cup sizes. |
 | `course.gd` | A course's holes and land: `height`, `normal`, `ground`, `solids_near`, `route`. |
 | `ball.gd` | One ball, 120 ticks a second. What happens to it goes into `events`. |
-| `toys.gd` | The windmill, bridge, cannon, ramp, lighthouse, rover, drum, boost strip and gravity well: solid boxes and zones. The models are built to the same sizes. |
+| `toys.gd` | The windmill, bridge, cannon, ramp, lighthouse, stone arch, mine cart, drum, boost strip and dust devil: solid boxes and zones. The models are built to the same sizes. |
 | `swing.gd` | Power to speed, and back again: the marker, the arc and the bot's aim. |
 | `round.gd` | Strokes, penalties, mulligans, rings, the card, medals. |
 | `bot.gd` | Plays by trying shots in its head. For tests, benches and balance. |
@@ -51,6 +51,8 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
   in [credits.md](credits.md), each unpacked in its own folder.
 - `assets/textures/tree_*.webp`, `fir_*.webp`, `assets/models/fir_*.glb`: scanned trees, from
   `art_src/make_trees.py` (Blender) and then `art_src/pack_trees.py`.
+- `assets/textures/desert_*.webp`, `quiver_*.webp`, `assets/models/quiver_*.glb`: the desert's
+  scanned plants, by the same two scripts.
 - `assets/scenery/<id>_*.webp`, `data/courses/<id>.scenery`: from `art_src/make_scenery.py <id>`
   (a minute and a half), for a realistic course. Bake it after the course itself.
 - `assets/models/*.glb`: from `assets/blender/build_models.py` (add names to build only those).
@@ -58,11 +60,11 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 
 ## Frame budget
 An Iris Xe at 1920 x 1080 and the Balanced picture: 0.8 render scale (FSR), FXAA, no SSAO,
-glow on the Moon only. What we learnt, in milliseconds a frame: MSAA costs 5, SSAO 2, glow
+no glow. What we learnt, in milliseconds a frame: MSAA costs 5, SSAO 2, glow
 2.5, and a `discard` in the land shader cost 3. The baked shade means the land casts no
 real-time shadows. `tests/probe.gd` measures each part.
 
-## The realistic look (a trial on Cloudpine)
+## The realistic look (Cloudpine Pass and Ember Canyon)
 A theme in `look.gd` with `"real": true` gets all of this. The other themes are untouched, and
 the sim doesn't know: heights, lies and what the ball hits are the same.
 - **Range:** `make_scenery.py` raises the backdrop while streams wear it down (`erode.py`), then

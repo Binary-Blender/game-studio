@@ -2,7 +2,7 @@
 one row for each tree and camera height, eight sides across. Colours are evened out so the
 theme decides the green.
 
-  python3 art_src/pack_trees.py <work folder> <downloads>
+  python3 art_src/pack_trees.py <work folder> <downloads> [tree] [desert]
 """
 import json
 import os
@@ -14,7 +14,7 @@ from PIL import Image
 from make_textures import broad, to_linear, to_srgb
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "textures")
-TREES = ["fir_a", "fir_b", "leafy"]
+SHEETS = {"tree": ["fir_a", "fir_b", "leafy"], "desert": ["quiver_a", "quiver_b", "shrub"]}
 MIDDLE = {"fir_a": (0.05, 0.088, 0.03), "fir_b": (0.058, 0.1, 0.03), "leafy": (0.15, 0.16, 0.05)}   # linear
 
 
@@ -39,9 +39,9 @@ def tint(lin, mean, want):
     return as_bark + (as_leaf - as_bark) * leaf
 
 
-def tree_sheets(work):
+def tree_sheets(work, sheet):
     colour, facing, frames = [], [], {}
-    for name in TREES:
+    for name in SHEETS[sheet]:
         frames[name] = json.load(open(f"{work}/{name}.json"))
         rows = [[np.asarray(Image.open(f"{work}/{name}_colour_{r}_{s}.png"), np.float32) / 255 for s in range(8)] for r in (0, 1)]
         turned = [[np.asarray(Image.open(f"{work}/{name}_facing_{r}_{s}.png"), np.float32) / 255 for s in range(8)] for r in (0, 1)]
@@ -49,12 +49,13 @@ def tree_sheets(work):
         alpha = c[..., 3]
         lin = to_linear(c[..., :3])
         mean = (lin * alpha[..., None]).sum((0, 1)) / alpha.sum()
-        lin = tint(lin, mean, np.array(MIDDLE[name]))
+        if name in MIDDLE:                          # the desert's plants keep their own colours
+            lin = tint(lin, mean, np.array(MIDDLE[name]))
         colour.append(np.concatenate([bleed(to_srgb(lin), alpha), alpha[..., None]], -1))
         facing.append(np.concatenate([bleed(f[..., :3], alpha)], -1))
     save = lambda a, n: Image.fromarray((np.clip(np.concatenate(a), 0, 1) * 255 + 0.5).astype(np.uint8)).save(f"{OUT}/{n}.webp", quality=90, method=6, exact=True)
-    save(colour, "tree_colour")
-    save(facing, "tree_facing")
+    save(colour, sheet + "_colour")
+    save(facing, sheet + "_facing")
     for name, f in frames.items():
         print(name, "height %.2f" % f["height"], "frames", [round(x, 3) for x in f["frames"]])
 
@@ -73,5 +74,11 @@ def twigs(source):
 
 
 if __name__ == "__main__":
-    tree_sheets(sys.argv[1])
-    twigs(sys.argv[2])
+    only = sys.argv[3:] or list(SHEETS)
+    for sheet in only:
+        tree_sheets(sys.argv[1], sheet)
+    if "tree" in only:
+        twigs(sys.argv[2])
+    if "desert" in only:
+        for name, file in (("quiver_a_leaf", "quiver_tree_01/textures/quiver_tree_01_leaf_diff_1k.png"), ("quiver_a_bark", "quiver_tree_01/textures/quiver_tree_01_trunk_diff_1k.png"), ("quiver_b_leaf", "quiver_tree_02/textures/quiver_tree_02_diff_1k.jpg")):
+            Image.open(f"{sys.argv[2]}/{file}").convert("RGB").resize((512, 512)).save(f"{OUT}/{name}.webp", quality=90)

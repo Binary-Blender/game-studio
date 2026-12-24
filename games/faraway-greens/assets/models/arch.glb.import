@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ppfvxth552qv"
-path="res://.godot/imported/dish.glb-c05f1ba2e24674064c8e187dbb12102f.scn"
+uid="uid://c0tr8dcgfth03"
+path="res://.godot/imported/arch.glb-355a2ff2b0519dc6500002a3e29ef10b.scn"
 
 [deps]
 
-source_file="res://assets/models/dish.glb"
-dest_files=["res://.godot/imported/dish.glb-c05f1ba2e24674064c8e187dbb12102f.scn"]
+source_file="res://assets/models/arch.glb"
+dest_files=["res://.godot/imported/arch.glb-355a2ff2b0519dc6500002a3e29ef10b.scn"]
 
 [params]
 

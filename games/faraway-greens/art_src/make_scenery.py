@@ -3,7 +3,7 @@ a mountain range raised and worn down by water, and painted maps of the land. It
 course that make_courses.py bakes and never changes it: heights the ball rolls on, lies and
 trees it can hit are the same.
 
-  python3 art_src/make_scenery.py cloudpine [--preview=<folder>]
+  python3 art_src/make_scenery.py cloudpine|ember [--preview=<folder>]
 
   data/courses/<id>.scenery        backdrop heights (10 m), and where its trees stand
   assets/scenery/<id>_far.webp     the backdrop's colour, 2.5 m a pixel
@@ -11,6 +11,7 @@ trees it can hit are the same.
   assets/scenery/<id>_near.webp    the playing square, half a metre a pixel: lushness, bare
                                    earth, rock, and shade under trees
   assets/scenery/<id>_near_lie.webp  ...its slope with small gullies, hollows, and sun
+  assets/scenery/<id>_beds.webp    a canyon's layers of rock, bottom to top (desert only)
 """
 import gzip
 import json
@@ -75,11 +76,45 @@ def raise_range(course):
         h, area, scree = erode(h, step, mask, rounds, 0.03, talus=1.2, area=area, lift=finer(lift, 20 // step) * 1.5 * (step / 20) ** 0.55, wander=jostle, spill=30)
     # Down to size, and handed over gently to the land the golf is on.
     base = np.median(old[np.maximum(np.abs(grid(half, 20)[0]), np.abs(grid(half, 20)[1])) <= 322])
-    h = base + (h - base) * 0.56
+    h = base + ((h - base) * 0.56 if course.theme == "alpine" else canyons(X, Z, h - base, course.seed))
     away = np.maximum(np.abs(X), np.abs(Z))
     w = smooth(324, 540, away)
     h = finer(course.far.astype(np.float32), 2) * (1 - w) + h * w
     return h.astype(np.float32), area * w + 25 * (1 - w), scree
+
+
+def terrace(h):
+    """Canyon country: hard beds stand up as cliffs, soft ones lie back as slopes, and the
+    top is flat, because the hardest bed of all is what's left."""
+    h = np.where(h > 175, 175 + (h - 175) * 0.12, h)
+    k, f = np.floor(h / 58), (h / 58) % 1
+    return (k + np.clip(f / 0.6, 0, 1) * 0.3 + smooth(0.6, 0.84, f) * 0.62 + np.clip((f - 0.84) / 0.16, 0, 1) * 0.08) * 58
+
+
+def canyons(X, Z, h, seed):
+    """Mesas from the eroded range: its broad shape sets the plateaus, bays and headlands of
+    every size break their edges, and the streams only notch them."""
+    broad = 0.62 * blur(h, 16) + 0.26 * blur(h, 4) + 0.12 * h
+    return terrace(broad * 0.46 + 20 * fbm(X / 210, Z / 210, seed + 61, 5) + 6 * fbm(X / 34, Z / 34, seed + 62, 3))
+
+
+BEDS_REPEAT = 96.0      # metres of cliff in the painted beds; land_real.gdshader reads the same
+
+
+def beds(seed):
+    """The colours of a canyon wall from bottom to top: thick and thin beds, 256 to a repeat."""
+    rng = np.random.default_rng(seed)
+    kinds = np.array([(0.34, 0.1, 0.045), (0.46, 0.17, 0.075), (0.5, 0.235, 0.125), (0.56, 0.36, 0.22), (0.21, 0.065, 0.035), (0.4, 0.13, 0.055)])
+    out = []
+    while len(out) < 256:
+        c = kinds[rng.choice(6, p=(0.24, 0.24, 0.16, 0.1, 0.1, 0.16))] * rng.uniform(0.85, 1.12)
+        out += [c * rng.uniform(0.94, 1.05) for _ in range(int(rng.choice((2, 4, 9, 18, 30))))]
+    out = np.array(out[:256])
+    return (np.roll(out, 1, 0) + 2 * out + np.roll(out, -1, 0)) / 4
+
+
+def bed_colour(table, y):
+    return table[(np.floor(y / BEDS_REPEAT * 256).astype(int)) % 256].astype(np.float32)
 
 
 def shine(course, h, step, half, reach, blend=None):
@@ -132,6 +167,8 @@ def paint_far(course, h5, area, scree):
     mixin = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
     meadow = mixin(lin(0.085, 0.13, 0.03), lin(0.17, 0.19, 0.06), 0.5 + v2 + 0.5 * v3)
     tundra = mixin(lin(0.15, 0.125, 0.06), lin(0.1, 0.105, 0.05), 0.5 + v2 * 1.4)
+    if course.theme == "desert":
+        return paint_canyon(course, h, water, n, hollow, lit, slope, crag, (v1, v2, v3))
     col = mixin(meadow, tundra, smooth(110, 230, y + 50 * v1 + 20 * v2))
     # Woods stop at a ragged line, and avalanche chutes run down through them.
     wood = smooth(-0.12, 0.1, v1 + 0.6 * v2 + 0.25 * v3 + 0.12) * smooth(190, 110, y + 45 * v2 + 25 * v3) * smooth(44, 34, slope) * smooth(5.2, 3.6, water)
@@ -154,6 +191,26 @@ def paint_far(course, h5, area, scree):
     hollow = np.clip(1 - hollow * 0.7, 0.3, 1)
     lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, hollow, lit], -1)
     return to_srgb(np.clip(col, 0, 1)), lie, wood * (1 - snow) * (1 - bare), h
+
+
+def paint_canyon(course, h, water, n, hollow, lit, slope, crag, v):
+    v1, v2, v3 = v
+    lin = lambda *c: np.array(c, np.float32)
+    mixin = lambda a, b, t: a + (b - a) * np.clip(t, 0, 1)[..., None]
+    wall = bed_colour(course.beds, h + 2.5 * v2 + 0.8 * v3)
+    wall = wall * (0.86 + 0.5 * v2 + 0.1 * crag)[..., None]
+    streak = smooth(0.1, 0.6, fbm(grid(mc.FAR_HALF, 2.5)[0] / 9, grid(mc.FAR_HALF, 2.5)[1] / 9, course.seed + 51, 3))    # dark varnish
+    wall = wall * (1 - 0.35 * streak - 0.4 * np.clip(hollow * 1.2, 0, 1))[..., None]
+    sand = mixin(lin(0.36, 0.15, 0.075), lin(0.46, 0.25, 0.14), 0.5 + v2 + 0.4 * v3)
+    # Sage and juniper speckle the flats, thickest on the mesa tops and along the washes.
+    grown = smooth(24, 12, slope) * np.clip(0.42 + 0.9 * v1 + 0.5 * v2 + 0.1 * (water - 3), 0, 1)
+    dots = smooth(0.05, 0.3, v3 + 0.5 * v2 + grown * 0.35 - 0.12)
+    floor = mixin(sand, lin(0.13, 0.14, 0.06), grown * 0.4)
+    floor = mixin(floor, lin(0.045, 0.06, 0.025), grown * dots * 0.9)
+    col = mixin(floor, wall, smooth(24, 33, slope + 5 * v3))
+    col = col * (1 - 0.25 * smooth(4, 7, water))[..., None]
+    lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, np.clip(1 - hollow * 0.7, 0.3, 1), lit], -1)
+    return to_srgb(np.clip(col, 0, 1)), lie, grown, h
 
 
 def paint_near(course):
@@ -186,16 +243,23 @@ def paint_near(course):
             shade[j0:j1, i0:i1] = np.maximum(shade[j0:j1, i0:i1], np.clip(1.15 - d, 0, 1))
     shade = shade * wild
     lush = np.clip(0.5 + 0.7 * v1 + 0.55 * v2 + 0.06 * (water - 3) + 0.35 * np.clip(hollow, -0.4, 0.6) - 0.004 * (y - 30), 0, 1)
+    if course.theme == "desert":
+        # Bare red earth, with grass only by the water and where the course is watered.
+        lush = np.clip(smooth(11, 3, y) + 0.75 * smooth(9, 1, golf) + 0.3 * v2, 0, 1)
     rock = smooth(0.80, 0.70, blur(n0, 1) + 0.13 * v2 + 0.09 * v3)
     earth = smooth(0.42, 0.75, 0.75 * shade + 0.35 * v3 + 0.25 * v2) + smooth(5.5, 7.5, water + v3) * 0.7 + smooth(0.86, 0.78, blur(n0, 2) + 0.12 * v2) * 0.7
-    earth = np.clip(earth, 0, 1) * wild * (1 - rock)
+    if course.theme == "desert":
+        green = smooth(9, 3, y) + smooth(11, 2, golf + 5 * v2) + 0.8 * smooth(0.2, 0.5, v1 + 0.4 * v2)
+        earth = np.clip(1.05 - green + 0.3 * v3, 0, 1)
+    earth = np.clip(earth, 0, 1) * (wild if course.theme == "alpine" else smooth(0.4, 5, golf))  * (1 - rock)
     tone = np.stack([lush, earth, rock * np.clip(wild + 0.2, 0, 1), 1 - 0.5 * shade], -1)
     lie = np.stack([n[..., 0] * 0.5 + 0.5, n[..., 2] * 0.5 + 0.5, np.clip(1 - hollow * 0.45, 0.4, 1), lit], -1)
     return tone, lie
 
 
-def far_trees(course, wood, h, want=7000):
+def far_trees(course, wood, h):
     """More trees beyond the square, thick in the woods and thinning out: x, y, z, size."""
+    want, low, high = (7000, 0.8, 1.7) if course.theme == "alpine" else (6000, 1.2, 2.6)
     rng = np.random.default_rng(course.seed + 5)
     X, Z = grid(mc.FAR_HALF, 2.5)
     away = np.maximum(np.abs(X), np.abs(Z))
@@ -203,7 +267,7 @@ def far_trees(course, wood, h, want=7000):
     pick = rng.choice(chance.size, want, replace=False, p=(chance / chance.sum()).ravel())
     x = X.ravel()[pick] + rng.uniform(-1.2, 1.2, want)
     z = Z.ravel()[pick] + rng.uniform(-1.2, 1.2, want)
-    return x, z, rng.uniform(0.8, 1.7, want)
+    return x, z, rng.uniform(low, high, want)
 
 
 def save(a, name):
@@ -214,6 +278,7 @@ def main(name, preview):
     with open(os.path.join(DATA, name + ".json"), encoding="utf-8") as f:
         course = mc.Course(json.load(f))
     course.bake()
+    course.beds = beds(course.seed)
     h5, area, scree = raise_range(course)
     for c in course.s.get("carve", []):                       # the river leaves through the range
         X, Z = grid(mc.FAR_HALF, 5)
@@ -228,6 +293,8 @@ def main(name, preview):
     tone, near_lie = paint_near(course)
     os.makedirs(OUT, exist_ok=True)
     save(colour, name + "_far")
+    if course.theme == "desert":
+        save(np.repeat(to_srgb(course.beds)[:, None], 8, 1), name + "_beds")
     save(lie, name + "_far_lie")
     save(tone, name + "_near")
     save(near_lie, name + "_near_lie")

@@ -1,9 +1,9 @@
 extends RefCounted
 ## The big toys (a hole's "features"): what each is made of as far as a ball can tell.
 ## A toy is a Dictionary with its kind, place and settings, plus
-##   boxes: [{at: Transform3D, half: Vector3, ground: int}]  solid blocks
+##   boxes: [{at: Transform3D, half: Vector3, ground: int}]  solid blocks (smooth: a ball rides up it)
 ##   moving: like boxes, but worked out again each tick by pose()
-## Zones (the drum, the cannon's mouth, the boost strip, the well) act on the ball in
+## Zones (the drum, the cannon's mouth, the boost strip, the dust devil) act on the ball in
 ## ball.gd. The models in assets/models are built to these same sizes.
 
 const Defs := preload("res://sim/defs.gd")
@@ -20,6 +20,9 @@ const CANNON_R := 2.7
 const CANNON_WAIT := 1.4
 const CANNON_LOFT := 44.0
 const BOOST_HALF := Vector2(4.5, 2.6)
+const ARCH_REACH := 23.0         # half the way across, to the middle of a leg
+const ARCH_TOP := 38.0
+const ARCH_DEEP := 4.6
 const RAMP_LENGTH := 13.0
 const RAMP_RISE := 3.6
 
@@ -45,7 +48,8 @@ static func build(course: RefCounted, features: Array) -> Array:
 			"cannon": _cannon(toy, course)
 			"ramp": _ramp(toy)
 			"lighthouse": _box(toy, Vector3(0, 9, 0), Vector3(2.6, 9, 2.6))
-			"rover": toy.moving = [{"at": Transform3D(), "half": Vector3(3.4, 1.9, 2.2), "ground": Defs.STONE}]
+			"arch": _arch(toy)
+			"cart": toy.moving = [{"at": Transform3D(), "half": Vector3(3.4, 1.9, 2.2), "ground": Defs.STONE}]
 		pose(toy, 0.0)
 		out.append(toy)
 	return out
@@ -90,6 +94,7 @@ static func _ramp(toy: Dictionary) -> void:
 	var tilt := atan2(RAMP_RISE, RAMP_LENGTH)
 	var long := sqrt(RAMP_LENGTH ** 2 + RAMP_RISE ** 2) / 2.0
 	_box(toy, Vector3(0, RAMP_RISE / 2.0 - 0.4, 0), Vector3(long, 0.4, 4.4), Basis(Vector3(0, 0, 1), tilt), Defs.STONE)
+	toy.boxes[0].smooth = true
 
 
 ## The top of a bridge or ramp at x, z, for something at height `from_y` (you can't land on
@@ -110,8 +115,31 @@ static func deck(toys: Array, x: float, z: float, from_y: float) -> float:
 	return -INF
 
 
-## The gravity well's tug on a ball at `at`. It bends a flight; it never holds a ball up.
-static func well_pull(toy: Dictionary, at: Vector3, gravity: float) -> Vector3:
+## A natural arch astride the way: a chain of blocks along its curve, and two feet.
+static func _arch(toy: Dictionary) -> void:
+	var parts := 14
+	for i in parts:
+		var a := arch_at(float(i) / parts)
+		var b := arch_at(float(i + 1) / parts)
+		var along := b - a
+		var turn := Basis(Vector3(1, 0, 0), atan2(along.z, along.y))
+		var t := (i + 0.5) / parts
+		_box(toy, (a + b) / 2.0, Vector3(ARCH_DEEP, along.length() / 2.0 + 0.5, arch_thick(t)), turn)
+	for side: float in [-1.0, 1.0]:
+		_box(toy, Vector3(0, -5.0, side * ARCH_REACH), Vector3(ARCH_DEEP + 0.5, 6.0, arch_thick(0.0) + 0.5))
+
+
+## The middle of the stone, from one foot (0) over the top to the other (1).
+static func arch_at(t: float) -> Vector3:
+	return Vector3(0, sin(t * PI) ** 0.8 * ARCH_TOP, cos(t * PI) * ARCH_REACH)
+
+
+static func arch_thick(t: float) -> float:
+	return lerpf(6.4, 4.2, sin(t * PI))
+
+
+## The dust devil's tug on a ball at `at`. It bends a flight; it never holds a ball up.
+static func devil_pull(toy: Dictionary, at: Vector3, gravity: float) -> Vector3:
 	var to: Vector3 = toy.pos - at
 	var d := to.length()
 	if d >= float(toy.radius):
@@ -129,15 +157,15 @@ static func pose(toy: Dictionary, t: float) -> void:
 				var turn := Basis(Vector3(1, 0, 0), mill_angle(t) + i * PI / 2.0)
 				var hub := Vector3(-MILL_FRONT, MILL_HUB, 0)
 				toy.moving[i].at = toy.frame * Transform3D(turn, hub + turn * Vector3(0, MILL_ARM / 2.0 + 0.6, 0))
-		"rover":
-			toy.moving[0].at = rover_at(toy, t)
+		"cart":
+			toy.moving[0].at = cart_at(toy, t)
 
 
 static func mill_angle(t: float) -> float:
 	return t * MILL_SPIN
 
 
-## The rover drives across the fairway and back, slowing as it turns round.
-static func rover_at(toy: Dictionary, t: float) -> Transform3D:
+## The mine cart rolls across the fairway and back, slowing as it turns round.
+static func cart_at(toy: Dictionary, t: float) -> Transform3D:
 	var swing := sin(t * TAU / float(toy.period))
 	return toy.frame * Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 1.9, swing * float(toy.span)))

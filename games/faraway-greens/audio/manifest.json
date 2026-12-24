@@ -1,5 +1,5 @@
 {
-  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound without remaking it; min_gap_ms stops one stacking up. alpine, tropic and lunar are each place's ambience (Audio.ambience(id)). music: the owner's Suno tracks go here (title, cloudpine, coral, silver), see docs/music-brief.md.",
+  "_comment": "Sound ids the game plays (Audio.play(id)) and their files under audio/, made by audio/src/make_audio.py. volume_db trims a sound without remaking it; min_gap_ms stops one stacking up. alpine, tropic and desert are each place's ambience (Audio.ambience(id)). music: the owner's Suno tracks go here (title, cloudpine, coral, ember), see docs/music-brief.md.",
   "sounds": {
     "click": {
       "file": "sfx/click.wav",
@@ -131,8 +131,8 @@
       "volume_db": 0,
       "min_gap_ms": 30
     },
-    "lunar": {
-      "file": "sfx/lunar.wav",
+    "desert": {
+      "file": "sfx/desert.wav",
       "volume_db": 0,
       "min_gap_ms": 30
     }

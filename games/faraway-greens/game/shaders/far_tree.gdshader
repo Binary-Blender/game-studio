@@ -13,6 +13,7 @@ uniform vec3 tint_a : source_color = vec3(1.0);
 uniform vec3 tint_b : source_color = vec3(1.0);
 uniform float near = 0.0;              // nearer than this, the mesh stands in
 uniform bool shadow_only = false;
+uniform float shaded = 1.0;           // 0: takes no shadows, so its own can start at its foot
 
 varying float luck;
 varying vec3 right_view;
@@ -83,5 +84,5 @@ void fragment() {
 void light() {
 	float wrap = clamp((dot(NORMAL, LIGHT) + 0.2) / 1.2, 0.0, 1.0);
 	float through = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 4.0) * 0.3;
-	DIFFUSE_LIGHT += (wrap * 0.8 + through) * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (wrap * 0.8 + through) * mix(1.0, ATTENUATION, shaded) * LIGHT_COLOR / PI;
 }

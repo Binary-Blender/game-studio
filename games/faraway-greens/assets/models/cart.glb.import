@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dh6weh8tiffx8"
-path="res://.godot/imported/crystal.glb-b91e24dcbf10cce7867a053ad2943e4a.scn"
+uid="uid://bpy0h2mw4bl76"
+path="res://.godot/imported/cart.glb-9f63a5b15e5f9411965a6efcb7908928.scn"
 
 [deps]
 
-source_file="res://assets/models/crystal.glb"
-dest_files=["res://.godot/imported/crystal.glb-b91e24dcbf10cce7867a053ad2943e4a.scn"]
+source_file="res://assets/models/cart.glb"
+dest_files=["res://.godot/imported/cart.glb-9f63a5b15e5f9411965a6efcb7908928.scn"]
 
 [params]
 

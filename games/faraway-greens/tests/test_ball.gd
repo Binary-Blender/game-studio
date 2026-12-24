@@ -79,7 +79,7 @@ func _plain(t) -> void:
 	# A late click goes right, an early one left, a gold one dead straight.
 	var ends := []
 	for miss: float in [-1.0, Defs.PERFECT * 0.9, 0.0, 1.0]:
-		var b := _ball("silver", 0)
+		var b := _ball("ember", 1)
 		var dir := Vector3(b.cup.x - b.pos.x, 0, b.cup.z - b.pos.z).normalized()
 		var from := b.pos
 		Swing.strike(b, Defs.IRON, dir, 0.6, miss)
@@ -161,17 +161,46 @@ func _toys(t) -> void:
 			stopped += 1
 	t.check(through >= 2 and stopped >= 2, "the mill's gate is a matter of timing (%d through, %d stopped)" % [through, stopped])
 
-	# The well bends a passing flight, and never holds one up.
-	b = _ball("silver", 2)
-	var well: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "well")[0]
-	b.pos = well.pos + Vector3(-float(well.radius), 4.0, float(well.radius) * 0.5)
+	# The dust devil bends a passing flight, and never holds one up.
+	b = _ball("ember", 2)
+	var devil: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "devil")[0]
+	b.pos = devil.pos + Vector3(-float(devil.radius), 4.0, float(devil.radius) * 0.5)
 	var line := b.pos.z
-	b.strike(Vector3(20, 6, 0))
-	for i in 240:
+	b.strike(Vector3(34, 14, 0))
+	for i in 260:
 		b.step()
-	t.check(b.pos.z < line - 1.0, "the gravity well bends a flight towards it")
-	b = _ball("silver", 2)
-	b.pos = b.course.on_ground(well.pos.x + 3.0, well.pos.z, 3.0)
+	t.check(b.pos.z < line - 1.0, "the dust devil bends a flight towards it")
+	b = _ball("ember", 2)
+	b.pos = b.course.on_ground(devil.pos.x + 3.0, devil.pos.z, 3.0)
 	b.strike(Vector3(1, 2, 0))
 	_play(b)
-	t.check(b.is_done(), "a ball under the well comes to rest")
+	t.check(b.is_done(), "a ball under the dust devil comes to rest")
+
+	# The arch: through the window is clear, a leg and the span are solid.
+	b = _ball("ember", 0)
+	var arch: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "arch")[0]
+	var across: Vector3 = (arch.dir as Vector3).cross(Vector3.UP)
+	for shot: Array in [[Vector3(0, 15, 0), true, "through its window"], [across * 23.0 + Vector3(0, 6, 0), false, "its leg"], [Vector3(0, 38, 0), false, "its span"]]:
+		b = _ball("ember", 0)
+		b.pos = arch.pos + shot[0] - (arch.dir as Vector3) * 16.0
+		b.strike((arch.dir as Vector3) * 40.0 + Vector3(0, 2, 0))
+		for i in 84:
+			b.step()
+		t.check(((b.pos - (arch.pos as Vector3)).dot(arch.dir) > 4.0) == shot[1], "the arch %s a ball at %s" % ["lets by" if shot[1] else "stops", shot[2]])
+
+	# The cart sweeps its track, and the ramp carries a boosted ball over the gap.
+	b = _ball("ember", 1)
+	var cart: Dictionary = b.toys.filter(func(x: Dictionary) -> bool: return x.kind == "cart")[0]
+	var sides := [0.0, 0.0]
+	for i in 70:
+		var off := (Toys.cart_at(cart, i * 0.1).origin - (cart.pos as Vector3)).dot((cart.dir as Vector3).cross(Vector3.UP))
+		sides = [minf(sides[0], off), maxf(sides[1], off)]
+	t.check(sides[0] < -8.0 and sides[1] > 8.0, "the cart crosses the whole fairway")
+	var over := 0
+	for nudge: float in [-1.5, 0.0, 1.5]:
+		b = _ball("ember", 1)
+		b.place(b.course.on_ground(230.0 + nudge, 90.0))
+		b.strike(Vector3(0, 0, -14))
+		_play(b)
+		over += 1 if b.pos.z < 26.0 and b.state != Ball.WET else 0
+	t.check(over == 3, "a ball rolled at the boost strip clears the gap (%d of 3)" % over)

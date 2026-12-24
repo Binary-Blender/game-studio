@@ -7,7 +7,7 @@ const Defs := preload("res://sim/defs.gd")
 const Toys := preload("res://sim/toys.gd")
 
 const DIR := "res://data/courses/"
-const ORDER := ["cloudpine", "coral", "silver"]
+const ORDER := ["cloudpine", "coral", "ember"]
 const SOLID_CELL := 8.0
 
 var id := ""
@@ -123,7 +123,7 @@ func ground(x: float, z: float) -> int:
 		return Defs.SAND
 	if edge(0, x, z) < 0.0:
 		return Defs.FAIRWAY
-	# Beaches play as sand. The Moon's dust plays as rough.
+	# Beaches play as sand.
 	if has_water and spec.theme == "tropic" and height(x, z) < water + 1.7:
 		return Defs.SAND
 	if normal(x, z).y < 0.72:

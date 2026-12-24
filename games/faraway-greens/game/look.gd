@@ -32,16 +32,18 @@ const THEMES := {
 		"shallow": Color(0.48, 0.93, 0.83), "middle": Color(0.05, 0.62, 0.7), "deep": Color(0.01, 0.2, 0.43), "clear_depth": 11.0, "wave": 1.0,
 		"tuft": Color(0.85, 1.05, 0.75), "rail": "RailWhite", "clouds": 30,
 	},
-	"lunar": {
-		"index": 2, "sun": Color(1.0, 0.97, 0.92), "sun_energy": 3.0, "ambient": 0.32,
-		"sky_top": Color(0, 0, 0), "sky_middle": Color(0, 0, 0), "sky_horizon": Color(0, 0, 0), "sky_ground": Color(0, 0, 0), "wisps": 0.0,
-		"fog": Color(0, 0, 0), "fog_density": 0.0, "fog_aerial": 0.0, "fog_sun": 0.0,
-		"grass_low": Color(0.3, 0.3, 0.3), "grass_high": Color(0.4, 0.4, 0.4),
-		"fairway_a": Color(0.05, 0.36, 0.33), "fairway_b": Color(0.07, 0.46, 0.4),
-		"green_a": Color(0.2, 0.78, 0.36), "green_b": Color(0.28, 0.88, 0.45),
-		"rock_a": Color(0.21, 0.21, 0.225), "rock_b": Color(0.43, 0.425, 0.42), "sand_a": Color(0.62, 0.6, 0.57), "top_a": Color(0.68, 0.67, 0.65),
-		"trim": Color(0.55, 1.0, 0.75), "trim_glow": 1.6, "snow_line": 900.0,
-		"tuft": Color(1, 1, 1), "rail": "RailNeon", "clouds": 0,
+	"desert": {
+		"index": 2, "sun": Color(1.0, 0.9, 0.76), "sun_energy": 2.7, "ambient": 0.8,
+		"sky_top": Color(0.05, 0.24, 0.6), "sky_middle": Color(0.27, 0.54, 0.82), "sky_horizon": Color(0.9, 0.85, 0.76), "sky_ground": Color(0.6, 0.42, 0.3), "wisps": 0.7,
+		"fog": Color(0.84, 0.74, 0.66), "fog_density": 0.0003, "fog_aerial": 0.35, "fog_sun": 0.1,
+		"real": true, "saturation": 1.05, "bare": true, "far_trees": ["shrub", "shrub"],
+		"grass_low": Color(0.33, 0.4, 0.15), "grass_high": Color(0.62, 0.53, 0.26),
+		"fairway_a": Color(0.25, 0.39, 0.12), "fairway_b": Color(0.34, 0.47, 0.16),
+		"green_a": Color(0.32, 0.51, 0.18), "green_b": Color(0.38, 0.57, 0.21),
+		"earth": Color(0.69, 0.42, 0.28), "rock_a": Color(0.56, 0.31, 0.2), "rock_b": Color(0.72, 0.47, 0.32), "sand_a": Color(0.9, 0.78, 0.58), "top_a": Color(1, 1, 1),
+		"trim": Color(0.98, 0.95, 0.86), "trim_glow": 0.0, "snow_line": 900.0,
+		"shallow": Color(0.5, 0.62, 0.42), "middle": Color(0.16, 0.42, 0.36), "deep": Color(0.03, 0.2, 0.2), "clear_depth": 5.0, "wave": 0.6,
+		"tuft": Color(1, 1, 1), "rail": "RailWood", "clouds": 12,
 	},
 }
 
@@ -54,17 +56,16 @@ const PLAIN := {
 	"Canvas": [Color(0.96, 0.93, 0.85), 0.85, 0.0, 0.2], "CanvasRed": [Color(0.86, 0.2, 0.13), 0.85, 0.0, 0.2],
 	"Red": [Color(0.8, 0.12, 0.08), 0.4, 0.0, 0.3], "White": [Color(0.93, 0.94, 0.95), 0.4, 0.0, 0.15],
 	"Brass": [Color(0.95, 0.7, 0.28), 0.28, 0.9, 0.2], "Iron": [Color(0.24, 0.25, 0.28), 0.45, 0.7, 0.4],
-	"Foil": [Color(0.95, 0.68, 0.25), 0.3, 0.9, 0.5], "Trim": [Color(0.05, 0.05, 0.06), 0.6, 0.0, 0.0],
+	"Trim": [Color(0.05, 0.05, 0.06), 0.6, 0.0, 0.0],
 	"Skin": [Color(0.95, 0.88, 0.7), 0.7, 0.0, 0.3], "SkinMark": [Color(0.85, 0.25, 0.15), 0.7, 0.0, 0.2],
 	"Rubber": [Color(0.07, 0.07, 0.075), 0.9, 0.0, 0.0], "Glass": [Color(0.05, 0.12, 0.18), 0.08, 0.5, 0.0],
-	"Solar": [Color(0.05, 0.1, 0.3), 0.2, 0.6, 0.2], "Window": [Color(0.2, 0.3, 0.38), 0.15, 0.3, 0.0],
-	"FlowerBox": [Color(0.85, 0.2, 0.3), 0.9, 0.0, 0.8], "WhiteTwoSided": [Color(0.9, 0.92, 0.95), 0.4, 0.0, 0.1],
+	"Window": [Color(0.2, 0.3, 0.38), 0.15, 0.3, 0.0],
+	"FlowerBox": [Color(0.85, 0.2, 0.3), 0.9, 0.0, 0.8],
 	"RailWood": [Color(0.66, 0.43, 0.22), 0.7, 0.0, 0.5], "RailWhite": [Color(0.98, 0.97, 0.93), 0.5, 0.0, 0.1],
-	"Void": [Color(0.0, 0.0, 0.0), 1.0, 0.0, 0.0],
+	"Paint": [Color(0.96, 0.72, 0.15), 0.6, 0.0, 0.3], "Adobe": [Color(0.77, 0.55, 0.38), 0.95, 0.0, 0.6], "Rust": [Color(0.42, 0.22, 0.13), 0.8, 0.4, 0.8],
 }
 const GLOWING := {
 	"Lamp": [Color(1.0, 0.9, 0.6), 2.4], "WindowLit": [Color(1.0, 0.78, 0.4), 1.3], "TailLamp": [Color(1.0, 0.15, 0.08), 2.2],
-	"Neon": [Color(0.2, 0.95, 1.0), 2.4], "RailNeon": [Color(0.15, 0.85, 1.0), 1.7], "WellGlow": [Color(0.75, 0.4, 1.0), 2.8],
 }
 
 static var _mats := {}
@@ -108,6 +109,8 @@ static func texture(name: String) -> Texture2D:
 
 
 ## The painted maps of one course (art_src/make_scenery.py).
+const SAND_LAYER := 3.0           # in ground.gdshaderinc
+
 static func scenery(id: String, part: String) -> Texture2D:
 	return load("res://assets/scenery/%s_%s.webp" % [id, part])
 

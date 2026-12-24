@@ -422,7 +422,7 @@ func _hit() -> void:
 
 
 func _dirt(ground: int) -> String:
-	if view.course.spec.theme == "lunar" and ground != Defs.GREEN and ground != Defs.FAIRWAY:
+	if view.course.spec.theme == "desert" and ground != Defs.GREEN and ground != Defs.FAIRWAY:
 		return "dust"
 	return "sand" if ground == Defs.SAND else "turf"
 

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://luj2ivndi46j"
-path="res://.godot/imported/lander.glb-062d967278b84f5f265a62be81f65ed3.scn"
+uid="uid://dy15fmgy51fdi"
+path="res://.godot/imported/windpump.glb-6ab671e8ea064d1bcb0c536bc9046cd7.scn"
 
 [deps]
 
-source_file="res://assets/models/lander.glb"
-dest_files=["res://.godot/imported/lander.glb-062d967278b84f5f265a62be81f65ed3.scn"]
+source_file="res://assets/models/windpump.glb"
+dest_files=["res://.godot/imported/windpump.glb-6ab671e8ea064d1bcb0c536bc9046cd7.scn"]
 
 [params]
 

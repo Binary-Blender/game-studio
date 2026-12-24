@@ -17,3 +17,9 @@ vec3 wild_tone(vec3 low, vec3 high, float lush, float grain) {
 	vec3 c = mix(high, low, smoothstep(0.1, 0.9, lush + (grain - 0.5) * 0.5));
 	return mix(c * vec3(1.16, 1.0, 0.74), c, smoothstep(0.0, 0.4, lush));
 }
+
+// A canyon's layers of rock at a height. The strip repeats every BEDS metres.
+const float BEDS = 96.0;
+vec3 bed_colour(sampler2D strip, float y, float wobble) {
+	return textureLod(strip, vec2(0.5, (y + (wobble - 0.5) * 3.0) / BEDS), 0.0).rgb;
+}

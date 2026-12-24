@@ -188,27 +188,16 @@ class Course:
                 cone = np.where(cone > h * 0.8, h * 1.6 - cone, cone) + smooth(1.12, 0.9, d) * 16 - 14   # a crater on top
                 y = np.maximum(y, np.where(d < 1.12, cone, -99))
             return y
-        # lunar: soft dunes of dust, craters of every size, smooth far hills
-        y = self.guide(X, Z) + 3.0 * fbm(X / 80, Z / 80, seed, 5)
-        y = y + smooth(300, 1200, R) * (mountain(X / 700 + 9.1, Z / 700, seed + 5, 6) * 420 - 90)
-        rng = np.random.default_rng(seed + 77)
-        for _ in range(240):
-            x, z = rng.uniform(-1500, 1500, 2)
-            r = 14 + 120 * rng.random()**4
-            if any(np.hypot(x - px, z - pz) < r * 1.3 + 22 for px, pz in self.played()):
-                continue   # luck doesn't get to dig up a hole
-            y = y + self.crater(X, Z, x, z, r, r * 0.2)
-        for x, z, r, depth in self.s.get("craters", []):
-            y = y + self.crater(X, Z, x, z, r, depth)
-        return y
-
-    def played(self):
-        out = []
+        # desert: a dry valley floor, with flat-topped mesas wherever there's no golf
+        y = self.guide(X, Z) + 4.0 * fbm(X / 80, Z / 80, seed, 5)
+        golf = np.full(X.shape, 999.0, np.float32)
         for h in self.s["holes"]:
-            line = [h["tee"]] + [n for p in h["pads"] for n in p["path"]] + [h["green"]["at"]]
-            for a, b in zip(line[:-1], line[1:]):
-                out += [(a[0] + (b[0] - a[0]) * k / 4, a[1] + (b[1] - a[1]) * k / 4) for k in range(5)]
-        return out
+            line = [h["tee"]] + [n[:3] for p in h["pads"] for n in p["path"]] + [h["green"]["at"]]
+            golf = np.minimum(golf, path_field(X, Z, np.array([list(n) + [0.0] for n in line]))[0])
+        away = smooth(40, 70, golf + 12 * fbm(X / 40, Z / 40, seed + 14, 3))
+        f = fbm(X / 170, Z / 170, seed + 12, 5) + 0.05 * fbm(X / 18, Z / 18, seed + 13, 3) + 0.02 + 0.5 * smooth(215, 330, R)
+        rise = 12 * smooth(-0.1, 0.14, f) + 30 * smooth(0.14, 0.2, f) + 8 * smooth(0.2, 0.4, f) + 30 * smooth(0.4, 0.45, f)
+        return y + away * rise
 
     def guide(self, X, Z):
         """A gentle surface through every height the course file mentions, so fairways
@@ -233,13 +222,6 @@ class Course:
         beach = 1.6 * smooth(20, 5, d) - 0.2
         return beach + (h - 1.4) * smooth(7, -9, d) - np.clip(d - 14, 0, 60) * 0.42
 
-    @staticmethod
-    def crater(X, Z, x, z, r, depth):
-        q = np.hypot(X - x, Z - z) / r
-        bowl = -depth * np.clip(1 - q * q, 0, 1)**0.8 * (q < 1)
-        rim = depth * 0.32 * np.exp(-((q - 1.02) / 0.17)**2)
-        return bowl + rim
-
     def bake(self):
         X, Z, s = self.X, self.Z, self.s
         y = self.wild(X, Z)
@@ -250,10 +232,10 @@ class Course:
         edge = smooth(300, 250, np.maximum(np.abs(X), np.abs(Z)))   # golf shapes fade out by the seam
         for c in s.get("carve", []):
             d, h = path_field(X, Z, curve(c["path"]))
-            d = d + (3.0 if self.theme == "alpine" else 1.4) * fbm(X / 14, Z / 14, self.seed + 21, 3)
+            d = d + (1.4 if self.theme == "tropic" else 3.0) * fbm(X / 14, Z / 14, self.seed + 21, 3)
             w = 1 - smooth(0, c["blend"], d)
             y = np.where(d < c["blend"], y + (np.minimum(h, y) - y) * w, y)
-            if self.theme == "alpine":   # the same river in the backdrop, where it leaves the square
+            if self.theme != "tropic":   # the same river in the backdrop, where it leaves the square
                 fd, fh = path_field(self.FX, self.FZ, curve(c["path"]))
                 fw = 1 - smooth(0, c["blend"] + 8, fd)
                 far = far + (np.minimum(fh, far) - far) * fw
@@ -404,9 +386,14 @@ class Course:
             self.place("flowers", 2600, smooth(18, 1, near_turf), 0.86, near_turf > 0.8, above > 1.9, (0.8, 1.4))
             self.place("tuft", 17000, smooth(30, 0, near_turf), 0.8, near_turf > 0.3, above > 1.7, (0.45, 1.0))
         else:
-            self.place("moonrock_a", 1500, wood * 0.8 + 0.4, 0.0, near_turf > 3, above > -900, (0.25, 1.8), solid=(1.0, 0, 0), tilt=0.5)
-            self.place("moonrock_b", 700, wood * 0.8 + 0.4, 0.0, near_turf > 4, above > -900, (0.3, 2.6), solid=(1.0, 0, 0), tilt=0.5)
-            self.place("crystal", 240, smooth(50, 4, near_turf), 0.7, near_turf > 3.5, above > -900, (0.6, 1.5), solid=(0.5, 0, 2.2))
+            open_ = np.full(self.X.shape, 0.7)
+            self.place("quiver_a", 230, 0.5 + wood, 0.82, near_turf > 6, above > 2.0, (0.75, 1.25), solid=(0.5, 1.5, 6.6))
+            self.place("quiver_b", 200, 0.5 + wood, 0.8, near_turf > 6, above > 2.0, (0.7, 1.2), solid=(0.35, 1.3, 4.0))
+            self.place("cactus", 230, 0.6 - wood, 0.82, near_turf > 5, above > 2.0, (0.7, 1.25), solid=(0.45, 0, 6.0))
+            self.place("shrub", 2600, 0.35 + wood + smooth(9, 3, above), 0.74, near_turf > 3, above > 0.8, (0.35, 1.0))
+            self.place("rock_a", 900, open_, 0.72, near_turf > 4, above > -1.0, (0.3, 1.7), solid=(1.0, 0, 0), tilt=0.4)
+            self.place("rock_b", 300, open_, 0.72, near_turf > 6, above > -1.0, (0.6, 3.0), solid=(1.0, 0, 0), tilt=0.4)
+            self.place("flowers", 1500, smooth(14, 1, near_turf), 0.86, near_turf > 0.8, above > 1.0, (0.7, 1.2))
 
     def place(self, kind, tries, density, min_up, room, dry, scale, solid=None, tilt=0.0):
         rng = np.random.default_rng(self.seed * 1000 + zlib.crc32(kind.encode()) % 1000)
@@ -467,7 +454,7 @@ class Course:
         s = np.clip(((X - a[0]) * d[0] + (Z - a[1]) * d[1]) / (d @ d), -0.12, 1)
         ok = np.hypot(X - a[0] - s * d[0], Z - a[1] - s * d[1]) > room
         for f in hole["features"]:
-            reach = {"bridge": f.get("length", 0) / 2 + 6, "well": 0}.get(f["kind"], 13)
+            reach = {"bridge": f.get("length", 0) / 2 + 6, "devil": 0}.get(f["kind"], 13)
             ok &= np.hypot(X - f["at"][0], Z - f["at"][1]) > min(room + 4, reach) if f["kind"] != "bridge" else (np.abs(Z - f["at"][1]) > 9) | (np.abs(X - f["at"][0]) > reach)
         return ok
 
@@ -509,7 +496,7 @@ class Course:
         sun = np.array(self.s["sun"]) / np.linalg.norm(self.s["sun"])
         nx, nz = lit[..., 0] * 2 - 1, lit[..., 1] * 2 - 1
         dot = np.clip(nx * sun[0] + self.normal_y * sun[1] + nz * sun[2], 0, 1) * lit[..., 3]
-        base = {"alpine": (0.30, 0.42, 0.18), "tropic": (0.35, 0.5, 0.2), "lunar": (0.5, 0.5, 0.52)}[self.theme]
+        base = {"alpine": (0.30, 0.42, 0.18), "tropic": (0.35, 0.5, 0.2), "desert": (0.62, 0.36, 0.22)}[self.theme]
         rgb = np.ones(self.y.shape + (3,)) * base
         if self.water is not None:
             depth = np.clip((self.water - self.y) / 10, 0, 1)[..., None]

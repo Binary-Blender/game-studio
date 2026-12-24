@@ -6,6 +6,8 @@ uniform sampler2D leaves : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 tint_a : source_color = vec3(1.0);
 uniform vec3 tint_b : source_color = vec3(1.0);
 uniform sampler2D bark_map : source_color, filter_linear_mipmap, repeat_enable;
+uniform float bark_light = 0.8;
+uniform float shaded = 1.0;            // 0: takes no shadows, so its own stand-in can't black it out
 uniform float sway = 0.6;
 uniform float far = 100000.0;          // past this, the picture stands in
 
@@ -28,7 +30,7 @@ void fragment() {
 	}
 	vec3 c;
 	if (COLOR.g > 0.5) {
-		c = texture(bark_map, UV).rgb * 0.8;
+		c = texture(bark_map, UV).rgb * bark_light;
 	} else {
 		vec4 leaf = texture(leaves, UV);
 		// Leaves thin out in the smaller copies; keep a far tree as full as a near one.
@@ -48,5 +50,5 @@ void light() {
 	float facing = dot(NORMAL, LIGHT);
 	float wrap = clamp((facing + 0.3) / 1.3, 0.0, 1.0);
 	float through = pow(clamp(dot(-LIGHT, VIEW), 0.0, 1.0), 4.0) * 0.5;
-	DIFFUSE_LIGHT += (wrap + through) * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (wrap + through) * mix(1.0, ATTENUATION, shaded) * LIGHT_COLOR / PI;
 }

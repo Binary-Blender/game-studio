@@ -308,17 +308,40 @@ def flowers(seed):
     return p.done(180)
 
 
-def crystal(seed):
+def cactus(seed):
+    """A saguaro: ribbed columns, the arms leaving low and turning up."""
     p = Plant(seed)
-    for k, (x, y, h, r, lean) in enumerate([(0, 0, 2.2, 0.38, 0.05), (0.45, 0.1, 1.3, 0.26, 0.35), (-0.35, 0.3, 1.5, 0.28, -0.25), (0.05, -0.42, 1.0, 0.22, 0.1)]):
-        n = 6
-        low = [p.vert((x + math.cos(i * TAU / n) * r * 0.8, y + math.sin(i * TAU / n) * r * 0.8, -0.2), (0.1, 0.35, 0.45)) for i in range(n)]
-        high = [p.vert((x + lean * h * 0.75 + math.cos(i * TAU / n) * r, y + math.sin(i * TAU / n) * r, h * 0.75), (0.35, 0.95, 1.0)) for i in range(n)]
-        tip = p.vert((x + lean * h, y, h), (0.85, 1, 1))
-        for i in range(n):
-            p.face(low[i], low[(i + 1) % n], high[(i + 1) % n], high[i])
-            p.face(high[i], high[(i + 1) % n], tip)
-    return p.done(10)
+    ribs = 11
+    dark, light = (0.07, 0.13, 0.05), (0.27, 0.36, 0.15)
+
+    def column(pts, radii):
+        rows = []
+        for i, c in enumerate(pts):
+            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            a = d.cross(Vector((0.13, 1, 0.02))).normalized()
+            b = d.cross(a)
+            row = []
+            for k in range(ribs * 2):
+                t = k * math.pi / ribs
+                out = radii[i] * (1.0 if k % 2 else 0.8)
+                row.append(p.vert(c + (a * math.cos(t) + b * math.sin(t)) * out, mix(dark, light, (0.85 if k % 2 else 0.05) + p.rng.uniform(-0.1, 0.1)), 0))
+            rows.append(row)
+        for q, w in zip(rows[:-1], rows[1:]):
+            for k in range(ribs * 2):
+                j = (k + 1) % (ribs * 2)
+                p.face(q[k], q[j], w[j], w[k])
+        tip = p.vert(pts[-1] + d * radii[-1] * 0.5, light, 0)
+        for k in range(ribs * 2):
+            p.face(rows[-1][k], rows[-1][(k + 1) % (ribs * 2)], tip)
+
+    column([Vector((0.05 * math.sin(z), 0, z)) for z in (-0.4, 0.6, 2.0, 3.6, 5.0, 5.7, 6.0, 6.15)], (0.36, 0.38, 0.44, 0.45, 0.4, 0.32, 0.2, 0.08))
+    for way, low, long, tall in ((0.3, 2.3, 1.15, 2.4), (3.3, 3.0, 1.0, 1.5), (1.9, 2.7, 0.9, 1.1)):
+        d = Vector((math.cos(way), math.sin(way), 0))
+        up = Vector((0, 0, 1))
+        base = up * low
+        pts = [base + d * 0.25, base + d * long * 0.65 + up * 0.02, base + d * long * 0.95 + up * 0.22, base + d * long * 1.05 + up * 0.6, base + d * long * 1.05 + up * (0.6 + tall * 0.6), base + d * long * 1.05 + up * (0.6 + tall * 0.9), base + d * long * 1.05 + up * (0.6 + tall)]
+        column(pts, (0.2, 0.25, 0.27, 0.28, 0.29, 0.2, 0.08))
+    return p.done(75)
 
 
 def cloud(seed, puffs):
@@ -343,11 +366,9 @@ NATURE = {
     "palm_b": lambda: palm(9, 5.8, 0.7, 9),
     "rock_a": lambda: rock(4, ((0.2, 0.19, 0.18), (0.52, 0.5, 0.46))),
     "rock_b": lambda: rock(6, ((0.24, 0.2, 0.16), (0.62, 0.55, 0.45)), 0.9),
-    "moonrock_a": lambda: rock(7, ((0.12, 0.12, 0.13), (0.42, 0.42, 0.44)), 0.8, 0.4),
-    "moonrock_b": lambda: rock(12, ((0.12, 0.12, 0.13), (0.46, 0.45, 0.46)), 1.1, 0.45),
+    "cactus": lambda: cactus(6),
     "tuft": lambda: tuft(3, 7, 0.62, (0.1, 0.2, 0.05), (0.5, 0.66, 0.24)),
     "flowers": lambda: flowers(4),
-    "crystal": lambda: crystal(2),
     "cloud_a": lambda: cloud(3, 13),
     "cloud_b": lambda: cloud(11, 9),
 }
@@ -481,56 +502,30 @@ def lighthouse():
         box((0.4, 0.8, 1.3), (2.95 - (z - 1.5) * 0.066, 0, z), "Window", 0.08)
 
 
-def rover():
-    box((5.2, 2.6, 1.1), (0, 0, 1.9), "White", 0.2)
-    box((4.2, 2.7, 0.55), (-0.2, 0, 2.6), "Foil", 0.12)
-    box((1.5, 2.2, 1.0), (1.4, 0, 3.0), "White", 0.25)
-    box((0.2, 1.8, 0.6), (2.16, 0, 3.05), "Glass", 0.08)
-    box((2.4, 3.2, 0.12), (-1.2, 0, 3.1), "Solar", 0.02)
-    for x in (-2.3, 0, 2.3):
-        for s in (-1, 1):
-            cyl(0.95, 0.75, (x, s * 1.95, 0.95), "Rubber", "Y", 20, None, 0.14)
-            cyl(0.5, 0.8, (x, s * 1.97, 0.95), "Iron", "Y", 14, None, 0.05)
-            tube([(x, s * 1.6, 0.95), (x * 0.8, s * 1.1, 1.7)], 0.13, "Iron", 6)
-    tube([(-2.2, 0.8, 2.6), (-2.2, 0.8, 4.4)], 0.08, "Iron", 6)
-    cyl(0.12, 0.5, (-2.2, 0.8, 4.6), "White", r2=0.9, verts=20)
-    for s in (-1, 1):
-        ball(0.24, (2.62, s * 0.9, 1.9), "Lamp", subdiv=2)
-        ball(0.2, (-2.62, s * 0.9, 2.0), "TailLamp", subdiv=2)
-    ball(0.18, (0.6, 0, 3.75), "TailLamp", subdiv=2)
-
-
 def ramp():
     n, rise, long = 26, 3.6, 13.0
     tilt = -math.atan2(rise, long)
     for i in range(n):
         x = -long / 2 + (i + 0.5) * long / n
         z = rise * (i + 0.5) / n
-        box((long / n * 0.92, 8.6, 0.3), (x, 0, z - 0.14), "White" if i % 2 else "Trim", 0.03, (0, tilt, 0))
+        box((long / n * 0.92, 8.6, 0.3), (x, 0, z - 0.14), "Wood" if i % 2 else "WoodDark", 0.03, (0, tilt, 0))
     for s in (-1, 1):
         prism([(-long / 2, -0.8), (long / 2, -0.8), (long / 2, rise + 0.05), (-long / 2, 0.05)], s * 4.5 - 0.15, s * 4.5 + 0.15, "Iron", 0.04)
-        tube([(-long / 2, s * 4.5, 0.25), (long / 2, s * 4.5, rise + 0.25)], 0.16, "Neon", 8)
+        tube([(-long / 2, s * 4.5, 0.25), (long / 2, s * 4.5, rise + 0.25)], 0.16, "Red", 8)
     box((0.3, 8.8, rise + 0.8), (long / 2 - 0.2, 0, rise / 2 - 0.45), "Iron", 0.05)
 
 
 def boost():
-    box((9.0, 5.2, 0.12), (0, 0, 0.02), "Trim", 0.04)
+    box((9.0, 5.2, 0.12), (0, 0, 0.02), "WoodDark", 0.04)
     for k in range(3):
         x = -2.9 + k * 2.6
-        prism([(x, 0.09), (x + 1.0, 0.09), (x + 1.0, 0.13), (x, 0.13)], -0.01, 0.01, "Neon", 0)
+        prism([(x, 0.09), (x + 1.0, 0.09), (x + 1.0, 0.13), (x, 0.13)], -0.01, 0.01, "Paint", 0)
         for s in (-1, 1):
             bm = bmesh.new()
             pts = [(x + 1.6, 0), (x + 2.5, 0), (x + 0.9, s * 2.1), (x, s * 2.1)]
             vs = [bm.verts.new((a, b, 0.11)) for a, b in (pts if s > 0 else pts[::-1])]
             bm.faces.new(vs)
-            add("chevron", bm, "Neon")
-
-
-def well():
-    ball(3.2, (0, 0, 0), "Void", subdiv=4)
-    for k, (r, tilt) in enumerate(((5.2, 0.35), (6.6, -0.5), (8.2, 0.15))):
-        pts = [(math.cos(i * TAU / 64) * r, math.sin(i * TAU / 64) * r * math.cos(tilt), math.sin(i * TAU / 64) * r * math.sin(tilt)) for i in range(65)]
-        tube(pts, 0.14 - k * 0.025, "WellGlow", 8)
+            add("chevron", bm, "Paint")
 
 
 # --- scenery -------------------------------------------------------------------------------------
@@ -601,52 +596,6 @@ def sailboat():
         add("sail", bm, m, angle=180)
 
 
-def dome():
-    ball(6.0, (0, 0, 0), "White", (1, 1, 0.8), 4, False)
-    for k in range(6):
-        a = k * TAU / 6 + 0.3
-        ball(1.0, (math.cos(a) * 5.0, math.sin(a) * 5.0, 2.4), "WindowLit", (1, 1, 1), 2)
-    cyl(6.3, 0.7, (0, 0, 0.2), "Iron", verts=40, bevel=0.1)
-    cyl(1.7, 3.6, (6.6, 0, 0.9), "White", "X", 24, None, 0.1)
-    cyl(1.3, 0.2, (8.42, 0, 0.9), "Neon", "X", 24)
-    cyl(0.06, 3.0, (0, 0, 6.2), "Iron", verts=6)
-    ball(0.25, (0, 0, 7.7), "TailLamp", subdiv=2)
-
-
-def lander():
-    cyl(2.6, 1.8, (0, 0, 2.7), "Foil", verts=8, bevel=0.1)
-    cyl(2.1, 2.2, (0, 0, 4.6), "White", verts=10, r2=1.4, bevel=0.15)
-    cyl(0.8, 0.9, (0, 0, 1.5), "Iron", verts=16, r2=0.4)
-    box((0.3, 1.0, 0.7), (1.75, 0, 4.7), "Glass", 0.08)
-    for k in range(4):
-        a = k * TAU / 4 + math.pi / 4
-        c, s = math.cos(a), math.sin(a)
-        tube([(c * 2.2, s * 2.2, 2.6), (c * 4.2, s * 4.2, 0.2)], 0.14, "Foil", 6)
-        tube([(c * 2.2, s * 2.2, 1.9), (c * 4.2, s * 4.2, 0.2)], 0.08, "Iron", 6)
-        cyl(0.75, 0.15, (c * 4.2, s * 4.2, 0.1), "Iron", verts=14)
-    tube([(0, 0, 5.6), (0, 0, 7.0)], 0.06, "Iron", 6)
-    cyl(0.1, 0.4, (0, 0, 7.1), "White", r2=0.8, verts=18)
-
-
-def dish():
-    cyl(1.2, 3.0, (0, 0, 1.4), "Iron", verts=16, r2=0.7, bevel=0.06)
-    bm = bmesh.new()
-    rings = []
-    for i in range(7):
-        r = 0.3 + 4.7 * i / 6
-        rings.append([bm.verts.new((math.cos(k * TAU / 32) * r, math.sin(k * TAU / 32) * r, r * r * 0.055)) for k in range(32)])
-    for a, b in zip(rings[:-1], rings[1:]):
-        for k in range(32):
-            bm.faces.new((a[k], a[(k + 1) % 32], b[(k + 1) % 32], b[k]))
-    bm.faces.new(rings[0])
-    parts = [add("dish", bm, "WhiteTwoSided", angle=60)]
-    for k in range(3):
-        a = k * TAU / 3
-        parts.append(tube([(math.cos(a) * 3.6, math.sin(a) * 3.6, 0.75), (0, 0, 3.4)], 0.07, "Iron", 6))
-    parts.append(ball(0.35, (0, 0, 3.4), "TailLamp", subdiv=2))
-    spin(parts, Matrix.Translation((0, 0, 3.8)) @ Matrix.Rotation(0.8, 4, "Y"))
-
-
 def flag():
     cyl(0.07, 7.6, (0, 0, 3.8), "White", verts=10)
     ball(0.16, (0, 0, 7.65), "Brass", subdiv=2)
@@ -662,8 +611,117 @@ def club():
     spin(head, Matrix.Rotation(0.5, 4, "X"))                    # play.gd's LEAN
 
 
-BUILT = {f.__name__: f for f in (windmill, mill_sails, bridge, cannon, cannon_barrel, drum, lighthouse, rover, ramp, boost, well,
-                                 chalet, hut, sailboat, dome, lander, dish, flag, club)}
+def arch():
+    """A natural arch. The middle line and thickness are sim/toys.gd's arch_at and arch_thick."""
+    from mathutils import noise
+    reach, top, deep = 23.0, 38.0, 4.6
+    n, sides = 72, 36
+    bm = bmesh.new()
+    rings = []
+    for i in range(-6, n + 7):
+        t = min(1.0, max(0.0, i / n))
+        sink = max(0, -i, i - n) * 2.0
+        def mid(t):
+            return Vector((0, -math.cos(t * math.pi) * reach, max(0.0, math.sin(t * math.pi)) ** 0.8 * top))
+        c = mid(t)
+        d = (mid(min(1, t + 0.01)) - mid(max(0, t - 0.01))).normalized() if 0 < i < n else Vector((0, 0, 1 if i <= 0 else -1))
+        c.z -= sink
+        thick = 6.4 + (4.2 - 6.4) * math.sin(t * math.pi) + sink * 0.12
+        across = d.cross(Vector((1, 0, 0))).normalized()
+        ring = []
+        for k in range(sides):
+            a = k * TAU / sides
+            ca, sa = math.cos(a), math.sin(a)
+            boxy = 1 / (abs(ca) ** 3.2 + abs(sa) ** 3.2) ** (1 / 3.2)
+            v = c + Vector((1, 0, 0)) * ca * boxy * (deep + 0.4 + sink * 0.1) + across * sa * boxy * thick
+            q = v * 0.11
+            push = noise.fractal(q, 1.0, 2.1, 5) * 1.0 + 0.45 * math.sin(v.z * 1.15 + noise.noise(q) * 2) * abs(d.z)
+            ring.append(bm.verts.new(v + (v - c).normalized() * push))
+        rings.append(ring)
+    for q, w in zip(rings[:-1], rings[1:]):
+        for k in range(sides):
+            bm.faces.new((q[k], q[(k + 1) % sides], w[(k + 1) % sides], w[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    add("arch", bm, "Stone", angle=50)
+
+
+def cart():
+    """A runaway ore cart, as big as a van."""
+    prism([(-2.7, 1.5), (2.7, 1.5), (3.3, 3.4), (-3.3, 3.4)], -1.75, 1.75, "Rust", 0.12)
+    for x, z in ((0, 1.6), (0, 3.35)):
+        box((5.6 if z < 2 else 6.8, 3.9, 0.28), (x, 0, z), "Iron", 0.05)
+    for x in (-1.6, 0, 1.6):
+        for s in (-1, 1):
+            box((0.24, 0.16, 1.9), (x, s * 1.85, 2.45), "Iron", 0.04)
+    box((5.4, 1.6, 0.5), (0, 0, 1.15), "WoodDark", 0.08)
+    for x in (-1.7, 1.7):
+        cyl(0.12, 3.6, (x, 0, 0.85), "Iron", "Y", 8)
+        for s in (-1, 1):
+            cyl(0.85, 0.3, (x, s * 1.62, 0.85), "Iron", "Y", 24, None, 0.06)
+            cyl(0.3, 0.42, (x, s * 1.62, 0.85), "Rust", "Y", 12, None, 0.04)
+    rng = random.Random(4)
+    for _ in range(26):
+        r = rng.uniform(0.45, 0.8)
+        ball(r, (rng.uniform(-2.5, 2.5), rng.uniform(-1.2, 1.2), 3.35 + rng.uniform(-0.1, 0.35)), "StoneDark" if rng.random() < 0.7 else "Brass", (1, 0.9, 0.8), 1)
+
+
+def track():
+    """The cart's rails, lying across the fairway (along Y)."""
+    for k in range(-13, 14):
+        box((4.4, 0.7, 0.26), (0, k * 1.15, 0.04), "WoodDark", 0.05, (0, 0, 0.02 * ((k * 7) % 5 - 2)))
+    for s in (-1, 1):
+        box((0.2, 32.0, 0.22), (s * 1.62, 0, 0.26), "Rust", 0.04)
+    for s in (-1, 1):
+        box((4.6, 0.7, 1.7), (0, s * 16.0, 0.75), "Wood", 0.1)
+        box((4.8, 0.2, 0.4), (0, s * 15.6, 1.2), "Paint", 0.04)
+
+
+def adobe():
+    box((9.0, 7.0, 4.6), (0, 0, 1.6), "Adobe", 0.45)
+    box((5.2, 5.0, 3.6), (-1.4, 0.4, 5.0), "Adobe", 0.4)
+    box((8.0, 6.0, 0.3), (0, 0, 3.7), "WoodDark", 0.05)
+    for x in (-3.4, -1.7, 0, 1.7, 3.4):
+        cyl(0.17, 8.4, (x, 0, 3.15), "WoodDark", "Y", 8)
+    for x in (-3.2, -1.4, 0.4):
+        cyl(0.15, 6.2, (x, 0.4, 6.2), "WoodDark", "Y", 8)
+    box((1.5, 0.3, 2.7), (1.6, -3.5, 1.2), "WoodDark", 0.05)
+    for x in (-2.4, 3.6):
+        box((1.1, 0.3, 1.1), (x, -3.48, 2.1), "WindowLit", 0.05)
+        box((1.4, 0.34, 0.2), (x, -3.5, 1.45), "WoodDark", 0.03)
+    box((0.3, 1.1, 1.0), (1.25, 0.4, 5.2), "WindowLit", 0.05)
+    for k in range(9):
+        box((0.12, 0.7, 0.1), (3.0, -4.0, 0.2 + k * 0.45), "Wood", 0.02)
+    for s in (-0.35, 0.35):
+        tube([(3.0, -4.0 + s, -0.2), (3.0, -3.7 + s, 4.6)], 0.07, "Wood", 6)
+
+
+def windpump():
+    """A farm windpump on its lattice tower, with a tank."""
+    top = 11.0
+    legs = [(sx * 1.9, sy * 1.9) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for x, y in legs:
+        tube([(x, y, -0.4), (x * 0.12, y * 0.12, top)], 0.1, "Iron", 6)
+    for k in range(4):
+        z0, z1 = k * 2.6, (k + 1) * 2.6
+        a, b = 1 - 0.88 * z0 / top, 1 - 0.88 * z1 / top
+        for i in range(4):
+            p, q = legs[i], legs[(i + 1) % 4]
+            tube([(p[0] * a, p[1] * a, z0), (q[0] * b, q[1] * b, z1)], 0.05, "Iron", 5)
+            tube([(p[0] * b, p[1] * b, z1), (q[0] * b, q[1] * b, z1)], 0.05, "Iron", 5)
+    cyl(0.3, 1.2, (0.3, 0, top + 0.2), "Rust", "X", 12)
+    for k in range(18):
+        a = k * TAU / 18
+        box((0.05, 0.42, 1.7), (1.0, math.cos(a) * 1.6, top + 0.2 + math.sin(a) * 1.6), "White", 0.01, (a - math.pi / 2, 0, 0))
+    for r in (0.8, 2.3):
+        tube([(1.0, math.cos(i * TAU / 32) * r, top + 0.2 + math.sin(i * TAU / 32) * r) for i in range(33)], 0.05, "Iron", 5)
+    tube([(0, 0, top + 0.2), (-2.6, 0, top + 0.2)], 0.07, "Iron", 6)
+    box((1.6, 0.06, 1.3), (-3.1, 0, top + 0.3), "Red", 0.02)
+    cyl(2.4, 1.6, (4.6, 0, 0.6), "Rust", verts=28, bevel=0.06)
+    cyl(2.2, 0.1, (4.6, 0, 1.38), "Glass", verts=28)
+
+
+BUILT = {f.__name__: f for f in (windmill, mill_sails, bridge, cannon, cannon_barrel, drum, lighthouse, cart, track, arch, ramp, boost,
+                                 chalet, hut, sailboat, adobe, windpump, flag, club)}
 
 
 def export(name):

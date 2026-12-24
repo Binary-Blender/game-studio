@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://pb15ng6318p"
-path="res://.godot/imported/rover.glb-ea72d4027696c73b489113f258091b2a.scn"
+uid="uid://hkpcihmfu8y5"
+path="res://.godot/imported/adobe.glb-efcb7dd73b2be0af7ddcc27d4cbe7983.scn"
 
 [deps]
 
-source_file="res://assets/models/rover.glb"
-dest_files=["res://.godot/imported/rover.glb-ea72d4027696c73b489113f258091b2a.scn"]
+source_file="res://assets/models/adobe.glb"
+dest_files=["res://.godot/imported/adobe.glb-efcb7dd73b2be0af7ddcc27d4cbe7983.scn"]
 
 [params]
 

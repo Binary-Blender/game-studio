@@ -196,7 +196,7 @@ func run(t) -> void:
 	main.pause()
 	main.show_title()
 	t.check(await _until(t, func() -> bool: return not main._busy and not main.playing and main.menus.is_open()), "leaving goes back to the title")
-	for id: String in ["coral", "silver"]:
+	for id: String in ["coral", "ember"]:
 		await main.start_course(id)
 		t.check(main.course.id == id and play.phase == Play.INTRO, "%s opens too" % id)
 	main.queue_free()
