@@ -3,6 +3,7 @@ extends RefCounted
 
 const Ground := preload("res://sim/ground.gd")
 
+var id := "levee"
 var z := 0.0
 var height := 1.8
 var top := 2.0                    # width of the crest
@@ -154,6 +155,45 @@ func next_pass(site, from: Vector2, duds := {}) -> Array:
 		if _ground.loose(a.x - way.x, a.y - way.y) > 0.25:
 			a -= way
 	return [a, best[1], Vector2i(best[0]), best[2]]
+
+
+## The line the blade holds.
+func blade_line(p: Vector2, _load: Vector3) -> float:
+	return maxf(_ground.base[_ground.index(p.x, p.y)] + 0.04, profile(p) if p.x > x0 - 3.0 and p.x < x1 + 3.0 else 0.0)
+
+
+## Is this on the gap, or just behind it?
+func near(p: Vector2) -> bool:
+	return p.x > x0 - 4.0 and p.x < x1 + 4.0 and p.y > z - 6.0 and p.y < toe() + 5.0
+
+
+## Where a truck tips next: behind the levee, by the lowest part of it.
+func tipping(site, m) -> Dictionary:
+	var best := {}
+	var least := 1e9
+	var foot := toe()
+	var x := x0 - 3.0
+	while x <= x1 + 3.0:
+		var need := 0.0
+		var share_ := 0.0                      # so the ends of the gap count like the middle
+		for i in sections.size():
+			var close := maxf(0.0, 1.0 - absf(x0 + i + 0.5 - x) / 5.0)
+			need += (height - sections[i]) * close
+			share_ += close
+		need *= 5.0 / maxf(share_, 1.5)
+		for off: float in [2.5, 5.5, 8.5]:
+			var at := Vector2(x, foot + off)
+			var cost: float = _ground.volume(at.x, at.y, 2.2).length() * 1.1 - need * 1.6 + off * 0.5
+			if site.near_machine(at, 5.0, m):
+				cost += 6.0
+			for o in site.trucks():
+				if o != m and not o._tip.is_empty() and o._tip.at.distance_to(at) < 5.0:
+					cost += 8.0
+			if cost < least and site.nav.open(at + Vector2(0, 9.0), false):
+				least = cost
+				best = {"at": at, "yaw": -PI / 2, "line": at + Vector2(0, 11.5)}
+		x += 2.0
+	return best
 
 
 func _within(x: float) -> float:

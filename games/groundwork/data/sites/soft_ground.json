@@ -1,0 +1,26 @@
+{
+	"id": "soft_ground",
+	"name": "Soft Ground",
+	"brief": "The flood took the only road to the village, and its clinic is running on the last of its fuel. A convoy is on its way with a generator. All it needs is a road.",
+	"clock": {"ends": 960, "low": -0.34},
+	"road": {"from": [58, 79], "to": [58, 37], "width": 6.6, "height": 0.1, "line": [58, 92], "wait": [76, 97], "spare": [90, 76]},
+	"mud": [{"rect": [98, 72, 14, 17], "soft": 0.6}],
+	"heaps": [{"at": [90, 76], "stuff": [0, 34, 0], "r": 2.5}],
+	"buildings": [{"name": "Cannery", "model": "cannery", "at": [124, 58], "yaw": 0, "floor": 0.12, "clear": [19, 13], "tough": 1.7}],
+	"roads": [{"path": [[-400, 94], [560, 94]], "width": 7, "kind": "asphalt"}, {"path": [[58, 94], [58, 77]], "width": 6.4, "kind": "asphalt"}, {"path": [[58, 39], [58, 14], [66, -8], [60, -40]], "width": 6.4, "kind": "asphalt"}],
+	"yards": [{"rect": [110, 66, 30, 12], "kind": "concrete"}],
+	"fixed": [],
+	"crew": [
+		{"kind": "excavator", "at": [98, 80], "yaw": 150},
+		{"kind": "crusher", "at": [82, 86], "yaw": 180},
+		{"kind": "truck", "at": [104, 94], "yaw": 180},
+		{"kind": "truck", "at": [118, 94], "yaw": 180},
+		{"kind": "truck", "at": [132, 94], "yaw": 180},
+		{"kind": "dozer", "at": [66, 84], "yaw": 180}
+	],
+	"convoy": {
+		"path": [[-40, 94], [46, 94], [58, 82], [58, 60], [58, 33], [58, 14], [66, -8], [60, -40]],
+		"vehicles": ["lorry", "genny", "lorry"],
+		"aside": [[74, 84], [84, 90], [98, 86], [112, 86]]
+	}
+}

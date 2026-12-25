@@ -26,7 +26,7 @@ func _play(style: String, timed := true) -> Dictionary:
 	var safe := 9999.0
 	while not s.over and s.time < 2000.0:
 		if not s.timed and s.levee.shaped():
-			s.bring_the_river()
+			s.call_it()
 		s.step()
 		s.events.clear()
 		bot.step(Defs.TICK)

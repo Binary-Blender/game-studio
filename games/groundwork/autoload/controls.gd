@@ -14,6 +14,8 @@ const DEFAULTS := {
 	"machine_2": [KEY_2],
 	"machine_3": [KEY_3],
 	"machine_4": [KEY_4],
+	"machine_5": [KEY_5],
+	"machine_6": [KEY_6],
 }
 
 

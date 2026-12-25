@@ -93,9 +93,11 @@ func _ground(from: Vector3, dir: Vector3) -> Vector3:
 	return Vector3.INF
 
 
-## Is this on, or just behind, the gap in the levee?
-func _at_levee(p: Vector2) -> bool:
+## Is this where the crew is building: on, or just behind, the gap in the levee, or on the new road?
+func _at_goal(p: Vector2) -> bool:
 	var l = play.site.levee
+	if l == null:
+		return play.site.goal.near(p)
 	return p.x > l.x0 - 4.0 and p.x < l.x1 + 4.0 and p.y > l.z - 6.0 and p.y < l.toe() + 5.0
 
 
@@ -108,7 +110,9 @@ func look(at: Vector2) -> Dictionary:
 	var m = machine()
 	if hit.has("machine") and armed == "":
 		var i: int = hit.machine
-		if i != chosen:
+		if i != chosen and m != null and m.kind == "truck" and gives(play.site.machines[i]) not in ["", m.source]:
+			offer = {"text": "Load at the %s" % play.site.machines[i].title.to_lower(), "do": load_at.bind(gives(play.site.machines[i])), "machine": i}
+		elif i != chosen:
 			offer = {"text": play.site.machines[i].title, "do": func() -> void: choose(i), "machine": i}
 		return offer
 	if m == null or not hit.has("at"):
@@ -119,7 +123,25 @@ func look(at: Vector2) -> Dictionary:
 		"excavator": _excavator(hit, p)
 		"truck": _truck(m, hit, p)
 		"dozer": _dozer(hit, p)
+		"crusher":
+			if hit.has("building"):
+				offer = {"text": "The excavator pulls buildings down"}
+			else:
+				_offer_move(p)
 	return offer
+
+
+## What a truck calls this machine as a place to load, or "" if trucks have no choice of it.
+func gives(m) -> String:
+	if play.site.crusher() == null:
+		return ""
+	return {"excavator": "digger", "crusher": "crusher"}.get(m.kind, "")
+
+
+## The chosen truck gets its loads somewhere else from now on.
+func load_at(from: String) -> void:
+	var m = machine()
+	_give("Loading at the crusher" if from == "crusher" else "Loading at the excavator", play.site.order_source.bind(m, from))
 
 
 func _excavator(hit: Dictionary, p: Vector2) -> void:
@@ -144,8 +166,8 @@ func _truck(m, hit: Dictionary, p: Vector2) -> void:
 	var s = play.site
 	if armed == "move":
 		_offer_move(p)
-	elif _at_levee(p):
-		offer = {"text": "Haul loads to the levee", "do": func() -> void: _give("Hauling to the levee", s.order_haul.bind(m, "levee"))}
+	elif _at_goal(p):
+		offer = {"text": "Haul loads to the %s" % s.goal.id, "do": func() -> void: _give("Hauling to the %s" % s.goal.id, s.order_haul.bind(m, s.goal.id))}
 	elif hit.has("building"):
 		offer = {"text": "The excavator pulls buildings down"}
 	else:
@@ -162,8 +184,8 @@ func _dozer(hit: Dictionary, p: Vector2) -> void:
 			offer = {"text": "Now click where to push it"}
 		else:
 			offer = {"text": "Push it to here", "do": func() -> void: _give("Pushing", s.order_push.bind(from, p))}
-	elif _at_levee(p) and armed != "push":
-		offer = {"text": "Build up the levee", "do": func() -> void: _give("Building the levee", s.order_levee)}
+	elif _at_goal(p) and armed != "push":
+		offer = {"text": "Build up the levee" if s.levee != null else "Build the road", "do": func() -> void: _give("Building the %s" % s.goal.id, s.order_build)}
 	elif hit.has("building"):
 		offer = {"text": "The excavator pulls buildings down"}
 	else:
@@ -197,8 +219,12 @@ func quick(what: String) -> void:
 		return
 	var s = play.site
 	match what:
-		"levee":
-			_give("Hauling to the levee" if m.kind == "truck" else "Building the levee", s.order_haul.bind(m, "levee") if m.kind == "truck" else s.order_levee)
+		"levee", "road":
+			_give(("Hauling to the %s" if m.kind == "truck" else "Building the %s") % what, s.order_haul.bind(m, what) if m.kind == "truck" else s.order_build)
+		"crush":
+			_give("Crushing", s.order_crush)
+		"source":
+			load_at("digger" if m.source == "crusher" else "crusher")
 		"stop":
 			_give("Standing by", s.order_stop.bind(m))
 
@@ -215,7 +241,7 @@ func mark() -> void:
 	if m != null:
 		var v: Node3D = play.world.crew[chosen]
 		var mid: Vector2 = m.bed() * 0.5 + m.pos * 0.5 if m.kind == "truck" else Vector2(v.position.x, v.position.z)
-		under = Vector4(mid.x, mid.y, 5.6 if m.kind == "truck" else 3.6, 0.9)
+		under = Vector4(mid.x, mid.y, {"truck": 5.6, "crusher": 7.6}.get(m.kind, 3.6), 0.9)
 		var job: Dictionary = m.job
 		match job.get("do", ""):
 			"dig": ring = Vector4(job.at.x, job.at.y, job.get("r", 9.0), 0.45)

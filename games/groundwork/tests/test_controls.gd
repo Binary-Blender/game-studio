@@ -14,8 +14,9 @@ func run(t) -> void:
 		await t.get_tree().process_frame
 	main.menus.settings("title")
 	_collect(main, clickable)
-	await main.start_site(true)
-	_collect(main, clickable)
+	for which: String in main.menus.SITES:
+		await main.start_site(true, which)
+		_collect(main, clickable)
 	main.queue_free()
 	await t.get_tree().process_frame
 	await t.get_tree().process_frame

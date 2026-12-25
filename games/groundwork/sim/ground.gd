@@ -1,6 +1,6 @@
 extends RefCounted
 ## The land as a grid of half-metre cells. Under everything is `base`, which nobody digs;
-## on it lie loose dirt and loose rubble, each a depth in metres. Machines take from one
+## on it lie loose dirt, rubble and gravel, each a depth in metres. Machines take from one
 ## place and add to another, and nothing is ever made or lost (tests/test_ground.gd).
 ## Heaps that stand too steep slide, a few hundred cells a tick.
 
@@ -10,6 +10,7 @@ const CELL := 0.5
 const AREA := CELL * CELL
 const NX := 320
 const NZ := 224
+const FIRM := 0.22               # metres of rubble or gravel that carry a truck over a bog
 const SLIDES := 260              # cells looked at each tick
 const TILE := 8                  # cells along a tile
 const TX := NX / TILE
@@ -18,6 +19,9 @@ const TZ := NZ / TILE
 var base := PackedFloat32Array()
 var dirt := PackedFloat32Array()
 var rub := PackedFloat32Array()
+var grav := PackedFloat32Array()
+## 0 firm .. 1 bog, until enough hard stuff lies on it (sinks()).
+var soft := PackedFloat32Array()
 var kind := PackedByteArray()
 ## The 4 m tiles that changed since the view, and the paths, last looked: {tile number: true}.
 var changed := {}
@@ -32,6 +36,8 @@ func _init() -> void:
 	base.resize(NX * NZ)
 	dirt.resize(NX * NZ)
 	rub.resize(NX * NZ)
+	grav.resize(NX * NZ)
+	soft.resize(NX * NZ)
 	kind.resize(NX * NZ)
 	_queued.resize(NX * NZ)
 
@@ -53,32 +59,43 @@ func height(x: float, z: float) -> float:
 	fx -= ix
 	fz -= iz
 	var i := iz * NX + ix
-	var a := base[i] + dirt[i] + rub[i]
-	var b := base[i + 1] + dirt[i + 1] + rub[i + 1]
+	var a := base[i] + dirt[i] + rub[i] + grav[i]
+	var b := base[i + 1] + dirt[i + 1] + rub[i + 1] + grav[i + 1]
 	i += NX
-	var c := base[i] + dirt[i] + rub[i]
-	var d := base[i + 1] + dirt[i + 1] + rub[i + 1]
+	var c := base[i] + dirt[i] + rub[i] + grav[i]
+	var d := base[i + 1] + dirt[i + 1] + rub[i + 1] + grav[i + 1]
 	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)
 
 
 func loose(x: float, z: float) -> float:
 	var i := index(x, z)
-	return dirt[i] + rub[i]
+	return dirt[i] + rub[i] + grav[i]
 
 
-## All the loose material within r metres: Vector2(dirt, rubble), cubic metres.
-func volume(x: float, z: float, r: float) -> Vector2:
-	var out := Vector2.ZERO
+func mostly_gravel(x: float, z: float) -> bool:
+	var i := index(x, z)
+	return grav[i] > dirt[i] + rub[i]
+
+
+## How badly wheels sink here, 0..1. A layer of rubble or gravel carries them.
+func sinks(i: int) -> float:
+	return soft[i] * (1.0 - clampf((rub[i] + grav[i]) / FIRM, 0.0, 1.0)) if soft[i] > 0.0 else 0.0
+
+
+## All the loose material within r metres: Vector3(dirt, rubble, gravel), cubic metres.
+func volume(x: float, z: float, r: float) -> Vector3:
+	var out := Vector3.ZERO
 	for i in _disc(x, z, r):
-		out += Vector2(dirt[i], rub[i])
+		out += Vector3(dirt[i], rub[i], grav[i])
 	return out * AREA
 
 
-func total() -> Vector2:
-	var out := Vector2.ZERO
+func total() -> Vector3:
+	var out := Vector3.ZERO
 	for i in NX * NZ:
 		out.x += dirt[i]
 		out.y += rub[i]
+		out.z += grav[i]
 	return out * AREA
 
 
@@ -97,8 +114,8 @@ func _disc(x: float, z: float, r: float) -> PackedInt32Array:
 	return out
 
 
-## Tips material (dirt, rubble; cubic metres) in a heap r metres across.
-func add(x: float, z: float, what: Vector2, r := 1.0) -> void:
+## Tips material (dirt, rubble, gravel; cubic metres) in a heap r metres across.
+func add(x: float, z: float, what: Vector3, r := 1.0) -> void:
 	var cells := _disc(x, z, maxf(r, CELL))
 	if cells.is_empty():
 		cells.append(index(clampf(x, 0.3, NX * CELL - 0.3), clampf(z, 0.3, NZ * CELL - 0.3)))
@@ -106,20 +123,21 @@ func add(x: float, z: float, what: Vector2, r := 1.0) -> void:
 	for i in cells:
 		dirt[i] += each.x
 		rub[i] += each.y
+		grav[i] += each.z
 		_wake(i)
 	_mark(x, z, r)
 
 
 ## Digs up to `most` cubic metres within r, no lower than `floor_y`. Returns what came out.
-func take(x: float, z: float, r: float, most: float, floor_y := -99.0) -> Vector2:
+func take(x: float, z: float, r: float, most: float, floor_y := -99.0) -> Vector3:
 	var cells := _disc(x, z, r)
 	var there := 0.0
 	var deep := PackedFloat32Array()
 	for i in cells:
-		var d := minf(dirt[i] + rub[i], maxf(base[i] + dirt[i] + rub[i] - floor_y, 0.0))
+		var d := minf(dirt[i] + rub[i] + grav[i], maxf(base[i] + dirt[i] + rub[i] + grav[i] - floor_y, 0.0))
 		deep.append(d)
 		there += d * AREA
-	var got := Vector2.ZERO
+	var got := Vector3.ZERO
 	if there <= 0.0001:
 		return got
 	var share := minf(1.0, most / there)
@@ -134,36 +152,51 @@ func take(x: float, z: float, r: float, most: float, floor_y := -99.0) -> Vector
 	return got * AREA
 
 
-## Takes a depth off one cell, dirt and rubble in the mix they lie in.
-func _lift(i: int, d: float) -> Vector2:
-	var all := dirt[i] + rub[i]
+## Takes a depth off one cell, everything in the mix it lies in.
+func _lift(i: int, d: float) -> Vector3:
+	var all := dirt[i] + rub[i] + grav[i]
 	if all <= 0.0:
-		return Vector2.ZERO
+		return Vector3.ZERO
 	var f := minf(d / all, 1.0)
-	var out := Vector2(dirt[i] * f, rub[i] * f)
+	var out := Vector3(dirt[i] * f, rub[i] * f, grav[i] * f)
 	dirt[i] = maxf(dirt[i] - out.x, 0.0)
 	rub[i] = maxf(rub[i] - out.y, 0.0)
+	grav[i] = maxf(grav[i] - out.z, 0.0)
 	return out
 
 
 ## One cell shaved down to, or filled up to, a level: what a blade does. `load_` is what the
 ## blade is pushing; returns what it's pushing afterwards.
-func grade(i: int, level: float, load_: Vector2, room: float) -> Vector2:
-	var h := base[i] + dirt[i] + rub[i]
+func grade(i: int, level: float, load_: Vector3, room: float) -> Vector3:
+	var h := base[i] + dirt[i] + rub[i] + grav[i]
 	if h > level + 0.01:
-		var d := minf(h - level, minf(dirt[i] + rub[i], maxf(room - load_.x - load_.y, 0.0) / AREA))
+		var d := minf(h - level, minf(dirt[i] + rub[i] + grav[i], maxf(room - load_.x - load_.y - load_.z, 0.0) / AREA))
 		if d > 0.0:
 			load_ += _lift(i, d) * AREA
 			_touch(i)
-	elif h < level - 0.02 and load_.x + load_.y > 0.001:
-		var all := load_.x + load_.y
+	elif h < level - 0.02 and load_.x + load_.y + load_.z > 0.001:
+		var all := load_.x + load_.y + load_.z
 		var v := minf((level - h) * AREA, all)
 		var part := load_ * (v / all)
 		dirt[i] += part.x / AREA
 		rub[i] += part.y / AREA
+		grav[i] += part.z / AREA
 		load_ -= part
 		_touch(i)
 	return load_
+
+
+## Presses material out of a cell, from underneath: what's on top stays on top.
+func squash(i: int, d: float) -> Vector3:
+	var out := Vector3.ZERO
+	out.x = minf(d, dirt[i])
+	out.y = minf(d - out.x, rub[i])
+	out.z = minf(d - out.x - out.y, grav[i])
+	dirt[i] -= out.x
+	rub[i] -= out.y
+	grav[i] -= out.z
+	_touch(i)
+	return out * AREA
 
 
 func _touch(i: int) -> void:
@@ -206,32 +239,32 @@ func settle(most := SLIDES) -> void:
 		var iz := i / NX
 		if ix < 1 or iz < 1 or ix > NX - 2 or iz > NZ - 2:
 			continue
-		var loose_ := dirt[i] + rub[i]
+		var loose_ := dirt[i] + rub[i] + grav[i]
 		if loose_ < 0.01:
 			continue
 		var h := base[i] + loose_
 		var steep := lerpf(Defs.REPOSE_DIRT, Defs.REPOSE_RUBBLE, rub[i] / loose_) * CELL
 		var worst := 0.0
 		var to := -1
-		var d := h - (base[i - 1] + dirt[i - 1] + rub[i - 1]) - steep
+		var d := h - (base[i - 1] + dirt[i - 1] + rub[i - 1] + grav[i - 1]) - steep
 		if d > worst:
 			worst = d
 			to = i - 1
-		d = h - (base[i + 1] + dirt[i + 1] + rub[i + 1]) - steep
+		d = h - (base[i + 1] + dirt[i + 1] + rub[i + 1] + grav[i + 1]) - steep
 		if d > worst:
 			worst = d
 			to = i + 1
-		d = h - (base[i - NX] + dirt[i - NX] + rub[i - NX]) - steep
+		d = h - (base[i - NX] + dirt[i - NX] + rub[i - NX] + grav[i - NX]) - steep
 		if d > worst:
 			worst = d
 			to = i - NX
-		d = h - (base[i + NX] + dirt[i + NX] + rub[i + NX]) - steep
+		d = h - (base[i + NX] + dirt[i + NX] + rub[i + NX] + grav[i + NX]) - steep
 		if d > worst:
 			worst = d
 			to = i + NX
 		steep *= 1.414
 		for j: int in [i - NX - 1, i - NX + 1, i + NX - 1, i + NX + 1]:
-			d = (h - (base[j] + dirt[j] + rub[j]) - steep) * 0.9
+			d = (h - (base[j] + dirt[j] + rub[j] + grav[j]) - steep) * 0.9
 			if d > worst:
 				worst = d
 				to = j
@@ -240,10 +273,11 @@ func settle(most := SLIDES) -> void:
 		var part := _lift(i, minf(worst * 0.5, loose_))
 		dirt[to] += part.x
 		rub[to] += part.y
+		grav[to] += part.z
 		_wake(i)
 		_wake(to)
 		for j: int in [i - 1, i + 1, i - NX, i + NX]:
-			if dirt[j] + rub[j] > 0.01:
+			if dirt[j] + rub[j] + grav[j] > 0.01:
 				_wake(j)
 		for j: int in [i, to]:
 			var tile := j / NX / TILE * TX + j % NX / TILE

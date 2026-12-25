@@ -9,7 +9,7 @@ config_version=5
 
 config/name="Groundwork"
 config/description="Knock it down. Use every piece."
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://game/main.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="BinaryBlender/Groundwork"

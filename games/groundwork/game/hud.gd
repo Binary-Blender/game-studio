@@ -1,16 +1,24 @@
 extends CanvasLayer
-## Everything on the screen while you play: the river and the levee at the top, the crew along
+## Everything on the screen while you play: how the levee or the road is coming on at the top, the crew along
 ## the bottom with the chosen machine's orders above them, the clock's speed, and the camera.
 
-const Chart := preload("res://game/levee_chart.gd")
+const CHARTS := {"levee": preload("res://game/levee_chart.gd"), "road": preload("res://game/road_chart.gd")}
 const Ui := preload("res://game/ui.gd")
 
 signal menu
 
 const ORDERS := {
 	"excavator": [["dig", "Dig", "Then click loose dirt or rubble. It keeps digging there and loading trucks until it's gone."], ["wreck", "Pull down", "Then click a building."]],
-	"truck": [["levee", "Haul to the levee", "Load from the excavator and tip behind the gap, over and over."], ["tip", "Haul somewhere else", "Then click where it should tip its loads."]],
-	"dozer": [["levee", "Build the levee", "Push whatever is tipped behind the gap up into shape."], ["push", "Push", "Click where to start, then where to push it. Good for filling the ditch."]],
+	"truck": [["tip", "Haul somewhere else", "Then click where it should tip its loads."]],
+	"crusher": [["crush", "Crush", "Works beside the excavator, wherever it digs, and turns rubble into gravel."]],
+	"dozer": [["push", "Push", "Click where to start, then where to push it. Good for filling a ditch."]],
+}
+## What the crew is here to build, first in the row.
+const GOALS := {
+	"levee": {"truck": ["levee", "Haul to the levee", "Load from the excavator and tip behind the gap, over and over."],
+		"dozer": ["levee", "Build the levee", "Push whatever is tipped behind the gap up into shape."]},
+	"road": {"truck": ["road", "Haul to the road", "Back down the new road and tip where the next load is wanted, over and over."],
+		"dozer": ["road", "Build the road", "Spread whatever is tipped on the road, up to level."]},
 }
 
 var play
@@ -67,7 +75,7 @@ func _top(root: Control) -> void:
 	h.add_child(_clock)
 	_sub = Ui.label("", 20, Ui.SOFT, false)
 	h.add_child(_sub)
-	var chart := Chart.new()
+	var chart = CHARTS[play.site.goal.id].new()
 	chart.site = play.site
 	v.add_child(chart)
 	_toast = Ui.label("", 28)
@@ -104,9 +112,9 @@ func _crew(root: Control) -> void:
 	for i in play.site.machines.size():
 		var m = play.site.machines[i]
 		var b := Ui.button("", func() -> void: _card(i))
-		b.custom_minimum_size = Vector2(232, 78)
+		b.custom_minimum_size = Vector2(232 if play.site.machines.size() < 6 else 206, 78)
 		b.tooltip_text = "Choose this machine. Click again to look at it."
-		if i < 4:
+		if i < 6:
 			b.set_meta("shortcut", "machine_%d" % (i + 1))
 		row.add_child(b)
 		var c := Ui.fill(Ui.column(0)) as VBoxContainer
@@ -138,7 +146,7 @@ func _right(root: Control) -> void:
 	var m := Ui.button("Menu", func() -> void: menu.emit())
 	m.set_meta("shortcut", "back")
 	h.add_child(m)
-	_rush = Ui.button("Let the river come", _rush_on, 26, true)
+	_rush = Ui.button("Let the river come" if play.site.levee != null else "Send the convoy", _rush_on, 26, true)
 	_rush.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_rush.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_rush.offset_right = -14
@@ -197,9 +205,12 @@ func _show_orders() -> void:
 	var m = orders.machine()
 	if m == null:
 		return
-	for o: Array in ORDERS[m.kind] + [["move", "Drive", "Then click where it should go."], ["stop", "Stop", "Stand by."]]:
+	var first: Array = [GOALS[play.site.goal.id][m.kind]] if GOALS[play.site.goal.id].has(m.kind) else []
+	if m.kind == "truck" and play.site.crusher() != null:
+		first.append(["source", "", "Rubble straight from the excavator is quicker, and good for underneath. Gravel from the crusher goes on top."])
+	for o: Array in first + ORDERS[m.kind] + [["move", "Drive", "Then click where it should go."], ["stop", "Stop", "Stand by."]]:
 		var what: String = o[0]
-		var b := Ui.button(o[1], func() -> void: orders.quick(what) if what in ["levee", "stop"] else orders.arm(what), 24)
+		var b := Ui.button(o[1], func() -> void: orders.quick(what) if what in ["levee", "road", "crush", "source", "stop"] else orders.arm(what), 24)
 		b.tooltip_text = o[2]
 		b.custom_minimum_size = Vector2(76, 52)
 		_order_buttons[what] = b
@@ -217,9 +228,13 @@ func set_speed(k: int) -> void:
 
 func _rush_on() -> void:
 	play.running = true
-	if not play.site.timed:
-		play.site.bring_the_river()
-	play.set_speed(8)
+	if play.site.levee == null:
+		play.site.call_it()
+		play.set_speed(1)
+	else:
+		if not play.site.timed:
+			play.site.call_it()
+		play.set_speed(8)
 	refresh()
 
 
@@ -282,7 +297,19 @@ static func clock(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
-func refresh() -> void:
+func _road_clock() -> void:
+	var s = play.site
+	_sub.text = "Road %d%% done" % int(s.goal.share() * 100.0)
+	if s.convoy != null:
+		_clock.text = "The convoy is crossing"
+	elif not s.timed:
+		_clock.text = "The convoy is waiting"
+	else:
+		_clock.text = "Convoy arrives in %s" % clock(s.left())
+	_clock.add_theme_color_override("font_color", Ui.BAD if s.timed and s.convoy == null and s.left() < 90.0 and not s.goal.shaped() else Ui.PAPER)
+
+
+func _levee_clock() -> void:
 	var s = play.site
 	var low: float = s.levee.lowest()
 	if not s.timed:
@@ -296,6 +323,14 @@ func refresh() -> void:
 		_clock.text = "River %.1f m up" % maxf(s.river, 0.0)
 		_clock.add_theme_color_override("font_color", Ui.BAD if low < s.river + 0.25 else Ui.PAPER)
 		_sub.text = "Lowest point %.1f m. Hold for %s" % [low, clock(maxf(float(s.spec.clock.ends) - s.time, 0.0))]
+
+
+func refresh() -> void:
+	var s = play.site
+	if s.levee != null:
+		_levee_clock()
+	else:
+		_road_clock()
 	for i in _cards.size():
 		var m = s.machines[i]
 		var c: Dictionary = _cards[i]
@@ -306,24 +341,27 @@ func refresh() -> void:
 			c.button.add_theme_stylebox_override("normal", Ui.box(Color(0.32, 0.19, 0.04, 0.95) if c.on else Ui.PANEL, 8, 12, Ui.ORANGE if c.on else Ui.LINE))
 	for what: String in _order_buttons:
 		_order_buttons[what].modulate = Color(1.35, 1.1, 0.7) if orders.armed == what else Color.WHITE
+	if _order_buttons.has("source") and orders.machine() != null:
+		_order_buttons["source"].text = "Loads at the %s" % ("crusher" if orders.machine().source == "crusher" else "excavator")
 	_speeds[0].text = "Pause" if play.running else "Go on"
 	for k: int in _speeds:
 		_speeds[k].modulate = Color(1.35, 1.1, 0.7) if (k == 0 and not play.running) or (play.running and k == play.speed) else Color.WHITE
-	_rush.visible = s.levee.shaped() and not s.over and play.speed < 8 and s.breach == Vector2.INF
+	_rush.visible = s.goal.shaped() and not s.over and play.speed < 8 and s.breach == Vector2.INF and s.convoy == null
 	_follow.modulate = Color(1.35, 1.1, 0.7) if play.world.rig.follow != null else Color.WHITE
-	_guide_on()
+	_guide.visible = not s.over and _toast_t < 0.3
+	if _guide.visible:
+		_guide_label.text = _guide_levee() if s.levee != null else _guide_road()
+		_guide.visible = _guide_label.text != ""
 
 
 ## What to do next, until the site is running; then only when a machine has nothing to do.
-func _guide_on() -> void:
+func _guide_levee() -> String:
 	var s = play.site
 	var text := ""
 	var digger = s.digger()
 	var trucks: Array = s.trucks().filter(func(t) -> bool: return t.job.is_empty())
 	var m = orders.machine()
-	if s.over:
-		text = ""
-	elif s.levee.shaped():
+	if s.levee.shaped():
 		text = "The levee is up. Let the river come whenever you're ready." if play.speed < 8 else ""
 	elif digger.job.is_empty() and s.buildings[0].standing == s.buildings[0].whole and s.ground.dirt[s.ground.index(s.spec.pit.at[0], s.spec.pit.at[1])] > 0.8:
 		text = "Click the excavator" if m != digger else "Now click the heap of dirt to dig it, or the motel to pull it down"
@@ -333,5 +371,33 @@ func _guide_on() -> void:
 		text = "Click the bulldozer" if m != s.dozer() else "Tell it to build the levee, or to push dirt somewhere"
 	elif digger.job.is_empty():
 		text = "The excavator needs work. The motel, or its rubble, will do" if s.buildings[0].standing > 0 or s.ground.total().y > 5.0 else ""
-	_guide.visible = text != "" and _toast_t < 0.3
-	_guide_label.text = text
+	return text
+
+
+func _guide_road() -> String:
+	var s = play.site
+	var m = orders.machine()
+	var digger = s.digger()
+	var crusher = s.crusher()
+	var idle: Array = s.trucks().filter(func(t) -> bool: return t.job.is_empty())
+	if s.convoy != null:
+		return ""
+	if s.goal.shaped():
+		return "The road is ready. Send the convoy whenever you like"
+	if digger.job.is_empty() and s.time < 60.0:
+		return "Click the excavator" if m != digger else "Now click the pile of rubble beside the road to dig it"
+	if crusher.job.is_empty():
+		return "Click the crusher" if m != crusher else "Tell it to crush. It works beside the excavator"
+	if not idle.is_empty():
+		if m == null or m.kind != "truck" or not m.job.is_empty():
+			return "Click a dump truck"
+		return "Choose where it loads, then tell it to haul to the road"
+	if s.dozer().job.is_empty():
+		return "Click the bulldozer" if m != s.dozer() else "Tell it to build the road"
+	if s.trucks().all(func(t) -> bool: return t.source == "digger"):
+		return "The top has to be gravel. Click a truck and have it load at the crusher"
+	if s.goal.frontier(true) >= s.goal.length and s.goal.share() < 1.0 and s.trucks().any(func(t) -> bool: return t.source == "digger" and t.job.get("do", "") == "haul"):
+		return "There's rubble under the whole road now. Have every truck load at the crusher"
+	if digger.job.is_empty() and (s.buildings[0].standing > 0 or s.ground.total().y > 5.0):
+		return "The excavator needs work. The cannery, or its rubble, will do"
+	return ""

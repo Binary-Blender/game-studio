@@ -63,10 +63,13 @@ func refresh(cells: Rect2i) -> void:
 			var stop := _walls[i] == 1 or _wet(z + 0.5, here) or x < 1 or z < 1 or x > W - 2 or z > H - 2
 			var g := _ground.index(x + 0.5, z + 0.5)
 			var loose := _ground.rub[g] * 2.0 + _ground.dirt[g]
-			_solid[0][i] = 1 if stop or step > 0.62 else 0
+			var sink := _ground.sinks(g)
+			_solid[0][i] = 1 if stop or step > 0.62 or sink > 0.75 else 0
 			_solid[1][i] = 1 if stop or step > 1.55 else 0
 			var road: int = _ground.kind[g]
-			_rough[i] = (0.0 if road == Defs.ASPHALT else (0.15 if road == Defs.GRAVEL or road == Defs.CONCRETE else 0.45)) + step * 2.0 + minf(loose, 1.5)
+			_rough[i] = (0.0 if road == Defs.ASPHALT else (0.15 if road == Defs.GRAVEL or road == Defs.CONCRETE else 0.45)) + step * 2.0 + minf(loose, 1.5) + sink * 3.0
+			if _ground.grav[g] > 0.08 and _ground.grav[g] > _ground.rub[g]:
+				_rough[i] = 0.05 + step * 2.0
 	for z in range(maxi(z0 - CLEAR, 0), mini(z1 + CLEAR, H - 1) + 1):
 		for x in range(maxi(x0 - CLEAR, 0), mini(x1 + CLEAR, W - 1) + 1):
 			var near := [0.0, 0.0]

@@ -3,8 +3,9 @@ extends Node
 ##   --bench=SECONDS   time every frame of a set job, then print and quit
 ##   --shots=DIR       take the set pictures
 ##   --at=x,z,away,turned,tilt   where the camera looks   --skip=SECONDS   sim time to run first
-##   --job=wreck|dig|busy
+##   --job=wreck|dig|busy|stack (the cannery's chimney)
 ##   --play=keen|canny|lazy   a whole site at --speed=N, falling pieces and all
+##   --site=high_water|soft_ground   --road=1   the road already built, --convoy=1 and the convoy on it
 
 const Play := preload("res://game/play.gd")
 
@@ -25,12 +26,12 @@ func start(main: Node) -> void:
 		if arg("hud") == "title":
 			await main.show_title()
 		else:
-			await main.start_site(arg("timed", "1") == "1")
+			await main.start_site(arg("timed", "1") == "1", arg("site", "high_water"))
 		play = main.play
 	else:
 		play = Play.new()
 		main.add_child(play)
-		play.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/high_water.json")), arg("timed", "1") == "1")
+		play.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/%s.json" % arg("site", "high_water"))), arg("timed", "1") == "1")
 	if arg("picture") != "":
 		Settings.picture = int(arg("picture"))
 		Settings.apply()
@@ -43,12 +44,27 @@ func start(main: Node) -> void:
 		pass
 	elif job == "wreck":
 		s.order_wreck(0, Vector2(112, 62))
+	elif job == "stack":
+		s.digger().pos = Vector2(150, 58)
+		s.order_wreck(0, Vector2(146, 57))
+	elif s.levee == null:
+		s.order_dig(Vector2(90, 76))
 	else:
 		s.order_dig(Vector2(30, 66))
 	if job != "none" and arg("hud") != "title":
 		for t in s.trucks():
-			s.order_haul(t, "levee")
-		s.order_levee()
+			if s.crusher() != null and t.index > s.trucks()[0].index:
+				s.order_source(t, "crusher")
+			s.order_haul(t, s.goal.id)
+		if s.crusher() != null:
+			s.order_crush()
+		s.order_build()
+	if arg("road") != "":
+		_lay_road(s)
+	if arg("convoy") != "":
+		s.goal.measure()
+		s.call_it()
+		s.convoy.gone = float(arg("convoy"))
 	if arg("at", "118,64,34,0.5,0.5") != "keep":
 		var at := arg("at", "118,64,34,0.5,0.5").split_floats(",")
 		var rig = play.world.rig
@@ -61,6 +77,7 @@ func start(main: Node) -> void:
 		match arg("menu"):
 			"how": main.menus.how("title")
 			"settings": main.menus.settings("title")
+			"briefing": main.menus.briefing(arg("site", "high_water"))
 			"result":
 				s.held = true
 				main.menus.result(s)
@@ -88,6 +105,17 @@ func start(main: Node) -> void:
 		await _bench(float(arg("bench")))
 	await get_tree().create_timer(0.1).timeout
 	get_tree().quit()
+
+
+## The whole road at once, for pictures.
+func _lay_road(s) -> void:
+	var g = s.ground
+	for z in range(int(s.goal.a.y - s.goal.length) * 2, int(s.goal.a.y) * 2):
+		for x in range(int((s.goal.a.x - s.goal.half) * 2), int((s.goal.a.x + s.goal.half) * 2) + 1):
+			var i: int = z * g.NX + x
+			var up: float = maxf(s.goal.height - g.base[i], 0.12)
+			g.add((x + 0.5) * 0.5, (z + 0.5) * 0.5, Vector3(0, 0, up * 0.25), 0.3)
+	s.goal.measure()
 
 
 func _bench(seconds: float) -> void:
@@ -189,8 +217,8 @@ func _whole_site(main: Node, play) -> void:
 		t = s.time
 		if t > next:
 			next += 60.0
-			print("PLAY %4.0f levee %3.0f%% low %.2f river %.2f motel %d rubble %.0f %s" % [t, s.levee.share() * 100.0, s.levee.lowest(), s.river, s.buildings[0].standing, s.ground.total().y, s.machines.map(func(m) -> String: return m.doing)])
-	print("PLAY %s at %.0f, levee %.0f%%" % ["HELD" if s.held else "LOST", s.time, s.levee.share() * 100.0])
+			print("PLAY %4.0f %s %3.0f%% river %.2f standing %d rubble %.0f %s" % [t, s.goal.id, s.goal.share() * 100.0, s.river, s.buildings[0].standing, s.ground.total().y, s.machines.map(func(m) -> String: return m.doing)])
+	print("PLAY %s at %.0f, %s %.0f%%" % ["HELD" if s.held else "LOST", s.time, s.goal.id, s.goal.share() * 100.0])
 	for k in 60:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

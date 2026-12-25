@@ -3,7 +3,8 @@ extends RefCounted
 ## the ground through its neighbours without too long an overhang; take away what's under it
 ## and it comes down, and what it lands on may break too.
 ##
-## The pieces come from data/motel.json (assets/blender/build_motel.py).
+## A chimney ("stack") is different: undercut it and all of it goes over at once, the way it's
+## pushed. The pieces come from data/<model>.json (assets/blender/build_motel.py, build_cannery.py).
 
 const Defs := preload("res://sim/defs.gd")
 
@@ -14,12 +15,15 @@ const DOWN := 2                  # part of the rubble
 ## kind: [strength, the longest overhang it bears (m)]
 const KINDS := {
 	"wall": [1.0, 2.5], "slab": [1.25, 3.1], "steel": [0.7, 1.5], "fit": [0.35, 4.2], "loose": [0.4, 4.2], "base": [1e9, 1e9],
+	"stack": [0.8, 1.6],
 }
 
 ## Doors, windows, railings and beds hold up nothing but each other.
 const WEAK := ["fit", "loose"]
 
 var name := ""
+var model := ""                  # the file its meshes are in
+var wide := Vector2(12, 8)       # half the ground it covers, with room round it
 var at := Vector2.ZERO
 var yaw := 0.0
 var meshes: Array = []
@@ -33,6 +37,12 @@ var whole := 0
 ## Pieces let go this tick, for the site: [[piece, seconds until it falls]]
 var released: Array = []
 var changed := false             # something came down, so the paths past it may be open
+
+const LOW := 3.4                 # a chimney is cut near its foot, not bitten half way up
+## Which way a chimney goes over: away from the bucket.
+var lean := Vector2.RIGHT
+
+var tough := 1.0                 # how many times stronger than the motel
 
 var _check := false
 
@@ -56,6 +66,8 @@ func setup(name_: String, meshes_: Array, pieces_: Array, at_: Vector2, yaw_: fl
 		if absf(sin(yaw * 2.0)) > 0.1:                     # turned off the grid: a round guess
 			reach[i] = Vector3(maxf(p.s[0], p.s[2]) * 0.4, float(p.s[1]) * 0.5, maxf(p.s[0], p.s[2]) * 0.4)
 		strength[i] = KINDS[p.k][0]
+		if not p.k in ["base", "stack"]:
+			strength[i] *= tough
 		if p.k != "base":
 			standing += 1
 	whole = standing
@@ -75,7 +87,7 @@ func distance(i: int, p: Vector3) -> float:
 func hit(p: Vector3, r: float, force: float) -> int:
 	var broke := 0
 	for i in pieces.size():
-		if state[i] != STANDING or pieces[i].k == "base":
+		if state[i] != STANDING or pieces[i].k == "base" or pieces[i].k == "stack" and where[i].y > LOW:
 			continue
 		var d := distance(i, p)
 		if d < r:
@@ -84,6 +96,11 @@ func hit(p: Vector3, r: float, force: float) -> int:
 				_let_go(i, 0.0)
 				broke += 1
 	return broke
+
+
+## Where a piece of a falling chimney comes down.
+func thrown(i: int) -> Vector2:
+	return Vector2(where[i].x, where[i].z) + lean * maxf(where[i].y - 0.5, 0.0) * 1.02
 
 
 ## Something of this many cubic metres lands on whatever stands below it.
@@ -106,6 +123,12 @@ func _let_go(i: int, wait: float) -> void:
 	released.append([i, wait])
 	changed = true
 	_check = true
+	if pieces[i].k == "stack":
+		for j in pieces.size():
+			if state[j] == STANDING and pieces[j].k == "stack" and where[j].y > where[i].y - 0.1:
+				state[j] = LOOSE
+				standing -= 1
+				released.append([j, 0.0])
 
 
 ## Finds everything that has lost its footing. Call once a tick.

@@ -7,8 +7,10 @@
 	"river": {"bank": 21, "bed": -3.2},
 	"ditch": {"x": 99, "from": 37, "to": 82, "width": 4.4, "depth": 1.15},
 	"pit": {"at": [30, 66], "size": [14, 10], "depth": 0.7, "heap": 1.3},
-	"motel": {"at": [124, 62], "yaw": 0},
-	"sign": {"at": [110, 80], "yaw": 0},
+	"buildings": [
+		{"name": "Motel", "model": "motel", "at": [124, 62], "yaw": 0, "floor": 0.12},
+		{"name": "Sign", "model": "motel", "part": "sign", "at": [110, 80], "yaw": 0}
+	],
 	"roads": [{"path": [[-400, 92], [560, 92]], "width": 7, "kind": "asphalt"}, {"path": [[124, 92], [124, 76]], "width": 6, "kind": "asphalt"}, {"path": [[30, 92], [30, 76]], "width": 6, "kind": "gravel"}, {"path": [[84, 90], [81, 60], [80, 40]], "width": 9, "kind": "gravel"}],
 	"yards": [{"rect": [111, 70, 27, 12], "kind": "asphalt"}],
 	"fixed": [

@@ -40,5 +40,4 @@ func _pose(a: float, _dt: float) -> void:
 	var berm: MeshInstance3D = part.berm
 	berm.visible = full > 0.03
 	berm.scale = Vector3(0.35 + 0.65 * full, 0.2 + 0.85 * full, 0.8 + 0.2 * full)
-	if m.held_load() > 0.01:
-		berm.set_instance_shader_parameter("rubble", m.load_.y / m.held_load())
+	mixed(berm, m.load_)

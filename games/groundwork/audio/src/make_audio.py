@@ -135,6 +135,37 @@ def notes(seq, sec, rate, tone=(1, 0.35, 0.15)):
     return out
 
 
+def crush():
+    """The jaw closing on concrete, over and over, with stones cracking and running down the belt."""
+    sec = 2.4
+    n = int(sec * SR)
+    out = np.zeros(n)
+    beats = 10
+    for k in range(beats):
+        w = np.zeros(n)
+        put(w, thud(52, 0.2, 16), 0, rng.uniform(0.7, 1.0))
+        put(w, noise(0.16, 250, 2100) * fall(0.16, 26, 0.002), 0.01, rng.uniform(0.35, 0.8))
+        out += np.roll(w, int(k * sec / beats * SR))
+    for _ in range(52):
+        w = np.zeros(n)
+        lo = rng.uniform(600, 2600)
+        put(w, noise(0.09, lo * 0.6, lo * 1.8) * fall(0.09, 48, 0.001), 0, rng.uniform(0.08, 0.38))
+        out += np.roll(w, rng.integers(n))
+    return out + seamless(noise(sec + 0.25, 70, 420))[:n] * 0.4
+
+
+def bog():
+    """Wind over wet grass, water somewhere, and a few frogs."""
+    sec = 11.0
+    x = t(sec)
+    wind = noise(sec, 90, 520) * (0.55 + 0.45 * np.sin(2 * np.pi * x / 11.0 + 1)) + noise(sec, 1200, 4200) * (0.5 + 0.5 * np.sin(2 * np.pi * x / 5.5)) * 0.2
+    out = wind * 0.8
+    for at, f in ((1.4, 610), (1.75, 640), (4.6, 540), (7.1, 700), (7.4, 690), (7.75, 705), (9.3, 560)):
+        s = t(0.22)
+        put(out, np.sin(2 * np.pi * f * s) * (0.5 + 0.5 * np.sin(2 * np.pi * 46 * s)) * np.sin(np.pi * s / 0.22) ** 2, at, 0.09)
+    return seamless(out, 0.5)
+
+
 SOUNDS = {
     # id: [samples, volume in dB, shortest gap in ms]
     "engine": [engine(), 0, 0],
@@ -150,6 +181,8 @@ SOUNDS = {
     "click": [notes([(0, 1400)], 0.06, 90, (1, 0.2)) + np.pad(noise(0.02, 1500, 6000) * fall(0.02, 200, 0.001), (0, int(0.06 * SR) - int(0.02 * SR))) * 0.5, -17, 30],
     "order": [notes([(0, 620), (0.075, 930)], 0.28, 20), -14, 60],
     "held": [notes([(0, 392), (0.16, 523), (0.32, 659), (0.5, 784)], 1.9, 3.2, (1, 0.45, 0.25, 0.1)), -9, 1500],
+    "crush": [crush(), -3, 0],
+    "bog": [bog(), -20, 0],
 }
 
 if __name__ == "__main__":
@@ -159,7 +192,7 @@ if __name__ == "__main__":
         x = np.asarray(x, float)
         x = x - x.mean()
         x = np.tanh(x / np.abs(x).max() * 1.15) * 0.86
-        if name not in ("engine", "beeper", "river"):          # loops must stay whole
+        if name not in ("engine", "beeper", "river", "crush", "bog"):          # loops must stay whole
             n = min(int(0.02 * SR), len(x) // 3)
             x[-n:] *= np.linspace(1, 0, n)
         with wave.open(f"{ROOT}/sfx/{name}.wav", "wb") as w:

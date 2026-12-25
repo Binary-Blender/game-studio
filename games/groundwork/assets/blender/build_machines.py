@@ -311,7 +311,84 @@ def dozer():
     export("dozer")
 
 
-ALL = {"excavator": excavator, "truck": truck, "dozer": dozer}
+# --- jaw crusher -------------------------------------------------------------------------------------------
+
+def slab_between(a, b, w, thick, material, y=0.0, bevel=0.0):
+    """A box from one point in the x-z plane to another."""
+    d = Vector((b[0] - a[0], 0, b[1] - a[1]))
+    return box((d.length, w, thick), ((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2), material, bevel, rot=(0, -math.atan2(d.z, d.x), 0), segs=1)
+
+
+def crusher():
+    shoe(0.5, 0.2)
+    side = []
+    y = 1.2
+    side += wheel_end(-2.3, 0.5, 0.38, 0.28, y, True) + wheel_end(2.3, 0.5, 0.36, 0.28, y)
+    for i in range(8):
+        side.append(cyl(0.15, 0.4, (-1.75 + i * 0.5, y, 0.2), "Frame", verts=14, bevel=0.015))
+    side.append(prism([(-1.95, 0.34), (1.95, 0.34), (2.05, 0.5), (1.85, 0.76), (-1.85, 0.76), (-2.05, 0.5)], y - 0.2, y + 0.2, "Frame", 0.04))
+    side.append(box((8.6, 0.24, 0.42), (-0.7, 0.85, 1.28), "PaintDark", 0.03))                      # main beams
+    # Hopper: flared sides, ribbed, with the wings folded up.
+    for a, b, c in ((-6.0, -2.75, 0), ):
+        side.append(prism([(a, 2.25), (b, 2.05), (b, 3.0), (a, 3.0)], 1.0, 1.07, "Paint", 0.01))
+        side.append(box((b - a + 0.1, 0.07, 0.85), ((a + b) / 2, 1.3, 3.3), "Paint", 0.01, rot=(-0.62, 0, 0)))
+        side.append(tube([(a - 0.05, 1.56, 3.65), (b + 0.05, 1.56, 3.65)], 0.06, "Paint", 8))
+        side += [box((0.1, 0.1, 1.5), (a + 0.35 + i * 0.85, 1.22, 2.75), "Paint", 0.01, rot=(-0.34, 0, 0), segs=1) for i in range(4)]
+    side += [box((0.16, 0.16, 1.0), (-5.6, 0.8, 1.75), "PaintDark", 0.02), box((0.16, 0.16, 0.9), (-3.3, 0.8, 1.75), "PaintDark", 0.02)]
+    # Jaw box
+    side.append(prism([(-2.6, 1.5), (-0.35, 1.5), (-0.35, 2.6), (-0.95, 3.45), (-2.6, 3.45)], 0.72, 0.84, "Paint", 0.02))
+    side += [box((0.12, 0.1, 1.7), (x, 0.88, 2.45), "Paint", 0.02) for x in (-2.35, -1.95, -0.6)]
+    side += [box((1.9, 0.1, 0.12), (-1.5, 0.88, z), "Paint", 0.02) for z in (1.75, 3.25)]
+    # Walkway and rail along the engine
+    side += [box((3.7, 0.55, 0.05), (1.8, 1.28, 1.62), "Steel", 0.01), rail([(0.1, 1.52, 1.62), (0.1, 1.52, 2.6), (3.6, 1.52, 2.6), (3.6, 1.52, 1.62)]), rail([(0.1, 1.52, 2.1), (3.6, 1.52, 2.1)]), rail([(1.85, 1.52, 1.62), (1.85, 1.52, 2.6)])]
+    side += [box((0.05, 0.4, 0.04), (3.68, 1.28, 0.45 + i * 0.3), "Steel", 0, segs=1) for i in range(4)]
+    side += [box((0.05, 0.04, 1.35), (3.68, y_, 1.0), "Rail", 0, segs=1) for y_ in (1.08, 1.48)]
+    b = [box((3.1, 1.95, 0.3), (-4.4, 0, 2.0), "Steel", 0.03)]                                              # feeder pan
+    b += [box((0.07, 2.0, 1.0), (-6.02, 0, 2.6), "Paint", 0.01), box((0.07, 2.65, 0.8), (-6.2, 0, 3.32), "Paint", 0.01, rot=(0, -0.45, 0)), tube([(-6.38, -1.5, 3.66), (-6.38, 1.5, 3.66)], 0.06, "Paint", 8)]
+    b += [box((0.08, 1.45, 1.9), (-2.55, 0, 2.5), "Worn", 0.02, rot=(0, 0.12, 0)), box((0.45, 1.44, 1.7), (-1.0, 0, 2.55), "Steel", 0.04, rot=(0, -0.3, 0)), cyl(0.18, 2.3, (-0.95, 0, 2.95), "Steel", verts=18, bevel=0.02)]
+    b += [prism([(0.05, 1.5), (3.35, 1.5), (3.35, 2.75), (3.1, 2.95), (0.05, 2.95)], -0.98, 0.98, "Paint", 0.06)]        # engine house
+    for s in (-1, 1):
+        b += [box((0.05, 0.02, 0.8), (0.55 + i * 0.16, s * 0.985, 2.25), "Trim", 0, segs=1) for i in range(8)]
+        b += [box((0.95, 0.02, 0.95), (2.65, s * 0.985, 2.2), "PaintDark", 0.01, segs=1)]
+    b += [box((1.0, 1.4, 0.06), (0.8, 0, 2.98), "Trim", 0.01), cyl(0.085, 0.65, (2.6, 0.5, 3.2), "Trim", "Z", 12), cyl(0.09, 0.22, (2.53, 0.5, 3.58), "Rust", "X", 12), cyl(0.07, 0.1, (3.1, -0.6, 3.02), "Beacon", "Z", 12)]
+    b += lamp((3.4, 0.8, 2.6)) + lamp((3.4, -0.8, 2.6))
+    b += [box((0.5, 0.3, 0.7), (3.45, -1.25, 2.0), "PaintDark", 0.03), box((0.3, 0.02, 0.22), (3.45, -1.41, 2.15), "Window", 0, segs=1), box((0.08, 0.05, 0.08), (3.35, -1.42, 1.85), "SignRed", 0.01)]      # controls
+    b.append(text("21", 0.62, (2.65, -1.005, 2.2), "Hat", 0.01))
+    # The belt: from under the jaw, up and out over the front.
+    lo, hi = (-1.5, 0.92), (8.05, 3.3)
+    b += [slab_between(lo, hi, 0.86, 0.05, "Rubber")]
+    for s in (-1, 1):
+        up = Vector((-(hi[1] - lo[1]), hi[0] - lo[0])).normalized()
+        for off, w in ((0.14, 0.09), (-0.34, 0.07)):
+            b.append(slab_between((lo[0] + up.x * off, lo[1] + up.y * off), (hi[0] + up.x * off, hi[1] + up.y * off), 0.06, w, "Paint" if off > 0 else "PaintDark", s * 0.49))
+        for i in range(12):
+            t, u = i / 12, (i + 1) / 12
+            p, q = [(lo[0] + (hi[0] - lo[0]) * k + up.x * o, lo[1] + (hi[1] - lo[1]) * k + up.y * o) for k, o in (((t, 0.14), (u, -0.34)) if i % 2 else ((t, -0.34), (u, 0.14)))]
+            b.append(slab_between(p, q, 0.04, 0.05, "PaintDark", s * 0.49))
+        b.append(tube([(4.1, s * 0.6, 1.35), (6.0, s * 0.52, 2.5)], 0.055, "Steel", 6))
+    b += [cyl(0.2, 1.0, (8.08, 0, 3.2), "Steel", verts=18, bevel=0.02), cyl(0.17, 1.0, (-1.5, 0, 0.85), "Steel", verts=18)]
+    b += [cyl(0.05, 0.95, (lo[0] + (hi[0] - lo[0]) * k / 9, 0, lo[1] + (hi[1] - lo[1]) * k / 9 - 0.36), "Steel", verts=8) for k in range(1, 9)]
+    b += [box((0.55, 1.05, 0.5), (8.25, 0, 3.55), "Paint", 0.04, rot=(0, 0.25, 0)), box((0.04, 0.95, 0.55), (8.55, 0, 3.05), "Rubber", 0, segs=1)]
+    # The magnet, hung across the belt, throwing the steel out to the left.
+    b += [box((0.95, 2.3, 0.3), (4.35, 0.35, 3.0), "PaintDark", 0.05), box((0.75, 2.55, 0.42), (4.35, 0.35, 3.0), "Rubber", 0.18), cyl(0.16, 1.0, (4.35, 1.5, 3.0), "Steel", "X", 14), cyl(0.16, 1.0, (4.35, -0.8, 3.0), "Steel", "X", 14)]
+    b += [tube([(x, s * 0.95, 1.5), (x, s * 0.95, 3.55), (x, 0, 3.55)], 0.055, "Paint", 6) for x in (3.8, 4.9) for s in (-1, 1)] + [tube([(3.8, 0, 3.55), (4.9, 0, 3.55)], 0.055, "Paint", 6)]
+    b += [box((0.9, 0.9, 0.05), (4.35, 2.0, 2.45), "Steel", 0.01, rot=(-0.85, 0, 0))]
+    join("body", mirror(side) + b)
+    # Flywheels, one each side of the jaw, turning about their own middle.
+    w = [cyl(0.78, 0.2, (0, 0, 0), "PaintDark", verts=32, bevel=0.03), cyl(0.62, 0.24, (0, 0, 0), "Paint", verts=28, bevel=0.01), cyl(0.16, 0.42, (0, 0, 0), "Steel", verts=14, bevel=0.02)]
+    w += [box((0.4, 0.27, 0.13), (0.4 * math.cos(a), 0, 0.4 * math.sin(a)), "PaintDark", 0.02, rot=(0, -a, 0), segs=1) for a in (0, TAU / 3, 2 * TAU / 3)]
+    w.append(box((0.3, 0.3, 0.34), (-0.5, 0, 0.0), "Worn", 0.03, segs=1))
+    join("flywheel", w)
+    # A stone, for the belt.
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.1)
+    for v in bm.verts:
+        v.co *= 0.75 + 0.6 * abs(noise.noise(v.co * 9.0))
+    add("stone", bm, "Broken", angle=20)
+    export("crusher")
+
+
+ALL = {"excavator": excavator, "truck": truck, "dozer": dozer, "crusher": crusher}
 clear()
 for n, f in ALL.items():
     if not wanted() or n in wanted():

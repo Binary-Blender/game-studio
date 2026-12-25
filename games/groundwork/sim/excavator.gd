@@ -8,11 +8,13 @@ extends "res://sim/machine.gd"
 const SHUT := -3.2               # curl with the bucket full: teeth pointing back
 const OPEN := -1.0
 
+const TALL := 7.6                # nothing over this can be got at; it comes down with what's under it
+
 var slew := 0.0                  # the house, relative to the tracks
 var reach := 5.5
 var lift := 3.2
 var curl := SHUT
-var bucket := Vector2.ZERO       # dirt, rubble
+var bucket := Vector3.ZERO       # dirt, rubble, gravel
 var slots: Array = []            # trucks being served: {truck, at, yaw}
 var strikes := 0
 
@@ -69,8 +71,12 @@ func _slew_to(p: Vector2) -> float:
 	return wrapf(Defs.yaw_of(p - pos) - yaw, -PI, PI)
 
 
+func held_load() -> float:
+	return bucket.x + bucket.y + bucket.z
+
+
 func full() -> bool:
-	return bucket.x + bucket.y > Defs.BUCKET * 0.35
+	return held_load() > Defs.BUCKET * 0.35
 
 
 # --- digging and loading ------------------------------------------------------------------------
@@ -90,7 +96,7 @@ func _dig(dt: float) -> void:
 			_look = 0.4
 			_spot = _best_bite()
 			if _spot == Vector2.INF:
-				var far: Vector2 = site.nearest_heap(job.at, job.get("r", 9.0), pos, self)
+				var far: Vector2 = site.nearest_heap(job.at, job.get("r", 9.0), pos, self, job.get("gravel", false))
 				_fails += 1
 				if far == Vector2.INF and _fails < 12:
 					doing = "Waiting for room"          # a truck is standing on it
@@ -128,12 +134,12 @@ func _dig(dt: float) -> void:
 				_phase = "raise"
 		"raise":
 			if arm(slew, clampf(reach, 4.6, 7.0), 4.4, SHUT, dt):
-				_phase = "carry" if full() or bucket.x + bucket.y > 0.05 else ""
+				_phase = "carry" if full() or held_load() > 0.05 else ""
 		"carry":
 			_brake(dt)
-			var truck = _ready_truck()
+			var truck = _ready_taker()
 			if truck == null:
-				doing = "Waiting for a truck"
+				doing = "Waiting for a truck" if not _feeds() else "Waiting for the crusher"
 				waiting = true
 				if _boxed >= 4 and slots.is_empty():      # they're here, but can't get beside it
 					_boxed = 0
@@ -146,24 +152,43 @@ func _dig(dt: float) -> void:
 					arm(_slew_to(slots[0].at) * 0.8, 6.0, 4.4, SHUT, dt)
 				return
 			doing = "Loading"
-			var at: Vector2 = truck.bed()
-			if arm(_slew_to(at), clampf(pos.distance_to(at), 4.4, Defs.REACH_FAR), 4.7, SHUT, dt):
+			var at: Vector2 = _over(truck)
+			if arm(_slew_to(at), clampf(pos.distance_to(at), 4.4, Defs.REACH_FAR), 5.3 if truck.kind == "crusher" else 4.7, SHUT, dt):
 				_phase = "tip"
 		"tip":
 			_brake(dt)
-			var truck = _ready_truck()
+			var truck = _ready_taker()
 			if truck == null:
 				_phase = "carry"
 				return
-			if arm(slew, reach, 4.7, OPEN - 0.1, dt, 1.1):
+			if arm(slew, reach, lift, OPEN - 0.1, dt, 1.1):
 				truck.receive(bucket)
-				bucket = Vector2.ZERO
-				site.tell("load", self, Vector3(truck.bed().x, 0, truck.bed().y))
+				bucket = Vector3.ZERO
+				site.tell("load", self, Vector3(_over(truck).x, 0, _over(truck).y))
 				_phase = ""
 				_look = 0.0
 
 
-func _ready_truck():
+## Is there a crusher here to feed?
+func _feeds() -> bool:
+	var c = site.crusher()
+	return c != null and c.job.get("do", "") == "crush" and bucket.y > bucket.x + bucket.z
+
+
+func _over(taker) -> Vector2:
+	return taker.mouth() if taker.kind == "crusher" else taker.bed()
+
+
+func on_the_move() -> bool:
+	return _phase == "walk" or absf(speed) > 0.2
+
+
+## Who gets the next bucketful: the crusher while it has room and it's rubble, else a truck.
+func _ready_taker():
+	if _feeds():
+		var c = site.crusher()
+		if c.takes(bucket) and c.mouth().distance_to(pos) < Defs.REACH_FAR:
+			return c
 	for s: Dictionary in slots:
 		if s.truck.under_bucket and not s.truck.is_full():
 			return s.truck
@@ -176,6 +201,7 @@ func _best_bite() -> Vector2:
 	var most := -1e9
 	var home: Vector2 = job.at
 	var r: float = job.get("r", 9.0)
+	var gravel: bool = job.get("gravel", false)
 	for dx in range(-8, 9):
 		for dz in range(-8, 9):
 			var p := pos + Vector2(dx, dz)
@@ -183,7 +209,7 @@ func _best_bite() -> Vector2:
 			if d < Defs.REACH_NEAR + 0.4 or d > Defs.REACH_FAR - 0.3 or p.distance_to(home) > r or not site.ground.inside(p.x, p.y, 2.0):
 				continue
 			var deep: float = site.ground.loose(p.x, p.y)
-			if deep < 0.22:
+			if deep < 0.22 or site.ground.mostly_gravel(p.x, p.y) != gravel:
 				continue
 			var v := minf(deep, 1.6) * 1.6 - absf(wrapf(_slew_to(p) - slew, -PI, PI)) * 0.35 - d * 0.06
 			if site.near_machine(p, 3.2, self):
@@ -201,6 +227,7 @@ func _standing_place(target: Vector2, off: float) -> Vector2:
 		away = Vector2.DOWN
 	var best := Vector2.INF
 	var least := 1e9
+	var crusher = site.crusher()
 	for k in 16:
 		var a := away.rotated(k * TAU / 16.0)
 		var p := target + a * off
@@ -209,6 +236,8 @@ func _standing_place(target: Vector2, off: float) -> Vector2:
 		var cost: float = p.distance_to(pos) + site.ground.loose(p.x, p.y) * 5.0
 		if _room_for(p, Defs.yaw_of(target - p), p).is_empty():
 			cost += 30.0                              # no truck could get beside it there
+		if crusher != null and absf(crusher.mouth().distance_to(p) - 6.1) < 1.6:
+			cost -= 14.0                              # the crusher needn't move
 		if cost < least:
 			least = cost
 			best = p
@@ -236,10 +265,13 @@ func ask_slot(truck) -> Dictionary:
 func _room_for(here: Vector2, dig: float, from: Vector2) -> Dictionary:
 	var best := {}
 	var least := 1e9
+	var crusher = site.crusher()
 	for side: float in [1.15, -1.15, 1.6, -1.6, 2.1, -2.1, 2.7, -2.7]:
 		var a := dig + side
 		var at := here + Defs.forward(a) * 6.1
 		if not site.nav.open(at, false) or site.ground.loose(at.x, at.y) > 0.7:
+			continue
+		if crusher != null and site.near_machine(at, 5.0, null) and crusher.discs().any(func(q: Array) -> bool: return (q[0] as Vector2).distance_to(at) < 5.0):
 			continue
 		if slots.any(func(s: Dictionary) -> bool: return s.at.distance_to(at) < 6.5):
 			continue
@@ -253,6 +285,10 @@ func _room_for(here: Vector2, dig: float, from: Vector2) -> Dictionary:
 				least = cost
 				best = {"at": at, "yaw": wrapf(to, -PI, PI), "enter": enter}
 	return best
+
+
+func giving() -> bool:
+	return not waiting and job.get("do", "") == "dig"
 
 
 func leave_slot(truck) -> void:
@@ -325,6 +361,7 @@ func _wreck(dt: float) -> void:
 		"strike":
 			if arm(_slew_to(_spot), clampf(pos.distance_to(_spot) - 1.0, Defs.REACH_NEAR - 0.5, Defs.REACH_FAR), clampf(_high - y + 0.5, 0.5, Defs.REACH_UP), OPEN - 1.0, dt, 1.5):
 				strikes += 1
+				b.lean = (_spot - pos).normalized()
 				b.hit(Vector3(_spot.x, _high, _spot.y), 1.15, 1.35)
 				site.tell("strike", self, Vector3(_spot.x, _high, _spot.y))
 				_phase = "pull"
@@ -342,10 +379,12 @@ func _target(b, from: Vector2, far: float) -> int:
 		if b.state[i] != b.STANDING or b.pieces[i].k in ["base", "loose"]:
 			continue
 		var p: Vector3 = b.where[i]
+		if p.y > (b.LOW if b.pieces[i].k == "stack" else TALL):
+			continue
 		var d := Vector2(p.x - from.x, p.z - from.y).length()
 		if d > far or d < 2.6:
 			continue
-		var cost: float = d - p.y * 1.7
+		var cost: float = d - (13.0 if b.pieces[i].k == "stack" else p.y * 1.7)      # a chimney first, never reached past
 		if cost < least:
 			least = cost
 			best = i

@@ -29,7 +29,7 @@ func _build(meshes: Dictionary) -> void:
 
 func _read() -> Dictionary:
 	var out := super()
-	out.merge({"slew": m.slew, "reach": m.reach, "lift": m.lift, "curl": m.curl, "load": m.bucket.x + m.bucket.y})
+	out.merge({"slew": m.slew, "reach": m.reach, "lift": m.lift, "curl": m.curl, "load": m.held_load()})
 	return out
 
 
@@ -76,8 +76,7 @@ func _pose(a: float, dt: float) -> void:
 	var full: MeshInstance3D = part.full
 	full.visible = _load > 0.04
 	full.scale = Vector3(0.27, 0.1 + 0.55 * _load, 0.54)
-	if m.bucket.x + m.bucket.y > 0.01:
-		full.set_instance_shader_parameter("rubble", m.bucket.y / (m.bucket.x + m.bucket.y))
+	mixed(full, m.bucket)
 
 
 func _put(p: Node3D, at: Vector2, angle: float) -> void:

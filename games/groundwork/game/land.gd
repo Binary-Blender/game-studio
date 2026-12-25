@@ -16,7 +16,7 @@ var water: MeshInstance3D
 var flood: MeshInstance3D
 
 var _tops := PackedFloat32Array()
-var _loose := PackedByteArray()     # dirt, rubble, tracks: three bytes a cell
+var _loose := PackedByteArray()     # dirt, rubble, gravel: three bytes a cell
 var _height_tex: ImageTexture
 var _loose_tex: ImageTexture
 var _lumps: MultiMesh
@@ -37,15 +37,19 @@ func setup(site_) -> void:
 	mat = Look.shader("land", {
 		"ground_colour": Look.texture("ground_colour"), "ground_shape": Look.texture("ground_shape"), "noise_map": Look.texture("noise"),
 		"height_map": _height_tex, "loose_map": _loose_tex, "kind_map": _kinds(g),
+		"wet_z": Vector2(36, 30) if site.levee != null else Vector2(300, 290),
 	})
 	for cz in range(0, Ground.NZ, CHUNK):
 		for cx in range(0, Ground.NX, CHUNK):
 			_piece(cx, cz, mini(cx + CHUNK, Ground.NX), mini(cz + CHUNK, Ground.NZ))
 	_lump_field()
 	_country()
-	water = _sheet(900.0, Vector2(80, -200), mat.get_shader_parameter("height_map"))
-	flood = _sheet(260.0, Vector2(80, 100), mat.get_shader_parameter("height_map"))
-	flood.visible = false
+	if site.levee != null:
+		water = _sheet(Vector2(900, 495), Vector2(80, -200), _height_tex)
+		flood = _sheet(Vector2(260, 143), Vector2(80, 100), _height_tex)
+		flood.visible = false
+	else:
+		water = _sheet(Vector2(158, 110), Vector2(80, 56), _height_tex)
 	for i in Ground.TX * Ground.TZ:
 		_tile_lumps(i)
 	g.changed.clear()
@@ -53,9 +57,10 @@ func setup(site_) -> void:
 
 func _cell(i: int) -> void:
 	var g: Ground = site.ground
-	_tops[i] = g.base[i] + g.dirt[i] + g.rub[i]
+	_tops[i] = g.base[i] + g.dirt[i] + g.rub[i] + g.grav[i]
 	_loose[i * 3] = clampi(int(g.dirt[i] * 128.0), 0, 255)
 	_loose[i * 3 + 1] = clampi(int(g.rub[i] * 128.0), 0, 255)
+	_loose[i * 3 + 2] = clampi(int(g.grav[i] * 128.0), 0, 255)
 
 
 func _height_image() -> Image:
@@ -140,13 +145,6 @@ func refresh() -> void:
 	_loose_tex.update(_loose_image())
 
 
-## Tracks and tyres darken the ground they cross.
-func press(p: Vector2, much: int) -> void:
-	if Ground.inside(p.x, p.y, 1.0):
-		var i := Ground.index(p.x, p.y) * 3 + 2
-		_loose[i] = mini(_loose[i] + much, 255)
-
-
 # --- rubble ------------------------------------------------------------------------------------
 
 func _lump_field() -> void:
@@ -173,7 +171,7 @@ func _tile_lumps(tile: int) -> void:
 		for i in range(i0 + dz * Ground.NX, i0 + dz * Ground.NX + Ground.TILE):
 			var deep := g.rub[i]
 			var has := _slot.has(i)
-			if deep < 0.1:
+			if deep < 0.1 or g.grav[i] > 0.07:
 				if has:
 					_lumps.set_instance_transform(_slot[i], Transform3D(Basis.from_scale(Vector3.ZERO), Vector3(80, -20, 50)))
 					_free.append(_slot[i])
@@ -192,19 +190,20 @@ func _tile_lumps(tile: int) -> void:
 
 # --- the river and beyond ----------------------------------------------------------------------------
 
-func _sheet(size: float, centre: Vector2, height: Texture2D) -> MeshInstance3D:
+func _sheet(size: Vector2, centre: Vector2, height: Texture2D) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	var p := PlaneMesh.new()
-	p.size = Vector2(size, size * 0.55)
+	p.size = size
 	m.mesh = p
 	m.position = Vector3(centre.x, site.river, centre.y)
-	m.material_override = Look.shader("water", {"height_map": height, "noise_map": Look.texture("noise"), "line": site.levee.z + 0.3})
+	m.material_override = Look.shader("water", {"height_map": height, "noise_map": Look.texture("noise"), "line": site.levee.z + 0.3 if site.levee != null else 999.0, "still": site.levee == null})
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
 	return m
 
 
 func show_river(level: float) -> void:
+	level += 0.0 if site.levee != null else 0.07        # the bog's brim full
 	water.position.y = level
 	mat.set_shader_parameter("river", level)
 	if site.breach != Vector2.INF:
@@ -221,17 +220,13 @@ func _country() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in zs:
 		for x in xs:
-			var here: Vector2 = site.lie(x, z)
-			var h := here.x
 			var away := maxf(maxf(-x, x - 160.0), maxf(-z, z - 112.0))
-			# Low hills a long way back, over the river and behind the town.
-			h += smoothstep(120.0, 400.0, away) * (16.0 + 14.0 * sin(x * 0.011 + z * 0.004) + 8.0 * sin(x * 0.027 + 1.0)) * (1.0 if z > 20.0 or z < -70.0 else 0.0)
-			if z < -40.0:
-				h = maxf(h, lerpf(-3.0, 1.2, smoothstep(-42.0, -56.0, z + 6.0 * sin(x * 0.03))) + smoothstep(120.0, 260.0, -z) * (14.0 + 10.0 * sin(x * 0.012)))
+			var here: Vector2 = site.lay.beyond(x, z, away)
+			var h := here.x
 			if away <= 0.5:
 				h -= 0.25                       # tucked under the site's own ground
 			var c := Color(0, 0, 0, 0)
-			match int(here.y) if z > -20.0 else 0:
+			match int(here.y):
 				1: c.r = 1.0
 				2: c.g = 1.0
 				3: c.b = 1.0

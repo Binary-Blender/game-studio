@@ -125,10 +125,46 @@ def small():
     join("tower", p)
 
 
+def village():
+    """What the road is for: a clinic, and a church on the hill."""
+    p = [box((17, 9, 3.4), (0, 0, 1.9), "HouseWhite", 0), box((17.4, 9.4, 0.4), (0, 0, 0.15), "Block", 0), box((17.8, 9.8, 0.35), (0, 0, 3.75), "HouseRoof", 0.03)]
+    for x in (-6.8, -4.4, 4.4, 6.8):
+        p += window(x, -4.5, 2.0, 1.7, 1.4) + window(x, 4.5, 2.0, 1.7, 1.4)
+    p += [box((3.6, 0.1, 2.5), (0, -4.52, 1.5), "Window", 0, segs=1), box((0.08, 0.14, 2.5), (0, -4.52, 1.5), "Sheet", 0, segs=1), box((5.0, 2.6, 0.25), (0, -5.6, 3.15), "Trim2", 0.03)]
+    p += [box((0.16, 0.16, 3.0), (x, -6.7, 1.5), "Sheet", 0.01) for x in (-2.2, 2.2)] + [box((5.2, 0.2, 0.9), (0, -4.7, 4.3), "Trim2", 0.02), text("CLINIC", 0.75, (0, -4.82, 4.3), "SignGlow", 0.01)]
+    p += [box((2.0, 1.4, 1.1), (5.5, 1.5, 4.4), "Steel", 0.04), box((1.2, 1.2, 0.9), (-5.0, 1.0, 4.3), "Steel", 0.04)]
+    join("clinic", p)
+    p = [box((13, 7, 5.0), (0, 0, 2.5), "HouseWhite", 0)] + gable(-6.5, 6.5, -3.5, 3.5, 5.0, 3.6)
+    for x in (-4.4, -1.6, 1.2, 4.0):
+        p += window(x, -3.5, 2.7, 0.9, 2.6) + window(x, 3.5, 2.7, 0.9, 2.6)
+    p += [box((3.4, 3.4, 9.0), (-7.4, 0, 4.5), "HouseWhite", 0), box((3.8, 3.8, 0.3), (-7.4, 0, 9.1), "Sheet", 0.02), cyl(1.6, 1.7, (-7.4, 0, 10.0), "HouseWhite", "Z", 8), cyl(2.0, 6.0, (-7.4, 0, 13.8), "HouseRoof", "Z", 8, 0.04)]
+    p += [box((0.1, 1.5, 2.6), (-9.1, 0, 1.4), "Door", 0.01)] + window(-9.1, 0, 6.6, 0.9, 1.7, 1) + window(-7.4, -1.7, 6.6, 0.9, 1.7)
+    join("church", p)
+
+
+def scrap():
+    """Bent bars off the crusher's magnet."""
+    r = random.Random(6)
+    p = []
+    for k in range(34):
+        a, h = r.uniform(0, TAU), r.uniform(0.02, 0.5)
+        d = Vector((math.cos(a), math.sin(a), r.uniform(-0.2, 0.35)))
+        q = Vector((r.gauss(0, 0.35), r.gauss(0, 0.35), h))
+        n = r.uniform(0.4, 0.95)
+        bend = Vector((r.gauss(0, 0.2), r.gauss(0, 0.2), r.uniform(0, 0.3)))
+        pts = [q - d * n, q - d * n * 0.2 + bend, q + d * n * 0.5 + bend * 0.7, q + d * n]
+        for v in pts:
+            v.z = max(v.z, 0.02)
+        p.append(tube([tuple(v) for v in pts], 0.016, "Rust" if k % 3 else "Rebar", 4))
+    join("scrap", p)
+
+
 clear()
 house_a()
 house_b()
 office()
 pickup()
 small()
+village()
+scrap()
 export("props")

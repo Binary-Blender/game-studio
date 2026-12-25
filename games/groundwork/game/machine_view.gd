@@ -56,7 +56,7 @@ func _sound(dt: float) -> void:
 		_engine.play(randf() * 1.5)
 	var v := absf(float(m.speed)) / float(m.spec.speed)
 	var pull := 0.0 if m.job.is_empty() or m.waiting else 0.35
-	var base: float = {"excavator": 0.92, "truck": 1.05, "dozer": 0.78}[m.kind]
+	var base: float = {"excavator": 0.92, "truck": 1.05, "dozer": 0.78, "crusher": 0.7}[m.kind]
 	_engine.pitch_scale = lerpf(_engine.pitch_scale, base * (0.8 + 0.3 * v + pull * 0.5), 1.0 - exp(-dt * 3.0))
 	_engine.volume_db = lerpf(_engine.volume_db, -7.0 + 5.0 * maxf(v, pull * 2.0), 1.0 - exp(-dt * 3.0))
 	var back := float(m.speed) < -0.4
@@ -144,6 +144,14 @@ func _roll(_by: float, _turned: float) -> void:
 
 func _pose(_a: float, _dt: float) -> void:
 	pass
+
+
+## Shows what a heap is made of.
+static func mixed(heap: MeshInstance3D, what: Vector3) -> void:
+	var all := what.x + what.y + what.z
+	if all > 0.01:
+		heap.set_instance_shader_parameter("rubble", what.y / maxf(what.x + what.y, 0.001))
+		heap.set_instance_shader_parameter("gravel", what.z / all)
 
 
 func light(much: float) -> void:

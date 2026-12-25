@@ -2,10 +2,10 @@ extends "res://sim/machine.gd"
 ## Pushes. The blade shaves whatever stands above its line and fills whatever lies below it, so
 ## one rule spreads heaps, fills a ditch and shapes the levee.
 ##
-## Jobs: {"do": "levee"}, {"do": "push", "from": Vector2, "to": Vector2}
+## Jobs: {"do": "levee"} or {"do": "road"} (the site's goal), {"do": "push", "from": Vector2, "to": Vector2}
 
 var blade := 0.0                 # 0 on the ground .. 1 carried high
-var load_ := Vector2.ZERO        # riding in front of the blade
+var load_ := Vector3.ZERO        # riding in front of the blade
 var pushed := 0.0
 
 var _phase := ""
@@ -17,6 +17,7 @@ var _look := 0.0
 var _t := 0.0
 var _duds := {}                  # heaps that turned out to have nothing to push
 var _heap: Array = []            # the one it's on: [cell, how much seemed to be there]
+var _goal_aside := Vector2.INF
 var _got := 0.0                  # picked up on this pass
 
 
@@ -29,7 +30,7 @@ func order(job_: Dictionary) -> void:
 
 
 func held_load() -> float:
-	return load_.x + load_.y
+	return load_.x + load_.y + load_.z
 
 
 func edge() -> Vector2:
@@ -47,7 +48,7 @@ func _drop() -> void:
 	if held_load() > 0.01:
 		var e := edge() + forward() * 0.6
 		site.ground.add(e.x, e.y, load_, 1.3)
-	load_ = Vector2.ZERO
+	load_ = Vector3.ZERO
 
 
 func _work(dt: float) -> void:
@@ -65,10 +66,26 @@ func _work(dt: float) -> void:
 				waiting = doing.begins_with("Waiting")
 				return
 			_look = 0.5
+			if job.do == "road" and site.goal.make_way(pos):
+				_phase = "aside"
+				_goal_aside = site.goal.aside(pos)
+				return
 			if not _choose():
 				_brake(dt)
 				return
 			_phase = "go"
+		"aside":
+			# A truck is coming down the road: off to the side, blade up.
+			doing = "Making way for a truck"
+			var clear: Vector2 = site.goal.spot(pos)
+			if absf(clear.y) < site.goal.half + 2.9 and clear.x > -4.0:
+				go(_goal_aside, dt, 0.6)
+			else:
+				_brake(dt)
+				waiting = true
+			if not site.goal.make_way(pos):
+				_phase = ""
+				_look = 0.0
 		"go":
 			doing = "Lining up"
 			var start := _a - (_b - _a).normalized() * 4.2
@@ -84,7 +101,7 @@ func _work(dt: float) -> void:
 				_t = 0.0
 				_got = 0.0
 		"push":
-			doing = "Shaping the levee" if job.do == "levee" else "Pushing"
+			doing = "Shaping the %s" % job.do if job.do == site.goal.id else "Pushing"
 			_push(dt)
 		"back":
 			doing = "Backing up"
@@ -104,6 +121,10 @@ func _push(dt: float) -> void:
 		_drop()
 		if _got < 0.8 and not _heap.is_empty():
 			_duds[_heap[0]] = _heap[1]
+			if job.do == "road":                       # and don't keep trying for the same metre
+				var metre := int(site.goal.spot(_b).x - 1.2)
+				for k in range(metre - 2, metre + 3):
+					_duds[k] = float(_duds.get(k, 0.0)) + 1.0
 		_phase = "back"
 		_t = 0.0
 		return
@@ -120,7 +141,7 @@ func _push(dt: float) -> void:
 			if i == last:
 				continue
 			last = i
-			load_ = site.ground.grade(i, site.blade_line(p, job, _a, _b), load_, spec.holds)
+			load_ = site.ground.grade(i, site.blade_line(p, job, _a, _b, load_), load_, spec.holds)
 	pushed += maxf(held_load() - before, 0.0)
 	_got += maxf(held_load() - before, 0.0)
 	# More than it can hold rolls off the ends.
@@ -134,13 +155,13 @@ func _push(dt: float) -> void:
 
 ## Picks the next pass. False (with the reason in `doing`) if there's nothing to do.
 func _choose() -> bool:
-	if job.do == "levee":
-		if site.levee.shaped():
-			doing = "Levee's up"
-			site.tell("levee_up", self)
+	if job.do == site.goal.id:
+		if site.goal.shaped():
+			doing = "The %s is done" % job.do
+			site.tell("built", self)
 			job = {}
 			return false
-		var pass_: Array = site.levee.next_pass(site, pos, _duds)
+		var pass_: Array = site.goal.next_pass(site, pos, _duds)
 		if pass_.is_empty():
 			doing = "Waiting for fill"
 			waiting = true

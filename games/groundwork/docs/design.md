@@ -17,7 +17,8 @@ like they do in real life."
 
 **Status:** the owner approved a one-site prototype on 2026-12-24. It has to answer three
 questions: is giving the orders fun, does the destruction feel good, does it run smoothly on
-the laptop. It stays off the public store until the owner says otherwise.
+the laptop. The owner played it ("it's cool!") and asked for a second site with a crusher on
+2026-12-25. It stays off the public store until the owner says otherwise.
 
 ## Pillars
 1. **Use every piece.** Nothing vanishes. Wreckage is material, and somebody has to move it.
@@ -35,9 +36,10 @@ rubble, shape the levee.
 ## Player verbs and controls
 | Verb | Mouse | Shortcut |
 |---|---|---|
-| Choose a machine | Click it, or its card | 1 to 4 |
+| Choose a machine | Click it, or its card | 1 to 6 |
 | Order it | Hover to read what a click will do, then click | |
 | A particular order | Its button, then click the place | |
+| Where a truck loads | Its "Loads at the..." button, or click the excavator or crusher with the truck chosen | |
 | Cancel, or let go of the machine | Right click | |
 | Look round | Drag the ground, wheel, drag with the right button, or the pad of buttons | |
 | Stop the clock, 1x, 2x | Buttons | Space |
@@ -50,7 +52,29 @@ makes trucks from the motel go round, unless it's filled in. The river reaches t
 levee at 8:00, peaks at 15:30, and the site ends at 16:00. When the levee is up the player can
 call the river early. With no clock the river waits to be called.
 
+## The site: Soft Ground
+A bog, 42 m across where the road goes, between a highway and a village; firm ground to the
+east, where a two-storey cannery of 473 pieces stands with a 14 m chimney. Bare earth, reeds
+and pools mean soft: wheels can't go there, tracks can.
+
+- **A road** is level and has 9 cm of gravel on it, for every metre. Rubble may go underneath,
+  to 20 cm below the top. Trucks back in over what's built, one at a time, and tip at the end;
+  the bulldozer spreads, and every wheel that goes over flattens it. Over rubble a truck lays its gravel in a ribbon as it rolls.
+- **The crusher** stands beside the excavator, which swings each bucket to a waiting truck or
+  to the hopper. 0.31 cubic metres a second. The magnet takes out the steel, which the result
+  screen counts. No truck: it heaps gravel under the belt, until the heap reaches it.
+- **The choice** is where each truck loads. Everything through the crusher is simple and slow.
+  One truck on raw rubble for underneath is quicker, but needs more looking after.
+- **The chimney** goes over away from the excavator, and breaks what it lands on.
+- The convoy arrives at 16:00. When the road is done the player can send for it early. Everyone
+  clears the road, three vehicles cross, and that's the win. With no clock it waits to be sent.
+
 ## Balance
+Soft Ground, 2026-12-25: everything through the crusher has the road done at 12:38 to 14:20 (two
+seeds); one truck on rubble at 11:07 to 12:37 (five). With no crusher there's hardly any road.
+
+High Water:
+
 `tests/balance.gd` plays whole sites with a player's orders. On 2026-12-24, over six seeds
 each, giving every machine work and refilling idle hands held the river 12 times out of 12,
 with the levee safe between 9:39 and 12:12. Forgetting the bulldozer loses. **Filling the
@@ -73,14 +97,17 @@ owner: [music-brief.md](music-brief.md).
 |---|---|---|---|---|
 | The motel coming down, close up | 59.8 fps | 19.0 ms | 40.1 ms | 13.5 ms |
 | The whole site at work, with the interface | 60.1 fps | 17.7 ms | 19.2 ms | 12.9 ms |
+| Soft Ground at work, with the interface | 60.1 fps | 17.7 ms | 19.5 ms | 14.2 ms |
+| Undercutting the cannery's chimney | 60.0 fps | 19.0 ms | 33.1 ms | 12.6 ms |
 
-The average meets the target; the 95% line (16.7 ms) is missed slightly.
+Soft Ground was measured on 2026-12-25. The average meets the target; the 95% line (16.7 ms) is missed slightly.
 
 ## Out of scope for the prototype
-More machines (crusher, loader, roller, high-reach), more sites, money, explosives, saves in
-the middle of a site.
+More machines (loader, roller, high-reach), more sites, money, explosives, saves in the middle
+of a site.
 
 ## Risks and open questions
 - Is directing four machines enough to think about for ten minutes?
 - The ditch should be a real choice (see Balance).
-- Bigger buildings: the motel is 443 pieces. Twice that hasn't been tried.
+- Bigger buildings: the cannery is 473 pieces. Twice that hasn't been tried.
+- Real contractors sell the steel. There's no money in the game yet, so it's only counted.

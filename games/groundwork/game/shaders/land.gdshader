@@ -7,12 +7,13 @@ uniform sampler2DArray ground_colour : source_color, filter_linear_mipmap, repea
 uniform sampler2DArray ground_shape : filter_linear_mipmap, repeat_enable;
 uniform sampler2D noise_map : filter_linear_mipmap, repeat_enable;
 uniform sampler2D height_map : filter_linear, repeat_disable;
-uniform sampler2D loose_map : filter_linear, repeat_disable;     // dirt, rubble, tracks
+uniform sampler2D loose_map : filter_linear, repeat_disable;     // dirt, rubble, gravel
 uniform sampler2D kind_map : filter_linear, repeat_disable;      // soil, asphalt, concrete, gravel
 uniform vec2 size = vec2(160.0, 112.0);
 uniform vec2 cells = vec2(320.0, 224.0);
 uniform bool beyond = false;                                     // the land round the site: no maps
 uniform float river = -1.5;
+uniform vec2 wet_z = vec2(36.0, 30.0);                             // where on the site the water wets the ground
 uniform vec3 grass_a : source_color = vec3(0.2, 0.215, 0.1);
 uniform vec3 grass_b : source_color = vec3(0.37, 0.335, 0.18);
 // A ring of light on the ground, for orders: x, z, radius, strength.
@@ -127,10 +128,12 @@ void fragment() {
 		vec3 c = layer(FINES, 0.5, far, s) * mix(vec3(0.4, 0.37, 0.33), vec3(0.3, 0.27, 0.24), mid.b);
 		lay(col, shape, top, smoothstep(0.0, 0.1, loose.g) + (fine.r - 0.5) * 0.4, c, s);
 	}
-	// Tracks press the ground dark.
-	col *= 1.0 - loose.b * 0.35 * (0.6 + 0.4 * fine.b);
+	if (loose.b > 0.004) {
+		vec3 c = layer(GRAVEL, 0.5, far, s) * mix(vec3(0.44, 0.425, 0.4), vec3(0.36, 0.345, 0.32), mid.b);
+		lay(col, shape, top, smoothstep(0.0, 0.04, loose.b) + (fine.r - 0.5) * 0.4, c, s);
+	}
 	// Wet by the water.
-	float wet = smoothstep(0.55, 0.05, world.y - river + (fine.g - 0.5) * 0.3) * smoothstep(36.0, 30.0, world.z);
+	float wet = smoothstep(0.55, 0.05, world.y - river + (fine.g - 0.5) * 0.3) * smoothstep(wet_z.x, wet_z.y, world.z);
 	col *= mix(1.0, 0.45, wet);
 	rough = mix(rough, 0.35, wet);
 	float gutter = smoothstep(0.62, 0.9, up.y);

@@ -24,6 +24,7 @@ const MACHINES := {
 	"excavator": {"name": "Excavator", "speed": 2.2, "back": 1.8, "turn": 0.9, "tracks": true, "length": 5.4, "width": 3.2, "radius": 3.0},
 	"truck": {"name": "Dump truck", "speed": 9.0, "back": 3.0, "turn": 1.25, "tracks": false, "length": 9.8, "width": 3.0, "radius": 3.4, "holds": 12.0},
 	"dozer": {"name": "Bulldozer", "speed": 4.0, "back": 5.0, "turn": 1.3, "tracks": true, "length": 5.2, "width": 3.9, "radius": 2.8, "holds": 8.0},
+	"crusher": {"name": "Crusher", "speed": 1.5, "back": 1.2, "turn": 0.45, "tracks": true, "length": 9.0, "width": 3.0, "radius": 3.0},
 }
 const TRUCK_TURN := 4.6          # the tightest circle an articulated truck can drive
 
@@ -39,6 +40,11 @@ const HOIST := 3.8               # metres a second, up and down
 const CURL := 3.2                # radians a second
 
 const BLADE := 3.7               # wide
+
+
+## Is this far enough inside the fence?
+static func on_site(p: Vector2, edge: float) -> bool:
+	return p.x > edge and p.y > edge and p.x < 160.0 - edge and p.y < 112.0 - edge
 
 
 static func forward(yaw: float) -> Vector2:

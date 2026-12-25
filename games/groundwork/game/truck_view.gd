@@ -57,8 +57,7 @@ func _pose(a: float, dt: float) -> void:
 	var gone := clampf(tip * 0.9 * (1.0 - full), 0.0, 0.7)
 	heap.position = Vector3(-0.2 - gone * 1.2, 0.16 + 1.0 * minf(full * 1.15, 1.0), 0)
 	heap.scale = Vector3(0.94 - gone * 0.5, 0.25 + 0.95 * full, 0.9 + 0.14 * minf(full, 1.0))
-	if m.held_load() > 0.01:
-		heap.set_instance_shader_parameter("rubble", m.load_.y / m.held_load())
+	mixed(heap, m.load_)
 	var pin := Vector2(-5.0, 1.18) + Vector2(2.6, 0.12).rotated(tip)
 	ram(part.tip_ram_barrel, part.tip_ram_rod, Vector3(-1.15, 1.0, 0), Vector3(pin.x, pin.y, 0))
 

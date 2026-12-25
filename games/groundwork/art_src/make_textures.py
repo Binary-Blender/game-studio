@@ -1,11 +1,13 @@
 """Packs the photographed CC0 surfaces (docs/credits.md) into the stacks the shaders read.
 
-  python3 -I art_src/make_textures.py <folder of unpacked 1K-JPG downloads> [skies folder]
+  python3 -I art_src/make_textures.py <folder of unpacked 1K-JPG downloads> [skies folder [sky name]]
+  (a "-" for the first makes only the sky)
 
   assets/textures/ground_colour.webp, ground_shape.webp   the land's layers, one above another
   assets/textures/built_colour.webp, built_shape.webp     walls, concrete, felt, wood, brick
   assets/textures/noise.webp                              four soft noises, seamless
   assets/textures/sky.webp                                the upper half of the storm sky
+  assets/textures/sky_bog.webp                            and of the one over Soft Ground
 Shape files hold the normal's x and y and the height.
 """
 import glob
@@ -90,7 +92,7 @@ def read_hdr(path):
     return out[:, :3].astype(np.float32).transpose(0, 2, 1) * np.ldexp(1.0, out[:, 3].astype(int) - 136)[..., None].astype(np.float32)
 
 
-def sky(path):
+def sky(path, name="sky"):
     img = read_hdr(path)
     h, w, _ = img.shape
     light = img.mean(2)
@@ -101,14 +103,14 @@ def sky(path):
     grey = img.mean(2, keepdims=True)
     img = np.clip(grey + (img - grey) * 1.15, 0, None)
     img = np.where(img > 1.4, 1.4 + (img - 1.4) / (1 + (img - 1.4) * 0.8), img)
-    Image.fromarray(np.uint8(np.clip(img / 4, 0, 1) ** (1 / 2.2) * 255 + 0.5)).resize((2048, 512), Image.LANCZOS).save(f"{OUT}/sky.webp", quality=97, method=6)
+    Image.fromarray(np.uint8(np.clip(img / 4, 0, 1) ** (1 / 2.2) * 255 + 0.5)).resize((2048, 512), Image.LANCZOS).save(f"{OUT}/{name}.webp", quality=97, method=6)
     print("sky: horizon", [round(float(v), 2) for v in img[-60:-10].reshape(-1, 3).mean(0)], "sun", round(90 - 90 * sun[0] / h), "up")
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     if len(sys.argv) > 2:
-        sky(glob.glob(sys.argv[2] + "/*.hdr")[0])
+        sky(glob.glob(sys.argv[2] + "/*.hdr")[0], *sys.argv[3:4])
         if sys.argv[1] == "-":          # only the sky
             sys.exit()
     pack(sys.argv[1], GROUND, 1024, "ground", 0.85)

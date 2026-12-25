@@ -10,10 +10,10 @@ const Menus := preload("res://game/menus.gd")
 const Orders := preload("res://game/orders.gd")
 const Play := preload("res://game/play.gd")
 
-const SITE := "res://data/sites/high_water.json"
+const SITES := "res://data/sites/%s.json"
 const SAY := {
 	"dug_out": "That's all the dirt there. The excavator needs work", "wrecked": "It's down. Now dig the rubble out",
-	"push_done": "Nothing left to push there", "levee_up": "The levee is up!", "breach": "It's coming through!",
+	"push_done": "Nothing left to push there", "breach": "It's coming through!", "convoy": "Here they come. Everybody off the road!",
 }
 
 var play: Play
@@ -44,7 +44,7 @@ func _ready() -> void:
 	show_title()
 
 
-func _build(timed: bool) -> void:
+func _build(timed: bool, which: String) -> void:
 	busy = true
 	menus.loading()
 	# Two frames, so the words are on the screen before the work starts.
@@ -58,7 +58,7 @@ func _build(timed: bool) -> void:
 	bot = null
 	play = Play.new()
 	add_child(play)
-	play.setup(JSON.parse_string(FileAccess.get_file_as_string(SITE)), timed)
+	play.setup(JSON.parse_string(FileAccess.get_file_as_string(SITES % which)), timed)
 	play.world.rig.calm = Settings.calm
 	busy = false
 
@@ -66,7 +66,7 @@ func _build(timed: bool) -> void:
 func show_title() -> void:
 	if busy:
 		return
-	await _build(false)
+	await _build(false, "high_water")
 	bot = Bot.new()
 	bot.setup(play.site, "canny")
 	var rig = play.world.rig
@@ -80,10 +80,10 @@ func show_title() -> void:
 	menus.title()
 
 
-func start_site(timed: bool) -> void:
+func start_site(timed: bool, which := "high_water") -> void:
 	if busy:
 		return
-	await _build(timed)
+	await _build(timed, which)
 	orders = Orders.new()
 	add_child(orders)
 	orders.setup(play)
@@ -93,14 +93,14 @@ func start_site(timed: bool) -> void:
 	hud.menu.connect(pause)
 	play.world.happened.connect(_happened)
 	var rig = play.world.rig
-	rig.focus = Vector2(66, 66)
+	rig.focus = Vector2(66, 66) if play.site.levee != null else Vector2(80, 70)
 	rig.away = 74.0
 	rig.turned = 0.0
 	rig.tilt = 0.72
 	rig.jump()
-	Audio.ambience("river")
+	Audio.ambience("river" if play.site.levee != null else "bog")
 	Audio.play_music("site")
-	menus.playing(timed)
+	menus.playing(timed, which)
 
 
 func pause() -> void:
@@ -119,10 +119,20 @@ func resume() -> void:
 func _happened(what: String, _who: int, _at: Vector3) -> void:
 	if hud == null:
 		return
+	if what == "built":
+		hud.say("The levee is up!" if play.site.levee != null else "The road is ready!")
 	if SAY.has(what):
 		hud.say(SAY[what], hud.Ui.BAD if what == "breach" else hud.Ui.PAPER)
 	match what:
-		"levee_up", "held": Audio.play("held")
+		"built", "held": Audio.play("held")
+		"convoy":                                      # stand back and watch them over
+			var rig = play.world.rig
+			orders.choose(-1)
+			rig.follow = null
+			rig.focus = Vector2(58, 62)
+			rig.away = 46.0
+			rig.turned = 0.75
+			rig.tilt = 0.3
 		"breach":
 			Audio.play("breach")
 			play.set_speed(1)
@@ -130,7 +140,6 @@ func _happened(what: String, _who: int, _at: Vector3) -> void:
 			play.world.rig.follow = null
 			play.world.rig.focus = play.site.breach + Vector2(0, 8)
 			play.world.rig.away = 50.0
-		"lost", "held": pass
 	if what in ["lost", "held"]:
 		play.set_speed(1)
 		menus.result(play.site)
@@ -213,7 +222,7 @@ func _key(event: InputEventKey) -> void:
 		match menus.open:
 			"": pause()
 			"pause": resume()
-			"how", "settings": menus.go_back()
+			"how", "settings", "briefing": menus.go_back()
 			"result": show_title()
 	elif hud != null and menus.open == "":
 		if event.is_action("pause"):

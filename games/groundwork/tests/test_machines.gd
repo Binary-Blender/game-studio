@@ -46,7 +46,7 @@ func _load_and_haul(t) -> void:
 	t.check(fullest > 8.0 and fullest <= Defs.MACHINES.truck.holds + 1.5, "it left with a proper load (%.1f cubic metres)" % fullest)
 	t.check(slewed, "the excavator swung round to load it")
 	t.check(tight < 1.0 / Defs.TRUCK_TURN + 0.06, "it never turned tighter than its steering allows at speed (%.2f a metre)" % tight)
-	var carried := Vector2.ZERO
+	var carried := Vector3.ZERO
 	for x in s.trucks():
 		carried += x.load_
 	carried += s.digger().bucket
@@ -63,7 +63,7 @@ func _ditch(t) -> void:
 	t.check(round_ > 45.0, "wheels have to go round the ditch (%.0f m)" % round_)
 	t.check(s.nav.length(s.nav.way(a, b, true)) < 30.0, "tracks go straight across")
 	for z: float in [58.0, 61.0]:
-		s.ground.add(93.0, z, Vector2(14, 0), 2.0)
+		s.ground.add(93.0, z, Vector3(14, 0, 0), 2.0)
 	s.order_push(Vector2(91, 60), Vector2(101, 60))
 	for k in 30 * 120:
 		s.step()

@@ -57,9 +57,45 @@ func run(t) -> void:
 	s.over = true
 	main._happened("held", -1, Vector3.ZERO)
 	t.check(main.menus.open == "result", "the end of a site says how it went")
+	await _soft_ground(t, main)
 	main.queue_free()
 	await t.get_tree().process_frame
 	await t.get_tree().process_frame
+
+
+## The second site: the crusher's orders, and choosing where a truck loads.
+func _soft_ground(t, main: Node) -> void:
+	main.menus.title()
+	main.menus.briefing("soft_ground")
+	t.check(main.menus.open == "briefing", "a site says what the job is before it starts")
+	await main.start_site(false, "soft_ground")
+	await t.get_tree().process_frame
+	main.play.running = false
+	var s = main.play.site
+	t.check(s.goal.id == "road" and main.hud._cards.size() == 6, "Soft Ground is a road to build, with a crew of six")
+	var crusher = s.crusher()
+	main.orders.choose(crusher.index)
+	main.hud._order_buttons["crush"].pressed.emit()
+	t.check(crusher.job.get("do", "") == "crush", "the Crush button starts the crusher")
+	var truck = s.trucks()[0]
+	main.orders.choose(truck.index)
+	main.hud.refresh()
+	t.check(main.hud._order_buttons["source"].text.ends_with("excavator"), "a truck loads at the excavator to begin with")
+	main.hud._order_buttons["source"].pressed.emit()
+	main.hud.refresh()
+	t.check(truck.source == "crusher" and main.hud._order_buttons["source"].text.ends_with("crusher"), "its button sends it to the crusher")
+	var v: Node3D = main.play.world.crew[s.digger().index]
+	var at := _screen(main, v.global_transform * (v.box() as AABB).get_center())
+	main.orders.look(at)
+	t.check(main.orders.offer.get("text", "") == "Load at the excavator", "with a truck chosen, the excavator is a place to load")
+	_click(main, at)
+	t.check(truck.source == "digger" and main.orders.chosen == truck.index, "and a click on it does that")
+	_click(main, _ground(main, s.goal.place(12.0)))
+	t.check(str(truck.job.get("to", "")) == "road", "a truck clicked onto the bog where the road goes hauls to the road")
+	main.orders.choose(s.dozer().index)
+	main.hud._order_buttons["road"].pressed.emit()
+	t.check(s.dozer().job.get("do", "") == "road", "and the bulldozer builds it")
+	t.check(not main.hud._rush.visible, "there's no sending the convoy yet")
 
 
 func _screen(main: Node, at: Vector3) -> Vector2:

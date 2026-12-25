@@ -42,6 +42,16 @@ func forward() -> Vector2:
 	return Defs.forward(yaw)
 
 
+## Where the bulk of it is, for others to steer round.
+func bulk() -> Array:
+	return [pos]
+
+
+## The ground it covers, as [[middle, radius], ...].
+func discs() -> Array:
+	return [[pos, float(spec.radius) + 0.6]]
+
+
 ## A fresh order; whatever it was half-way through is dropped.
 func order(job_: Dictionary) -> void:
 	job = job_
@@ -63,10 +73,18 @@ func step(dt: float) -> void:
 		_brake(dt)
 		return
 	_work(dt)
+	if absf(speed) > 0.3 and site != null and site.goal.id == "road":
+		for p: Vector2 in axles():
+			site.goal.roll(p, yaw)
 	if waiting:
 		held += dt
 	else:
 		working += dt
+
+
+## Where its weight comes down.
+func axles() -> Array:
+	return [pos]
 
 
 func _work(_dt: float) -> void:

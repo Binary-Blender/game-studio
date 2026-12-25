@@ -2,13 +2,19 @@ extends Node3D
 ## The site as you see it: the land, the buildings, the crew, the light and the weather. It
 ## reads sim/site.gd and never changes it, except to say where falling pieces landed.
 
+const ConvoyView := preload("res://game/convoy_view.gd")
 const Fx := preload("res://game/fx.gd")
 const Land := preload("res://game/land.gd")
 const Look := preload("res://game/look.gd")
 const Pieces := preload("res://game/pieces.gd")
 const Rig := preload("res://game/camera_rig.gd")
-const Scenery := preload("res://game/scenery.gd")
-const VIEWS := {"excavator": preload("res://game/excavator_view.gd"), "truck": preload("res://game/truck_view.gd"), "dozer": preload("res://game/dozer_view.gd")}
+const SCENERY := {"river": preload("res://game/scenery_river.gd"), "bog": preload("res://game/scenery_bog.gd")}
+const VIEWS := {"excavator": preload("res://game/excavator_view.gd"), "truck": preload("res://game/truck_view.gd"), "dozer": preload("res://game/dozer_view.gd"), "crusher": preload("res://game/crusher_view.gd")}
+## The light on each kind of country: sun turn, sun colour and strength, haze, fog, sky.
+const LIGHT := {
+	"river": {"sun": Vector3(-0.52, 2.35, 0), "colour": Color(1.0, 0.86, 0.68), "strong": 2.4, "haze": Color(0.6, 0.62, 0.64), "fog": 0.0011, "sky": "sky", "expose": 1.5},
+	"bog": {"sun": Vector3(-0.5, -0.95, 0), "colour": Color(1.0, 0.87, 0.7), "strong": 2.6, "haze": Color(0.66, 0.66, 0.65), "fog": 0.0017, "sky": "sky_bog", "expose": 1.45},
+}
 
 signal happened(what: String, machine: int, at: Vector3)
 
@@ -18,6 +24,8 @@ var pieces := Pieces.new()
 var fx := Fx.new()
 var rig := Rig.new()
 var crew: Array = []
+var convoy := ConvoyView.new()
+var scenery
 var sun := DirectionalLight3D.new()
 
 var _bucket_at := Vector3.ZERO
@@ -28,7 +36,8 @@ func setup(site_) -> void:
 	_light()
 	add_child(land)
 	land.setup(site)
-	var scenery := Scenery.new()
+	var country := "river" if site.levee != null else "bog"
+	scenery = SCENERY[country].new()
 	scenery.name = "Scenery"
 	add_child(scenery)
 	scenery.setup(site)
@@ -36,6 +45,8 @@ func setup(site_) -> void:
 	pieces.setup(site)
 	pieces.landed.connect(_landed)
 	add_child(fx)
+	add_child(convoy)
+	convoy.setup(site)
 	for m in site.machines:
 		var v: Node3D = VIEWS[m.kind].new()
 		add_child(v)
@@ -48,9 +59,10 @@ func setup(site_) -> void:
 
 
 func _light() -> void:
-	sun.rotation = Vector3(-0.52, 2.35, 0)
-	sun.light_color = Color(1.0, 0.86, 0.68)
-	sun.light_energy = 2.4
+	var l: Dictionary = LIGHT["river" if site.levee != null else "bog"]
+	sun.rotation = l.sun
+	sun.light_color = l.colour
+	sun.light_energy = l.strong
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0
@@ -62,20 +74,20 @@ func _light() -> void:
 	var sky := Sky.new()
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	sky.sky_material = Look.shader("sky", {"photo": Look.texture("sky"), "haze": Color(0.6, 0.62, 0.64), "ground": Color(0.32, 0.32, 0.3), "sun_tint": Color(1.0, 0.85, 0.6)})
+	sky.sky_material = Look.shader("sky", {"photo": Look.texture(l.sky), "haze": l.haze, "ground": Color(0.32, 0.32, 0.3), "sun_tint": Color(1.0, 0.85, 0.6)})
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 1.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = 1.5
+	env.tonemap_exposure = l.expose
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.04
 	env.adjustment_contrast = 1.05
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.6, 0.62, 0.64)
-	env.fog_density = 0.0011
+	env.fog_light_color = l.haze
+	env.fog_density = l.fog
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.3
 	var we := WorldEnvironment.new()
@@ -121,7 +133,7 @@ func _event(what: String, who: int, at: Vector3) -> void:
 		"load":
 			at.y = site.ground.height(at.x, at.z) + 2.6
 			Audio.play("load", randf_range(0.85, 1.15), _far(at))
-			fx.burst("soil" if site.machines[who].kind != "" and site.trucks()[0].load_.y < 0.1 else "dust", at, Vector3.UP, 0.5)
+			fx.burst("soil" if site.machines[who].bucket.x > 0.5 else "dust", at, Vector3.UP, 0.5)
 		"tipped":
 			at.y = site.ground.height(at.x, at.z)
 			Audio.play("tip", randf_range(0.9, 1.1), _far(at))
@@ -151,4 +163,6 @@ func show_at(a: float, dt: float) -> void:
 	land.sharpen(rig.global_position)
 	land.show_river(site.river)
 	pieces.refresh()
+	convoy.show_at(a)
+	scenery.refresh()
 	rig.step(dt)

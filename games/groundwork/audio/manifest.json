@@ -64,6 +64,16 @@
       "file": "sfx/held.wav",
       "volume_db": -9,
       "min_gap_ms": 1500
+    },
+    "crush": {
+      "file": "sfx/crush.wav",
+      "volume_db": -3,
+      "min_gap_ms": 0
+    },
+    "bog": {
+      "file": "sfx/bog.wav",
+      "volume_db": -20,
+      "min_gap_ms": 0
     }
   },
   "music": {}
