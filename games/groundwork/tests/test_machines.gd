@@ -9,6 +9,8 @@ func run(t) -> void:
 	_load_and_haul(t)
 	_ditch(t)
 	_wreck(t)
+	_ram(t)
+	_bare_push(t)
 	_island(t)
 	_dry_land(t)
 
@@ -88,6 +90,44 @@ func _wreck(t) -> void:
 	t.check(s.buildings[0].gone(), "one order brings the whole motel down (%.0f s)" % s.time)
 	var rubble := s.ground.total().y
 	t.check(rubble > 130.0 and rubble < 220.0, "and leaves it as rubble to haul (%.0f cubic metres)" % rubble)
+	s.close()
+
+
+## The bulldozer can bring it down too, from the ground floor up, while the excavator digs.
+func _ram(t) -> void:
+	var s := site()
+	var b = s.buildings[0]
+	var d = s.dozer()
+	s.order_dig(Vector2(30, 66))
+	s.order_wreck(0, d.pos, d)
+	t.check(s.digger().job.get("do", "") == "dig", "the excavator keeps digging while the bulldozer knocks it down")
+	var high := 0.0
+	var was: int = b.standing
+	for k in 30 * 220:
+		s.step()
+		for e: Array in s.events:
+			if e[0] == "ram":
+				high = maxf(high, e[2].y - s.ground.height(e[2].x, e[2].z))
+		s.events.clear()
+		if d.job.is_empty():
+			break
+	t.check(b.gone(), "the bulldozer brings the whole motel down (%.0f s)" % s.time)
+	t.check(high < 2.6 and d.rams < was / 10, "by shoving at the ground floor: never over %.1f m, %d runs at it for %d pieces" % [high, d.rams, was])
+	s.close()
+
+
+## A film too thin for the blade isn't something to push.
+func _bare_push(t) -> void:
+	var s := site()
+	s.order_push(Vector2(60, 58), Vector2(72, 58))
+	for off: float in [-2.0, 0.0, 2.0]:
+		s.ground.add(59, 58 + off, Vector3(0.45, 0, 0), 2.2)
+	for k in 30 * 120:
+		s.step()
+		s.events.clear()
+		if s.dozer().job.is_empty():
+			break
+	t.check(s.dozer().job.is_empty(), "a push ends when the blade comes up empty (%.0f s)" % s.time)
 	s.close()
 
 

@@ -11,7 +11,7 @@ const ORDERS := {
 	"excavator": [["dig", "Dig", "Then click loose dirt or rubble. It keeps digging there and loading trucks until it's gone."], ["wreck", "Pull down", "Then click a building."]],
 	"truck": [["tip", "Haul somewhere else", "Then click where it should tip its loads."]],
 	"crusher": [["crush", "Crush", "Works beside the excavator, wherever it digs, and turns rubble into gravel."]],
-	"dozer": [["push", "Push", "Click where to start, then where to push it. Good for filling a ditch."]],
+	"dozer": [["wreck", "Knock down", "Then click a building. It shoves the walls out from under it, and leaves the excavator free to dig."], ["push", "Push", "Click where to start, then where to push it. Good for filling a ditch."]],
 }
 ## What the crew is here to build, first in the row.
 const GOALS := {
@@ -363,8 +363,8 @@ func _guide_levee() -> String:
 	var m = orders.machine()
 	if s.levee.shaped():
 		text = "The levee is up. Let the river come whenever you're ready." if play.speed < 8 else ""
-	elif digger.job.is_empty() and s.buildings[0].standing == s.buildings[0].whole and s.ground.dirt[s.ground.index(s.spec.pit.at[0], s.spec.pit.at[1])] > 0.8:
-		text = "Click the excavator" if m != digger else "Now click the heap of dirt to dig it, or the motel to pull it down"
+	elif digger.job.is_empty() and s.ground.dirt[s.ground.index(s.spec.pit.at[0], s.spec.pit.at[1])] > 0.8:
+		text = "Click the excavator" if m != digger else "Now click the heap of dirt to dig it%s" % (", or the motel to pull it down" if s.dozer().job.get("do", "") != "wreck" and s.buildings[0].standing > 0 else "")
 	elif not trucks.is_empty():
 		text = "Click %s" % ("a dump truck" if trucks.size() > 1 else str(trucks[0].title).to_lower().replace("dump", "dump")) if m == null or m.kind != "truck" or not m.job.is_empty() else "Tell it to haul to the levee"
 	elif s.dozer().job.is_empty():

@@ -192,8 +192,9 @@ func order_dig(at: Vector2, r := 9.0) -> void:
 	digger().order({"do": "dig", "at": at, "r": r, "gravel": lies.z > (lies.x + lies.y) * 1.5})
 
 
-func order_wreck(building: int, from: Vector2) -> void:
-	digger().order({"do": "wreck", "building": building, "from": from})
+## The excavator's job unless it's given to the bulldozer.
+func order_wreck(building: int, from: Vector2, who: Machine = null) -> void:
+	(who if who != null else digger()).order({"do": "wreck", "building": building, "from": from})
 
 
 func order_haul(m: Truck, to) -> void:

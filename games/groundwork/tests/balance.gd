@@ -1,6 +1,6 @@
 extends SceneTree
 ## How each way of playing turns out:
-##   godot --headless --script res://tests/balance.gd -- keen [site] [seed] [trace seconds]
+##   godot --headless --script res://tests/balance.gd -- keen|canny|lazy|brute [site] [seed] [trace seconds]
 const Bot := preload("res://sim/bot.gd")
 const Defs := preload("res://sim/defs.gd")
 const Site := preload("res://sim/site.gd")

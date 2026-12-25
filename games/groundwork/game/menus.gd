@@ -12,7 +12,7 @@ const SITES := ["high_water", "soft_ground"]
 const HOW := [
 	["The crew", "Click a machine, then click what it should work on. It keeps at it until you say otherwise."],
 	["The dirt", "The excavator digs and loads. Trucks haul and tip. The bulldozer pushes what they tip into shape."],
-	["The building", "There's never enough lying around. Pull the old building down and use that too."],
+	["The building", "There's never enough lying around, so use the old building too. The excavator pulls one down fast. The bulldozer can knock it down while the excavator digs."],
 ]
 ## And what's different about each site.
 const TIPS := {

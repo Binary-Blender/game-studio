@@ -47,6 +47,10 @@ func run(t) -> void:
 	t.check(dozer.job.is_empty(), "a push waits for its second click")
 	_click(main, _ground(main, Vector2(80, 62)))
 	t.check(dozer.job.get("do", "") == "push", "and then pushes")
+	main.hud._order_buttons["wreck"].pressed.emit()
+	var wall: Vector3 = s.buildings[0].where[_wall(s.buildings[0])]
+	_click(main, _screen(main, wall))
+	t.check(dozer.job.get("do", "") == "wreck" and s.digger().job.get("do", "") != "wreck", "the bulldozer can be sent to knock the motel down")
 
 	main.pause()
 	t.check(main.menus.open == "pause" and not main.play.running, "the menu stops the clock")
@@ -96,6 +100,15 @@ func _soft_ground(t, main: Node) -> void:
 	main.hud._order_buttons["road"].pressed.emit()
 	t.check(s.dozer().job.get("do", "") == "road", "and the bulldozer builds it")
 	t.check(not main.hud._rush.visible, "there's no sending the convoy yet")
+
+
+## A piece of wall on the side the camera sees.
+func _wall(b) -> int:
+	var best := 0
+	for i in b.pieces.size():
+		if b.pieces[i].k == "wall" and b.where[i].z > b.where[best].z:
+			best = i
+	return best
 
 
 func _screen(main: Node, at: Vector3) -> Vector2:

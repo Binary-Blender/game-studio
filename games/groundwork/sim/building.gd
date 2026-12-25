@@ -39,7 +39,7 @@ var released: Array = []
 var changed := false             # something came down, so the paths past it may be open
 
 const LOW := 3.4                 # a chimney is cut near its foot, not bitten half way up
-## Which way a chimney goes over: away from the bucket.
+## Which way a chimney goes over: away from the bucket or the blade.
 var lean := Vector2.RIGHT
 
 var tough := 1.0                 # how many times stronger than the motel
@@ -81,6 +81,14 @@ func gone() -> bool:
 func distance(i: int, p: Vector3) -> float:
 	var d := (p - where[i]).abs() - reach[i]
 	return Vector3(maxf(d.x, 0), maxf(d.y, 0), maxf(d.z, 0)).length()
+
+
+## Is anything still standing within r of a point?
+func touches(p: Vector3, r: float) -> bool:
+	for i in pieces.size():
+		if state[i] == STANDING and pieces[i].k != "base" and distance(i, p) < r:
+			return true
+	return false
 
 
 ## A blow at a point: everything within r loses strength, most at the middle.

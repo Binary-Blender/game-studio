@@ -29,6 +29,7 @@ var scenery
 var sun := DirectionalLight3D.new()
 
 var _bucket_at := Vector3.ZERO
+var _shoved := false             # the last blow was a blade, not a bucket
 
 
 func setup(site_) -> void:
@@ -114,14 +115,22 @@ func _event(what: String, who: int, at: Vector3) -> void:
 	match what:
 		"falls":
 			var b = site.buildings[int(at.x)]
-			pieces.falls(int(at.x), int(at.y), _bucket_at)
+			pieces.falls(int(at.x), int(at.y), _bucket_at, _shoved)
 			if int(at.y) % 3 == 0:
 				fx.burst("dust", b.where[int(at.y)], Vector3.UP, 0.8)
 			return
 		"lands":
 			return
+		"ram":
+			_bucket_at = at
+			_shoved = true
+			Audio.play("strike", randf_range(0.6, 0.75), _far(at))
+			rig.shake(0.06 * clampf(1.0 - rig.global_position.distance_to(at) / 90.0, 0.0, 1.0))
+			fx.burst("chips", at, Vector3.UP)
+			fx.burst("cloud", at, Vector3.UP, 0.6)
 		"strike":
 			_bucket_at = at
+			_shoved = false
 			Audio.play("strike", randf_range(0.85, 1.1), _far(at))
 			fx.burst("chips", at, (Vector3(site.machines[who].pos.x, at.y + 2.0, site.machines[who].pos.y) - at).normalized())
 			fx.burst("dust", at)

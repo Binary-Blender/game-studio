@@ -3,7 +3,8 @@ extends RefCounted
 ## (tests/balance.gd). Styles: "keen" gives every machine an order and leaves them to it;
 ## "canny" also fills the ditch, so the trucks from the motel come straight across; "lazy"
 ## forgets the bulldozer. On a road site "canny" sends one truck with raw rubble for underneath,
-## and "lazy" forgets the crusher.
+## and "lazy" forgets the crusher. "brute" is "canny" with the bulldozer
+## knocking the building down first.
 
 const Ground := preload("res://sim/ground.gd")
 
@@ -12,14 +13,19 @@ var style := "keen"
 var plan: Array = []
 
 var _look := 0.0
+var _brute := false
 var _ditch := 0                  # 0 not started, 1 tipping, 2 pushing, 3 done
 
 
 func setup(site_, style_ := "keen") -> void:
 	site = site_
 	style = style_
+	if style_ == "brute":
+		style = "canny"
+		_brute = true
 	if site.goal.id == "road":
 		_start_road()
+		_ram()
 		return
 	var pit: Array = site.spec.pit.at
 	site.order_dig(Vector2(pit[0], pit[1]))
@@ -30,6 +36,12 @@ func setup(site_, style_ := "keen") -> void:
 		site.order_haul(site.trucks()[0], _bank())
 	if style != "lazy":
 		site.order_levee()
+	_ram()
+
+
+func _ram() -> void:
+	if _brute:
+		site.order_wreck(0, site.dozer().pos, site.dozer())
 
 
 func _start_road() -> void:
@@ -57,7 +69,7 @@ func step(dt: float) -> void:
 	var d = site.digger()
 	if d.job.is_empty():
 		var b = site.buildings[0]
-		if not b.gone():
+		if not b.gone() and not _brute:
 			site.order_wreck(0, d.pos)
 		elif site.nearest_heap(b.at, 17.0, d.pos) != Vector2.INF:
 			d.order({"do": "dig", "at": b.at, "r": 17.0})
@@ -76,7 +88,7 @@ func step(dt: float) -> void:
 	if _ditch > 0 and _ditch < 3:
 		var at := _bank()
 		var ready: float = site.ground.volume(at.x, at.y, 4.0).length()
-		if _ditch == 1 and ready > 9.0:
+		if _ditch == 1 and ready > 9.0 and site.dozer().job.get("do", "") != "wreck":
 			_ditch = 2
 			site.order_haul(site.trucks()[0], "levee")
 			site.order_push(at + Vector2(-2, 0), Vector2(float(site.spec.ditch.x) + 1.5, at.y))

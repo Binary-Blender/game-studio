@@ -127,7 +127,7 @@ func _update_floor(rows: int) -> void:
 
 # --- coming down --------------------------------------------------------------------------------------
 
-func falls(bi: int, i: int, from: Vector3) -> void:
+func falls(bi: int, i: int, from: Vector3, shoved := false) -> void:
 	var b: Building = site.buildings[bi]
 	if _solid[bi][i] != null:
 		_solid[bi][i].queue_free()
@@ -139,7 +139,8 @@ func falls(bi: int, i: int, from: Vector3) -> void:
 		return
 	var away := b.where[i] - from
 	away.y = 0.0
-	var push := away.normalized() * -0.8 if away.length() < 6.0 else Vector3.ZERO     # the bucket drags it out
+	# The bucket drags it out; a blade shoves it in.
+	var push := away.normalized() * (1.3 if shoved else -0.8) if away.length() < 6.0 else Vector3.ZERO
 	_drop_body(bi, i, _home(b, i), push + Vector3(randfn(0, 0.25), -0.3, randfn(0, 0.25)), Vector3(randfn(0, 0.5), randfn(0, 0.3), randfn(0, 0.5)))
 
 

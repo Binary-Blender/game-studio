@@ -5,6 +5,8 @@ extends Node
 const Building := preload("res://sim/building.gd")
 const Ground := preload("res://sim/ground.gd")
 
+const WRECKERS := "Send the excavator or the bulldozer to bring it down"
+
 signal chose(index: int)
 signal ordered(text: String)
 
@@ -125,7 +127,7 @@ func look(at: Vector2) -> Dictionary:
 		"dozer": _dozer(hit, p)
 		"crusher":
 			if hit.has("building"):
-				offer = {"text": "The excavator pulls buildings down"}
+				offer = {"text": WRECKERS}
 			else:
 				_offer_move(p)
 	return offer
@@ -169,7 +171,7 @@ func _truck(m, hit: Dictionary, p: Vector2) -> void:
 	elif _at_goal(p):
 		offer = {"text": "Haul loads to the %s" % s.goal.id, "do": func() -> void: _give("Hauling to the %s" % s.goal.id, s.order_haul.bind(m, s.goal.id))}
 	elif hit.has("building"):
-		offer = {"text": "The excavator pulls buildings down"}
+		offer = {"text": WRECKERS}
 	else:
 		offer = {"text": "Haul loads to here", "ring": 3.0, "do": func() -> void: _give("Hauling", s.order_haul.bind(m, p))}
 
@@ -178,16 +180,20 @@ func _dozer(hit: Dictionary, p: Vector2) -> void:
 	var s = play.site
 	if armed == "move":
 		_offer_move(p)
+	elif hit.has("building") and armed in ["", "wreck"] and _from == Vector2.INF:
+		var b: int = hit.building
+		play.world.pieces.highlight(b)
+		offer = {"text": "Knock the %s down" % str(s.buildings[b].name).to_lower(), "do": func() -> void: _give("Knocking it down", s.order_wreck.bind(b, p, machine()))}
 	elif _from != Vector2.INF:
 		var from := _from
 		if from.distance_to(p) < 3.0:
 			offer = {"text": "Now click where to push it"}
 		else:
 			offer = {"text": "Push it to here", "do": func() -> void: _give("Pushing", s.order_push.bind(from, p))}
-	elif _at_goal(p) and armed != "push":
+	elif _at_goal(p) and armed == "":
 		offer = {"text": "Build up the levee" if s.levee != null else "Build the road", "do": func() -> void: _give("Building the %s" % s.goal.id, s.order_build)}
-	elif hit.has("building"):
-		offer = {"text": "The excavator pulls buildings down"}
+	elif armed == "wreck":
+		offer = {"text": "Point at a building"}
 	else:
 		offer = {"text": "Push from here...", "ring": 1.9, "do": func() -> void: _from = p}
 

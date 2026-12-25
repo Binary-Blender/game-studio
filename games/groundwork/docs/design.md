@@ -45,6 +45,12 @@ rubble, shape the levee.
 | Stop the clock, 1x, 2x | Buttons | Space |
 | Menu | Button | Esc |
 
+## Knocking down
+Two machines can do it. The excavator pulls a building down from above and is quicker: from the
+first blow, about 65 s for the motel and 75 s for the cannery. The bulldozer can't reach up, so
+it takes a run at the ground floor, shoves 4 m through, and backs out from under what falls: about
+75 s and 165 s. While it does, nothing is being pushed or spread, but the excavator can dig and load.
+
 ## The site: High Water
 160 x 112 m. The gap is 14 m wide and the levee stands 1.8 m. The dirt pile holds about 85
 cubic metres, which isn't enough; the motel leaves 130 to 220 of rubble. A drainage ditch
@@ -65,7 +71,7 @@ and pools mean soft: wheels can't go there, tracks can.
   screen counts. No truck: it heaps gravel under the belt, until the heap reaches it.
 - **The choice** is where each truck loads. Everything through the crusher is simple and slow.
   One truck on raw rubble for underneath is quicker, but needs more looking after.
-- **The chimney** goes over away from the excavator, and breaks what it lands on.
+- **The chimney** goes over away from whatever undercuts it, and breaks what it lands on.
 - The convoy arrives at 16:00. When the road is done the player can send for it early. Everyone
   clears the road, three vehicles cross, and that's the win. With no clock it waits to be sent.
 
@@ -80,6 +86,10 @@ each, giving every machine work and refilling idle hands held the river 12 times
 with the levee safe between 9:39 and 12:12. Forgetting the bulldozer loses. **Filling the
 ditch doesn't pay yet**: it costs about as much time as it saves (safe at 11:00 to 12:12,
 against 9:39 to 10:46 without).
+
+The bulldozer as wrecker, 2026-12-25 (three seeds of each site): Soft Ground's road done at 11:20 to
+11:49, about a minute sooner than with the excavator doing it; High Water safe at 9:34 to 10:18,
+about half a minute sooner than the same plan without.
 
 ## Art direction
 Realistic, around 2016: photographed ground and walls, low hazy afternoon sun, worn yellow
@@ -98,6 +108,8 @@ owner: [music-brief.md](music-brief.md).
 | The motel coming down, close up | 59.8 fps | 19.0 ms | 40.1 ms | 13.5 ms |
 | The whole site at work, with the interface | 60.1 fps | 17.7 ms | 19.2 ms | 12.9 ms |
 | Soft Ground at work, with the interface | 60.1 fps | 17.7 ms | 19.5 ms | 14.2 ms |
+| The bulldozer going through the motel, close up | 60.1 fps | 17.7 ms | 19.3 ms | 11.7 ms |
+| The bulldozer going through the cannery | 60.1 fps | 18.9 ms | 21.7 ms | 12.8 ms |
 | Undercutting the cannery's chimney | 60.0 fps | 19.0 ms | 33.1 ms | 12.6 ms |
 
 Soft Ground was measured on 2026-12-25. The average meets the target; the 95% line (16.7 ms) is missed slightly.

@@ -17,6 +17,24 @@ func _build(meshes: Dictionary) -> void:
 	berm.position = Vector3(2.75, -0.58, 0)
 	blade.add_child(berm)
 	part["berm"] = berm
+	_shell()
+
+
+## What comes down on it glances off the cab. It's a plain obstacle, not a moving body: that would
+## fling whatever it touched across the site, or carry it off.
+func _shell() -> void:
+	var body := StaticBody3D.new()
+	body.physics_material_override = PhysicsMaterial.new()
+	body.physics_material_override.friction = 0.0
+	for box: Array in [[Vector3(4.4, 1.4, 2.9), Vector3(0, 1.1, 0), 0.14], [Vector3(1.7, 1.2, 1.7), Vector3(-0.3, 2.4, 0), -0.2]]:
+		var shape := CollisionShape3D.new()
+		var solid := BoxShape3D.new()
+		solid.size = box[0]
+		shape.shape = solid
+		shape.position = box[1]
+		shape.rotation = Vector3(box[2], 0, box[2] * 0.6)     # so nothing lies on top
+		body.add_child(shape)
+	add_child(body)
 
 
 func _read() -> Dictionary:

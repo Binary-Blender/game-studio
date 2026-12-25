@@ -45,7 +45,7 @@ Only settings (`user://settings.cfg`).
 
 ## Demo arguments
 `--bench=SECONDS`, `--shots=DIR` (`--name`, `--many`, `--every`), `--costs=1`; with
-`--site=high_water|soft_ground`, `--job=wreck|stack|busy|none`, `--road=1`, `--convoy=METRES`, `--skip=SECONDS`, `--at=x,z,away,turned,tilt`, `--picture=0..2`,
+`--site=high_water|soft_ground`, `--job=wreck|ram|stack|busy|none`, `--road=1`, `--convoy=METRES`, `--skip=SECONDS`, `--at=x,z,away,turned,tilt`, `--picture=0..2`,
 `--hud=1|title`, `--play=keen|canny|lazy --speed=N` (a whole site), `--menu=how|settings|briefing|result`, `--choose=N`, `--mouse=x,y`.
 
 ## Tests

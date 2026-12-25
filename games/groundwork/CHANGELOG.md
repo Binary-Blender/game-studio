@@ -3,6 +3,13 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.3.0
+
+- The bulldozer can knock buildings down. Choose it and click one, or use its Knock down button.
+  It shoves the ground floor out and the rest follows, some of it onto the cab. It's slower than
+  the excavator, most of all on the cannery, but leaves the excavator free to dig and load.
+- A push order now ends when there's nothing left worth pushing. It could go on for ever.
+
 ## 0.2.0
 
 - A second site, Soft Ground: the flood took the only road to a village, and a convoy is on

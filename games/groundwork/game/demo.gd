@@ -3,8 +3,8 @@ extends Node
 ##   --bench=SECONDS   time every frame of a set job, then print and quit
 ##   --shots=DIR       take the set pictures
 ##   --at=x,z,away,turned,tilt   where the camera looks   --skip=SECONDS   sim time to run first
-##   --job=wreck|dig|busy|stack (the cannery's chimney)
-##   --play=keen|canny|lazy   a whole site at --speed=N, falling pieces and all
+##   --job=wreck|ram (the bulldozer does it)|dig|busy|stack (the cannery's chimney)
+##   --play=keen|canny|lazy|brute   a whole site at --speed=N, falling pieces and all
 ##   --site=high_water|soft_ground   --road=1   the road already built, --convoy=1 and the convoy on it
 
 const Play := preload("res://game/play.gd")
@@ -44,6 +44,9 @@ func start(main: Node) -> void:
 		pass
 	elif job == "wreck":
 		s.order_wreck(0, Vector2(112, 62))
+	elif job == "ram":                  # the bulldozer knocks it down
+		s.dozer().pos = Vector2(s.buildings[0].at.x - 6.0, s.buildings[0].at.y + 13.0)
+		s.order_wreck(0, s.dozer().pos, s.dozer())
 	elif job == "stack":
 		s.digger().pos = Vector2(150, 58)
 		s.order_wreck(0, Vector2(146, 57))
@@ -58,7 +61,8 @@ func start(main: Node) -> void:
 			s.order_haul(t, s.goal.id)
 		if s.crusher() != null:
 			s.order_crush()
-		s.order_build()
+		if job != "ram":
+			s.order_build()
 	if arg("road") != "":
 		_lay_road(s)
 	if arg("convoy") != "":
@@ -87,6 +91,8 @@ func start(main: Node) -> void:
 	while s.time < float(arg("skip", "0")):
 		await get_tree().process_frame
 	play.speed = 1
+	if arg("skip") != "" and job in ["ram", "wreck"]:
+		_strewn(play)
 	if arg("shots") != "":
 		var every := float(arg("every", "3"))
 		for k in int(arg("many", "4")):
@@ -202,6 +208,21 @@ void fragment() { ALBEDO = vec3(0.3); ROUGHNESS = 0.9; }"""
 		m.set_shader_parameter("height_map", _kept[n].get_shader_parameter("height_map"))
 		m.set_shader_parameter("beyond", n.position.y != 0.0 or _kept[n].get_shader_parameter("beyond") == true)
 		n.material_override = m
+
+
+## How far from the walls the wreckage has come to rest.
+func _strewn(play) -> void:
+	var far := 0
+	var most := 0.0
+	var all: Array = play.world.pieces._rest
+	for r: Dictionary in all:
+		var b = play.site.buildings[r.b]
+		var off: Vector2 = (Vector2(r.at.origin.x, r.at.origin.z) - b.at).abs() - b.wide
+		var d := Vector2(maxf(off.x, 0.0), maxf(off.y, 0.0)).length()
+		most = maxf(most, d)
+		if d > 5.0:
+			far += 1
+	print("STREWN %d of %d pieces lie over 5 m from the building, the furthest %.0f m" % [far, all.size(), most])
 
 
 func _whole_site(main: Node, play) -> void:
