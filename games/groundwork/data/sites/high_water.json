@@ -2,7 +2,7 @@
 	"id": "high_water",
 	"name": "High Water",
 	"brief": "The river is coming up and there's a hole in the levee. The old motel is condemned. You know what to do.",
-	"clock": {"reaches": 420, "peaks": 840, "low": -1.5, "peak": 1.45, "ends": 870},
+	"clock": {"reaches": 480, "peaks": 930, "low": -1.5, "peak": 1.45, "ends": 960},
 	"levee": {"z": 30, "height": 1.8, "top": 2.0, "wet": 1.5, "dry": 2.4, "gap": [73, 87]},
 	"river": {"bank": 21, "bed": -3.2},
 	"ditch": {"x": 99, "from": 37, "to": 82, "width": 4.4, "depth": 1.15},

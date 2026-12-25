@@ -13,6 +13,7 @@ const CLEAR := 2                 # cells a machine keeps from anything solid
 var wheels := AStarGrid2D.new()
 var tracks := AStarGrid2D.new()
 var water := -99.0
+var shore := 0.0                 # land south of this is dry however high the river stands: the levee
 
 var _ground: Ground
 var _solid: Array = [PackedByteArray(), PackedByteArray()]
@@ -59,7 +60,7 @@ func refresh(cells: Rect2i) -> void:
 			var dz := absf(_ground.height(x + 0.5, z + 1.4) - _ground.height(x + 0.5, z - 0.4))
 			var step := maxf(dx, dz)
 			var i := z * W + x
-			var stop := _walls[i] == 1 or here < water - 0.25 or x < 1 or z < 1 or x > W - 2 or z > H - 2
+			var stop := _walls[i] == 1 or _wet(z + 0.5, here) or x < 1 or z < 1 or x > W - 2 or z > H - 2
 			var g := _ground.index(x + 0.5, z + 0.5)
 			var loose := _ground.rub[g] * 2.0 + _ground.dirt[g]
 			_solid[0][i] = 1 if stop or step > 0.62 else 0
@@ -91,6 +92,17 @@ func open(p: Vector2, on_tracks: bool) -> bool:
 	var g := tracks if on_tracks else wheels
 	var id := Vector2i(int(p.x), int(p.y))
 	return g.is_in_boundsv(id) and not g.is_point_solid(id)
+
+
+## Could tracks force their way over this, however steep? Not through a wall or deep water.
+func passable(p: Vector2) -> bool:
+	if p.x < 3.0 or p.y < 3.0 or p.x > W - 3.0 or p.y > H - 3.0:
+		return false
+	return _walls[int(p.y) * W + int(p.x)] == 0 and not _wet(p.y, _ground.height(p.x, p.y))
+
+
+func _wet(z: float, height: float) -> bool:
+	return z < shore and height < water - 0.25
 
 
 func rough(p: Vector2) -> float:

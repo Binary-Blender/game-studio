@@ -15,6 +15,9 @@ var _lane := 0
 var _empty := 0
 var _look := 0.0
 var _t := 0.0
+var _duds := {}                  # heaps that turned out to have nothing to push
+var _heap: Array = []            # the one it's on: [cell, how much seemed to be there]
+var _got := 0.0                  # picked up on this pass
 
 
 func order(job_: Dictionary) -> void:
@@ -79,6 +82,7 @@ func _work(dt: float) -> void:
 			if (face(Defs.yaw_of(_b - pos), dt) and blade < 0.05) or _t > 5.0:
 				_phase = "push"
 				_t = 0.0
+				_got = 0.0
 		"push":
 			doing = "Shaping the levee" if job.do == "levee" else "Pushing"
 			_push(dt)
@@ -98,7 +102,8 @@ func _push(dt: float) -> void:
 	var fast := float(spec.speed) * (1.0 - 0.35 * weight)
 	if left < 0.1 or _t > 22.0:
 		_drop()
-		pushed += 0.0
+		if _got < 0.8 and not _heap.is_empty():
+			_duds[_heap[0]] = _heap[1]
 		_phase = "back"
 		_t = 0.0
 		return
@@ -117,6 +122,7 @@ func _push(dt: float) -> void:
 			last = i
 			load_ = site.ground.grade(i, site.blade_line(p, job, _a, _b), load_, spec.holds)
 	pushed += maxf(held_load() - before, 0.0)
+	_got += maxf(held_load() - before, 0.0)
 	# More than it can hold rolls off the ends.
 	if held_load() > float(spec.holds) * 0.96:
 		var spill := load_ * 0.03
@@ -134,14 +140,16 @@ func _choose() -> bool:
 			site.tell("levee_up", self)
 			job = {}
 			return false
-		var pass_: Array = site.levee.next_pass(site, pos)
+		var pass_: Array = site.levee.next_pass(site, pos, _duds)
 		if pass_.is_empty():
 			doing = "Waiting for fill"
 			waiting = true
 			return false
 		_a = pass_[0]
 		_b = pass_[1]
+		_heap = [pass_[2], pass_[3]]
 		return true
+	_heap = []
 	var from: Vector2 = job.from
 	var to: Vector2 = job.to
 	var way := (to - from).normalized()

@@ -15,6 +15,8 @@ var _y := 0.0
 var _far := 0.0                  # metres driven, for the wheels
 var _shoes: Array = []           # {mm, x0, x1, y, r, z, at}
 var _lit := 0.0
+var _engine: AudioStreamPlayer3D
+var _beeper: AudioStreamPlayer3D
 
 
 func setup(m_, site_) -> void:
@@ -24,8 +26,44 @@ func setup(m_, site_) -> void:
 	_build(meshes)
 	_now = _read()
 	_was = _now
+	_engine = _noise("engine", 2.0)
+	_beeper = _noise("beeper", -6.0)
 	_y = site.ground.height(m.pos.x, m.pos.y)
 	show_at(1.0, 0.0)
+
+
+func _noise(id: String, db: float) -> AudioStreamPlayer3D:
+	var p := AudioStreamPlayer3D.new()
+	p.stream = Audio.loop(id)
+	p.bus = "Effects"
+	p.unit_size = 14.0
+	p.volume_db = db
+	p.max_distance = 160.0
+	add_child(p)
+	return p
+
+
+func quiet(on: bool) -> void:
+	_engine.stream_paused = on
+	_beeper.stream_paused = on
+
+
+## The engine idles, pulls when it drives or works, and backing up beeps. Silent when headless.
+func _sound(dt: float) -> void:
+	if DisplayServer.get_name() == "headless" or _engine.stream == null:
+		return
+	if not _engine.playing:
+		_engine.play(randf() * 1.5)
+	var v := absf(float(m.speed)) / float(m.spec.speed)
+	var pull := 0.0 if m.job.is_empty() or m.waiting else 0.35
+	var base: float = {"excavator": 0.92, "truck": 1.05, "dozer": 0.78}[m.kind]
+	_engine.pitch_scale = lerpf(_engine.pitch_scale, base * (0.8 + 0.3 * v + pull * 0.5), 1.0 - exp(-dt * 3.0))
+	_engine.volume_db = lerpf(_engine.volume_db, -7.0 + 5.0 * maxf(v, pull * 2.0), 1.0 - exp(-dt * 3.0))
+	var back := float(m.speed) < -0.4
+	if back and not _beeper.playing:
+		_beeper.play()
+	elif not back and _beeper.playing:
+		_beeper.stop()
 
 
 func _build(_meshes: Dictionary) -> void:
@@ -68,6 +106,7 @@ func show_at(a: float, dt: float) -> void:
 	_far += by
 	_roll(by, mix("turning", a) * dt)
 	_pose(a, dt)
+	_sound(dt)
 
 
 ## Sits the machine on the ground under its four corners.

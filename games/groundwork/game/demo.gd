@@ -4,6 +4,7 @@ extends Node
 ##   --shots=DIR       take the set pictures
 ##   --at=x,z,away,turned,tilt   where the camera looks   --skip=SECONDS   sim time to run first
 ##   --job=wreck|dig|busy
+##   --play=keen|canny|lazy   a whole site at --speed=N, falling pieces and all
 
 const Play := preload("res://game/play.gd")
 
@@ -15,34 +16,56 @@ static func arg(name: String, fallback := "") -> String:
 
 
 static func wanted() -> bool:
-	return arg("bench") != "" or arg("shots") != ""
+	return arg("play") != "" or arg("bench") != "" or arg("shots") != "" or arg("costs") != ""
 
 
 func start(main: Node) -> void:
-	var play := Play.new()
-	main.add_child(play)
-	var t0 := Time.get_ticks_msec()
-	play.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/high_water.json")), arg("timed", "1") == "1")
-	print("DEMO built in %d ms" % (Time.get_ticks_msec() - t0))
+	var play
+	if arg("hud") != "":                # the real game, buttons and all
+		if arg("hud") == "title":
+			await main.show_title()
+		else:
+			await main.start_site(arg("timed", "1") == "1")
+		play = main.play
+	else:
+		play = Play.new()
+		main.add_child(play)
+		play.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/high_water.json")), arg("timed", "1") == "1")
 	if arg("picture") != "":
 		Settings.picture = int(arg("picture"))
 		Settings.apply()
 	var s = play.site
+	if arg("play") != "":                # a whole site, played by the bot in the real game
+		await _whole_site(main, play)
+		return
 	var job := arg("job", "busy")
-	if job == "wreck":
+	if job == "none" or arg("hud") == "title":
+		pass
+	elif job == "wreck":
 		s.order_wreck(0, Vector2(112, 62))
 	else:
 		s.order_dig(Vector2(30, 66))
-	for t in s.trucks():
-		s.order_haul(t, "levee")
-	s.order_levee()
-	var at := arg("at", "118,64,34,0.5,0.5").split_floats(",")
-	var rig = play.world.rig
-	rig.focus = Vector2(at[0], at[1])
-	rig.away = at[2]
-	rig.turned = at[3]
-	rig.tilt = at[4]
-	rig.jump()
+	if job != "none" and arg("hud") != "title":
+		for t in s.trucks():
+			s.order_haul(t, "levee")
+		s.order_levee()
+	if arg("at", "118,64,34,0.5,0.5") != "keep":
+		var at := arg("at", "118,64,34,0.5,0.5").split_floats(",")
+		var rig = play.world.rig
+		rig.focus = Vector2(at[0], at[1])
+		rig.away = at[2]
+		rig.turned = at[3]
+		rig.tilt = at[4]
+		rig.jump()
+	if arg("menu") != "":
+		match arg("menu"):
+			"how": main.menus.how("title")
+			"settings": main.menus.settings("title")
+			"result":
+				s.held = true
+				main.menus.result(s)
+	if arg("choose") != "" and main.orders != null:
+		main.orders.choose(int(arg("choose")))
 	play.speed = 8 if float(arg("skip", "0")) > 0.0 else 1
 	while s.time < float(arg("skip", "0")):
 		await get_tree().process_frame
@@ -51,6 +74,12 @@ func start(main: Node) -> void:
 		var every := float(arg("every", "3"))
 		for k in int(arg("many", "4")):
 			await get_tree().create_timer(every if k > 0 else 0.5).timeout
+			if arg("mouse") != "" and main.orders != null:
+				var p := arg("mouse").split_floats(",")
+				main._mouse = Vector2(p[0], p[1])
+				main._look = 0.0
+				await get_tree().process_frame
+				await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/%s%d.jpg" % [arg("shots"), arg("name", "shot"), k], 0.9)
 	if arg("costs") != "":
@@ -145,3 +174,25 @@ void fragment() { ALBEDO = vec3(0.3); ROUGHNESS = 0.9; }"""
 		m.set_shader_parameter("height_map", _kept[n].get_shader_parameter("height_map"))
 		m.set_shader_parameter("beyond", n.position.y != 0.0 or _kept[n].get_shader_parameter("beyond") == true)
 		n.material_override = m
+
+
+func _whole_site(main: Node, play) -> void:
+	var s = play.site
+	var bot := preload("res://sim/bot.gd").new()
+	bot.setup(s, arg("play"))
+	play.set_speed(int(arg("speed", "4")))
+	var t := s.time as float
+	var next := 60.0
+	while not s.over:
+		await get_tree().process_frame
+		bot.step(s.time - t)
+		t = s.time
+		if t > next:
+			next += 60.0
+			print("PLAY %4.0f levee %3.0f%% low %.2f river %.2f motel %d rubble %.0f %s" % [t, s.levee.share() * 100.0, s.levee.lowest(), s.river, s.buildings[0].standing, s.ground.total().y, s.machines.map(func(m) -> String: return m.doing)])
+	print("PLAY %s at %.0f, levee %.0f%%" % ["HELD" if s.held else "LOST", s.time, s.levee.share() * 100.0])
+	for k in 60:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(arg("shots", "user://") + "/end.jpg", 0.92)
+	Audio.quit_game()

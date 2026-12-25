@@ -83,6 +83,12 @@ func _light() -> void:
 	add_child(we)
 
 
+## Paused: the machines fall silent.
+func quiet(on: bool) -> void:
+	for v in crew:
+		v.quiet(on)
+
+
 ## After every tick of the sim.
 func tick() -> void:
 	for v in crew:
@@ -104,17 +110,21 @@ func _event(what: String, who: int, at: Vector3) -> void:
 			return
 		"strike":
 			_bucket_at = at
+			Audio.play("strike", randf_range(0.85, 1.1), _far(at))
 			fx.burst("chips", at, (Vector3(site.machines[who].pos.x, at.y + 2.0, site.machines[who].pos.y) - at).normalized())
 			fx.burst("dust", at)
 		"scoop":
 			at.y = site.ground.height(at.x, at.z)
+			Audio.play("scoop", randf_range(0.85, 1.15), _far(at))
 			pieces.crush(Vector2(at.x, at.z), 1.5)
 			fx.burst("soil" if site.machines[who].bucket.x > site.machines[who].bucket.y else "dust", at, Vector3.UP, 0.7)
 		"load":
 			at.y = site.ground.height(at.x, at.z) + 2.6
+			Audio.play("load", randf_range(0.85, 1.15), _far(at))
 			fx.burst("soil" if site.machines[who].kind != "" and site.trucks()[0].load_.y < 0.1 else "dust", at, Vector3.UP, 0.5)
 		"tipped":
 			at.y = site.ground.height(at.x, at.z)
+			Audio.play("tip", randf_range(0.9, 1.1), _far(at))
 			fx.burst("cloud", at, Vector3.UP, 0.8)
 	happened.emit(what, who, at)
 
@@ -123,7 +133,12 @@ func _landed(at: Vector3, size: float, speed: float) -> void:
 	var near := clampf(1.0 - rig.global_position.distance_to(at) / 90.0, 0.15, 1.0)
 	fx.burst("cloud" if size > 0.18 else "dust", at, Vector3.UP, clampf(speed / 6.0, 0.4, 1.3))
 	rig.shake(minf(size * speed * 0.03, 0.18) * near)
-	happened.emit("crash", -1, Vector3(size, speed, near))
+	Audio.play("crash_big" if size * speed > 1.6 else "crash", randf_range(0.8, 1.15), _far(at))
+
+
+## How many decibels quieter something is for being that far from the camera.
+func _far(at: Vector3) -> float:
+	return clampf((rig.global_position.distance_to(at) - 22.0) * 0.22, 0.0, 22.0)
 
 
 ## Every frame. a: how far between the last two ticks.

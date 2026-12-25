@@ -21,6 +21,7 @@ config/icon="res://icon.svg"
 
 Settings="*res://autoload/settings.gd"
 Controls="*res://autoload/controls.gd"
+Audio="*res://autoload/audio.gd"
 
 [display]
 

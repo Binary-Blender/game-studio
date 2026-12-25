@@ -16,6 +16,9 @@ const KINDS := {
 	"wall": [1.0, 2.5], "slab": [1.25, 3.1], "steel": [0.7, 1.5], "fit": [0.35, 4.2], "loose": [0.4, 4.2], "base": [1e9, 1e9],
 }
 
+## Doors, windows, railings and beds hold up nothing but each other.
+const WEAK := ["fit", "loose"]
+
 var name := ""
 var at := Vector2.ZERO
 var yaw := 0.0
@@ -131,8 +134,9 @@ func settle() -> void:
 		for i in line:
 			if int(cost[i] * 8.0) < b:
 				continue
+			var holds: bool = not pieces[i].k in WEAK
 			for j: int in pieces[i].n:
-				if state[j] != STANDING:
+				if state[j] != STANDING or not (holds or pieces[j].k in WEAK):
 					continue
 				var d := where[j] - where[i]
 				var flat := Vector2(d.x, d.z).length()

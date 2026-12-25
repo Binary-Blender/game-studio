@@ -22,6 +22,7 @@ var _spot := Vector2.INF         # what it's digging or hitting
 var _high := 0.0
 var _stand := Vector2.INF
 var _look := 0.0
+var _boxed := 0                   # trucks turned away for want of room beside it
 var _fails := 0                   # times it has moved up and still found nothing to bite
 
 
@@ -29,6 +30,7 @@ func order(job_: Dictionary) -> void:
 	super(job_)
 	_phase = ""
 	_fails = 0
+	_boxed = 0
 	_stand = Vector2.INF
 	_spot = Vector2.INF
 	for s: Dictionary in slots:
@@ -133,6 +135,12 @@ func _dig(dt: float) -> void:
 			if truck == null:
 				doing = "Waiting for a truck"
 				waiting = true
+				if _boxed >= 4 and slots.is_empty():      # they're here, but can't get beside it
+					_boxed = 0
+					_stand = _standing_place(_spot if _spot != Vector2.INF else pos, 6.2)
+					if _stand.distance_to(pos) > 2.0:
+						_phase = "walk"
+						return
 				# Swing round ready for the next one, as a good operator does.
 				if not slots.is_empty():
 					arm(_slew_to(slots[0].at) * 0.8, 6.0, 4.4, SHUT, dt)
@@ -199,6 +207,8 @@ func _standing_place(target: Vector2, off: float) -> Vector2:
 		if not site.nav.open(p, true) or site.near_machine(p, 5.0, self):
 			continue
 		var cost: float = p.distance_to(pos) + site.ground.loose(p.x, p.y) * 5.0
+		if _room_for(p, Defs.yaw_of(target - p), p).is_empty():
+			cost += 30.0                              # no truck could get beside it there
 		if cost < least:
 			least = cost
 			best = p
@@ -212,13 +222,24 @@ func ask_slot(truck) -> Dictionary:
 			return s
 	if slots.size() >= 2 or job.get("do", "") != "dig" or _phase == "walk":
 		return {}
-	var dig := Defs.yaw_of((_spot if _spot != Vector2.INF else Vector2(job.at)) - pos)
+	var best := _room_for(pos, Defs.yaw_of((_spot if _spot != Vector2.INF else Vector2(job.at)) - pos), truck.pos)
+	if best.is_empty():
+		if slots.is_empty():
+			_boxed += 1
+		return {}
+	best.truck = truck
+	slots.append(best)
+	return best
+
+
+## Where a truck coming from `from` could stand to be loaded by a machine at `here`, facing `dig`.
+func _room_for(here: Vector2, dig: float, from: Vector2) -> Dictionary:
 	var best := {}
 	var least := 1e9
 	for side: float in [1.15, -1.15, 1.6, -1.6, 2.1, -2.1, 2.7, -2.7]:
 		var a := dig + side
-		var at := pos + Defs.forward(a) * 6.1
-		if not site.nav.open(at, false) or site.ground.loose(at.x, at.y) > 0.5:
+		var at := here + Defs.forward(a) * 6.1
+		if not site.nav.open(at, false) or site.ground.loose(at.x, at.y) > 0.7:
 			continue
 		if slots.any(func(s: Dictionary) -> bool: return s.at.distance_to(at) < 6.5):
 			continue
@@ -227,12 +248,10 @@ func ask_slot(truck) -> Dictionary:
 			var enter := at - Defs.forward(to) * 9.0
 			if not site.nav.open(enter, false) or not site.nav.open(at - Defs.forward(to) * 4.5, false) or not site.nav.open(at + Defs.forward(to) * 5.0, false):
 				continue
-			var cost: float = absf(side) * 7.0 + truck.pos.distance_to(enter)
+			var cost: float = absf(side) * 7.0 + from.distance_to(enter)
 			if cost < least:
 				least = cost
-				best = {"truck": truck, "at": at, "yaw": wrapf(to, -PI, PI), "enter": enter}
-	if not best.is_empty():
-		slots.append(best)
+				best = {"at": at, "yaw": wrapf(to, -PI, PI), "enter": enter}
 	return best
 
 

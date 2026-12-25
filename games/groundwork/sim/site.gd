@@ -73,6 +73,7 @@ func setup(spec_: Dictionary, timed_ := true, seed_ := 1) -> void:
 	river = _river_at(0.0)
 	nav.setup(ground)
 	nav.water = river
+	nav.shore = levee.z
 	_walls()
 	nav.refresh(Rect2i(0, 0, Ground.NX, Ground.NZ))
 	ground.changed.clear()
@@ -158,6 +159,15 @@ func lie(x: float, z: float) -> Vector2:
 		if cut > 0.3:
 			kind = Defs.SOIL
 	return Vector2(h, kind)
+
+
+## Lets go of everyone: the site and its machines know each other, so neither would ever be
+## freed otherwise. Call when done with it.
+func close() -> void:
+	for m: Machine in machines:
+		m.order({})
+		m.site = null
+	machines.clear()
 
 
 # --- who's who ----------------------------------------------------------------------------------------
@@ -288,6 +298,9 @@ func waiting_place(m: Truck, d: Excavator) -> Vector2:
 		var p: Vector2 = work + Vector2.RIGHT.rotated(k * TAU / 16.0) * 18.0
 		if not nav.open(p, false) or near_machine(p, 8.0, m):
 			continue
+		var parked: Array = spec.get("fixed", [])
+		if parked.any(func(f: Dictionary) -> bool: return p.distance_to(Vector2(f.at[0], f.at[1])) < 9.0):
+			continue
 		var cost: float = p.distance_to(m.pos) + absf(p.y - 88.0) * 0.1
 		if cost < least:
 			least = cost
@@ -305,8 +318,12 @@ func tipping_place(m: Truck, to) -> Dictionary:
 		var x := levee.x0 - 3.0
 		while x <= levee.x1 + 3.0:
 			var need := 0.0
+			var share := 0.0                      # so the ends of the gap count like the middle
 			for i in levee.sections.size():
-				need += (levee.height - levee.sections[i]) * maxf(0.0, 1.0 - absf(levee.x0 + i + 0.5 - x) / 5.0)
+				var near := maxf(0.0, 1.0 - absf(levee.x0 + i + 0.5 - x) / 5.0)
+				need += (levee.height - levee.sections[i]) * near
+				share += near
+			need *= 5.0 / maxf(share, 1.5)
 			for off: float in [2.5, 5.5, 8.5]:
 				var at := Vector2(x, foot + off)
 				var cost: float = ground.volume(at.x, at.y, 2.2).length() * 1.1 - need * 1.6 + off * 0.5

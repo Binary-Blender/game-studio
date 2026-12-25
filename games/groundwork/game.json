@@ -5,7 +5,7 @@
   "description": "Direct a crew of real machines: pull an old motel down, haul it away and build a levee with it before the river arrives.",
   "developer": "Binary Blender",
   "version": "0.1.0",
-  "cover": "icon.svg",
+  "cover": "cover.png",
   "exe": "Groundwork.exe",
   "accent": "#e0812f",
   "graphics": "3d"

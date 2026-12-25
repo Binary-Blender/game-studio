@@ -9,6 +9,11 @@ extends Node
 const DEFAULTS := {
 	"back": [KEY_ESCAPE],
 	"toggle_fullscreen": [KEY_F11],
+	"pause": [KEY_SPACE],
+	"machine_1": [KEY_1],
+	"machine_2": [KEY_2],
+	"machine_3": [KEY_3],
+	"machine_4": [KEY_4],
 }
 
 

@@ -108,7 +108,8 @@ func _low(x: int, y: int, level: float) -> bool:
 
 
 ## The dozer's next push: from the best heap behind the levee to where it's most needed.
-func next_pass(site, from: Vector2) -> Array:
+## `duds`: heaps a push got nothing out of, with how much seemed to be there.
+func next_pass(site, from: Vector2, duds := {}) -> Array:
 	var heaps: Array = []
 	var foot := toe()
 	var x := x0 - 9.0
@@ -120,7 +121,7 @@ func next_pass(site, from: Vector2) -> Array:
 				for dy: float in [-1.0, 0.0, 1.0]:
 					var p := Vector2(x + dx, y + dy)
 					extra += maxf(_ground.loose(p.x, p.y) - profile(p) * _within(p.x), 0.0)
-			if extra > 1.1:
+			if extra > maxf(1.1, float(duds.get(Vector2i(x, y), 0.0)) + 1.0):
 				heaps.append([Vector2(x, y), extra])
 			y += 2.0
 		x += 2.0
@@ -138,12 +139,12 @@ func next_pass(site, from: Vector2) -> Array:
 			var side := absf(at.x - to.x)
 			if side > (at.y - to.y) * 1.1:
 				continue
-			var score := minf(h[1], 7.0) * 1.0 + need * 2.2 - side * 0.7 - from.distance_to(at) * 0.05 - (at.y - foot) * 0.08
+			var score: float = minf(h[1], 7.0) * 1.0 + need * need * 3.0 - side * 0.7 - from.distance_to(at) * 0.05 - (at.y - foot) * 0.08
 			if site.near_machine(at, 5.5, site.dozer()):
 				score -= 6.0
 			if score > most:
 				most = score
-				best = [at, to]
+				best = [at, to, h[1]]
 	if best.is_empty():
 		return []
 	# Start behind the whole heap, not in the middle of it.
@@ -152,7 +153,7 @@ func next_pass(site, from: Vector2) -> Array:
 	for k in 5:
 		if _ground.loose(a.x - way.x, a.y - way.y) > 0.25:
 			a -= way
-	return [a, best[1]]
+	return [a, best[1], Vector2i(best[0]), best[2]]
 
 
 func _within(x: float) -> float:

@@ -1,23 +1,24 @@
 extends RefCounted
 ## Mouse first: every keyboard shortcut duplicates an on-screen button (one carrying
 ## set_meta("shortcut", action)), so nothing needs the keyboard. And no key does two
-## things. List here every scene that holds a shortcut's button.
+## things.
 
 const Controls := preload("res://autoload/controls.gd")
-const SCENES := ["res://main.tscn"]
 
 
 func run(t) -> void:
 	var clickable := {}
-	for path: String in SCENES:
-		var scene: Node = load(path).instantiate()
-		t.add_child(scene)
+	var main: Node = load("res://game/main.tscn").instantiate()
+	t.add_child(main)
+	while main.busy or main.menus.open != "title":
 		await t.get_tree().process_frame
-		for button: Node in scene.find_children("*", "BaseButton", true, false):
-			if button.has_meta("shortcut"):
-				clickable[button.get_meta("shortcut")] = true
-		scene.queue_free()
-		await t.get_tree().process_frame
+	main.menus.settings("title")
+	_collect(main, clickable)
+	await main.start_site(true)
+	_collect(main, clickable)
+	main.queue_free()
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
 
 	var keys := {}
 	for action: String in Controls.DEFAULTS:
@@ -27,3 +28,9 @@ func run(t) -> void:
 			if e is InputEventKey:
 				t.check(not keys.has(e.physical_keycode), "%s's key %s isn't already used by %s" % [action, OS.get_keycode_string(e.physical_keycode), keys.get(e.physical_keycode, "")])
 				keys[e.physical_keycode] = action
+
+
+func _collect(scene: Node, clickable: Dictionary) -> void:
+	for button: Node in scene.find_children("*", "BaseButton", true, false):
+		if button.has_meta("shortcut"):
+			clickable[button.get_meta("shortcut")] = true

@@ -89,12 +89,18 @@ func go(to: Vector2, dt: float, near := 0.8) -> bool:
 	if _goal.distance_to(to) > 0.5:
 		_plan(to)
 	if path.is_empty():
-		_brake(dt)
-		waiting = true
-		doing = "No way through"
 		_stuck += dt
 		if fposmod(_stuck, 1.5) < dt:
 			_plan(to)
+		# On tracks, dug onto an island or boxed in by rubble: crawl out over it.
+		var step := pos + (to - pos).normalized() * 2.5
+		if spec.tracks and _stuck > 2.0 and site.nav.passable(step):
+			doing = "Climbing out"
+			steer(to, 1.0, dt)
+			return false
+		_brake(dt)
+		waiting = true
+		doing = "No way through"
 		return false
 	_stuck = 0.0
 	while _leg < path.size() - 1 and (pos.distance_to(path[_leg]) < _reach() or _passed(_leg)):

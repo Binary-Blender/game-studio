@@ -1,0 +1,70 @@
+{
+  "sounds": {
+    "engine": {
+      "file": "sfx/engine.wav",
+      "volume_db": 0,
+      "min_gap_ms": 0
+    },
+    "beeper": {
+      "file": "sfx/beeper.wav",
+      "volume_db": -10,
+      "min_gap_ms": 0
+    },
+    "river": {
+      "file": "sfx/river.wav",
+      "volume_db": -19,
+      "min_gap_ms": 0
+    },
+    "crash": {
+      "file": "sfx/crash.wav",
+      "volume_db": -8,
+      "min_gap_ms": 70
+    },
+    "crash_big": {
+      "file": "sfx/crash_big.wav",
+      "volume_db": -4,
+      "min_gap_ms": 140
+    },
+    "strike": {
+      "file": "sfx/strike.wav",
+      "volume_db": -7,
+      "min_gap_ms": 120
+    },
+    "scoop": {
+      "file": "sfx/scoop.wav",
+      "volume_db": -11,
+      "min_gap_ms": 150
+    },
+    "load": {
+      "file": "sfx/load.wav",
+      "volume_db": -10,
+      "min_gap_ms": 150
+    },
+    "tip": {
+      "file": "sfx/tip.wav",
+      "volume_db": -7,
+      "min_gap_ms": 200
+    },
+    "breach": {
+      "file": "sfx/breach.wav",
+      "volume_db": -3,
+      "min_gap_ms": 1000
+    },
+    "click": {
+      "file": "sfx/click.wav",
+      "volume_db": -17,
+      "min_gap_ms": 30
+    },
+    "order": {
+      "file": "sfx/order.wav",
+      "volume_db": -14,
+      "min_gap_ms": 60
+    },
+    "held": {
+      "file": "sfx/held.wav",
+      "volume_db": -9,
+      "min_gap_ms": 1500
+    }
+  },
+  "music": {}
+}

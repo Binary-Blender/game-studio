@@ -17,6 +17,9 @@ uniform vec3 grass_a : source_color = vec3(0.2, 0.215, 0.1);
 uniform vec3 grass_b : source_color = vec3(0.37, 0.335, 0.18);
 // A ring of light on the ground, for orders: x, z, radius, strength.
 uniform vec4 ring = vec4(0.0);
+uniform vec4 ring2 = vec4(0.0);                                  // and one under the chosen machine
+uniform vec4 arrow = vec4(0.0);                                  // a push: from x, z to x, z
+uniform float arrow_seen = 0.0;
 uniform vec3 ring_colour : source_color = vec3(1.0, 0.75, 0.3);
 
 varying vec3 world;
@@ -135,11 +138,21 @@ void fragment() {
 
 	vec3 bump = vec3(shape.x - 0.5, 0.0, shape.y - 0.5) * 1.5 + vec3(mid.b - 0.5, 0.0, mid.g - 0.5) * 0.12;
 	n = normalize(up + bump);
-	if (ring.w > 0.0) {
+	if (ring.w + ring2.w + arrow_seen > 0.0) {
 		float d = length(world.xz - ring.xy);
-		float line = smoothstep(0.35, 0.1, abs(d - ring.z)) + 0.16 * step(d, ring.z);
-		col = mix(col, ring_colour, line * ring.w);
-		EMISSION = ring_colour * line * ring.w * 0.5;
+		float line = (smoothstep(0.3, 0.1, abs(d - ring.z)) + 0.16 * step(d, ring.z)) * ring.w;
+		line = max(line, smoothstep(0.22, 0.08, abs(length(world.xz - ring2.xy) - ring2.z)) * ring2.w);
+		vec2 way = arrow.zw - arrow.xy;
+		float all = max(length(way), 0.01);
+		way /= all;
+		vec2 q = world.xz - arrow.xy;
+		float along = dot(q, way);
+		float across = abs(dot(q, vec2(-way.y, way.x)));
+		float in_lane = step(0.0, along) * step(along, all) * step(across, 1.9);
+		float chevron = smoothstep(0.25, 0.35, fract((along + across * 0.8) * 0.4 - TIME * 0.6)) * 0.45;
+		line = max(line, in_lane * max(smoothstep(1.6, 1.8, across), chevron) * arrow_seen);
+		col = mix(col, ring_colour, clamp(line, 0.0, 1.0));
+		EMISSION = ring_colour * line * 0.5;
 	}
 	ALBEDO = col;
 	ROUGHNESS = rough;

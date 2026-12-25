@@ -19,6 +19,13 @@ func setup(spec: Dictionary, timed: bool) -> void:
 	world.setup(site)
 
 
+## Seconds of site time for each second on the clock: falling walls keep up with it.
+func set_speed(k: int) -> void:
+	speed = k
+	Engine.physics_ticks_per_second = 60 * mini(k, 4)
+	Engine.time_scale = 1.0
+
+
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.1)
 	if running:
@@ -36,4 +43,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	Engine.time_scale = 1.0
+	running = false
+	set_process(false)
+	site.close.call_deferred()
+	Engine.physics_ticks_per_second = 60
