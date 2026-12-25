@@ -23,19 +23,19 @@
       "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/56e442909f0870f586d607f28f0d4fdda7bbf9f9/games/boomtown/cover.png"
     },
     {
-      "version": "0.3.0",
-      "url": "https://github.com/Binary-Blender/game-studio/releases/download/faraway-greens/v0.3.0/faraway-greens-0.3.0-win64.zip",
-      "sha256": "e384fc201c48f83dd067a4800991437ee27e4d6599b5d36df2674ce56537eb29",
-      "size": 250303368,
-      "unpacked": 409758030,
+      "version": "0.4.0",
+      "url": "https://github.com/Binary-Blender/game-studio/releases/download/faraway-greens/v0.4.0/faraway-greens-0.4.0-win64.zip",
+      "sha256": "48dffba4df6d33efc23b22fa0fb139a627d26f535eed5cb9674926247b1aeddf",
+      "size": 250303142,
+      "unpacked": 409760121,
       "id": "faraway-greens",
       "title": "Faraway Greens",
       "tagline": "Giant mini golf in impossible places.",
-      "description": "Mini golf blown up to the size of a landscape. Drive off a mountain ledge, play above a sea of cloud, get fired between islands by an old cannon, thread a temple gate, and hole out in the crater of a volcano. Point at a spot, then click for power and click for accuracy. Three courses, 27 holes in nine different places, all with the mouse.",
+      "description": "Mini golf blown up to the size of a landscape. Drive off a mountain ledge, play above a sea of cloud, get fired between islands by an old cannon, thread a temple gate, and hole out in the crater of a volcano. Point at a spot, then click for power and click for accuracy. Three courses, 27 holes in nine different places, four levels of difficulty, all with the mouse.",
       "developer": "Binary Blender",
       "exe": "FarawayGreens.exe",
       "accent": "#4fb04a",
-      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/e14aabaac74d64c667a3cb5d25f2783902f823a3/games/faraway-greens/cover.png"
+      "cover_url": "https://raw.githubusercontent.com/Binary-Blender/game-studio/76e148ae593a1681dc6def60db1799b67ed4d6d2/games/faraway-greens/cover.png"
     },
     {
       "version": "0.2.0",
