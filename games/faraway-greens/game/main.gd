@@ -8,6 +8,7 @@ const Course := preload("res://sim/course.gd")
 const CourseView := preload("res://game/course_view.gd")
 const Demo := preload("res://game/demo.gd")
 const Hud := preload("res://game/hud.gd")
+const Levels := preload("res://sim/levels.gd")
 const Menus := preload("res://game/menus.gd")
 const Play := preload("res://game/play.gd")
 const Round := preload("res://sim/round.gd")
@@ -44,9 +45,9 @@ func _ready() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_fade)
 
-	menus.course_chosen.connect(start_course)
+	menus.course_chosen.connect(func(id: String, first: int) -> void: start_course(id, first))
 	menus.next_hole.connect(_next_hole)
-	menus.restart.connect(func() -> void: start_course(course.course_id, round_.from))
+	menus.restart.connect(func() -> void: start_course(course.course_id, round_.from, round_.level))
 	menus.resume.connect(_resume)
 	menus.to_title.connect(show_title)
 	menus.quit.connect(Audio.quit_game)
@@ -108,7 +109,8 @@ func _tour() -> void:
 	view.ring.visible = false
 
 
-func start_course(id: String, first := 0) -> void:
+## level: -1 is the one chosen on the title.
+func start_course(id: String, first := 0, level := -1) -> void:
 	if _busy:
 		return
 	_busy = true
@@ -116,7 +118,7 @@ func start_course(id: String, first := 0) -> void:
 	menus.close()
 	_load(Course.land_of(id, first))
 	round_ = Round.new()
-	round_.setup(course, first)
+	round_.setup(course, first, Settings.level if level < 0 else level)
 	play.paused = false
 	play.start(view, round_)
 	if hud.play == null:
@@ -137,7 +139,8 @@ func _ambience() -> void:
 
 ## Where you are, as each land opens.
 func _welcome() -> void:
-	play.said.emit(course.spec.get("land", course.spec.name), "Holes %d to %d" % [course.first + 1, course.first + Course.PER_LAND], Play.WHITE)
+	var holes := "Holes %d to %d, %s" % [course.first + 1, course.first + Course.PER_LAND, Levels.LEVELS[round_.level].name]
+	play.said.emit(course.spec.get("land", course.spec.name), holes, Play.WHITE)
 
 
 func _load(id: String) -> void:
@@ -177,7 +180,7 @@ func _hole_finished(_score: int, best: bool) -> void:
 	_best_round = false
 	if round_.is_last_hole():
 		if round_.is_whole():
-			_best_round = Records.round_done(course.course_id, round_.card)
+			_best_round = Records.round_done(course.course_id, round_.card, round_.level)
 	# Let the moment land before the card comes up.
 	await get_tree().create_timer(2.3, false).timeout
 	while play.paused:                  # paused meanwhile: the card waits its turn
@@ -213,7 +216,7 @@ func pause() -> void:
 	if playing and not _busy and not menus.is_open():
 		_let_go()
 		play.paused = true
-		menus.show_pause()
+		menus.show_pause("%s, %s" % [Course.read_spec(Course.land_of(course.course_id, 0)).name, Levels.LEVELS[round_.level].name])
 
 
 ## A button let go while a menu is up is never heard, so nothing may stay held into one.

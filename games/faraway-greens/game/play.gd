@@ -16,6 +16,7 @@ const CourseView := preload("res://game/course_view.gd")
 const Defs := preload("res://sim/defs.gd")
 const Fx := preload("res://game/fx.gd")
 const Golfer := preload("res://game/golfer.gd")
+const Levels := preload("res://sim/levels.gd")
 const Look := preload("res://game/look.gd")
 const Marks := preload("res://game/marks.gd")
 const Round := preload("res://sim/round.gd")
@@ -24,9 +25,6 @@ const Toys := preload("res://sim/toys.gd")
 
 enum { IDLE, INTRO, AIM, POWER, ACCURACY, DOWNSWING, WATCH, SHOW_PENALTY, OVER }
 
-const POWER_TIME := 1.25         # seconds from nothing to full
-const FALL_TIME := 1.1           # seconds back down from full to the line
-const FALL_LEAST := 0.6          # a short shot falls slower, so there's always time to get ready
 const UNDER := 0.2               # how far below the line the bar goes on, as a share of full power
 const SPAN := 0.5                # this far from the line is the worst miss there is
 const DOWN_TIME := 0.11
@@ -39,6 +37,7 @@ const GOLD := Color(1.0, 0.84, 0.35)
 const BLUE := Color(0.6, 0.88, 1.0)
 
 var round_: Round
+var level: Dictionary = Levels.LEVELS[Levels.EASY]      # how quick, how strict and how helpful
 var view: CourseView
 var rig: CameraRig
 var fx: Fx
@@ -128,12 +127,12 @@ func _process(delta: float) -> void:
 		AIM:
 			_follow_mouse()
 		POWER:
-			_meter_time += delta / POWER_TIME
+			_meter_time += delta / float(level.power_time)
 			meter = _meter_time if _meter_time <= 1.0 else 2.0 - _meter_time
 			if _meter_time >= 2.0:
 				cancel_swing()
 		ACCURACY:
-			_set_mark(mark - delta * power / maxf(FALL_LEAST, FALL_TIME * power))
+			_set_mark(mark - delta * power / _fall())
 			if mark <= -UNDER:
 				_set_accuracy(1.0)
 		DOWNSWING:
@@ -166,6 +165,7 @@ func _physics_process(_delta: float) -> void:
 func start(view_: CourseView, round_of: Round) -> void:
 	view = view_
 	round_ = round_of
+	level = Levels.LEVELS[round_.level]
 	rig.course = view.course
 	marks.course = view.course
 	visible = true
@@ -246,7 +246,7 @@ func begin_aim() -> void:
 	golfer.take(club)
 	golfer.to(0.0)
 	golfer.visible = true
-	marks.show_slope(ball.cup, lie == Defs.GREEN)
+	marks.show_slope(ball.cup, lie == Defs.GREEN and level.slope)
 	_set_phase(AIM)
 
 
@@ -324,7 +324,7 @@ func _aim_changed() -> void:
 		marks.show_putt(from, view.course.on_ground(end.x, end.z), too_far())
 	else:
 		var v := Swing.velocity(view.course, club, lie, aim_dir(), p)
-		marks.show_arc(Swing.arc(view.course, round_.ball.toys, round_.ball.pos, v), too_far())
+		marks.show_arc(Swing.arc(view.course, round_.ball.toys, round_.ball.pos, v), too_far(), level.arc)
 
 
 ## The first thing a ball coming down from `y` meets: a deck, the ground or the water.
@@ -397,12 +397,23 @@ func set_power(p: float) -> void:
 	golfer.start_down(power)
 	_share = 0.0
 	_share_from = 0.0
-	if club == Defs.PUTTER:
+	if not judged():
 		miss = 0.0
 		_set_phase(DOWNSWING)
 	else:
 		_set_mark(power)
 		_set_phase(ACCURACY)
+
+
+## Whether this shot has an accuracy click: every one but a putt, and from Hard on, putts too.
+func judged() -> bool:
+	return club != Defs.PUTTER or float(level.putt_angle) > 0.0
+
+
+## Seconds for the bar to fall from the power to the line. A short shot's falls slower, so
+## there's always time to get ready.
+func _fall() -> float:
+	return maxf(level.fall_least, float(level.fall_time) * power)
 
 
 func _set_mark(m: float) -> void:
@@ -412,7 +423,7 @@ func _set_mark(m: float) -> void:
 
 ## From the last click to the ball: a moment, or longer if the club is still high.
 func _strike_time() -> float:
-	return PUTT_TIME if club == Defs.PUTTER else lerpf(DOWN_TIME * 2.4, DOWN_TIME, _share_from)
+	return PUTT_TIME if not judged() else lerpf(DOWN_TIME * 2.4, DOWN_TIME, _share_from)
 
 
 func _set_accuracy(m: float) -> void:
@@ -441,7 +452,7 @@ func _hit() -> void:
 		Audio.play("hit" if ground != Defs.SAND else "sand", 0.94 + power * 0.12)
 		if club != Defs.DRIVER or ground == Defs.SAND:
 			fx.burst(_dirt(ground), round_.ball.pos - Vector3(0, 0.3, 0), (dir + Vector3.UP).normalized(), 0.6 + power * 0.5)
-		if absf(miss) <= Defs.PERFECT:
+		if absf(miss) <= float(level.perfect):
 			Audio.play("perfect")
 			said.emit("Perfect!", "", GOLD)
 			fx.burst("spark", round_.ball.pos)
@@ -544,7 +555,7 @@ func _hole_over() -> void:
 	var score: int = round_.card[round_.card.size() - 1]
 	var par := round_.par()
 	var cup := round_.ball.cup
-	var better := Records.hole_done(view.course.course_id, round_.hole, score)
+	var better := Records.hole_done(view.course.course_id, round_.hole, score, round_.level)
 	if round_.ball.state == Ball.HOLED:
 		_ball.visible = false
 		var over := score - par
@@ -589,7 +600,7 @@ func _draw_ball(at: Vector3, delta: float) -> void:
 	if speed > 0.1 and not ball.is_done():
 		_roll_axis = Vector3.UP.cross(ball.vel).normalized() if absf(ball.vel.normalized().y) < 0.99 else _roll_axis
 		_ball.rotate(_roll_axis, minf(speed / Defs.BALL_R, 25.0) * delta)
-	var colour := GOLD if absf(miss) <= Defs.PERFECT and club != Defs.PUTTER else WHITE
+	var colour := GOLD if absf(miss) <= float(level.perfect) and club != Defs.PUTTER else WHITE
 	fx.trail(at, rig.camera, colour, phase == WATCH and not ball.grounded)
 	# From a long way off, a ball is a speck: let it grow a little so the eye can keep it.
 	var away := rig.camera.global_position.distance_to(at)
@@ -630,8 +641,8 @@ func _pose_golfer(delta: float) -> void:
 			golfer.to(move_toward(golfer.at, meter, delta * 6.0))
 		ACCURACY:
 			# A held breath at the top, then down so the club meets the ball as the bar meets the line.
-			var left := maxf(mark, 0.0) / power * maxf(FALL_LEAST, FALL_TIME * power)
-			_share = minf(0.94, pow(clampf(1.0 - left / SWING_TIME, 0.0, 1.0), 1.7))
+			var left := maxf(mark, 0.0) / power * _fall()
+			_share = minf(0.94, pow(clampf(1.0 - left / minf(SWING_TIME, _fall()), 0.0, 1.0), 1.7))
 			golfer.down(_share)
 		DOWNSWING:
 			var t := clampf(_meter_time, 0.0, 1.0)

@@ -36,7 +36,8 @@ func _node(mesh: Mesh, m: Material) -> MeshInstance3D:
 	return n
 
 
-func show_arc(points: PackedVector3Array, too_far: bool) -> void:
+## share: how much of the flight to draw. The ring where it lands is always there.
+func show_arc(points: PackedVector3Array, too_far: bool, share := 1.0) -> void:
 	landing = points[points.size() - 1]
 	var c := FAR if too_far else OK
 	var mesh := _line.mesh as ImmediateMesh
@@ -46,7 +47,8 @@ func show_arc(points: PackedVector3Array, too_far: bool) -> void:
 		return
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var eye := cam.global_position
-	for i in range(1, points.size() - 1, 2):      # dashes
+	_quad(mesh, landing, landing, landing, landing, Color(c, 0.0))      # never an empty surface
+	for i in range(1, int((points.size() - 1) * share), 2):      # dashes
 		var a := points[i]
 		var b := points[i + 1]
 		var side := (b - a).cross(eye - a).normalized()

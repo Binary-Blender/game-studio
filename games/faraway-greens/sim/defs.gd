@@ -41,12 +41,6 @@ const IRON := 1
 const WEDGE := 2
 const PUTTER := 3
 
-## A missed accuracy click: degrees off line, and sideways push while it flies.
-const MISS_ANGLE := 6.0
-const MISS_CURVE := 2.2
-## Inside this, the swing counts as dead straight.
-const PERFECT := 0.09
-
 const MAX_STROKES := 10
 const LOST_DISTANCE := 80.0
 

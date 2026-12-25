@@ -25,7 +25,7 @@
       "features": [{"kind": "gate", "at": [22, 63], "yaw": -8}]
     },
     {
-      "name": "The High Road", "par": 5, "wind": [0.6, -1.1], "tee": [238, 128, 10],
+      "name": "The High Road", "holds": true, "par": 5, "wind": [0.6, -1.1], "tee": [238, 128, 10],
       "pads": [
         {"path": [[172, 206, 6, 34], [146, 220, 7, 40], [118, 226, 8, 32]], "blend": 16},
         {"path": [[40, 215, 17, 44], [12, 207, 17, 42]], "blend": 7, "tower": true, "dish": 0.9},

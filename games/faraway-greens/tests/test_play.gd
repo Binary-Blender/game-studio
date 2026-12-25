@@ -3,6 +3,7 @@ extends RefCounted
 ## three clicks to swing, pause at awkward moments, and the card at the end of a hole.
 
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Look := preload("res://game/look.gd")
 const Play := preload("res://game/play.gd")
 
@@ -38,6 +39,9 @@ func run(t) -> void:
 	var real: String = records.path
 	records.path = "user://tests/play.json"
 	records.reset()
+	var settings: Node = t.get_tree().root.get_node("Settings")
+	var level_was: int = settings.level     # whatever the player likes, this is tested on Easy
+	settings.level = Levels.EASY
 	var main: Node = load("res://game/main.tscn").instantiate()
 	t.add_child(main)
 	t.check(await _until(t, func() -> bool: return not main._busy and main.menus.is_open()), "the title comes up")
@@ -159,9 +163,9 @@ func run(t) -> void:
 	t.check(play.phase == Play.ACCURACY and is_equal_approx(play.mark, set_) and play.needle < 0.0, "the second click sets the power, and the bar starts down from there")
 	t.check(await _until(t, func() -> bool: return play.mark < set_ * 0.5), "the bar falls")
 	t.check(is_equal_approx(play.meter, set_), "without changing the power")
-	t.check(await _until(t, func() -> bool: return play.needle >= -Defs.PERFECT), "until it meets the line")
+	t.check(await _until(t, func() -> bool: return play.needle >= -play.level.perfect), "until it meets the line")
 	play.press()
-	t.check(absf(play.miss) <= Defs.PERFECT, "a click there is dead straight")
+	t.check(absf(play.miss) <= play.level.perfect, "a click there is dead straight")
 	t.check(await _until(t, func() -> bool: return play.phase == Play.WATCH), "the third hits the ball")
 	t.check(play.round_.strokes == 1, "for one stroke")
 	play.press()
@@ -171,7 +175,6 @@ func run(t) -> void:
 	t.check(not play.hurry, "but not through a pause")
 
 	# A new text size reaches the words over the course at once.
-	var settings: Node = t.get_tree().root.get_node("Settings")
 	var scale_was: float = settings.text_scale
 	var before: int = main.hud.club_buttons[0].get_theme_font_size("font_size")
 	settings.text_scale = 1.25
@@ -215,6 +218,8 @@ func run(t) -> void:
 	main.pause()
 	main.show_title()
 	t.check(await _until(t, func() -> bool: return not main._busy and not main.playing and main.menus.is_open()), "leaving goes back to the title")
+	await _levels(t, main)
+
 	# Over the pass: the fourth hole is in the next land, and the card comes along.
 	await main.start_course("cloudpine")
 	play = main.play
@@ -235,5 +240,52 @@ func run(t) -> void:
 		t.check(main.course.id == id and play.phase == Play.INTRO, "%s opens too" % id)
 	main.queue_free()
 	await t.get_tree().process_frame
+	settings.level = level_was
 	records.path = real
 	records.load_records()
+
+
+## The level chosen on the title is the one you play, it changes what the bar asks and shows,
+## and its scores are kept apart.
+func _levels(t, main: Node) -> void:
+	var settings: Node = t.get_tree().root.get_node("Settings")
+	var records: Node = t.get_tree().root.get_node("Records")
+	var was := [settings.path, settings.level]
+	settings.path = "user://tests/levels.cfg"
+	var play: Play = main.play
+	var buttons: Array = main.menus.find_child("Levels", true, false).find_children("*", "Button", true, false)
+	t.check(buttons.map(func(b: Button) -> String: return b.text) == ["Easy", "Normal", "Hard", "Nightmare"], "the title offers four levels")
+	buttons[Levels.NIGHTMARE].pressed.emit()
+	t.check(settings.level == Levels.NIGHTMARE and main.menus.is_open(), "choosing one stays on the title")
+	settings.level = 0
+	settings.load_settings()
+	t.check(settings.level == Levels.NIGHTMARE, "and is remembered")
+	for level in Levels.LEVELS.size():
+		settings.level = level
+		await main.start_course("cloudpine")
+		var l: Dictionary = Levels.LEVELS[level]
+		t.check(play.round_.level == level and play.level == l and play.round_.ball.level == level and play.round_.mulligans == l.mulligans, "%s: the round is played at it" % l.name)
+		play.press()
+		t.check(await _until(t, func() -> bool: return play.phase == Play.AIM), "%s: ready" % l.name)
+		play.press()
+		play.set_power(1.0)
+		var began := Time.get_ticks_msec()
+		t.check(await _until(t, func() -> bool: return play.needle >= 0.0), "%s: the bar falls" % l.name)
+		var took := (Time.get_ticks_msec() - began) / 1000.0
+		t.check(absf(took - float(l.fall_time)) < 0.15, "%s: in %.2f s (%.2f)" % [l.name, l.fall_time, took])
+		t.check(await _until(t, func() -> bool: return play.phase == Play.AIM, 60.0), "%s: and the ball comes to rest" % l.name)
+		var cup := play.round_.ball.cup
+		play.round_.ball.place(main.course.on_ground(cup.x + 2.5, cup.z))
+		play.begin_aim()
+		play.aim_at(cup)
+		t.check(play.club == Defs.PUTTER and play.marks._slope.visible == l.slope, "%s: the slope dots %s" % [l.name, "show" if l.slope else "don't"])
+		play.press()
+		play.set_power(0.13)
+		t.check((play.phase == Play.ACCURACY) == (level >= Levels.HARD), "%s: a putt %s an accuracy click" % [l.name, "has" if level >= Levels.HARD else "hasn't"])
+		if play.phase == Play.ACCURACY:
+			t.check(await _until(t, func() -> bool: return play.needle >= -l.perfect), "%s: which can be met" % l.name)
+			play.press()
+		t.check(await _until(t, func() -> bool: return play.phase == Play.OVER), "%s: the putt drops" % l.name)
+		t.check(records.of("cloudpine", level).holes[0] == play.round_.card[0], "%s: its score is kept" % l.name)
+	settings.path = was[0]
+	settings.level = was[1]

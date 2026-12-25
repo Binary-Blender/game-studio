@@ -6,10 +6,12 @@ extends RefCounted
 const Ball := preload("res://sim/ball.gd")
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Swing := preload("res://sim/swing.gd")
 
 const RING_R := 6.0
 
+var level := Levels.EASY
 var course: Course              # the land being played: a new one every three holes
 var hole := 0
 var spot := 0
@@ -29,11 +31,12 @@ var _before := 0                # strokes before it
 var _can_undo := false
 
 
-func setup(course_: Course, from_ := -1) -> void:
+func setup(course_: Course, from_ := -1, level_ := Levels.EASY) -> void:
 	course = course_
+	level = level_
 	from = course.first if from_ < 0 else from_
 	card = []
-	mulligans = 1
+	mulligans = Levels.LEVELS[level].mulligans
 	used_mulligans = 0
 	rings = {}
 	start_hole(from)
@@ -54,6 +57,7 @@ func start_hole(i: int) -> void:
 	penalty = ""
 	_can_undo = false
 	ball = Ball.new()
+	ball.level = level
 	ball.setup(course, spot)
 	_lie = ball.pos
 

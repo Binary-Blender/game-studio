@@ -12,6 +12,8 @@ const BUSES := {"volume": "Master", "music": "Music", "effects": "Effects"}
 
 var path := "user://settings.cfg"
 var fullscreen := false
+## The level of difficulty last chosen: 0 easy to 3 nightmare (sim/levels.gd).
+var level := 0
 var volume := 0.8    # 0..1, everything
 var music := 0.7     # 0..1, the Music bus
 var effects := 0.8   # 0..1, the Effects bus
@@ -66,6 +68,7 @@ func load_settings() -> void:
 	effects = clampf(float(cfg.get_value("audio", "effects", 0.8)), 0.0, 1.0)
 	picture = clampi(int(cfg.get_value("display", "picture", 1)), 0, 2)
 	text_scale = 1.25 if float(cfg.get_value("display", "text_scale", 1.0)) > 1.1 else 1.0
+	level = clampi(int(cfg.get_value("game", "level", 0)), 0, 3)
 	calm = bool(cfg.get_value("display", "calm", false))
 
 
@@ -79,6 +82,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "picture", picture)
 	cfg.set_value("display", "text_scale", text_scale)
 	cfg.set_value("display", "calm", calm)
+	cfg.set_value("game", "level", level)
 	# ConfigFile.save() won't create folders, and a fresh PC (or CI) has none yet.
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	# Whole or not at all: write beside it, then swap.

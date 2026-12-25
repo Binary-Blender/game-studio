@@ -5,6 +5,7 @@ extends RefCounted
 
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Toys := preload("res://sim/toys.gd")
 
 enum { RESTING, MOVING, HOLED, WET, LOST, LOADED }
@@ -19,6 +20,8 @@ const TOO_LONG := 45.0          # seconds; nothing should roll this long
 
 var course: Course
 var hole := 0
+var level := Levels.EASY        # set before setup(): the wind and the ground follow it
+var turf: Dictionary = Defs.GROUND
 var toys: Array = []
 var cup := Vector3.ZERO
 var wind := Vector3.ZERO
@@ -49,6 +52,7 @@ func setup(course_: Course, hole_: int, with_toys := true) -> void:
 	pos = course.tee(hole)
 	vel = Vector3.ZERO
 	state = RESTING
+	turf = Levels.ground(level, course.holes[hole].get("holds", false))
 	wind = _hole_wind()
 	toys = course.toys(hole) if with_toys else []
 	_rails = []
@@ -61,7 +65,7 @@ func setup(course_: Course, hole_: int, with_toys := true) -> void:
 
 func _hole_wind() -> Vector3:
 	var w: Array = course.holes[hole].wind
-	return Vector3(w[0], 0, w[1])
+	return Vector3(w[0], 0, w[1]) * float(Levels.LEVELS[level].wind)
 
 
 func place(at: Vector3) -> void:
@@ -146,7 +150,7 @@ func _land(dt: float) -> void:
 
 ## The ball is against something solid facing `up`: bounce if it came in hard, else roll.
 func _touch(up: Vector3, ground: int, dt: float) -> void:
-	var g: Dictionary = Defs.GROUND[ground]
+	var g: Dictionary = turf[ground]
 	var into := vel.dot(up)
 	var along := vel - up * into
 	if _hopping and into > 0.0:

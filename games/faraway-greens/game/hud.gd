@@ -5,6 +5,7 @@ extends Control
 signal menu_pressed
 
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Look := preload("res://game/look.gd")
 const Play := preload("res://game/play.gd")
 const Swing := preload("res://sim/swing.gd")
@@ -202,7 +203,7 @@ func refresh() -> void:
 	overview_button.disabled = not aiming
 	match play.phase:
 		Play.INTRO: _hint.text = "Click to skip"
-		Play.POWER: _hint.text = "Click at the marker"
+		Play.POWER: _hint.text = "Click at the marker" if play.level.marker else "Click for power"
 		Play.ACCURACY: _hint.text = "Click at the line"
 		Play.WATCH: _hint.text = "Hold the button to hurry"
 		_: _hint.text = ""
@@ -291,7 +292,7 @@ func _draw_wind() -> void:
 	var s := _wind.size
 	_wind.draw_style_box(Ui.box(), Rect2(Vector2.ZERO, s))
 	var w: Array = play.view.course.holes[play.round_.spot].wind
-	var force := Vector2(w[0], w[1])
+	var force := Vector2(w[0], w[1]) * float(play.level.wind)
 	if force.length() < 0.05:
 		_text(_wind, Vector2(s.x / 2.0, 40), "No wind", 23, Ui.SOFT)
 		return
@@ -303,7 +304,10 @@ func _draw_wind() -> void:
 	_wind.draw_line(c - tip * 17.0, c + tip * 8.0, Ui.GOLD, 5.0, true)
 	_wind.draw_colored_polygon(PackedVector2Array([c + tip * 20.0, c + tip * 5.0 + side * 10.0, c + tip * 5.0 - side * 10.0]), Ui.GOLD)
 	var words := ["Breeze", "Wind", "Strong"]
-	_text(_wind, Vector2(100, 39), words[clampi(int(force.length() / 0.9), 0, 2)], 23, Ui.PAPER)
+	var word: String = words[clampi(int(force.length() / 0.9), 0, 2)]
+	if play.round_.level != Levels.EASY:          # strong enough to need a number to learn by
+		word = "%d km/h" % roundi(force.length() * 15.0)
+	_text(_wind, Vector2(100, 39), word, 23, Ui.PAPER)
 
 
 ## One bar for the whole swing: it climbs to the marker for power, then falls to the line
@@ -316,7 +320,7 @@ func _draw_bar() -> void:
 	if not play.phase in [Play.AIM, Play.POWER, Play.ACCURACY, Play.DOWNSWING, Play.WATCH] or since > LINGER:
 		return
 	_bar.modulate.a = clampf((LINGER - since) * 4.0, 0.0, 1.0)
-	var putting := play.club == Defs.PUTTER
+	var putting := not play.judged()
 	var live := play.phase != Play.AIM
 	var dim := 1.0 if live else 0.72
 	var left := _bar.size.x / 2.0 + BAR_RIGHT - BAR.x / 2.0
@@ -344,12 +348,12 @@ func _draw_bar() -> void:
 
 	# The line, with the gold either side of it that counts as dead straight.
 	if not putting:
-		var gold := BAR.y * Defs.PERFECT * Play.SPAN
+		var gold := BAR.y * float(play.level.perfect) * Play.SPAN
 		_bar.draw_rect(Rect2(left, line - gold, BAR.x, gold * 2.0), Color(Ui.GOLD, dim))
 		_bar.draw_rect(Rect2(left - 12, line - 2, BAR.x + 24, 4), Color(Ui.PAPER, dim))
 
 	# The power that lands on the marker.
-	if not play.too_far():
+	if play.level.marker and not play.too_far():
 		var y := line - BAR.y * play.needed
 		_bar.draw_rect(Rect2(left - 5, y - 2.5, BAR.x + 10, 5), Ui.PAPER)
 		_bar.draw_colored_polygon(PackedVector2Array([Vector2(left - 24, y - 12), Vector2(left - 24, y + 12), Vector2(left - 7, y)]), Ui.PAPER)

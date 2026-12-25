@@ -5,6 +5,7 @@ extends RefCounted
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
 const Ball := preload("res://sim/ball.gd")
+const Levels := preload("res://sim/levels.gd")
 const Toys := preload("res://sim/toys.gd")
 
 
@@ -19,15 +20,15 @@ static func reach(course: Course, club: int, lie: int) -> float:
 	return float(c.carry) * course.carry * left
 
 
-static func launch_speed(course: Course, club: int, distance: float) -> float:
+static func launch_speed(course: Course, club: int, distance: float, level := Levels.EASY) -> float:
 	if club == Defs.PUTTER:
-		return sqrt(2.0 * float(Defs.GROUND[Defs.GREEN].roll) * distance)
+		return sqrt(2.0 * float(Levels.ground(level)[Defs.GREEN].roll) * distance)
 	return sqrt(distance * course.gravity / sin(2.0 * deg_to_rad(Defs.CLUBS[club].loft)))
 
 
 ## Power is the share of the club's reach, so half way up the bar is half the distance.
-static func velocity(course: Course, club: int, lie: int, dir: Vector3, power: float) -> Vector3:
-	var speed := launch_speed(course, club, maxf(0.02, power) * reach(course, club, lie))
+static func velocity(course: Course, club: int, lie: int, dir: Vector3, power: float, level := Levels.EASY) -> Vector3:
+	var speed := launch_speed(course, club, maxf(0.02, power) * reach(course, club, lie), level)
 	var loft := deg_to_rad(Defs.CLUBS[club].loft)
 	return dir * cos(loft) * speed + Vector3.UP * sin(loft) * speed
 
@@ -35,13 +36,14 @@ static func velocity(course: Course, club: int, lie: int, dir: Vector3, power: f
 ## Hits the ball. miss: -1 (early, left) .. 1 (late, right).
 static func strike(ball: Ball, club: int, dir: Vector3, power: float, miss: float) -> void:
 	var lie := ball.lie()
-	if absf(miss) <= Defs.PERFECT:
+	var l: Dictionary = Levels.LEVELS[ball.level]
+	if absf(miss) <= float(l.perfect):
 		miss = 0.0
-	var off := dir.rotated(Vector3.UP, -deg_to_rad(Defs.MISS_ANGLE) * miss)
-	var push := dir.cross(Vector3.UP) * Defs.MISS_CURVE * miss * (ball.course.gravity / 9.8)
+	var off := dir.rotated(Vector3.UP, -deg_to_rad(l.putt_angle if club == Defs.PUTTER else l.miss_angle) * miss)
+	var push := dir.cross(Vector3.UP) * float(l.miss_curve) * miss * (ball.course.gravity / 9.8)
 	if club == Defs.PUTTER:
 		push = Vector3.ZERO
-	ball.strike(velocity(ball.course, club, lie, off, power), push, Defs.CLUBS[club].grip)
+	ball.strike(velocity(ball.course, club, lie, off, power, ball.level), push, Defs.CLUBS[club].grip)
 
 
 ## The power that first lands the ball on `to` (still air). Over 1 means out of reach.

@@ -13,15 +13,16 @@ in the same commit as the code it describes ([stack/03](../../../stack/03-gdscri
 ## Scenes and autoloads
 | Name | What it owns |
 |---|---|
-| `Settings` (`autoload/settings.gd`) | Window, volumes, picture quality, text size, calm effects; `user://settings.cfg`. |
+| `Settings` (`autoload/settings.gd`) | Window, volumes, picture quality, text size, calm effects, difficulty; `user://settings.cfg`. |
 | `Controls` (`autoload/controls.gd`) | The optional shortcuts (Esc, F11, Space, Tab); each duplicates an on-screen button. |
-| `Records` (`autoload/records.gd`) | Best cards, best holes, aces; `user://records.json`. |
+| `Records` (`autoload/records.gd`) | Best cards and holes at each difficulty, aces; `user://records.json`. |
 | `Audio` (`autoload/audio.gd`) | Sounds, each place's ambience, music when there is some; `audio/manifest.json`. |
 | `game/main.tscn` (`main.gd`) | The one scene: which course and which screen is up. Knows no golf. |
 
 | `sim/` | |
 |---|---|
 | `defs.gd` | Every number worth tuning: clubs, kinds of ground, ball and cup sizes. |
+| `levels.gd` | The four levels of difficulty, one row each, and the ground as it plays at each. `Round.level`, `Ball.level` and `Play.level` follow the round; `Settings.level` is only the choice on the title. |
 | `course.gd` | A course's holes and land: `height`, `normal`, `ground`, `solids_near`, `route`. |
 | `ball.gd` | One ball, 120 ticks a second. What happens to it goes into `events`. |
 | `toys.gd` | The windmill, bridge, cannon, ramp, lighthouse, stone arch, mine cart, drum, boost strip, dust devil, geyser, temple gate, ribcage, wreck and cable car: solid boxes and zones. The models are built to the same sizes. |
@@ -118,6 +119,7 @@ After `--`. None of them touch the player's records or settings.
 | Argument | What it does |
 |---|---|
 | `--demo-course=<id> --demo-hole=<1..9>` | Start there, no fly-over. |
+| `--demo-level=<easy\|normal\|hard\|nightmare>` | At this level of difficulty (Easy if not said). |
 | `--demo-bot` | With a course: the bot plays, through the real swing. |
 | `--demo-shots=<folder>` | Pictures of every hole (or the ones named: `--demo-hole=4,7`), then quit. `--demo-quick` takes the land from a few angles instead of the lies. |
 | `--demo-screens=<folder>` | Pictures of every menu, then quit; `--large-text` for large text. |

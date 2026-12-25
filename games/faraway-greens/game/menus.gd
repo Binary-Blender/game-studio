@@ -11,6 +11,7 @@ signal quit
 
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Look := preload("res://game/look.gd")
 const Round := preload("res://sim/round.gd")
 const Ui := preload("res://game/ui.gd")
@@ -64,15 +65,10 @@ func show_title() -> void:
 	var top := Ui.column(0)
 	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	top.offset_top = 74 if Settings.text_scale < 1.1 else 10
+	top.offset_top = 30 if Settings.text_scale < 1.1 else 10
 	var name_ := Ui.title("FARAWAY GREENS", 118)
 	name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(name_)
-	var tag := Ui.label("Giant mini golf in impossible places", 32)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_color_override("font_outline_color", Color(0, 0.08, 0.1, 0.6))
-	tag.add_theme_constant_override("outline_size", 8)
-	top.add_child(tag)
 	s.add_child(top)
 
 	var cards := Ui.row(24)
@@ -83,6 +79,27 @@ func show_title() -> void:
 	s.add_child(cards)
 	for id: String in Course.names():
 		cards.add_child(_course_card(id))
+
+	# How hard to make it, just above: the cards show the best at the level that's chosen.
+	var levels := Ui.column(4)
+	levels.name = "Levels"
+	levels.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	levels.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	levels.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	levels.offset_bottom = -112 - (478 if Settings.text_scale < 1.1 else 486) - 10
+	var pick := _choice(Levels.LEVELS.map(func(l: Dictionary) -> String: return l.name), Settings.level, func(i: int) -> void:
+		_set_and_apply("level", i)
+		show_title())
+	pick.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for b: Button in pick.get_children():
+		b.custom_minimum_size.x = 168
+	levels.add_child(pick)
+	var what := Ui.label(Levels.LEVELS[Settings.level].blurb, 23)
+	what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	what.add_theme_color_override("font_outline_color", Color(0, 0.08, 0.1, 0.7))
+	what.add_theme_constant_override("outline_size", 8)
+	levels.add_child(what)
+	s.add_child(levels)
 
 	var row := Ui.row(12)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -100,7 +117,7 @@ func show_title() -> void:
 
 func _course_card(id: String) -> Button:
 	var spec := Course.read_spec(id)
-	var best := Records.of(id)
+	var best := Records.of(id, Settings.level)
 	var par := Course.par_of(id)
 	var b := Button.new()
 	b.name = "Course_" + id
@@ -189,7 +206,7 @@ func show_card(r: Round, best_hole: bool, best_round: bool) -> void:
 	s.add_child(p)
 	var v := Ui.column(12)
 	p.add_child(v)
-	var head := Ui.title(Course.read_spec(r.course.course_id).name, 40)
+	var head := Ui.title("%s, %s" % [Course.read_spec(r.course.course_id).name, Levels.LEVELS[r.level].name], 40)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
 	var g := GridContainer.new()
@@ -267,7 +284,8 @@ func _cell(text: String, px: int, colour: Color) -> Label:
 
 # --- pause, settings, help ---------------------------------------------------------------------------------
 
-func show_pause() -> void:
+## where: the course and the level, in words.
+func show_pause(where: String) -> void:
 	_open(true)
 	var p := Ui.panel(30)
 	var v := Ui.column(12)
@@ -276,9 +294,12 @@ func show_pause() -> void:
 	var head := Ui.title("Paused", 48)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
+	var sub := Ui.label(where, 24, Ui.SOFT, false)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(sub)
 	v.add_child(Ui.button("Carry on", func() -> void: resume.emit(), 28, true))
-	v.add_child(Ui.button("How to play", show_help.bind(show_pause)))
-	v.add_child(Ui.button("Settings", show_settings.bind(show_pause)))
+	v.add_child(Ui.button("How to play", show_help.bind(show_pause.bind(where))))
+	v.add_child(Ui.button("Settings", show_settings.bind(show_pause.bind(where))))
 	v.add_child(Ui.button("Start this course again", func() -> void: restart.emit()))
 	v.add_child(Ui.button("Leave the course", func() -> void: to_title.emit()))
 	_centred(p)
@@ -288,17 +309,18 @@ func show_help(back: Callable) -> void:
 	_open(true)
 	var p := Ui.panel(34)
 	var v := Ui.column(12)
-	v.custom_minimum_size.x = 860
+	v.custom_minimum_size.x = 860 if Settings.text_scale < 1.1 else 1340
 	p.add_child(v)
 	v.add_child(Ui.title("How to play", 46))
 	for line: Array in [
 		["Aim", "Point at the ground where you want the ball to land. The game picks a club to suit."],
 		["Swing", "Click and the bar climbs: click again at the white marker for power. Then it falls: click as it meets the line at the bottom for a straight shot."],
-		["Putt", "On the green it's two clicks, no accuracy. The drifting dots show which way the ground falls."],
+		["Putt", "On the green it's two clicks: only Hard and Nightmare ask for the accuracy click too. The drifting dots show which way the ground falls."],
 		["Judge it", "The arc allows for hills but not for wind, and the ball rolls on after it lands."],
 		["Look round", "Drag with the right mouse button, or use the arrows. Overview shows the whole hole."],
 		["Gold rings", "Fly through one for a mulligan, which takes back your last shot."],
 		["Trouble", "Water, cloud, lava or a lost ball costs a stroke, and you play again from the same spot. Ten strokes is the most a hole can cost."],
+		["Difficulty", "Harder levels have a faster bar, more wind, and firmer ground that lets the ball run. Each keeps its own best scores. Change it on the title screen."],
 	]:
 		var h := Ui.row(18)
 		var a := Ui.label(line[0], 25, Ui.GOLD)

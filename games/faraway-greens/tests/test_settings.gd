@@ -24,28 +24,32 @@ func run(t) -> void:
 	settings.load_settings()
 	t.check(settings.fullscreen and is_equal_approx(settings.volume, 0.3), "saved settings load back")
 
-	var real := [settings.picture, settings.text_scale, settings.calm]
+	var real := [settings.picture, settings.text_scale, settings.calm, settings.level]
 	settings.picture = 2
 	settings.text_scale = 1.25
 	settings.calm = true
+	settings.level = 3
 	settings.save_settings()
 	settings.picture = 0
 	settings.text_scale = 1.0
 	settings.calm = false
+	settings.level = 0
 	settings.load_settings()
-	t.check(settings.picture == 2 and settings.text_scale > 1.2 and settings.calm, "picture, text size and calm effects load back")
+	t.check(settings.picture == 2 and settings.text_scale > 1.2 and settings.calm and settings.level == 3, "picture, text size, calm effects and difficulty load back")
 
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "volume", 7.5)
 	cfg.set_value("display", "picture", 9)
+	cfg.set_value("game", "level", 12)
 	cfg.set_value("display", "text_scale", 40.0)
 	cfg.save(PATH)
 	settings.load_settings()
 	t.check(is_equal_approx(settings.volume, 1.0), "an out-of-range volume is clamped")
-	t.check(settings.picture == 2 and is_equal_approx(settings.text_scale, 1.25), "so are a silly picture and text size")
+	t.check(settings.picture == 2 and is_equal_approx(settings.text_scale, 1.25) and settings.level == 3, "so are a silly picture, text size and difficulty")
 	settings.picture = real[0]
 	settings.text_scale = real[1]
 	settings.calm = real[2]
+	settings.level = real[3]
 	t.check(not settings.fullscreen, "a missing value falls back to its default")
 
 	settings.toggle_fullscreen()

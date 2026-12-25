@@ -285,6 +285,7 @@ class Course:
                 d = np.hypot((X - bx), (Z - bz) * 1.25) - br * (1 + 0.35 * fbm(X / 9, Z / 9, self.seed + 60, 2))
                 sand = np.minimum(sand, d)
                 y = y - 1.1 * smooth(0.6, -3.0, d) + 0.35 * np.exp(-((d - 1.2) / 1.0)**2)
+        y = self.sink(y)
         sand = np.maximum(sand, -green + 1.0)
         fair = np.maximum(fair, -sand)
         self.y, self.far = y, far
@@ -293,6 +294,23 @@ class Course:
             self.rails.append(self.make_rails(hole, i))
         self.shade()
         self.scatter()
+
+    def sink(self, y):
+        """No beach at the foot of a high tower: a ball that came to rest there could never get
+        back up. The shores of the golf that's meant to be low stay as they are."""
+        X, Z, s = self.X, self.Z, self.s
+        tall = np.full(X.shape, 999.0)
+        low = np.full(X.shape, 999.0)
+        for hole in s["holes"]:
+            for p in hole["pads"]:
+                d = path_field(X, Z, curve(p["path"]))[0]
+                if p.get("tower"):
+                    tall = np.minimum(tall, d)
+                else:
+                    low = np.minimum(low, d)
+            low = np.minimum(low, np.hypot(X - hole["tee"][0], Z - hole["tee"][1]) - 5)
+            low = np.minimum(low, np.hypot(X - hole["green"]["at"][0], Z - hole["green"]["at"][1]) - hole["green"]["r"])
+        return y - 7 * smooth(8, 4, y) * smooth(62, 42, tall) * smooth(14, 26, low)
 
     def pour(self, y):
         """Pools, streams and lava at heights of their own: a bed cut for each, banks that hold

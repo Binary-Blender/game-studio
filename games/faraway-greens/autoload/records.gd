@@ -7,8 +7,11 @@ extends Node
 
 ## Version 2: a course is nine holes. The three-hole cards of version 1 can't be compared with
 ## those, so they're put by in "short", and the best score on each hole carries on.
+## Each level of difficulty keeps its own: Easy under the course's id, as before there were
+## levels, the rest under "coral:hard" and so on.
 const VERSION := 2
 const HOLES := 9
+const Levels := preload("res://sim/levels.gd")
 
 var path := "user://records.json"
 ## course id -> {"best": total strokes or 0, "card": [strokes], "holes": [best strokes], "rounds": n}
@@ -65,13 +68,17 @@ func _scores(v: Variant) -> Array:
 	return out
 
 
-func of(id: String) -> Dictionary:
-	return courses.get(id, {"best": 0, "card": [], "holes": [], "rounds": 0})
+func _key(id: String, level: int) -> String:
+	return id if level == Levels.EASY else "%s:%s" % [id, Levels.LEVELS[level].id]
+
+
+func of(id: String, level := Levels.EASY) -> Dictionary:
+	return courses.get(_key(id, level), {"best": 0, "card": [], "holes": [], "rounds": 0})
 
 
 ## A hole just finished. True if it's a new best for it.
-func hole_done(id: String, hole: int, strokes: int) -> bool:
-	var c := of(id)
+func hole_done(id: String, hole: int, strokes: int, level := Levels.EASY) -> bool:
+	var c := of(id, level)
 	while c.holes.size() <= hole:
 		c.holes.append(0)
 	var better: bool = c.holes[hole] == 0 or strokes < c.holes[hole]
@@ -79,21 +86,21 @@ func hole_done(id: String, hole: int, strokes: int) -> bool:
 		c.holes[hole] = strokes
 	if strokes == 1:
 		aces += 1
-	courses[id] = c
+	courses[_key(id, level)] = c
 	save_records()
 	return better
 
 
 ## A whole round just finished. True if it's a new best card.
-func round_done(id: String, card: Array) -> bool:
-	var c := of(id)
+func round_done(id: String, card: Array, level := Levels.EASY) -> bool:
+	var c := of(id, level)
 	var total: int = card.reduce(func(a: int, b: int) -> int: return a + b, 0)
 	var better: bool = c.best == 0 or total < c.best
 	if better:
 		c.best = total
 		c.card = card.duplicate()
 	c.rounds += 1
-	courses[id] = c
+	courses[_key(id, level)] = c
 	save_records()
 	return better
 

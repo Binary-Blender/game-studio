@@ -2,6 +2,7 @@ extends Node
 ## Demo arguments: jump to a state, take pictures, or measure the frame rate, without
 ## touching the player's records or settings.
 ##   --demo-course=<id> --demo-hole=<1..9>   start there, no fly-over
+##   --demo-level=<easy|normal|hard|nightmare>   at this level of difficulty
 ##   --demo-shots=<folder>                   take a set of pictures into it, then quit
 ##   --demo-screens=<folder>                 a picture of every menu, then quit
 ##   --demo-bot                              the bot plays, through the real swing
@@ -10,6 +11,7 @@ extends Node
 const Bot := preload("res://sim/bot.gd")
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Play := preload("res://game/play.gd")
 
 var args := {}
@@ -28,6 +30,7 @@ func run(main_: Node) -> void:
 	main = main_
 	Records.path = "user://demo/records.json"
 	Records.reset()
+	Settings.level = Levels.find(args.get("demo-level", "easy"))
 	if args.has("picture"):
 		Settings.path = "user://demo/settings.cfg"
 		Settings.picture = int(args.picture)
@@ -217,6 +220,7 @@ func _screens(folder: String) -> void:
 	Settings.path = "user://demo/settings.cfg"
 	Records.round_done("cloudpine", [2, 3, 4, 3, 4, 4, 3, 3, 5])
 	Records.round_done("coral", [3, 5, 6, 3, 4, 5, 3, 4, 6])
+	Records.round_done("ember", [3, 5, 6, 3, 4, 5, 3, 4, 6], Levels.HARD)
 	if args.has("large-text"):
 		Settings.text_scale = 1.25
 	await main.show_title()

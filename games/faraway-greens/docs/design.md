@@ -47,7 +47,32 @@ on your spot. Once the power is set it falls again, and the third click is judge
 close it is to the line: above is early (the ball goes left), below is late (right), the
 gold is dead straight. Miss it altogether and it's the worst late click. The club comes
 down with the bar, so the line is also the moment it meets the ball. Short shots fall
-slower. A putt only climbs.
+slower. A putt only climbs, except on Hard and Nightmare, where it falls to the line too.
+
+## Difficulty
+The owner found 0.3.0 "excellent" but "a bit easy", "perfect for a beginner", and asked on
+2026-12-24 for it to stay as Easy with Normal, Hard and Nightmare above it: a "faster bar, ball
+travels farther when bouncing / rolling, stuff like that". So **Easy is frozen**: tune the others.
+
+| | Easy | Normal | Hard | Nightmare |
+|---|---|---|---|---|
+| Bar to full, and back | 1.25 s, 1.1 s | 1.0, 0.88 | 0.8, 0.7 | 0.64, 0.56 |
+| The gold either side of the line | widest | | | about half |
+| Worst miss | 6 degrees | 8 | 10 | 13 |
+| A full drive's run after landing | about 40 m | 50 | 55 | 60 |
+| Green speed (how hard it slows a putt) | 100% | 92% | 84% | 76% |
+| Wind | as the hole says | x1.3 | x1.6 | x2 |
+| Aiming arc | all | all | half | none |
+| Power marker on the bar, slope dots | yes | yes | yes | no |
+| Accuracy click on putts | no | no | yes | yes |
+| Mulligans to start with | 1 | 1 | 0 | 0 |
+
+The courses, clubs, par, penalties, gold rings and medals are the same at every level. Greens
+firm up only a little, because an island green still has to hold a full drive: at every level a
+sweep of aim and power finds plenty of tee shots that stay dry. Drumline and The High Road are
+strings of small landing places, so their fairways hold as greens do (`"holds"` in the json). Each level keeps its own best
+cards and holes; scores from before there were levels are Easy's. It's chosen on the title
+screen, remembered, and fixed for the round.
 
 ## Rules
 - **Clubs**: driver, iron, wedge, putter. The game picks the club that suits the spot you

@@ -4,6 +4,7 @@ extends RefCounted
 const Ball := preload("res://sim/ball.gd")
 const Course := preload("res://sim/course.gd")
 const Defs := preload("res://sim/defs.gd")
+const Levels := preload("res://sim/levels.gd")
 const Swing := preload("res://sim/swing.gd")
 const Toys := preload("res://sim/toys.gd")
 
@@ -38,6 +39,7 @@ func _play(b: Ball, most := 60.0) -> Array:
 func run(t) -> void:
 	_first_light(t)
 	_runs_on(t)
+	_firmer(t)
 	_plain(t)
 	_toys(t)
 	_new_toys(t)
@@ -173,7 +175,7 @@ func _plain(t) -> void:
 
 	# A late click goes right, an early one left, a gold one dead straight.
 	var ends := []
-	for miss: float in [-1.0, Defs.PERFECT * 0.9, 0.0, 1.0]:
+	for miss: float in [-1.0, Levels.LEVELS[0].perfect * 0.9, 0.0, 1.0]:
 		var b := _ball("ember", 1)
 		var dir := Vector3(b.cup.x - b.pos.x, 0, b.cup.z - b.pos.z).normalized()
 		var from := b.pos
@@ -321,6 +323,38 @@ func _runs_on(t) -> void:
 		var run := lands[0].distance_to(ball.pos) if lands else 0.0
 		t.check(hop > at[2] and hop < 30.0, "%s %d: a full drive's first bounce carries %.0f m" % [at[0], at[1] + 1, hop])
 		t.check(run > at[3] and run < 60.0 and ball.state == Ball.RESTING, "%s %d: and it runs on %.0f m" % [at[0], at[1] + 1, run])
+
+
+## Each level's ground is firmer than the last's, so the same drive runs on further; greens still
+## hold, and Easy's ground is exactly the one the owner called perfect.
+func _firmer(t) -> void:
+	t.check(Levels.ground(Levels.EASY) == Defs.GROUND and Levels.LEVELS[0].wind == 1.0 and Levels.LEVELS[0].perfect == 0.09 and Levels.LEVELS[0].power_time == 1.25 and Levels.LEVELS[0].fall_time == 1.1, "Easy is the game as it was")
+	var course: Course = Course.load_course("ember")
+	var last := 0.0
+	for level in Levels.LEVELS.size():
+		var ball := Ball.new()
+		ball.level = level
+		ball.setup(course, 1)
+		var way: Vector3 = course.route(1)[1] - ball.pos
+		Swing.strike(ball, Defs.DRIVER, Vector3(way.x, 0, way.z).normalized(), 1.0, 0.0)
+		ball.wind = Vector3.ZERO
+		var land := Vector3.INF
+		while not ball.is_done():
+			ball.step()
+			for e: Array in ball.events:
+				if e[0] == "land" and land == Vector3.INF:
+					land = e[1]
+			ball.events.clear()
+		var run := land.distance_to(ball.pos)
+		t.check(run > last + 1.0 and run < 90.0, "on %s the drive runs %.0f m (%.0f before)" % [Levels.LEVELS[level].name, run, last])
+		last = run
+		# A putt still reaches the spot it's aimed at, however fast the green.
+		var putt := Ball.new()
+		putt.level = level
+		putt.setup(course, 0)
+		var speed := Swing.launch_speed(course, Defs.PUTTER, 12.0, level)
+		var roll := float(Levels.ground(level)[Defs.GREEN].roll)
+		t.check(absf(speed * speed / (2.0 * roll) - 12.0) < 0.01, "and a 12 m putt is still 12 m")
 
 
 ## The owner's shot (2026-12-24): off Cloudpine's ledge, aimed 161 m out, it took one 70 m

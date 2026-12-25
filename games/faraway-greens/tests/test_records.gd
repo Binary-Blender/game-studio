@@ -33,6 +33,12 @@ func run(t) -> void:
 	var c: Dictionary = records.of("coral")
 	t.check(c.best == 9 and c.card == [3, 1, 5] and c.holes == [0, 1] and c.rounds == 2 and records.aces == 1, "it all loads back")
 
+	# Every level keeps its own, and Easy is where the scores from before there were levels are.
+	t.check(records.of("coral", 2).best == 0, "a best on Easy isn't one on Hard")
+	t.check(records.round_done("coral", [5, 5, 5], 2) and records.hole_done("coral", 1, 6, 2), "Hard has bests of its own")
+	records.load_records()
+	t.check(records.of("coral").best == 9 and records.of("coral", 2).best == 15 and records.of("coral", 2).holes == [0, 6] and records.of("coral", 3).best == 0, "and they stay apart")
+
 	# The last good copy steps in for a broken file.
 	_put(PATH, '{"courses": {"cor')
 	records.load_records()

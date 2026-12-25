@@ -3,6 +3,18 @@
 What players get in each release, newest first. `npm run release` refuses a version
 that has no entry here ([stack/10](../../stack/10-release.md)).
 
+## 0.4.0
+
+- Four levels of difficulty, chosen on the title screen: Easy, Normal, Hard and Nightmare. Easy is
+  the game exactly as it was.
+- Each step up has a faster swing bar, a narrower line to hit, stronger wind, and firmer ground
+  that lets the ball bounce and roll further. Greens are quicker, but still hold a good shot.
+- Hard draws only half the aiming arc, starts you without a mulligan, and asks for an accuracy
+  click on putts. Nightmare takes away the arc, the power marker and the slope dots too.
+- Every level keeps its own best scores and medals. The scores you have are kept, under Easy.
+- The High Road: no more beaches under the two high towers, where a ball could be stranded for good.
+- Past Easy, the wind is shown in km/h, so you can learn what it does.
+
 ## 0.3.0
 
 - Nine holes on every course. Each one now crosses three lands and ends at sunset, 27 holes in all.
