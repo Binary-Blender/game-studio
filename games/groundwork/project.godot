@@ -1,0 +1,55 @@
+; Engine configuration file.
+; Made from templates/godot-game by tools\new-game.ps1. Edit in the Godot editor
+; (Editor.cmd games\<id>) or by hand. Forward+, the studio's renderer for 3D games
+; (game.json "graphics": "3d", stack/13-3d-games.md).
+
+config_version=5
+
+[application]
+
+config/name="Groundwork"
+config/description="Knock it down. Use every piece."
+config/version="0.1.0"
+run/main_scene="res://game/main.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="BinaryBlender/Groundwork"
+config/features=PackedStringArray("4.7", "Forward Plus")
+boot_splash/bg_color=Color(0.16, 0.17, 0.18, 1)
+config/icon="res://icon.svg"
+
+[autoload]
+
+Settings="*res://autoload/settings.gd"
+Controls="*res://autoload/controls.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/vsync/vsync_mode=1
+
+[importer_defaults]
+
+texture={
+"compress/mode": 1,
+"compress/lossy_quality": 0.85,
+"mipmaps/generate": true,
+"svg/scale": 2.0
+}
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+renderer/rendering_method="forward_plus"
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/ssao/quality=1
+environment/ssao/half_size=true
+environment/defaults/default_clear_color=Color(0.16, 0.17, 0.18, 1)

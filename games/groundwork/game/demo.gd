@@ -1,0 +1,147 @@
+extends Node
+## Runs the game by itself for pictures and frame rates (docs/design.md, "Targets"):
+##   --bench=SECONDS   time every frame of a set job, then print and quit
+##   --shots=DIR       take the set pictures
+##   --at=x,z,away,turned,tilt   where the camera looks   --skip=SECONDS   sim time to run first
+##   --job=wreck|dig|busy
+
+const Play := preload("res://game/play.gd")
+
+static func arg(name: String, fallback := "") -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % name):
+			return a.get_slice("=", 1)
+	return fallback
+
+
+static func wanted() -> bool:
+	return arg("bench") != "" or arg("shots") != ""
+
+
+func start(main: Node) -> void:
+	var play := Play.new()
+	main.add_child(play)
+	var t0 := Time.get_ticks_msec()
+	play.setup(JSON.parse_string(FileAccess.get_file_as_string("res://data/sites/high_water.json")), arg("timed", "1") == "1")
+	print("DEMO built in %d ms" % (Time.get_ticks_msec() - t0))
+	if arg("picture") != "":
+		Settings.picture = int(arg("picture"))
+		Settings.apply()
+	var s = play.site
+	var job := arg("job", "busy")
+	if job == "wreck":
+		s.order_wreck(0, Vector2(112, 62))
+	else:
+		s.order_dig(Vector2(30, 66))
+	for t in s.trucks():
+		s.order_haul(t, "levee")
+	s.order_levee()
+	var at := arg("at", "118,64,34,0.5,0.5").split_floats(",")
+	var rig = play.world.rig
+	rig.focus = Vector2(at[0], at[1])
+	rig.away = at[2]
+	rig.turned = at[3]
+	rig.tilt = at[4]
+	rig.jump()
+	play.speed = 8 if float(arg("skip", "0")) > 0.0 else 1
+	while s.time < float(arg("skip", "0")):
+		await get_tree().process_frame
+	play.speed = 1
+	if arg("shots") != "":
+		var every := float(arg("every", "3"))
+		for k in int(arg("many", "4")):
+			await get_tree().create_timer(every if k > 0 else 0.5).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_jpg("%s/%s%d.jpg" % [arg("shots"), arg("name", "shot"), k], 0.9)
+	if arg("costs") != "":
+		await _costs(play)
+	if arg("bench") != "":
+		await _bench(float(arg("bench")))
+	await get_tree().create_timer(0.1).timeout
+	get_tree().quit()
+
+
+func _bench(seconds: float) -> void:
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	await get_tree().create_timer(1.0).timeout
+	var frames: Array[float] = []
+	var cpu := 0.0
+	var gpu := 0.0
+	var script := 0.0
+	var physics := 0.0
+	var last := Time.get_ticks_usec()
+	var until := last + int(seconds * 1e6)
+	while last < until:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		frames.append((now - last) / 1000.0)
+		last = now
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(view)
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(view)
+		script += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		physics += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	frames.sort()
+	var sum := 0.0
+	for f in frames:
+		sum += f
+	var n := float(frames.size())
+	print("BENCH %s: %.1f fps, frame avg %.1f p95 %.1f p99 %.1f worst %.1f ms | gpu %.1f render-cpu %.1f process %.1f physics %.1f | draws %d prims %dk" % [arg("job", "busy"), 1000.0 * n / sum, sum / n, frames[int(n * 0.95)], frames[int(n * 0.99)], frames[-1], gpu / n, cpu / n, script / n, physics / n, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000])
+
+
+## What each part of the picture costs the graphics card: --costs=1
+func _costs(play: Node) -> void:
+	var w = play.world
+	var view := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var land: Array = w.land.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D)
+	var tests := {
+		"all": func(_on: bool) -> void: pass,
+		"shadows": func(on: bool) -> void: w.sun.shadow_enabled = on,
+		"soft shadows": func(on: bool) -> void: RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW if on else RenderingServer.SHADOW_QUALITY_HARD),
+		"scenery": func(on: bool) -> void: w.get_node("Scenery").visible = on,
+		"land casts": func(on: bool) -> void: for n: MeshInstance3D in land: n.cast_shadow = 1 if on else 0,
+		"land": func(on: bool) -> void: w.land.visible = on,
+		"site land": func(on: bool) -> void: for n: MeshInstance3D in land: n.visible = on or n.material_override != w.land.mat,
+		"far land": func(on: bool) -> void: for n: MeshInstance3D in land: n.visible = on or n.material_override == w.land.mat or n == w.land.flood,
+		"land shading": func(on: bool) -> void: _plain(land, on),
+		"water": func(on: bool) -> void: w.land.water.visible = on,
+		"motel": func(on: bool) -> void: w.pieces.visible = on,
+		"crew": func(on: bool) -> void: for v: Node3D in w.crew: v.visible = on,
+		"fxaa": func(on: bool) -> void: get_viewport().screen_space_aa = 1 if on else 0,
+		"upscaling": func(on: bool) -> void: get_viewport().scaling_3d_mode = 1 if on else 0,
+	}
+	play.running = false
+	for name: String in tests:
+		var took := [0.0, 0.0]
+		for turn in 6:                     # with, without, with, without: the clock speed drifts
+			tests[name].call(turn % 2 == 0)
+			for k in 8:
+				await get_tree().process_frame
+			for k in 14:
+				await get_tree().process_frame
+				took[turn % 2] += RenderingServer.viewport_get_measured_render_time_gpu(view) / 42.0
+		var prims := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000
+		tests[name].call(true)
+		print("COST %s: %.2f ms of %.2f; without it %d draws, %dk" % [name, took[0] - took[1], took[0], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), prims])
+
+
+## Swaps the land's shading for flat grey, keeping its shape.
+var _kept := {}
+
+func _plain(land: Array, on: bool) -> void:
+	for n: MeshInstance3D in land:
+		if on:
+			n.material_override = _kept.get(n, n.material_override)
+			continue
+		_kept[n] = n.material_override
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = """shader_type spatial;
+uniform sampler2D height_map : filter_linear, repeat_disable;
+uniform bool beyond = false;
+void vertex() { if (!beyond) { VERTEX.y = textureLod(height_map, (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz / vec2(160.0, 112.0), 0.0).r; } NORMAL = vec3(0.0, 1.0, 0.0); }
+void fragment() { ALBEDO = vec3(0.3); ROUGHNESS = 0.9; }"""
+		m.set_shader_parameter("height_map", _kept[n].get_shader_parameter("height_map"))
+		m.set_shader_parameter("beyond", n.position.y != 0.0 or _kept[n].get_shader_parameter("beyond") == true)
+		n.material_override = m
